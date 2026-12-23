@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <doctest/doctest.h>
 #include <string>
@@ -276,7 +277,7 @@ TEST_CASE("a track in several stretches runs along the first one with a station"
     const auto shape_of = [&](const save::model::TrackPiece& p, const save::model::PlacedObject&) -> std::optional<const park::track::PieceShape&> { return p.symbol == "Station" ? station : plain; };
     const park::object::Fitted fitted;
     const park::object::ObjectModels object_models;
-    const auto course = park::track::track_course(&ride, objects, &object_models, &grid, &fitted, shape_of);
+    const auto course = park::track::track_course(&ride, objects, &object_models, &grid, &fitted, shape_of, park::track::CarsRun::OneWay);
     REQUIRE(course);
     CHECK(course->first_piece == 2);
     CHECK(course->piece_starts.size() == 2);
@@ -284,10 +285,70 @@ TEST_CASE("a track in several stretches runs along the first one with a station"
     CHECK(course->kinds.front() == park::track::CourseKind::Station);
     // Without a station anywhere, the first stretch.
     track.pieces[2].symbol = "Plain";
-    const auto bare = park::track::track_course(&ride, objects, &object_models, &grid, &fitted, shape_of);
+    const auto bare = park::track::track_course(&ride, objects, &object_models, &grid, &fitted, shape_of, park::track::CarsRun::OneWay);
     REQUIRE(bare);
     CHECK(bare->first_piece == 0);
     CHECK(!bare->closed);
+}
+
+TEST_CASE("a track run out and back goes out along one rail of its pieces and comes back along the other")
+{
+    save::model::TerrainGrid grid;
+    grid.width = 8;
+    grid.height = 8;
+    grid.tile_size_x = 4;
+    grid.tile_size_z = 4;
+    grid.cells.resize(64);
+    // Pieces 4 long whose rails are 2 apart; the middle one laid backwards, its left rail 3 long and its right 5.
+    park::track::PieceShape plain;
+    plain.line.path = { { 2, 0, 0 }, { 0, 0, 0 }, { -2, 0, 0 } };
+    plain.line.sides = { { 0, 0, 2 }, { 0, 0, 2 }, { 0, 0, 2 } };
+    plain.line.length = 4;
+    plain.line.rail_lengths = { 4, 4 };
+    park::track::PieceShape bent = plain;
+    bent.line.rail_lengths = { 3, 5 };
+    park::track::PieceShape station = plain;
+    station.use = park::track::PieceUse::Station;
+    // The far station's end, a station piece by its role alone.
+    park::track::PieceShape end = plain;
+    end.record.role = park::track::kRoleStation;
+    save::model::Ride ride;
+    auto& track = ride.track.emplace();
+    std::vector<save::model::PlacedObject> objects;
+    for (u64 i = 0; i < 3; ++i)
+    {
+        save::model::PlacedObject& o = objects.emplace_back();
+        o.id = 100 + i;
+        o.col = static_cast<i32>(i);
+        o.force_absolute_height = true;
+        save::model::TrackPiece& piece = track.pieces.emplace_back();
+        piece.symbol = i == 0 ? "Station" : i == 1 ? "Bent" : "End";
+        piece.reversed = i == 1;
+        piece.scenery = o.id;
+    }
+    const auto shape_of = [&](const save::model::TrackPiece& p, const save::model::PlacedObject&) -> std::optional<const park::track::PieceShape&> { return p.symbol == "Bent" ? bent : p.symbol == "End" ? end : station; };
+    const park::object::Fitted fitted;
+    const park::object::ObjectModels object_models;
+    const auto course = park::track::track_course(&ride, objects, &object_models, &grid, &fitted, shape_of, park::track::CarsRun::OutAndBack);
+    REQUIRE(course);
+    CHECK(course->closed);
+    // Out over the backwards piece's right rail, back over its left.
+    CHECK(course->length() == doctest::Approx(4 + 5 + 4 + 4 + 3 + 4));
+    REQUIRE(course->piece_starts.size() == 6);
+    CHECK(course->piece_starts[2] == doctest::Approx(9));
+    CHECK(course->piece_starts[4] == doctest::Approx(17));
+    // Out on one side of the middle line, back on the other; the backwards piece swaps them. Each taken in the second
+    // half of a piece, past the step from the piece before.
+    const f32 out_side = park::track::course_point(&*course, 3).z;
+    CHECK(std::abs(park::track::course_point(&*course, 16).z - out_side) == doctest::Approx(2));
+    CHECK(park::track::course_point(&*course, 7.75f).z == doctest::Approx(park::track::course_point(&*course, 16).z));
+    CHECK(park::track::course_point(&*course, 19.25f).z == doctest::Approx(out_side));
+    // Each station's way out and way back make one run.
+    CHECK(park::track::station_runs(&*course) == std::vector<f32> { 8, 8 });
+    const auto one_way = park::track::track_course(&ride, objects, &object_models, &grid, &fitted, shape_of, park::track::CarsRun::OneWay);
+    REQUIRE(one_way);
+    CHECK(!one_way->closed);
+    CHECK(one_way->length() == doctest::Approx(12));
 }
 
 TEST_CASE("a piece is as long along the course as the mean of its rails, and cars stand by that length")
@@ -330,7 +391,7 @@ TEST_CASE("a piece is as long along the course as the mean of its rails, and car
     const auto shape_of = [&](const save::model::TrackPiece&, const save::model::PlacedObject&) -> std::optional<const park::track::PieceShape&> { return piece; };
     const park::object::Fitted fitted;
     const park::object::ObjectModels object_models;
-    const auto course = park::track::track_course(&ride, objects, &object_models, &grid, &fitted, shape_of);
+    const auto course = park::track::track_course(&ride, objects, &object_models, &grid, &fitted, shape_of, park::track::CarsRun::OneWay);
     REQUIRE(course);
     REQUIRE(course->piece_starts.size() == 2);
     CHECK(course->piece_starts[1] == doctest::Approx(5));
@@ -384,7 +445,7 @@ TEST_CASE("holding pieces end blocks, lift tops are lift, a tower's chain-marked
     const auto shape_of = [&](const save::model::TrackPiece& p, const save::model::PlacedObject&) -> std::optional<const park::track::PieceShape&> { return p.symbol == "Holds" ? holds : p.symbol == "Top" ? top : p.symbol == "Tower" ? tower : p.symbol == "Spiral" ? spiral : plain; };
     const park::object::Fitted fitted;
     const park::object::ObjectModels object_models;
-    const auto course = park::track::track_course(&ride, objects, &object_models, &grid, &fitted, shape_of);
+    const auto course = park::track::track_course(&ride, objects, &object_models, &grid, &fitted, shape_of, park::track::CarsRun::OneWay);
     REQUIRE(course);
     REQUIRE(course->piece_starts.size() == 4);
     const auto kind_of = [&](usize piece) {
@@ -432,7 +493,7 @@ TEST_CASE("a rotating tower's base laid reversed has no chain; its cap holds a t
     const auto shape_of = [&](const save::model::TrackPiece& p, const save::model::PlacedObject&) -> std::optional<const park::track::PieceShape&> { return p.symbol == "Cap" ? cap : base; };
     const park::object::ObjectModels object_models;
     const park::object::Fitted fitted;
-    const auto course = park::track::track_course(&ride, objects, &object_models, &grid, &fitted, shape_of);
+    const auto course = park::track::track_course(&ride, objects, &object_models, &grid, &fitted, shape_of, park::track::CarsRun::OneWay);
     REQUIRE(course);
     REQUIRE(course->caps.size() == 1);
     CHECK(course->caps[0].from == doctest::Approx(4));
@@ -483,7 +544,7 @@ TEST_CASE("a lift tower's foot, middle and top make one lift run, its foot keepi
     const auto shape_of = [&](const save::model::TrackPiece& p, const save::model::PlacedObject&) -> std::optional<const park::track::PieceShape&> { return p.symbol == "Foot" ? foot : p.symbol == "Middle" ? middle : p.symbol == "Top" ? top : plain; };
     const park::object::Fitted fitted;
     const park::object::ObjectModels object_models;
-    const auto course = park::track::track_course(&ride, objects, &object_models, &grid, &fitted, shape_of);
+    const auto course = park::track::track_course(&ride, objects, &object_models, &grid, &fitted, shape_of, park::track::CarsRun::OneWay);
     REQUIRE(course);
     REQUIRE(course->lifts.size() == 1);
     const park::track::LiftRun& run = course->lifts.front();
@@ -530,7 +591,7 @@ TEST_CASE("brakes and block brakes keep their own speed, else the piece's speed,
     const auto shape_of = [&](const save::model::TrackPiece& p, const save::model::PlacedObject&) -> std::optional<const park::track::PieceShape&> { return p.symbol == "Brakes" ? brakes : p.symbol == "Block" ? block : p.symbol == "Holds" ? holds : plain; };
     const park::object::Fitted fitted;
     const park::object::ObjectModels object_models;
-    const auto course = park::track::track_course(&ride, objects, &object_models, &grid, &fitted, shape_of);
+    const auto course = park::track::track_course(&ride, objects, &object_models, &grid, &fitted, shape_of, park::track::CarsRun::OneWay);
     REQUIRE(course);
     REQUIRE(course->piece_starts.size() == 4);
     const auto speed_of = [&](usize piece) {
@@ -573,7 +634,7 @@ TEST_CASE("a pool slide's track ends open at a bowl, a funnel or an end piece, a
         const auto shape_of = [&](const save::model::TrackPiece& p, const save::model::PlacedObject&) -> std::optional<const park::track::PieceShape&> { return p.symbol == "Last" ? last : plain; };
         const park::object::Fitted fitted;
         const park::object::ObjectModels object_models;
-        const auto course = park::track::track_course(&ride, objects, &object_models, &grid, &fitted, shape_of);
+        const auto course = park::track::track_course(&ride, objects, &object_models, &grid, &fitted, shape_of, park::track::CarsRun::OneWay);
         REQUIRE(course);
         return course->splash_end;
     };
@@ -618,7 +679,7 @@ TEST_CASE("a photo section's camera stands at its model's first camera point, or
     camera.view_places = { glm::translate(glm::mat4(1.0f), glm::vec3 { -1, 1.5f, -1.4f }), glm::translate(glm::mat4(1.0f), glm::vec3 { -1, 1.5f, 1.4f }) };
     const auto shape_of = [&](const save::model::TrackPiece& p, const save::model::PlacedObject&) -> std::optional<const park::track::PieceShape&> { return p.symbol == "Plain" ? plain : photo; };
     const park::object::Fitted fitted;
-    const auto course = park::track::track_course(&ride, objects, &models, &grid, &fitted, shape_of);
+    const auto course = park::track::track_course(&ride, objects, &models, &grid, &fitted, shape_of, park::track::CarsRun::OneWay);
     REQUIRE(course);
     REQUIRE(course->photo_cameras.size() == 2);
     check_near(course->photo_cameras[0], glm::vec3(park::object::placed_transform(&objects[0], &camera, &grid) * glm::vec4(-1, 1.5f, -1.4f, 1)));

@@ -401,16 +401,19 @@ int main(int argc, char** argv)
         for (usize ride_index = 0; ride_index < rides->rides.size(); ++ride_index)
         {
             const save::model::Ride& ride = rides->rides[ride_index];
-            const auto course = park::track::track_course(&ride, world_model->objects, &piece_models, &world_model->terrain, &unfitted, [&](const save::model::TrackPiece& piece, const save::model::PlacedObject& object) -> std::optional<const park::track::PieceShape&> {
-                auto [at, added] = catalogues.try_emplace(object.overlay);
-                if (added)
-                    if (const auto piece_file = install->find(std::format("{}.common.ovl", object.overlay)))
-                        if (auto loaded = park::track::load_piece_catalogue(&*piece_file, object.overlay))
-                            at->second = std::move(*loaded);
-                if (!at->second)
-                    return std::nullopt;
-                return park::track::shape_named(&*at->second, piece.symbol);
-            });
+            const auto course = park::track::track_course(
+                &ride, world_model->objects, &piece_models, &world_model->terrain, &unfitted,
+                [&](const save::model::TrackPiece& piece, const save::model::PlacedObject& object) -> std::optional<const park::track::PieceShape&> {
+                    auto [at, added] = catalogues.try_emplace(object.overlay);
+                    if (added)
+                        if (const auto piece_file = install->find(std::format("{}.common.ovl", object.overlay)))
+                            if (auto loaded = park::track::load_piece_catalogue(&*piece_file, object.overlay))
+                                at->second = std::move(*loaded);
+                    if (!at->second)
+                        return std::nullopt;
+                    return park::track::shape_named(&*at->second, piece.symbol);
+                },
+                track_rules[ride_index] ? track_rules[ride_index]->cars_run : park::track::CarsRun::OneWay);
             if (!course)
                 continue;
             f32 worst = 0;

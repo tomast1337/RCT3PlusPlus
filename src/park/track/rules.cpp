@@ -55,6 +55,7 @@ namespace rct3::park::track
         rules.never_tested = (stored.flags & kNeverTested) != 0;
         rules.lapless_kind = (stored.flags & kLapless) != 0;
         rules.no_trains = ride->operating && ride->operating->trains.empty();
+        rules.cars_run = ride->operating && ride->operating->out_and_back ? CarsRun::OutAndBack : CarsRun::OneWay;
         rules.may_be_split = (stored.flags & kMayBeSplit) != 0;
         rules.crosses_enclosures = ride->info.type_id == kSafariType;
         rules.one_piece = (stored.flags & kOnePiece) != 0;

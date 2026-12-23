@@ -94,11 +94,19 @@ namespace rct3::park::track
     /// The shape of `piece`, standing as `object`; nothing when not known.
     using PieceShapeOf = std::function<std::optional<const PieceShape&>(const save::model::TrackPiece& piece, const save::model::PlacedObject& object)>;
 
+    /// How a kind of tracked ride's cars run along its pieces.
+    enum class CarsRun : u8
+    {
+        OneWay,     ///< Between the rails, from the first piece to the last
+        OutAndBack, ///< Out along each piece's left rail (its right when laid backwards) and back along the other, as a chairlift's cable runs
+    };
+
     /// The course of `ride`'s track, its pieces standing as `objects` place them: of a track in several stretches,
     /// the first stretch with a station, or the first stretch when none has one, knowing where the other stretches
     /// with a station are. Nothing when the ride has no
-    /// track, or a piece's object or shape is missing.
-    [[nodiscard]] std::optional<TrackCourse> track_course(const save::model::Ride* ride, std::span<const save::model::PlacedObject> objects, const object::ObjectModels* models, const save::model::TerrainGrid* grid, const object::Fitted* fitted, const PieceShapeOf& shape_of);
+    /// track, or a piece's object or shape is missing. Run out and back, a stretch is a closed course: out over its
+    /// pieces and back over them the other way.
+    [[nodiscard]] std::optional<TrackCourse> track_course(const save::model::Ride* ride, std::span<const save::model::PlacedObject> objects, const object::ObjectModels* models, const save::model::TerrainGrid* grid, const object::Fitted* fitted, const PieceShapeOf& shape_of, CarsRun runs);
 
     /// The point `distance` along `course`, going round again past the end of a closed course and held at the
     /// ends of an open one. The course must have a point.

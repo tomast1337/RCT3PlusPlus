@@ -616,7 +616,7 @@ namespace rct3::scene::track
         // shortcut: the simulation keeps running the trains on the course the park loaded with, upgrade when
         // a changed track is taken into the running park.
         if (index.value < scene->courses.size())
-            scene->courses[index.value] = rct3::park::track::track_course(&ride, scene->objects, &scene->models, &scene->grid, &scene->fitted, [&](const save::model::TrackPiece& p, const save::model::PlacedObject&) { return rct3::park::track::shape_named(&*c, p.symbol); });
+            scene->courses[index.value] = rct3::park::track::track_course(&ride, scene->objects, &scene->models, &scene->grid, &scene->fitted, [&](const save::model::TrackPiece& p, const save::model::PlacedObject&) { return rct3::park::track::shape_named(&*c, p.symbol); }, index.value < scene->track_rules.size() ? scene->track_rules[index.value].cars_run : rct3::park::track::CarsRun::OneWay);
         // A safari ride's track turns the fences it crosses into gates.
         if (index.value < scene->track_rules.size() && scene->track_rules[index.value].crosses_enclosures && !scene->enclosures.tiles.empty())
             enclosures_changed(scene, assets);

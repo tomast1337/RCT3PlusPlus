@@ -1153,6 +1153,18 @@ namespace rct3::scene::park
                         const auto found = scene->models.find(rct3::park::object::model_ref(&o));
                         return found != scene->models.end() ? &found->second : nullptr;
                     });
+                    // Each kind's rules read once, before their courses are built and their trains boarded, however many of its rides the park has.
+                    std::map<std::pair<std::string, std::string>, rct3::park::track::TrackRules> kinds;
+                    for (const save::model::Ride& ride : scene->rides.rides)
+                    {
+                        const auto key = std::pair { ride.base.overlay_path, ride.base.symbol };
+                        if (ride.kind == save::model::RideKind::Tracked && !kinds.contains(key))
+                        {
+                            const auto file = install->find(std::format("{}.common.ovl", ride.base.overlay_path));
+                            kinds[key] = file ? rct3::park::track::load_track_rules(&*file, ride.base.symbol) : rct3::park::track::TrackRules { };
+                        }
+                        scene->track_rules.push_back(kinds.contains(key) ? kinds[key] : rct3::park::track::TrackRules { });
+                    }
                     // The courses of the rides whose trains go round, for the simulation to run them on.
                     std::map<std::string, std::optional<rct3::park::track::PieceCatalogue>, std::less<>> catalogues;
                     const rct3::park::track::PieceShapeOf shape_of = [&](const save::model::TrackPiece& piece, const save::model::PlacedObject& object) -> std::optional<const rct3::park::track::PieceShape&> {
@@ -1171,7 +1183,7 @@ namespace rct3::scene::park
                     scene->courses.assign(scene->rides.rides.size(), std::nullopt);
                     for (usize i = 0; i < scene->rides.rides.size(); ++i)
                     {
-                        if (auto course = rct3::park::track::track_course(&scene->rides.rides[i], scene->objects, &scene->models, &scene->grid, &scene->fitted, shape_of))
+                        if (auto course = rct3::park::track::track_course(&scene->rides.rides[i], scene->objects, &scene->models, &scene->grid, &scene->fitted, shape_of, scene->track_rules[i].cars_run))
                         {
                             coasters[i] = simulation::coaster_of(&*course, &scene->rides.rides[i]);
                             scene->courses[i] = std::move(*course);
@@ -1203,18 +1215,6 @@ namespace rct3::scene::park
                     simulation::link_stations(&scene->sim, scene->ride_entities, scene->courses, &scene->grid);
                     for (const save::model::RideShow& show : scene->shows)
                         stage_show(scene, &show);
-                    // Each kind's rules read once, before their trains are boarded, however many of its rides the park has.
-                    std::map<std::pair<std::string, std::string>, rct3::park::track::TrackRules> kinds;
-                    for (const save::model::Ride& ride : scene->rides.rides)
-                    {
-                        const auto key = std::pair { ride.base.overlay_path, ride.base.symbol };
-                        if (ride.kind == save::model::RideKind::Tracked && !kinds.contains(key))
-                        {
-                            const auto file = install->find(std::format("{}.common.ovl", ride.base.overlay_path));
-                            kinds[key] = file ? rct3::park::track::load_track_rules(&*file, ride.base.symbol) : rct3::park::track::TrackRules { };
-                        }
-                        scene->track_rules.push_back(kinds.contains(key) ? kinds[key] : rct3::park::track::TrackRules { });
-                    }
                     for (usize i = 0; i < scene->ride_entities.size(); ++i)
                         if (auto* cycle = scene->ride_entities[i] == entt::null ? nullptr : scene->sim.registry.try_get<simulation::CycleRide>(scene->ride_entities[i]))
                             cycle->untested = rct3::park::track::awaits_first_lap(&scene->track_rules[i], &scene->rides.rides[i]);

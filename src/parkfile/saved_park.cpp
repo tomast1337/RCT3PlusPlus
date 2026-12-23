@@ -636,6 +636,12 @@ namespace rct3::parkfile
                     const Coaster& c = fleet->trains[t];
                     run.trains.push_back({ .running = c.running, .at = c.at, .travelled = c.travelled, .next_stop = static_cast<u32>(c.next_stop), .speed = c.speed, .launched = c.launched, .lean = c.lean, .lean_rate = c.lean_rate, .passed = c.passed, .push = c.push, .pushed = c.pushed, .held = c.held, .riders = t < fleet->riders.size() ? riders_of(fleet->riders[t]) : std::vector<SavedRider> { }, .turned = c.turned });
                 }
+            if (const auto* race = r.try_get<Race>(e))
+            {
+                run.race = SavedRace { .stage = race->stage, .winner = race->winner.transform([](usize k) { return static_cast<u32>(k); }), .since_end = race->since_end, .laps = race->laps };
+                for (const Racer& k : race->racers)
+                    run.race->racers.push_back({ .top = k.top, .speeding = k.speeding, .braking = k.braking, .lane_changes = k.lane_changes, .apex = k.apex, .corner_slowing = k.corner_slowing, .lane = k.lane, .move = k.move, .left = k.left, .bay = k.bay, .cornering = k.cornering });
+            }
             out.push_back(std::move(run));
         }
         return out;
@@ -708,6 +714,19 @@ namespace rct3::parkfile
                 c.turned = saved.turned;
                 fleet->riders.resize(fleet->trains.size());
                 seat(saved.riders, fleet->riders[t]);
+            }
+            // Its race goes on as it was, its track's bends and finish as the ride has them now.
+            if (auto* race = r.try_get<Race>(ride); race != nullptr && run.race && run.race->racers.size() == race->racers.size())
+            {
+                race->stage = run.race->stage;
+                race->winner = run.race->winner.transform([](u32 k) { return static_cast<usize>(k); });
+                race->since_end = run.race->since_end;
+                race->laps = std::max(run.race->laps, 1u);
+                for (usize k = 0; k < race->racers.size(); ++k)
+                {
+                    const SavedRacer& s = run.race->racers[k];
+                    race->racers[k] = { .top = s.top, .speeding = s.speeding, .braking = s.braking, .lane_changes = s.lane_changes, .apex = s.apex, .corner_slowing = s.corner_slowing, .lane = s.lane, .was_lane = s.lane, .move = s.move, .left = s.left, .bay = s.bay, .cornering = s.cornering };
+                }
             }
         }
         return seated;
@@ -876,7 +895,7 @@ namespace rct3::parkfile
             }
             if (tag == "RUNS")
             {
-                if (!park.runs.empty() || version == 0 || version > 2) // 2 adds which cars are turned round
+                if (!park.runs.empty() || version == 0 || version > 2) // 2 adds which cars are turned round and races under way
                     return std::unexpected(std::format("{}: repeated, or a version this build does not read", tag));
                 // A park saved before starts its rides' cycles afresh.
                 if (version == 1)

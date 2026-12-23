@@ -99,11 +99,11 @@ namespace rct3::save::model
         std::optional<std::string> rating_breakdown_text { }; ///< Cached breakdown, newer generations only
 
         ParkFlags flags { };
-        i32 opening_minutes = 0;          ///< Minutes since midnight
-        i32 closing_minutes = 0;          ///< Minutes since midnight
-        f32 guest_generation_rate = 1.0f; ///< Multiplier on the arrival rate
-        f32 ride_intensity_preference = 0.5f;
-        f32 initial_happiness = 0.5f; ///< 0..1, applied to newly arriving guests
+        i32 opening_minutes = 0;              ///< Minutes since midnight
+        i32 closing_minutes = 0;              ///< Minutes since midnight
+        f32 guest_generation_rate = 1.0f;     ///< Multiplier on the arrival rate
+        f32 ride_intensity_preference = 0.5f; ///< Kept; new guests' ride tastes are the same whatever it is
+        f32 initial_happiness = 0.5f;         ///< 0..1, applied to newly arriving guests
         f32 initial_hunger = 1.0f;
         f32 initial_thirst = 1.0f;
         i32 rating_penalty = 0;             ///< Raw; seen as zero in every sample

@@ -65,6 +65,14 @@ TEST_CASE("a well rated park with room draws more guests; a full or overpriced o
     CHECK(drawn(&dearer_fee, 0, 100, units::Money { 1000 }) < drawn(&dear_fee, 0, 100, units::Money { 1000 }));
 }
 
+TEST_CASE("a park's own generation rate scales how many guests it draws")
+{
+    const Draw plain { .rating = 0.7f };
+    const Draw slow { .rating = 0.7f, .generation_rate = 0.65f };
+    CHECK(drawn(&slow, 0, 100, units::Money { 0 }) == doctest::Approx(0.65 * drawn(&plain, 0, 100, units::Money { 0 })));
+    CHECK(drawn(&slow, 100, 100, units::Money { 0 }) == doctest::Approx(0.65 * drawn(&plain, 100, 100, units::Money { 0 })));
+}
+
 TEST_CASE("a park with room for many guests draws them in faster")
 {
     const auto came = [](u32 pool_squares) {

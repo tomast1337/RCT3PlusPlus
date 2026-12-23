@@ -433,6 +433,7 @@ namespace rct3::scene::park::frame
                 draw.start_happiness = scene->park_model.park.initial_happiness;
                 draw.start_food = scene->park_model.park.initial_hunger;
                 draw.start_drink = scene->park_model.park.initial_thirst;
+                draw.generation_rate = scene->park_model.park.guest_generation_rate;
             }
             // Running campaigns draw parties of their own, some with coupons, and so does a challenge's publicity as
             // a plain advertising campaign would.

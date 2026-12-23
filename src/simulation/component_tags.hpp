@@ -23,6 +23,7 @@
 #include "simulation/item_setup.hpp"
 #include "simulation/opinion.hpp"
 #include "simulation/parties.hpp"
+#include "simulation/race.hpp"
 #include "simulation/ride_walks.hpp"
 #include "simulation/rides.hpp"
 #include "simulation/show_off.hpp"
@@ -152,6 +153,7 @@ namespace rct3::simulation
         Tagged<Opinion> { &("OPIN") },
         Tagged<Souvenirs> { &("SOUV") },
         Tagged<ItemSetup> { &("ISET") },
+        Tagged<Race> { &("RACE") },
     };
 
     /// The park-wide values (the registry's context), in the order a snapshot writes them.

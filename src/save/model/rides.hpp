@@ -476,6 +476,19 @@ namespace rct3::save::model
             std::array<f32, 3> back_on { };            ///< Where it comes back onto a station's track
         };
         std::optional<OffTrack> off_track { };
+        /// Of a kart in a race, how it races, fixed for the race, and where it is across the track.
+        struct Racing
+        {
+            units::Pace top { };
+            units::Acceleration speeding { };
+            units::Acceleration braking { };
+            f32 lane = 0;           ///< Across the track: 0 the left lane, 1 the right, between while it changes
+            i32 lane_state = 0;     ///< 0 in the left lane, 1 the right, 2 moving to the left, 3 to the right
+            f32 lane_changes = 0;   ///< Chance a second of changing lanes for no reason
+            f32 apex = 0;           ///< Chance of taking a corner's inside line
+            f32 corner_slowing = 1; ///< Share of its top speed it takes corners at
+        };
+        std::optional<Racing> racing { };
     };
 
     // ---------------------------------------------------------------------------------------------------------

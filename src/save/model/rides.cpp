@@ -304,6 +304,16 @@ namespace rct3::save::model
             constexpr std::string_view kOffTrackOnMark = "OffTrackWayPointTime";
             constexpr std::string_view kOffTrackBackOn = "OffTrackDestinationBackOnTrack";
             constexpr std::string_view kRearWheel = "RearWheelDistance";
+            constexpr std::string_view kRacing = "Racing";
+            constexpr std::string_view kIsRacing = "IsRacing";
+            constexpr std::string_view kTopSpeed = "TopSpeed";
+            constexpr std::string_view kRacingAccel = "Accel";
+            constexpr std::string_view kRacingDecel = "Decel";
+            constexpr std::string_view kLanePosition = "LanePosition";
+            constexpr std::string_view kLaneState = "LaneState";
+            constexpr std::string_view kLaneChange = "LaneChangeProbability";
+            constexpr std::string_view kApex = "ApexProbability";
+            constexpr std::string_view kSlowOnCorner = "SlowOnCornerFactor";
 
             // Stalls
             constexpr std::string_view kShopItems = "ShopItems";
@@ -1201,6 +1211,17 @@ namespace rct3::save::model
                             off.marks.push_back(vec3(View(points[k])));
                         t.off_track = std::move(off);
                     }
+                    if (const View racing = tf[id::kRacing]; racing[id::kIsRacing].boolean())
+                        t.racing = Train::Racing {
+                            .top = { racing[id::kTopSpeed].number() },
+                            .speeding = { racing[id::kRacingAccel].number() },
+                            .braking = { racing[id::kRacingDecel].number() },
+                            .lane = std::clamp(racing[id::kLanePosition].number(), 0.0f, 1.0f),
+                            .lane_state = racing[id::kLaneState].read_i32(),
+                            .lane_changes = racing[id::kLaneChange].number(),
+                            .apex = racing[id::kApex].number(),
+                            .corner_slowing = racing[id::kSlowOnCorner].number(1),
+                        };
                     if (t.ride != ride->base.id)
                         ++model_.diagnostics.train_back_link_mismatch;
                     if (t.index != at)

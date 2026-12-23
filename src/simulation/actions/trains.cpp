@@ -5,6 +5,7 @@
 #include "simulation/actions/track.hpp"
 #include "simulation/components.hpp"
 #include "simulation/import_park.hpp"
+#include "simulation/race.hpp"
 #include "simulation/rides.hpp"
 #include "simulation/train_fit.hpp"
 
@@ -71,6 +72,7 @@ namespace rct3::simulation::actions
                     coaster->at = coaster->start;
                     coaster->stops = fleet->trains.front().stops;
                     r.replace<Trains>(e, trains_of(&*coaster, ride));
+                    ready_race(&r, e, ride, RaceFrom::Grid);
                     r.get<CycleRide>(e).capacity = static_cast<u32>(ride->seats.size() / std::max<usize>(ride->trains.size(), 1));
                 }
                 // Boats all go back to the dock, as many as the ride now has, once whoever runs the park sails them again.

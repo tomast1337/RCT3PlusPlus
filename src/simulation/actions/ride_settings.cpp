@@ -4,6 +4,7 @@
 #include "simulation/actions/ids.hpp"
 #include "simulation/components.hpp"
 #include "simulation/import_park.hpp"
+#include "simulation/race.hpp"
 #include "simulation/rides.hpp"
 
 #include <algorithm>
@@ -77,6 +78,10 @@ namespace rct3::simulation::actions
                 each_entity([&](entt::entity e, Attraction&) {
                     if (auto* cycle = r.try_get<CycleRide>(e))
                         cycle->loops = static_cast<u32>(std::max(value, 1));
+
+                    // A race's karts go round as many times from the next race.
+                    if (auto* race = r.try_get<Race>(e))
+                        race->laps = static_cast<u32>(std::max(value, 1));
                 });
                 break;
             case RideSetting::BlockSections:
@@ -97,6 +102,7 @@ namespace rct3::simulation::actions
                 break;
             case RideSetting::Mode:
                 ride.mode = static_cast<save::model::OperatingMode>(value);
+                each_entity([&](entt::entity e, Attraction&) { ready_race(&r, e, &ride, RaceFrom::Grid); });
                 break;
         }
         // The running ride leaves as its settings now say.

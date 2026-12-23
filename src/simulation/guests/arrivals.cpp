@@ -314,10 +314,15 @@ namespace rct3::simulation::guests
             {
                 if (const auto* member = r.try_get<Member>(guest))
                 {
-                    // Members not walking out with them (busy, or just back from a fall) stay on alone.
+                    // Members not walking out with them (busy, or just back from a fall) stay on alone, no longer
+                    // waiting for anyone.
                     for (const entt::entity m : r.get<Party>(member->party).members)
                         if (m != guest && !std::ranges::contains(followers, m))
-                            r.remove<Member>(m);
+                        {
+                            r.remove<Member, Lost>(m);
+                            if (auto& theirs = r.get<Errand>(m); theirs.kind == ErrandKind::Waiting)
+                                theirs = { ErrandKind::Wandering, entt::null, ticks(kTuning.needs.idle.value) };
+                        }
                     r.destroy(member->party);
                 }
                 for (const entt::entity m : followers)

@@ -123,6 +123,51 @@ TEST_CASE("a guest sent home walks out through the gate, with their party")
     CHECK(park.run_until([&] { return r.all_of<Left>(leader) && r.all_of<Left>(follower); }, 60));
 }
 
+TEST_CASE("a party on its way home waits for one who sits down, then all go home together")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 12, 0 });
+    park.item(PathItemKind::Bench, { 8, 0 });
+    auto& r = park.world().registry;
+    r.emplace<ParkGate>(r.create(), ParkGate { park.world().paths.find({ 0, 0, 0 }).value() });
+    const auto leader = park.guest({ 12, 0 });
+    const auto tired = park.guest({ 12, 0 }, { .energy = 0.1f });
+    const auto third = park.guest({ 12, 0 });
+    const auto members = std::vector<entt::entity> { leader, tired, third };
+    (void)park.party(&members);
+
+    REQUIRE(send_home(&park.world(), leader));
+    REQUIRE(park.run_until([&] { return r.all_of<Linger>(tired); }, 60));
+    park.run_seconds(3);
+    CHECK(r.get<Errand>(leader).kind == ErrandKind::Waiting);
+    // Nobody leaves before the last is up again, and none is left behind.
+    REQUIRE(park.run_until([&] { return r.any_of<Left>(leader) || r.any_of<Left>(tired) || r.any_of<Left>(third); }, 300));
+    CHECK(r.all_of<Left>(leader));
+    CHECK(r.all_of<Left>(tired));
+    CHECK(r.all_of<Left>(third));
+}
+
+TEST_CASE("one still waiting for the others as their party leaves the park goes on alone")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 6, 0 });
+    auto& r = park.world().registry;
+    r.emplace<ParkGate>(r.create(), ParkGate { park.world().paths.find({ 0, 0, 0 }).value() });
+    const auto leader = park.guest({ 0, 0 });
+    const auto other = park.guest({ 3, 0 });
+    const auto members = std::vector<entt::entity> { leader, other };
+    (void)park.party(&members);
+
+    REQUIRE(send_home(&park.world(), leader));
+    r.get<Errand>(other) = { .kind = ErrandKind::Waiting };
+    park.run(2);
+    REQUIRE(r.all_of<Left>(leader));
+    REQUIRE_FALSE(r.any_of<Left, Member>(other));
+    CHECK(r.get<Errand>(other).kind == ErrandKind::Wandering);
+    const glm::vec3 stood = r.get<Pose>(other).position;
+    CHECK(park.run_until([&] { return glm::distance(r.get<Pose>(other).position, stood) > kLaneReach * 2; }, 60));
+}
+
 TEST_CASE("a guest busy elsewhere cannot be sent")
 {
     Sandbox park;

@@ -295,7 +295,8 @@ namespace rct3::simulation
     };
 
     /// A guest riding from one station of a ride to another on the way somewhere: what they were doing, and the
-    /// rest of their way from the exit they get off at.
+    /// rest of their way from the exit they get off at. Also a party's leader stopped on the way home for one of
+    /// theirs, `ride` then being whoever or whatever keeps them, with no `route`.
     struct Crossing
     {
         entt::entity ride = entt::null;

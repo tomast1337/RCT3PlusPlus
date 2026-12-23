@@ -4,6 +4,7 @@
 #include "core/types.hpp"
 #include "math/portable.hpp"
 #include "simulation/components.hpp"
+#include "simulation/guests.hpp"
 #include "simulation/rides.hpp"
 #include "simulation/sim_world.hpp"
 #include "simulation/systems.hpp"
@@ -115,6 +116,16 @@ namespace rct3::simulation
             for (const auto& stop : ride.stops)
                 keep_off(stop.exit);
         }
+        // The way out of the park someone heads for: its gate, or a spawn point beyond it.
+        const auto way_out = [&](const Errand& errand) -> std::optional<NodeId> {
+            if (errand.kind != ErrandKind::Heading || !r.valid(errand.target))
+                return std::nullopt;
+            if (const auto* gate = r.try_get<ParkGate>(errand.target))
+                return gate->node;
+            if (const auto* spawn = r.try_get<GuestSpawn>(errand.target))
+                return spawn->node;
+            return std::nullopt;
+        };
         for (const entt::entity e : sorted(r.view<Party>()))
         {
             Party& party = r.get<Party>(e);
@@ -198,8 +209,10 @@ namespace rct3::simulation
                     }
                     // Those going to wait, and those done, who walk over to the others.
                     const bool still = errand.kind == ErrandKind::Waiting && stride.route.empty() && (stride.progress.value >= 1 || stride.from == stride.to);
+                    // A leader on the way home stops for them too, or would leave without them.
+                    const bool going_home = m == party.leader && way_out(errand);
                     // One who found no way over waits a while before looking again (rest counts it down).
-                    const bool joins = errand.kind == ErrandKind::Following || (m == party.leader && errand.kind == ErrandKind::Wandering) || (still && stride.to != spot && errand.rest == 0);
+                    const bool joins = errand.kind == ErrandKind::Following || (m == party.leader && errand.kind == ErrandKind::Wandering) || going_home || (still && stride.to != spot && errand.rest == 0);
                     if (!joins)
                     {
                         back = back && still && !r.all_of<Lost>(m);
@@ -232,6 +245,8 @@ namespace rct3::simulation
                     stride.progress.value = 1;
                     stride.lane_to = stride.lane_from;
                     back = back && stride.route.empty() && over;
+                    if (going_home)
+                        r.emplace_or_replace<Crossing>(m, Crossing { .ride = busy_at, .errand = errand });
                     if (errand.kind != ErrandKind::Waiting)
                         errand = { .kind = ErrandKind::Waiting, .target = busy_at, .off = off_at };
                     if (has_way && busy_at != entt::null && r.all_of<CycleRide>(busy_at))
@@ -264,12 +279,13 @@ namespace rct3::simulation
                     else
                         errand = { ErrandKind::Following, entt::null, 0 };
                 }
-                // A party riding across the park walks on from the exit where it was going.
+                // A party riding across the park walks on from the exit where it was going, one stopped on its way home from here.
                 if (auto* crossing = r.try_get<Crossing>(party.leader); crossing != nullptr && was.kind == ErrandKind::Waiting && was.target == crossing->ride)
                 {
                     auto& stride = r.get<Stride>(party.leader);
                     const NodeId at = stride.progress.value < 0.5f ? stride.from : stride.to;
-                    if (auto back = r.valid(was.target) && r.all_of<CycleRide>(was.target) ? exit_of(&r, was.target, was.off).and_then([&](NodeId out) { return paths.route(at, out); }) : std::nullopt)
+                    const auto home = crossing->route.empty() ? way_out(crossing->errand) : std::nullopt;
+                    if (auto back = home ? paths.route(at, *home) : r.valid(was.target) && r.all_of<CycleRide>(was.target) ? exit_of(&r, was.target, was.off).and_then([&](NodeId out) { return paths.route(at, out); }) : std::nullopt)
                     {
                         back->insert(back->end(), crossing->route.begin(), crossing->route.end());
                         stride.route = std::move(*back);

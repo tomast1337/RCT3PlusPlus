@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "audio/ride_sounds.hpp"
 #include "core/types.hpp"
 #include "save/model/people.hpp"
 #include "save/model/rides.hpp"
@@ -31,6 +32,7 @@
 #include "simulation/guests.hpp"
 #include "simulation/holding.hpp"
 #include "simulation/import_park.hpp"
+#include "simulation/item_setup.hpp"
 #include "simulation/parties.hpp"
 #include "simulation/rides.hpp"
 #include "simulation/staff/patrol.hpp"
@@ -243,6 +245,39 @@ namespace rct3::scene::park::frame
                 simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SetPassportRules { .gift = gifts[static_cast<usize>(change->value)]->symbol });
             scene->info_after_actions = true;
         }
+        else if (const entt::entity spot = change && scene->shown_prop ? simulation::set_up_item(&scene->sim.registry, scene->objects[scene->shown_prop->value].id) : entt::null; spot != entt::null)
+        {
+            // A photo spot looks out from its path, from eye height just in front of where it stands, clear of its
+            // own model; the view and its picture are taken from there.
+            const save::model::PlacedObject& o = scene->objects[scene->shown_prop->value];
+            const auto& item = scene->sim.registry.get<const simulation::PathItem>(spot);
+            simulation::ItemSetup setup = scene->sim.registry.get<const simulation::ItemSetup>(spot);
+            const auto model = scene->models.find(rct3::park::object::model_ref(&o));
+            const glm::vec3 at = glm::vec3(rct3::park::object::placed_transform(&o, model == scene->models.end() ? nullptr : &model->second, &scene->grid, &scene->fitted)[3]);
+            const glm::vec3 out = at - scene->sim.paths.centre(item.node);
+            const f32 yaw = glm::length(glm::vec2(out.x, out.z)) > 0.01f ? std::atan2(out.x, out.z) : item.heading;
+            constexpr f32 kInFrontOfSpot = 1.0f;
+            const glm::vec3 ahead { std::sin(yaw) * std::cos(rct3::park::kMinPitch), -std::sin(rct3::park::kMinPitch), std::cos(yaw) * std::cos(rct3::park::kMinPitch) };
+            const rct3::park::ParkCamera view { .target = at + glm::vec3(0, rct3::park::kEyeAboveGround, 0) + ahead * (kInFrontOfSpot + rct3::park::kMinDistance), .yaw = yaw, .pitch = rct3::park::kMinPitch, .distance = rct3::park::kMinDistance };
+            if (change->id == ui::screens::info::kSpotViewControl)
+                scene->camera = view;
+            else if (change->id == ui::screens::info::kSpotPictureControl)
+            {
+                const ui::screens::info::SceneryFacts f = prop_facts(scene, *scene->shown_prop, &*assets->strings);
+                scene->photos.push_back({ view, std::format("{}_", strings::to_utf8(ui::screens::info::item_name(&f, &*assets->strings))) });
+            }
+            else
+            {
+                if (change->id == ui::screens::info::kItemNameControl)
+                    setup.name = strings::to_utf8(change->text);
+                else if (change->id == ui::screens::info::kSpeakerVolumeControl)
+                    setup.volume = static_cast<u8>(std::clamp<i32>(change->value, 1, simulation::kLoudestSpeaker));
+                else if (change->id == ui::screens::info::kSpeakerMusicControl)
+                    setup.music = audio::tune_file(static_cast<usize>(std::max(change->value, 0)), scene->tunes);
+                simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SetUpItem { .object = o.id, .setup = setup });
+                scene->info_after_actions = true;
+            }
+        }
         else if (const entt::entity home = change && scene->shown_prop ? animal_house_of(scene, &scene->objects[scene->shown_prop->value]) : entt::null; home != entt::null)
         {
             const auto& house = scene->sim.registry.get<const simulation::AnimalHouse>(home);
@@ -409,6 +444,18 @@ namespace rct3::scene::park::frame
             if (choice->choice < states.size())
                 simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::ChangePoolComplex { .room = { scene->pools.rooms[*room].col, scene->pools.rooms[*room].row }, .edit = simulation::actions::PoolEdit::Open, .value = states[choice->choice].state == save::model::AttractionState::Open ? 1 : 0 });
             open_prop(scene, info, *scene->shown_prop, assets, options, scene->prop_tab);
+        }
+        if (const entt::entity speaker = choice && scene->shown_prop ? simulation::set_up_item(&scene->sim.registry, scene->objects[scene->shown_prop->value].id) : entt::null; speaker != entt::null)
+        {
+            // Switched on or off as a stall opens and closes; shown again for the flag's new look once that applies.
+            const std::vector<ui::screens::info::StateChoice> states = ui::screens::info::state_choices(ui::screens::info::AttractionKind::Stall);
+            simulation::ItemSetup setup = scene->sim.registry.get<const simulation::ItemSetup>(speaker);
+            if (choice->choice < states.size())
+            {
+                setup.playing = states[choice->choice].state == save::model::AttractionState::Open;
+                simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SetUpItem { .object = scene->objects[scene->shown_prop->value].id, .setup = setup });
+                scene->prop_after_actions = true;
+            }
         }
         if (choice && scene->shown)
         {

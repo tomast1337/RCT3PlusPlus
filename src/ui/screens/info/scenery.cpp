@@ -118,6 +118,11 @@ namespace rct3::ui::screens::info
             tabs.push_back({ SceneryTab::Sign, slot++, "Obj_Scenery", kSignOptions, false, { } });
         if (facts->passport)
             tabs.push_back({ SceneryTab::Passport, slot++, "Guest_Passport", kPassportSetup, false, { } });
+        // A speaker's flag switches it on and off, as an attraction's opens and closes it.
+        if (facts->setup)
+            tabs.push_back({ SceneryTab::Setup, slot++, "Staff_InfoIcon", "PhotoSpot_Details", false, { } });
+        if (facts->setup && facts->setup->speaker)
+            tabs.push_back({ SceneryTab::Playing, slot++, facts->setup->playing ? "Attraction_General_Open" : "Attraction_General_Closed", "AttractionDetails_StateChooserHelp", false, { } });
         if (facts->advert)
             tabs.push_back({ SceneryTab::Advert, slot++, "Obj_Scenery_Adverts", "Rct3pp_AdvertHelp", false, { } });
         if (facts->house)
@@ -142,10 +147,19 @@ namespace rct3::ui::screens::info
         return std::u16string(strings->get_ignoring_case(std::string(kNamePrefix) + std::string(facts->symbol)));
     }
 
+    std::u16string item_name(const SceneryFacts* facts, const StringTable* strings)
+    {
+        constexpr std::string_view kOwnName = "%ME%";
+        if (!facts->setup)
+            return { };
+        const std::string_view name = facts->setup->name;
+        return name.starts_with(kOwnName) ? scenery_name(facts, strings) + strings::to_utf16(name.substr(kOwnName.size())) : strings::to_utf16(name);
+    }
+
     InfoPage scenery_page(std::optional<SceneryTab> tab, const SceneryFacts* facts, const StringTable* strings)
     {
         InfoPage page;
-        page.title = scenery_name(facts, strings);
+        page.title = facts->setup ? item_name(facts, strings) : scenery_name(facts, strings);
         if (tab == SceneryTab::Bin && facts->bin != nullptr)
         {
             const save::model::BinState& bin = *facts->bin;
@@ -177,6 +191,27 @@ namespace rct3::ui::screens::info
             InfoControl& gift = page.controls.emplace_back(InfoControl { .id = kPassportGiftControl, .name = std::string(kChooseGift), .kind = InfoControlKind::Choice, .label = std::u16string(strings->get(kChooseGift)), .value = passport.gift, .enabled = !passport.gifts.empty() });
             for (const std::string_view g : passport.gifts)
                 gift.items.push_back(std::u16string(strings->get(g)));
+        }
+        else if (tab == SceneryTab::Setup && facts->setup)
+        {
+            // The name over what the item does: a photo spot's buttons to look out from it and to keep a picture of
+            // that, or a speaker's volume on its bar over the tune it plays.
+            const ItemSetupFacts& setup = *facts->setup;
+            const auto text = [&](std::string_view key) { return std::u16string(strings->get(key)); };
+            page.controls.push_back({ .id = kItemNameControl, .name = "item_name", .kind = InfoControlKind::Text, .maximum = kLongestAttractionName, .text = item_name(facts, strings), .width = kNameWidth });
+            if (!setup.speaker)
+            {
+                page.controls.push_back({ .id = kSpotViewControl, .name = "Guest_Camera", .kind = InfoControlKind::Button, .icon = "Guest_Camera", .help = text("VistaPoint_GUI_CameraView") });
+                page.controls.push_back({ .id = kSpotPictureControl, .name = "GUI2_Save", .kind = InfoControlKind::Button, .icon = "GUI2_Save", .beside = true, .help = text("VistaPoint_GUI_SaveScreenshot") });
+            }
+            else
+            {
+                page.controls.push_back({ .id = kSpeakerVolumeControl, .name = "LoudSpeaker_VolumeLabel", .kind = InfoControlKind::Bar, .label = text("LoudSpeaker_VolumeLabel"), .value = std::clamp(setup.volume, 1, setup.loudest), .minimum = 0, .maximum = setup.loudest, .help = text("LoudSpeaker_VolumeTT") });
+                InfoControl& music = page.controls.emplace_back(InfoControl { .id = kSpeakerMusicControl, .name = "AttractionViewDialogMusicToolTip", .kind = InfoControlKind::Choice, .width = kNameWidth, .help = text("AttractionViewDialogMusicToolTip") });
+                music.items.push_back(text("AttractionViewDialogNoMusic"));
+                music.items.insert(music.items.end(), setup.music.begin(), setup.music.end());
+                music.value = static_cast<i32>(setup.tune < music.items.size() ? setup.tune : 0);
+            }
         }
         else if (tab == SceneryTab::Advert && facts->advert)
         {

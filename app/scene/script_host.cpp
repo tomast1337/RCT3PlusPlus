@@ -35,6 +35,7 @@
 #include "simulation/guest_edits.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/import_park.hpp"
+#include "simulation/item_setup.hpp"
 #include "simulation/objectives.hpp"
 #include "simulation/park/campaigns.hpp"
 #include "simulation/park/messages.hpp"
@@ -686,7 +687,12 @@ namespace rct3::scene
                 throw std::runtime_error("no park is open");
             Json items = Json::array();
             for (const auto [e, item] : park_->sim.registry.view<const simulation::PathItem>().each())
-                items.push_back({ { "object", item.object }, { "kind", kPathItemKinds.at(std::to_underlying(item.kind)) }, { "broken", item.broken } });
+            {
+                Json one { { "object", item.object }, { "kind", kPathItemKinds.at(std::to_underlying(item.kind)) }, { "broken", item.broken } };
+                if (const auto* setup = park_->sim.registry.try_get<simulation::ItemSetup>(e))
+                    one["setup"] = { { "name", setup->name }, { "music", setup->music }, { "volume", setup->volume }, { "playing", setup->playing } };
+                items.push_back(std::move(one));
+            }
             return items;
         });
         engine_.define("park.passport", [this](const Json&) -> Json {

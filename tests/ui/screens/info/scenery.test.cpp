@@ -384,3 +384,52 @@ TEST_CASE("a billboard's tab names the advert it shows, or that it shows its own
     const SceneryFacts plain;
     CHECK(scenery_tabs(&plain).size() == 1); // Not a billboard: no tab
 }
+
+TEST_CASE("a photo spot's tab names it and offers its view and a picture of that")
+{
+    StringTable s = table();
+    s.add("SceneryItem_Lookout", u"Lookout");
+    SceneryFacts f { .symbol = "Lookout" };
+    f.setup = ItemSetupFacts { .name = "%ME% 2" };
+    const auto tabs = scenery_tabs(&f);
+    REQUIRE(tabs.size() == 2);
+    CHECK(tabs[1].tab == SceneryTab::Setup);
+
+    const InfoPage page = scenery_page(SceneryTab::Setup, &f, &s);
+    CHECK(page.title == u"Lookout 2");
+    REQUIRE(page.controls.size() == 3);
+    CHECK(page.controls[0].id == kItemNameControl);
+    CHECK(page.controls[0].text == u"Lookout 2");
+    CHECK(page.controls[1].id == kSpotViewControl);
+    CHECK(page.controls[2].id == kSpotPictureControl);
+    CHECK(page.controls[2].beside);
+
+    f.setup->name = "Over the lake";
+    CHECK(item_name(&f, &s) == u"Over the lake");
+}
+
+TEST_CASE("a loudspeaker's tab sets its name, volume and tune, and its flag switches it")
+{
+    StringTable s = table();
+    s.add("AttractionViewDialogNoMusic", u"None");
+    const std::vector<std::u16string> music { u"Calm Lake", u"Tea Party" };
+    SceneryFacts f;
+    f.setup = ItemSetupFacts { .speaker = true, .name = "Radio", .volume = 2, .loudest = 3, .music = music, .tune = 2, .playing = false };
+    const auto tabs = scenery_tabs(&f);
+    REQUIRE(tabs.size() == 3);
+    CHECK(tabs[1].tab == SceneryTab::Setup);
+    CHECK(tabs[2].tab == SceneryTab::Playing);
+    CHECK(tabs[2].icon == "Attraction_General_Closed");
+
+    const InfoPage page = scenery_page(SceneryTab::Setup, &f, &s);
+    REQUIRE(page.controls.size() == 3);
+    CHECK(page.controls[0].text == u"Radio");
+    CHECK(page.controls[1].id == kSpeakerVolumeControl);
+    CHECK(page.controls[1].kind == InfoControlKind::Bar);
+    CHECK(page.controls[1].value == 2);
+    CHECK(page.controls[1].maximum == 3);
+    CHECK(page.controls[1].minimum == 0);
+    CHECK(page.controls[2].id == kSpeakerMusicControl);
+    CHECK(page.controls[2].items == std::vector<std::u16string> { u"None", u"Calm Lake", u"Tea Party" });
+    CHECK(page.controls[2].value == 2);
+}

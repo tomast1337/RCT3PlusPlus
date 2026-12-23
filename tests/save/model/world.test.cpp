@@ -211,6 +211,8 @@ namespace
         kEnclosures,
         kFlowerBed,
         kChangingRoom,
+        kPhotoSpot,
+        kSpeaker,
     };
 
     Attr u8a(const char* n)
@@ -278,6 +280,8 @@ namespace
             { "EnclosureManager", { i32a("Cols"), { "Regions", "list", 0, { refa("Entry"), { "Valid", "bool", 1, { } } } }, i32a("Rows"), { "Tiles", "list", 0, { i32a("BrokenState"), i32a("Region") } } } },
             { "WaterableBehaviour", { refa("\"SceneryItem\""), f32a("Capacity"), f32a("CurrentWater") } },
             { "ChangingRoomInstance", { f32a("CleaningFluidLeft"), i32a("CleaningFluidSelected"), i32a("Flags"), i32a("InspectionInterval"), refa("PoolSegment"), { "Prototype", "bool", 1, { } }, refa("Scenery"), i32a("State"), f32a("TimeSinceLastInspection"), i32a("TotalGuests"), i32a("TotalProfit") } },
+            { "VistaPointBehaviour", { refa("\"SceneryItem\""), { "Name", "string", 0, { } } } },
+            { "LoudSpeakerBehaviour", { refa("\"SceneryItem\""), { "MusicName", "string", 0, { } }, { "SceneryName", "string", 0, { } }, i32a("ShellSetting"), i32a("State") } },
         };
     }
 
@@ -814,6 +818,32 @@ TEST_CASE("load_world: older scenery layout without a height adjust")
     CHECK_FALSE(l->world->objects[0].height_adjust.has_value());
     CHECK(l->world->objects[0].base_height == 3);
     CHECK(l->world->objects[0].symbol == "Bench");
+}
+
+TEST_CASE("load_world: photo spots and loudspeakers keep their names, and a speaker its music, volume and switch")
+{
+    const auto bytes = make_terrain_3x2();
+    const auto l = load(
+        schema(),
+        {
+            terrain_obj(1, &bytes),
+            scenery_obj(300, 0, 0, 3, 0, 300),
+            scenery_obj(301, 1, 0, 3, 0, 301),
+            { kPhotoSpot, 400, Bytes().put_u64(300).text(u"Lakeside") },
+            { kSpeaker, 401, Bytes().put_u64(301).text(u"Tea Party.wma").text(u"%ME% 2").put_i32(1).put_i32(1) },
+        });
+    REQUIRE(l->world);
+    REQUIRE(l->world->item_setups.size() == 2);
+    CHECK(l->world->item_setups[0].object_ref == 300);
+    CHECK(l->world->item_setups[0].name == "Lakeside");
+    CHECK(l->world->item_setups[1].object_ref == 301);
+    CHECK(l->world->item_setups[1].name == "%ME% 2");
+    CHECK(l->world->item_setups[1].music == "Tea Party.wma");
+    CHECK(l->world->item_setups[1].volume == 1);
+    CHECK_FALSE(l->world->item_setups[1].playing);
+    // A photo spot is still a place guests stop at.
+    REQUIRE(l->world->use_points.size() == 1);
+    CHECK(l->world->use_points[0].object_ref == 300);
 }
 
 TEST_CASE("load_world: litter bins and signs keep the object they belong to")

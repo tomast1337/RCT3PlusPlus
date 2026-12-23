@@ -90,7 +90,7 @@ namespace rct3::save::model
             constexpr std::string_view kBinClass = "LitterBinBehaviour";
             constexpr std::string_view kSignClass = "SignBehaviour";
             constexpr std::string_view kBenchClass = "ParkBenchBehaviour";
-            constexpr std::array<std::string_view, 3> kUseClasses { "VistaPointBehaviour", "WaterCannonBehaviour", "PassportPostBehaviour" };
+            constexpr std::array<std::string_view, 2> kUseClasses { "WaterCannonBehaviour", "PassportPostBehaviour" }; ///< Photo spots are read apart, for their names
             constexpr std::string_view kFlowerBedClass = "WaterableBehaviour";
             constexpr std::string_view kFlowerBedWater = "CurrentWater";
             constexpr std::string_view kBehaviourOwner = "\"SceneryItem\""; ///< The quotes are part of the stored name
@@ -100,6 +100,15 @@ namespace rct3::save::model
             constexpr std::string_view kBinEmptied = "LastEmptied";
             constexpr std::string_view kSignKind = "SignType";
             constexpr std::string_view kSignText = "UserText";
+            // Photo spots and loudspeakers, named as rides are. A speaker's volume is a step of three, and its state 0
+            // while it plays.
+            constexpr std::string_view kPhotoSpotClass = "VistaPointBehaviour";
+            constexpr std::string_view kPhotoSpotName = "Name";
+            constexpr std::string_view kSpeakerClass = "LoudSpeakerBehaviour";
+            constexpr std::string_view kSpeakerName = "SceneryName";
+            constexpr std::string_view kSpeakerMusic = "MusicName";
+            constexpr std::string_view kSpeakerVolume = "ShellSetting";
+            constexpr std::string_view kSpeakerState = "State";
 
             constexpr std::string_view kWeatherClass = "Weather";
             constexpr std::string_view kSkyClass = "Sky";
@@ -566,7 +575,9 @@ namespace rct3::save::model
             FlowerBed,
             Sign,
             Bench,
+            PhotoSpot,
             UsePoint,
+            Speaker,
             Weather,
             Sky,
             Time,
@@ -968,8 +979,12 @@ namespace rct3::save::model
                 kinds[i] = Kind::Sign;
             else if (name == names::kBenchClass)
                 kinds[i] = Kind::Bench;
+            else if (name == names::kPhotoSpotClass)
+                kinds[i] = Kind::PhotoSpot;
             else if (std::ranges::contains(names::kUseClasses, name))
                 kinds[i] = Kind::UsePoint;
+            else if (name == names::kSpeakerClass)
+                kinds[i] = Kind::Speaker;
             else if (name == names::kWeatherClass)
                 kinds[i] = Kind::Weather;
             else if (name == names::kSkyClass)
@@ -1139,9 +1154,15 @@ namespace rct3::save::model
                             m.use_points.push_back({ .id = o.id, .object_ref = *owner });
                         }
                         break;
+                    case Kind::PhotoSpot:
+                        m.item_setups.push_back({ .object_ref = get_ref(o.find(names::kBehaviourOwner)).value_or(0), .name = string_or(o.find(names::kPhotoSpotName)) });
+                        [[fallthrough]];
                     case Kind::UsePoint:
                         if (const auto owner = get_ref(o.find(names::kBehaviourOwner)))
                             m.use_points.push_back({ .id = o.id, .object_ref = *owner, .stamp_colour = get_int(o.find(names::kStampColour)).transform([](i64 c) { return static_cast<i32>(c); }) });
+                        break;
+                    case Kind::Speaker:
+                        m.item_setups.push_back({ .object_ref = get_ref(o.find(names::kBehaviourOwner)).value_or(0), .name = string_or(o.find(names::kSpeakerName)), .music = string_or(o.find(names::kSpeakerMusic)), .volume = std::clamp(int_or(o.find(names::kSpeakerVolume), 3), 1, 3), .playing = int_or(o.find(names::kSpeakerState)) == 0 });
                         break;
                     case Kind::Weather:
                         if (singleton(have_weather, o))

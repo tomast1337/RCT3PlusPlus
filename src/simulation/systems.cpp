@@ -15,6 +15,7 @@
 #include "simulation/guest_edits.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/holding.hpp"
+#include "simulation/item_setup.hpp"
 #include "simulation/park/finance.hpp"
 #include "simulation/park/state.hpp"
 #include "simulation/parties.hpp"
@@ -150,7 +151,8 @@ namespace rct3::simulation
             for (const entt::entity e : sorted(r.view<const PathItem>()))
             {
                 items_at[r.get<PathItem>(e).node].push_back(e);
-                if (r.get<PathItem>(e).kind == PathItemKind::Speaker)
+                // A speaker switched off is not heard.
+                if (const auto* setup = r.try_get<ItemSetup>(e); r.get<PathItem>(e).kind == PathItemKind::Speaker && (setup == nullptr || setup->playing))
                     speakers.push_back(e);
             }
             const auto items = [&](NodeId node) -> std::span<const entt::entity> {
@@ -376,8 +378,8 @@ namespace rct3::simulation
                         const auto here = litter_at.find(stride.from);
                         about(ThoughtKind::Vomit, here != litter_at.end() && std::ranges::any_of(here->second, [&](entt::entity l) { return r.get<Litter>(l).vomit; }));
                         // Within earshot of a loudspeaker a guest may like its music, once in a while whichever it is.
-                        // shortcut: every speaker plays, and its music always pleases; upgrade when speakers keep their
-                        // music and on/off state.
+                        // shortcut: a speaker switched on pleases whatever it plays, even no tune; upgrade when guests
+                        // have a taste in music.
                         const PathTileSpot& tile = paths.nodes()[stride.from.value].tile;
                         const auto heard = std::ranges::find_if(speakers, [&](entt::entity s) {
                             const PathTileSpot& at = paths.nodes()[r.get<PathItem>(s).node.value].tile;

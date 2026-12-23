@@ -6,6 +6,7 @@
 #include "core/types.hpp"
 #include "ovl/attraction.hpp"
 #include "ovl/overlay.hpp"
+#include "units/units.hpp"
 
 #include <array>
 #include <cstdint>
@@ -61,6 +62,10 @@ namespace rct3::ovl
         std::string_view lift_car;
         f32 lift_car_up = 0;   ///< At 0x28: how fast the lift car climbs its tower
         f32 lift_car_down = 0; ///< At 0x2C: how fast it comes back down, below 0 as it goes down
+        /// At 0xB4 and 0xB8: on a tower ridden up and down, how long its car waits at the top before it comes back
+        /// down, and how far short of the top of its track the car's front stops there.
+        units::Seconds top_wait { };
+        units::Distance top_short { };
         /// At 0xBC: the cars run out along one rail of each piece and back along the other, so a track with an end at
         /// each station goes round, out and back, as a chairlift's cable does.
         bool out_and_back = false;

@@ -132,6 +132,8 @@ TEST_CASE("tracked rides give their operating defaults, 0x50 bytes further in in
         real(0x10C, 25);
         real(0x28, 3);
         real(0x2C, -6);
+        real(0xB4, 10);
+        real(0xB8, 0.25f);
         const auto overlay = make_record_overlay(version, &pool, "Ride:trr", bytes, { });
         const auto items = read_tracked_rides(&overlay, &overlay.common());
         REQUIRE(items[0].ride.has_value());
@@ -154,6 +156,8 @@ TEST_CASE("tracked rides give their operating defaults, 0x50 bytes further in in
         CHECK(d.lift_car.empty());
         CHECK(d.lift_car_up == 3);
         CHECK(d.lift_car_down == -6);
+        CHECK(d.top_wait.value == 10);
+        CHECK(d.top_short.value == 0.25f);
     }
 }
 

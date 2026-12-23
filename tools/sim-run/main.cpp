@@ -1150,6 +1150,24 @@ int main(int argc, char** argv)
         if (count > 0)
             out.info("guests: wandering {:d} heading {:d} queueing {:d} riding {:d} following {:d} waiting {:d} buying {:d} swimming {:d}  happiness {:.2f} thirst {:.2f} hunger {:.2f}", doing[0], doing[1], doing[2], doing[3], doing[4], doing[5], doing[6], doing[7], happiness / static_cast<f64>(count), thirst / static_cast<f64>(count), hunger / static_cast<f64>(count));
     }
+    // 26b. How guests' happiness and needs spread: tenth, quarter, half, three quarters and nine tenths of the way up.
+    {
+        std::array<std::vector<f32>, 4> levels;
+        for (const auto [e, mood, needs] : r.view<const simulation::Mood, const simulation::Needs>(entt::exclude<simulation::Staff>).each())
+        {
+            levels[0].push_back(mood.happiness.value);
+            levels[1].push_back(needs.hunger.value);
+            levels[2].push_back(needs.thirst.value);
+            levels[3].push_back(needs.bladder.value);
+        }
+        constexpr std::array kNames { "happiness", "hunger", "thirst", "bladder" };
+        for (usize k = 0; k < levels.size() && !levels[0].empty(); ++k)
+        {
+            std::ranges::sort(levels[k]);
+            const auto at = [&](f32 share) { return levels[k][static_cast<usize>(share * static_cast<f32>(levels[k].size() - 1))]; };
+            out.info("spread {:9s} {:.2f} {:.2f} {:.2f} {:.2f} {:.2f}", kNames[k], at(0.1f), at(0.25f), at(0.5f), at(0.75f), at(0.9f));
+        }
+    }
 
     // 27. How well parties keep together: followers' distance from their leader, and how far waiting members stand
     // from the exit of the ride their party is on.

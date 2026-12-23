@@ -322,8 +322,7 @@ namespace rct3::scene::track
                 v.cost = std::u16string(assets->strings->get(kCostLabel)) + u" " + ui::money_text(&shown_currency, b->ghost_cost);
                 // The settings the piece is built with. A brake's or block brake's speed is stored in whole m/s and
                 // shown in tenths of the player's unit, a step a metre a second; the ride's for its kind until set.
-                // shortcut: nothing holds a train for the time or turns the cars yet, upgrade with holding brakes
-                // and turning cars.
+                // shortcut: nothing holds a train for the time yet, upgrade with holding brakes.
                 using enum ui::screens::build::PieceParam;
                 if (shape.record.role == rct3::park::track::kRoleBrakes || shape.record.role == rct3::park::track::kRoleBlockBrake)
                 {

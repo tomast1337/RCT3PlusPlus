@@ -18,6 +18,7 @@
 #include "simulation/fence_wear.hpp"
 #include "simulation/fireworks.hpp"
 #include "simulation/galleries.hpp"
+#include "simulation/golf.hpp"
 #include "simulation/guest_edits.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/item_setup.hpp"
@@ -111,6 +112,8 @@ namespace rct3::simulation
         Tagged<Animal> { &("ANML") },
         Tagged<WildBird> { &("BIRD") },
         Tagged<WalkThrough> { &("WTHR") },
+        Tagged<GolfCourse> { &("GOLF") },
+        Tagged<Golfer> { &("GOLP") },
         Tagged<Vip> { &("VIP ") },
         Tagged<TrainStalls> { &("TSTL") },
         Tagged<Trains> { &("TRNS") },

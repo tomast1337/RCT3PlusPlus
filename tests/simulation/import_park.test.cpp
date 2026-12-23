@@ -1491,7 +1491,6 @@ TEST_CASE("an elevator and an observation tower run their car up and down the to
         save::model::Ride ride;
         ride.mode = mode;
         ride.options.fixed_speed = units::Pace { 3 };
-        CHECK(simulation::runs_mode(mode));
         const auto c = simulation::coaster_of(&course, &ride);
         REQUIRE(c);
         CHECK(c->shuttle == simulation::Shuttle::UpAndDown);

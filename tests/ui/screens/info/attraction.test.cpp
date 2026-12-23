@@ -321,7 +321,6 @@ TEST_CASE("vehicles, operating mode and graphs are written from the ride")
     }
 
     // Its mode, greyed, and how it runs down the left; when its trains leave down the right.
-    s.add("Rct3pp_ModeNotRun", u"%MODE% (not yet)");
     const InfoPage mode = attraction_page(AttractionTab::Mode, &f, &s, &info_units);
     const auto find = [&](AttractionControl id) {
         const auto found = std::ranges::find(mode.controls, control_id(id), &InfoControl::id);
@@ -330,7 +329,7 @@ TEST_CASE("vehicles, operating mode and graphs are written from the ride")
     };
     CHECK(mode.width > 0);
     // A kind whose modes are not known lists the ride's own alone, greyed; one the park does not run says so.
-    CHECK(find(AttractionControl::Mode).items == std::vector<std::u16string> { u"Mini golf (not yet)" });
+    CHECK(find(AttractionControl::Mode).items == std::vector<std::u16string> { u"Mini golf" });
     CHECK(find(AttractionControl::Mode).value == 0);
     CHECK_FALSE(find(AttractionControl::Mode).enabled);
     CHECK(find(AttractionControl::BlockSection).column == 0);
@@ -408,7 +407,6 @@ TEST_CASE("a tracked ride's mode list holds the modes its kind allows, lowest fi
     s.add("RideOpModeDialog_OpModeContinuousCircuit", u"Round");
     s.add("RideOpModeDialog_OpModePoweredLaunch", u"Launched");
     s.add("RideOpModeDialog_OpModeMiniGolf", u"Mini golf");
-    s.add("Rct3pp_ModeNotRun", u"%MODE% (not yet)");
     s.add("CannotMakeChangeWhileAttractionOpen", u"Not while %NAME% is open");
     save::model::Ride ride;
     ride.kind = save::model::RideKind::Tracked;
@@ -423,7 +421,7 @@ TEST_CASE("a tracked ride's mode list holds the modes its kind allows, lowest fi
         REQUIRE(found != page.controls.end());
         return *found;
     };
-    CHECK(list().items == std::vector<std::u16string> { u"Round", u"Launched", u"Mini golf (not yet)" });
+    CHECK(list().items == std::vector<std::u16string> { u"Round", u"Launched", u"Mini golf" });
     CHECK(list().value == 1);
     CHECK(list().enabled);
     ride.base.state = save::model::AttractionState::Open;

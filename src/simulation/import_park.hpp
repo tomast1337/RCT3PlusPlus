@@ -106,10 +106,6 @@ namespace rct3::simulation
     /// has a station; shuttles, slides and open water are left to their timing.
     [[nodiscard]] std::optional<Coaster> coaster_of(const rct3::park::track::TrackCourse* course, const save::model::Ride* ride);
 
-    /// Whether the park runs a tracked ride in `mode` as the mode says. Not yet: a mini golf course, which guests do
-    /// not play. A shuttle runs up and down a tower (an elevator), but not yet along level track (coaster_of).
-    [[nodiscard]] bool runs_mode(save::model::OperatingMode mode);
-
     /// Boats for the boat-hire and water-transport rides of `added` (the entities import_rides gave `rides`),
     /// one for each train, leaving the dock where its course in `courses` ends and coming back where it starts
     /// (transport boats calling at the course's other stations on the way), and the park's water for them to
@@ -256,7 +252,8 @@ namespace rct3::simulation
     /// `course`); none for another ride.
     entt::entity import_climb_slide(SimWorld* world, const save::model::Ride* ride, const rct3::park::track::TrackCourse* course);
     /// The park's run of `ride`, a walk-through (WalkThrough) along the track of `course`, with room for `crowd`
-    /// inside at once (its kind's guest record); none for another ride. Run whatever its state, and whether or not a
+    /// inside at once (its kind's guest record), or a crazy golf course (GolfCourse) walked the same way, with room
+    /// for a party at each hole; none for another ride. Run whatever its state, and whether or not a
     /// path reaches its doors yet (relink_attractions).
     entt::entity import_walk_through(SimWorld* world, const save::model::Ride* ride, const rct3::park::track::TrackCourse* course, std::optional<u32> crowd);
 

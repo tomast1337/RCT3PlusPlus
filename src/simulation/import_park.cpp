@@ -19,6 +19,7 @@
 #include "simulation/day_clock.hpp"
 #include "simulation/fireworks.hpp"
 #include "simulation/galleries.hpp"
+#include "simulation/golf.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/holding.hpp"
 #include "simulation/item_setup.hpp"
@@ -1054,12 +1055,6 @@ namespace rct3::simulation
         return ride->options.launch_speed.value;
     }
 
-    bool runs_mode(save::model::OperatingMode mode)
-    {
-        using enum save::model::OperatingMode;
-        return mode != MiniGolf;
-    }
-
     std::optional<Coaster> coaster_of(const rct3::park::track::TrackCourse* course, const save::model::Ride* ride)
     {
         if (!std::ranges::contains(course->kinds, rct3::park::track::CourseKind::Station))
@@ -1564,7 +1559,8 @@ namespace rct3::simulation
 
     entt::entity import_walk_through(SimWorld* world, const save::model::Ride* ride, const rct3::park::track::TrackCourse* course, std::optional<u32> crowd)
     {
-        if (ride->kind != save::model::RideKind::Tracked || ride->mode != save::model::OperatingMode::Aquarium || course->points.empty() || ride->stations.empty())
+        const bool golf = ride->mode == save::model::OperatingMode::MiniGolf && !course->holes.empty();
+        if (ride->kind != save::model::RideKind::Tracked || (ride->mode != save::model::OperatingMode::Aquarium && !golf) || course->points.empty() || ride->stations.empty())
             return entt::null;
         const auto doors = walked_doors(ride);
         const auto links = ride_links(&world->paths, &doors);
@@ -1574,7 +1570,7 @@ namespace rct3::simulation
         // Rated as the park has it, else with nothing measured: there is no lap to measure.
         const save::model::TestResults test_results;
         const Ratings rated = ride->assessment.valid ? Ratings { ride->assessment.excitement, ride->assessment.intensity, ride->assessment.nausea } : rate(&world->ratings, ride->base.symbol, &test_results);
-        const u32 inside = crowd.value_or(kTuning.walk_throughs.crowd);
+        const u32 inside = golf ? golf_room(course->holes) : crowd.value_or(kTuning.walk_throughs.crowd);
         CycleRide cycle { .capacity = inside, .room = inside, .line = links ? links->line : std::vector<NodeId> { }, .exit = links ? links->exit : std::nullopt };
         cycle.excitement.value = rating_share(rated.excitement);
         cycle.intensity.value = rating_share(rated.intensity);
@@ -1583,6 +1579,8 @@ namespace rct3::simulation
             cycle.cover.value = std::clamp(ride->assessment.under_cover.value, 0.0f, 1.0f);
         r.emplace<CycleRide>(e, std::move(cycle));
         r.emplace<WalkThrough>(e, WalkThrough { .track = course->points, .circuit = course->closed });
+        if (golf)
+            r.emplace<GolfCourse>(e, GolfCourse { .holes = course->holes });
         r.emplace<Upkeep>(e, upkeep_of(ride));
         if (r.get<Upkeep>(e).broken)
             r.get<Attraction>(e).open = false;
@@ -1597,8 +1595,8 @@ namespace rct3::simulation
             const save::model::Ride& ride = rides->rides[i];
             std::optional<RideTiming> timing;
             const Coaster* coaster = i < coasters.size() && coasters[i] ? &*coasters[i] : nullptr;
-            // Walked through on foot (import_walk_through), its room made there.
-            if (ride.kind == save::model::RideKind::Tracked && ride.mode == save::model::OperatingMode::Aquarium)
+            // Walked through on foot (import_walk_through), as a crazy golf course is played, its room made there.
+            if (ride.kind == save::model::RideKind::Tracked && (ride.mode == save::model::OperatingMode::Aquarium || ride.mode == save::model::OperatingMode::MiniGolf))
                 continue;
             if (ride.kind == save::model::RideKind::Flat && i < flat_timings.size())
                 timing = flat_timings[i];

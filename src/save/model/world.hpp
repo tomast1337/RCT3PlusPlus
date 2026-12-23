@@ -492,6 +492,16 @@ namespace rct3::save::model
         std::string text { }; ///< Written by the player
     };
 
+    /// What the player set on a photo spot or a loudspeaker placed in the park.
+    struct ItemSetupState
+    {
+        u64 object_ref = 0;    ///< The placed object it is set on
+        std::string name { };  ///< As stored; "%ME%" and a number for the default
+        std::string music { }; ///< A speaker's tune, as a file name; empty for none
+        i32 volume = 3;        ///< A speaker's, 1 quietest to 3 loudest
+        bool playing = true;   ///< A speaker's switch
+    };
+
     // ---- Environment ---------------------------------------------------------------------------------------
 
     enum class WeatherType : i32
@@ -614,6 +624,7 @@ namespace rct3::save::model
         std::vector<PlacedObject> objects { };
         std::vector<BinState> bins { };
         std::vector<SignState> signs { };
+        std::vector<ItemSetupState> item_setups { }; ///< Of the photo spots and loudspeakers
         std::vector<FlowerBedState> flower_beds { };
         std::vector<u64> benches { }; ///< The placed objects that are benches guests can sit on
         std::vector<UsePoint> use_points { };

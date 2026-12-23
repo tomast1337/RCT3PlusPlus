@@ -52,6 +52,8 @@ namespace rct3::scene::park
         bool reflect_scenery = true;
         bool reflect_people = false;
         bool reflect_animals = false;
+        bool reflect_particles = false; ///< Fireworks, fire and other effects
+        bool flow_environment = true;   ///< Slides' flowing water mirrors the sky as the water does; else it is drawn as its picture alone
     };
 
     [[nodiscard]] WaterLook water_look(const config::game::GameOptions* options);

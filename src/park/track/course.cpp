@@ -58,7 +58,7 @@ namespace rct3::park::track
         }
     } // namespace
 
-    std::optional<TrackCourse> track_course(const save::model::Ride* ride, std::span<const save::model::PlacedObject> objects, const object::ObjectModels* models, const save::model::TerrainGrid* grid, const object::Fitted* fitted, const PieceShapeOf& shape_of)
+    std::optional<TrackCourse> track_course(const save::model::Ride* ride, std::span<const save::model::PlacedObject> objects, const object::ObjectModels* models, const save::model::TerrainGrid* grid, const object::Fitted* fitted, const PieceShapeOf& shape_of, CarsRun runs)
     {
         if (!ride->track || ride->track->pieces.empty())
             return std::nullopt;
@@ -80,8 +80,14 @@ namespace rct3::park::track
             TrackCourse course;
             course.first_piece = from;
             bool whole_stretch = true;
-            for (const save::model::TrackPiece& piece : std::span(ride->track->pieces).subspan(from, to - from))
+            // Run out and back, the cars come back over the pieces from the last to the first, each the other way round.
+            const bool out_and_back = runs == CarsRun::OutAndBack;
+            const usize count = to - from;
+            for (usize visit = 0; visit < (out_and_back ? 2 * count : count); ++visit)
             {
+                const bool back = visit >= count;
+                const save::model::TrackPiece& piece = ride->track->pieces[from + (back ? 2 * count - 1 - visit : visit)];
+                const bool reversed = piece.reversed != back;
                 const auto found = by_id.find(piece.scenery);
                 if (found == by_id.end())
                 {
@@ -99,8 +105,11 @@ namespace rct3::park::track
                 const glm::mat4 to_world = object::placed_transform(&object, model != models->end() ? &model->second : nullptr, grid, fitted);
                 CourseKind kind = shape->use == PieceUse::Station ? CourseKind::Station : (shape->toggles & toggle_bit(PieceToggle::Chain)) != 0 ? CourseKind::Chain : CourseKind::Plain;
                 const u32 role = shape->record.role;
+                // Out and back, a station's end, round which the cars turn onto the other rail, is part of it.
+                if (out_and_back && role == kRoleStation)
+                    kind = CourseKind::Station;
                 const bool tower_cap = role >= kRoleTowerCapFirst && role <= kRoleTowerLast;
-                if (kind == CourseKind::Chain && role >= kRoleTowerFirst && role < kRoleTowerCapFirst && piece.reversed)
+                if (kind == CourseKind::Chain && role >= kRoleTowerFirst && role < kRoleTowerCapFirst && reversed)
                     kind = CourseKind::Plain;
                 if (kind == CourseKind::Plain && role >= kRoleSpiralLiftFirst && role <= kRoleSpiralLiftLast)
                     kind = CourseKind::Chain;
@@ -139,11 +148,20 @@ namespace rct3::park::track
                         placed.push_back(glm::vec3(to_world * glm::vec4(p, 1.0f)));
                 }
                 std::vector<glm::vec3> path = shape->line.path;
+                // Out and back, the cars run along one rail: the left, or the right of a piece laid backwards, which the
+                // way back takes the other way round.
+                f32 length = shape->line.length;
+                if (out_and_back && shape->line.sides.size() == path.size())
+                {
+                    for (usize k = 0; k < path.size(); ++k)
+                        path[k] += (reversed ? 0.5f : -0.5f) * shape->line.sides[k];
+                    length = shape->line.rail_lengths[reversed ? 1 : 0];
+                }
                 // A line with a length has its points at even shares of it, so each step along it is the same.
-                const std::optional<f32> step = shape->line.length > 0 ? std::optional(shape->line.length / static_cast<f32>(path.size() - 1)) : std::nullopt;
+                const std::optional<f32> step = length > 0 ? std::optional(length / static_cast<f32>(path.size() - 1)) : std::nullopt;
                 std::vector<glm::vec3> ups = shape->line.ups;
                 ups.resize(path.size(), glm::vec3 { 0, 1, 0 });
-                if (piece.reversed)
+                if (reversed)
                 {
                     std::ranges::reverse(path);
                     std::ranges::reverse(ups); // Up stays up: the way and the rails both turn round
@@ -214,8 +232,8 @@ namespace rct3::park::track
                         p.hold = 0;
                     const f32 from = std::max(p.from, 0.0f);
                     const f32 to = p.to < 0 ? span : std::min(p.to, span);
-                    p.from = start + (piece.reversed ? span - to : from);
-                    p.to = start + (piece.reversed ? span - from : to);
+                    p.from = start + (reversed ? span - to : from);
+                    p.to = start + (reversed ? span - from : to);
                     pushes.push_back(p);
                 }
                 if (lift_foot)
@@ -230,7 +248,7 @@ namespace rct3::park::track
                 return std::nullopt;
             if (!whole_stretch)
                 continue;
-            course.closed = whole ? ride->track->circuit : segments[s].closed;
+            course.closed = out_and_back || (whole ? ride->track->circuit : segments[s].closed);
             // shortcut: trains run only on the first stretch with a station, the others stand empty, so a ride of two
             // tracks side by side runs on one of them; upgrade when a ride's trains are kept by stretch.
             if (std::ranges::contains(course.kinds, CourseKind::Station) && !course.points.empty())

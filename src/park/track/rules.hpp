@@ -91,6 +91,7 @@ namespace rct3::park::track
         bool one_piece = false;
         bool car_rotation = false; ///< The player sets how far the cars turn on each piece
         bool car_facing = false;   ///< The player sets which way the cars face on each piece, or lets them spin
+        CarsRun cars_run = CarsRun::OneWay;
         /// The pieces it may build, by name. Its track overlay can hold more, for other kinds that share it, as
         /// inverted pieces beside an upright coaster's. Empty: all of the overlay's.
         std::vector<std::string> pieces;

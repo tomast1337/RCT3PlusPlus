@@ -61,6 +61,9 @@ namespace rct3::ovl
         std::string_view lift_car;
         f32 lift_car_up = 0;   ///< At 0x28: how fast the lift car climbs its tower
         f32 lift_car_down = 0; ///< At 0x2C: how fast it comes back down, below 0 as it goes down
+        /// At 0xBC: the cars run out along one rail of each piece and back along the other, so a track with an end at
+        /// each station goes round, out and back, as a chairlift's cable does.
+        bool out_and_back = false;
     };
 
     /// Which piece a piece pattern entry takes, and where. Kinds: 0 any piece of the group `name`

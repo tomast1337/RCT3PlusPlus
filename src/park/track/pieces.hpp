@@ -150,6 +150,9 @@ namespace rct3::park::track
         /// How far cars go along it from start to end: the mean of its two rails' lengths, which is longer than
         /// `path` where the rails roll round the middle line. 0 where unknown, and `path`'s own length is used.
         f32 length = 0;
+        /// From the left rail to the right at each point of `path`, which lies halfway between them.
+        std::vector<glm::vec3> sides { };
+        std::array<f32, 2> rail_lengths { }; ///< Of the left rail and the right
     };
 
     /// How one end of a piece meets the end of another, beyond their shape: by name, by the tags each offers

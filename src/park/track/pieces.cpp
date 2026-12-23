@@ -116,9 +116,10 @@ namespace rct3::park::track
         if (glm::length(line.start_direction) < kNone || glm::length(line.end_direction) < kNone)
             return std::nullopt;
         line.length = (left->length + right->length) / 2;
+        line.rail_lengths = { left->length, right->length };
         line.start_side = vec(r.front().position) - vec(l.front().position);
         line.end_side = vec(r.back().position) - vec(l.back().position);
-        std::vector<glm::vec3> sides; // From the left rail to the right, at each point of the path
+        std::vector<glm::vec3>& sides = line.sides;
         // Each rail is walked by the same share of its own length, so the points paired are abreast even where one
         // rail runs faster along its curve than the other (round a roll or a tilt), or the rails are split into a
         // different number of parts (as a funnel's are, one part apart). A rail that stores its curve parameter

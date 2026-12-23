@@ -4,7 +4,7 @@
 // the game installed it first plays the startup logos and the loading screen, then shows the front screen
 // built from real skins, with the menu music and the buttons' clicks.
 //
-//   rct3pp [--renderer NAME] [--headless] [--no-vsync] [--no-intro] [--scale auto|N] [--language NAME] [--widget-demo] [--no-audio] [--audio] [--park FILE] [--no-simulate] [--script FILE] [--left-out-box] [--seed N] [--frames N] [--seconds N] [--max-fps N] [--record FILE] [--record-seconds N] [--record-fps N] [--record-playback-fps N] [--profile FILE] [--write-settings] [--version] [--help]
+//   rct3pp [--renderer NAME] [--headless] [--no-vsync] [--no-intro] [--scale auto|N] [--language NAME] [--widget-demo] [--find-game] [--no-audio] [--audio] [--park FILE] [--no-simulate] [--script FILE] [--left-out-box] [--seed N] [--frames N] [--seconds N] [--max-fps N] [--record FILE] [--record-seconds N] [--record-fps N] [--record-playback-fps N] [--profile FILE] [--write-settings] [--version] [--help]
 //
 //   --renderer NAME   render backend: vulkan (default), opengl, software (on the CPU) or null; kept by
 //                     --write-settings
@@ -15,6 +15,8 @@
 //   --scale auto|N    interface scale, instead of the one in the settings file
 //   --language NAME   interface language as the game names it, e.g. German or SChinese
 //   --widget-demo     a window of every kind of control instead of the front screen
+//   --find-game       the screen for choosing the game's folder first, even when it is found; without this it
+//                     shows only when the game is not found, outside headless runs, scripts and --no-intro
 //   --no-audio        no sound at all; kept by --write-settings
 //   --audio           sound for this run, even when the settings turn it off
 //   --park FILE       load this park save straight away
@@ -60,6 +62,7 @@
 #include "random/entropy.hpp"
 #include "random/generator.hpp"
 #include "render/backend.hpp"
+#include "scene/find_game.hpp"
 #include "scene/front_end_scene.hpp"
 #include "scene/menu_audio.hpp"
 #include "scene/park/debug_tab.hpp"
@@ -115,7 +118,7 @@ namespace
     // Command-line help, not log messages.
     void print_usage(std::FILE* out)
     {
-        std::fprintf(out, "usage: rct3pp [--renderer vulkan|opengl|software|null] [--headless] [--no-vsync] [--no-intro] [--scale auto|N] [--language NAME] [--widget-demo] [--no-audio] [--audio] [--park FILE] [--no-simulate] [--script FILE] [--left-out-box] [--seed N] [--frames N] [--seconds N] [--max-fps N] [--record FILE] [--record-seconds N] [--record-fps N] [--record-playback-fps N] [--profile FILE] [--write-settings] [--version] [--help] [-- SCRIPT ARGS...]\n");
+        std::fprintf(out, "usage: rct3pp [--renderer vulkan|opengl|software|null] [--headless] [--no-vsync] [--no-intro] [--scale auto|N] [--language NAME] [--widget-demo] [--find-game] [--no-audio] [--audio] [--park FILE] [--no-simulate] [--script FILE] [--left-out-box] [--seed N] [--frames N] [--seconds N] [--max-fps N] [--record FILE] [--record-seconds N] [--record-fps N] [--record-playback-fps N] [--profile FILE] [--write-settings] [--version] [--help] [-- SCRIPT ARGS...]\n");
     }
 
     void print_help(const std::optional<rct3::config::UserData>* data)
@@ -565,6 +568,8 @@ int main(int argc, char** argv)
     bool vsync = true;
     bool write_settings = false;
     bool widget_demo = false;
+    bool find_game_asked = false;
+    bool no_intro_asked = false; ///< On the command line, not in the settings file
     bool headless = false;
     std::optional<bool> sound_this_run;
     std::optional<f64> max_seconds;
@@ -667,6 +672,7 @@ int main(int argc, char** argv)
         else if (std::strcmp(argv[i], "--no-intro") == 0)
         {
             settings.set(config::Setting::SkipIntro, "yes");
+            no_intro_asked = true;
         }
         else if (std::strcmp(argv[i], "--scale") == 0 && i + 1 < argc)
         {
@@ -685,6 +691,10 @@ int main(int argc, char** argv)
         else if (std::strcmp(argv[i], "--widget-demo") == 0)
         {
             widget_demo = true;
+        }
+        else if (std::strcmp(argv[i], "--find-game") == 0)
+        {
+            find_game_asked = true;
         }
         else if (std::strcmp(argv[i], "--no-audio") == 0)
         {
@@ -780,7 +790,7 @@ int main(int argc, char** argv)
     bool developer_windows = false;
 
     // Only the startup screens and widget demo use the game so far, so a missing install is not fatal for now.
-    const auto install = config::game::find_game_install(&env, settings);
+    auto install = config::game::find_game_install(&env, settings);
     if (install)
         log.info("game install: {} (from {})", install->root().string(), install->source());
     else
@@ -913,22 +923,6 @@ int main(int argc, char** argv)
                 log.warning("options: {}", saved.error());
         }
     };
-    if (install)
-    {
-        auto created = rct3::scene::create_startup_screen(&*device, &*install, { });
-        if (created)
-        {
-            startup = std::move(*created);
-            startup->scale = scale;
-            phase = intro ? Phase::Intro : Phase::Loading;
-            if (sound && intro && !startup->movies.empty())
-                create_audio();
-        }
-        else
-        {
-            log.warning("startup screen: {}", created.error());
-        }
-    }
     const auto load_widgets = [&](bool reload) {
         if (sound && !reload && !menu_audio)
             start_audio();
@@ -1109,8 +1103,38 @@ int main(int argc, char** argv)
         else
             log.error("park loading failed during {} after {:.2f} s: {}: {}", rct3::scene::park::park_load_name(shown), now - started, path.string(), loaded.error());
     };
-    if (install && !startup)
-        load_widgets(false);
+    // With the game found: its logos and loading screen, then its menus.
+    const auto start_game = [&] {
+        if (install)
+        {
+            auto created = rct3::scene::create_startup_screen(&*device, &*install, { });
+            if (created)
+            {
+                startup = std::move(*created);
+                startup->scale = scale;
+                phase = intro ? Phase::Intro : Phase::Loading;
+                if (sound && intro && !startup->movies.empty())
+                    create_audio();
+            }
+            else
+            {
+                log.warning("startup screen: {}", created.error());
+            }
+        }
+        if (install && !startup)
+            load_widgets(false);
+    };
+    // Without it, the player is asked for its folder; runs nobody watches keep the error in the log.
+    std::optional<rct3::scene::FindGameScreen> find_game;
+    std::optional<config::game::GameInstall> game_chosen; ///< On the first-run screen this frame
+    if (find_game_asked || (!install && !headless && !script_file && !no_intro_asked && !env.path(config::EnvVar::GamePath) && backend != render::Backend::Null))
+    {
+        const auto places = config::game::usual_install_places(&env);
+        const std::filesystem::path folder = install ? install->root() : settings.path(config::Setting::GamePath).value_or(std::filesystem::path { });
+        find_game = rct3::scene::create_find_game_screen(&places, install ? std::nullopt : std::optional(install.error()), &folder);
+    }
+    else
+        start_game();
 
     i32 status = 0;
     std::unique_ptr<rct3::scene::ScriptHost> script;
@@ -1291,6 +1315,8 @@ int main(int argc, char** argv)
                     device->ui_new_frame();
                     window->ui_new_frame();
                     ImGui::NewFrame();
+                    if (find_game)
+                        game_chosen = rct3::scene::draw_find_game_screen(&*find_game);
                     if (phase == Phase::Intro)
                     {
                         startup->sequence.update(elapsed, skip_requested());
@@ -1528,7 +1554,7 @@ int main(int argc, char** argv)
                         }
                         else if (front)
                             rct3::scene::draw_front_end_scene(&*device, &*front);
-                        else
+                        else if (!find_game)
                             rct3::scene::draw_ui_demo(&*device, &*ui_demo, now);
                     }
                     prof::section("DeveloperUi", [&] { device->draw_ui(); });
@@ -1587,6 +1613,16 @@ int main(int argc, char** argv)
                         park_log_from = 0;
                         // The park's time starts when it shows, not when it was asked for.
                         last_time = window->time();
+                    }
+                    // Kept, so the screen shows once.
+                    if (game_chosen)
+                    {
+                        install = std::move(*std::exchange(game_chosen, std::nullopt));
+                        log.info("game install: {} (chosen)", install->root().string());
+                        settings.set(config::Setting::GamePath, install->root().string());
+                        save_settings();
+                        find_game.reset();
+                        start_game();
                     }
                     // The loading screen is on screen now; load while it shows, as the game does.
                     if (phase == Phase::Loading)

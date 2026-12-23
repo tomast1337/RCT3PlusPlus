@@ -114,6 +114,9 @@ export RCT3PP_GAME_PATH="/path/to/RollerCoaster Tycoon 3"
 Without `RCT3PP_GAME_PATH` or `game_path` in the settings, the install is looked for in the folder the
 program runs from and the one above it, in the Steam libraries (with those `libraryfolders.vdf` lists), in
 Epic's installs (from the launcher's or Heroic's list), and in the usual GOG and disc install folders. File names inside the install are matched without regard to case, as on Windows.
+When none holds it, a first-run screen asks for the folder and keeps it as `game_path`; runs with `--headless`,
+`--script`, `--no-intro`, the null renderer or `RCT3PP_GAME_PATH` set skip it and log the error, and
+`--find-game` opens it in any run.
 
 ### Scripts
 

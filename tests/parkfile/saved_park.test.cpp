@@ -7,6 +7,7 @@
 #include "simulation/animal_looks.hpp"
 #include "simulation/import_park.hpp"
 #include "simulation/parties.hpp"
+#include "simulation/race.hpp"
 #include "simulation/rides.hpp"
 #include "simulation/staff/patrol.hpp"
 #include "simulation/swimming.hpp"
@@ -1237,6 +1238,56 @@ TEST_CASE("a save keeps where a ride is in its cycle, its trains on the track an
     // A crashed train keeps nothing of its ride.
     fleet.trains[0].crashed = true;
     CHECK(parkfile::keep_runs(&world).empty());
+}
+
+TEST_CASE("a save keeps a race under way: its stage, laps and each kart's driver, lane and way to go")
+{
+    using namespace simulation;
+    const auto make_world = [](SimWorld& world) {
+        const entt::entity ride = world.registry.create();
+        world.registry.emplace<CycleRide>(ride, CycleRide { .exit = world.paths.add({ 0, 0, 0 }) });
+        world.registry.emplace<Attraction>(ride, Attraction { .kind = AttractionKind::Ride, .name = "Karts", .saved = 78 });
+        Coaster track; // Set field by field, as some of its fields have no default to leave out
+        track.distance = { 0, 100 };
+        track.height = { 0, 0 };
+        Trains fleet { .trains = std::vector<Coaster>(2, track), .riders = std::vector<std::vector<entt::entity>>(2) };
+        world.registry.emplace<Race>(ride, race_of(fleet.trains, 1));
+        world.registry.emplace<Trains>(ride, std::move(fleet));
+        return ride;
+    };
+    SimWorld world;
+    const entt::entity ride = make_world(world);
+    auto& race = world.registry.get<Race>(ride);
+    race.stage = RaceStage::Running;
+    race.laps = 3;
+    race.racers[1] = Racer { .top = { 12.5f }, .speeding = { 6 }, .braking = { 10 }, .lane_changes = { 0.2f }, .apex = { 0.4f }, .corner_slowing = { 0.7f }, .lane = 0.4f, .move = Lane::ToLeft, .left = { 180 } };
+    race.racers[0].bay = 20.0f;
+    auto& fleet = world.registry.get<Trains>(ride);
+    fleet.trains[1].running = true;
+    fleet.trains[1].at = 40;
+
+    parkfile::SavedPark park = small_park();
+    park.runs = parkfile::keep_runs(&world);
+    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(&park));
+    REQUIRE_MESSAGE(read, (read ? "" : read.error()));
+
+    SimWorld loaded;
+    const entt::entity again = make_world(loaded);
+    (void)parkfile::place_runs(&loaded, read->runs, { });
+    const Race& race2 = loaded.registry.get<Race>(again);
+    CHECK(race2.stage == RaceStage::Running);
+    CHECK(race2.laps == 3u);
+    CHECK_FALSE(race2.winner);
+    const Racer& kart = race2.racers[1];
+    CHECK(kart.top.value == 12.5f);
+    CHECK(kart.corner_slowing.value == 0.7f);
+    CHECK(kart.lane == 0.4f);
+    CHECK(kart.was_lane == 0.4f);
+    CHECK(kart.move == Lane::ToLeft);
+    CHECK(kart.left.value == 180);
+    CHECK_FALSE(kart.bay);
+    CHECK(race2.racers[0].bay == 20.0f);
+    CHECK(loaded.registry.get<Trains>(again).trains[1].at == 40);
 }
 
 TEST_CASE("a save keeps where the run has got: its tick, its rolls, and each one's entity and dice")

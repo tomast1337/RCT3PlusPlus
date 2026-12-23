@@ -46,7 +46,8 @@
 //              without it, the beds' water is read again from the original park.
 //   "LITR" v1  std::vector<SavedLitter>: the litter and sick lying on the paths. Saves made before it lack it; their
 //              litter is read again from the original park.
-//   "RUNS" v1  std::vector<SavedRun>: where the rides are in their cycles, their trains and riders. Only when there are any.
+//   "RUNS" v2  std::vector<SavedRun>: where the rides are in their cycles, their trains and riders, and their races.
+//              Only when there are any.
 //   "QUEU" v1  std::vector<SavedQueue>: who waits in each ride's queues, in order, and how long they have. Only when
 //              anyone does; without it, the guests standing in a queue join it in the order they stand.
 //   "CHTS" v1  bool, true: a cheat was used in the park. Only when one was.
@@ -83,6 +84,7 @@
 #include "simulation/day_clock.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/park/rating.hpp"
+#include "simulation/race.hpp"
 #include "simulation/research.hpp"
 #include "simulation/rides.hpp"
 #include "simulation/sim_world.hpp"
@@ -325,6 +327,32 @@ namespace rct3::parkfile
         u32 turned = 0; ///< As simulation::Coaster::turned
     };
 
+    /// A kart's driver in a race, and where it is across the track (simulation::Racer).
+    struct SavedRacer
+    {
+        units::Pace top { };
+        units::Acceleration speeding { };
+        units::Acceleration braking { };
+        units::Share lane_changes { };
+        units::Share apex { };
+        units::Share corner_slowing { };
+        f32 lane = 0;
+        simulation::Lane move = simulation::Lane::Left;
+        units::Distance left { };
+        std::optional<f32> bay { };
+        bool cornering = false;
+    };
+
+    /// A race mode ride's race (simulation::Race), but for what its track gives it again.
+    struct SavedRace
+    {
+        simulation::RaceStage stage = simulation::RaceStage::Grid;
+        std::optional<u32> winner { };
+        units::Seconds since_end { };
+        u32 laps = 1;
+        std::vector<SavedRacer> racers { }; ///< By train
+    };
+
     /// Where a ride is in its cycle, with its trains and riders.
     struct SavedRun
     {
@@ -338,6 +366,7 @@ namespace rct3::parkfile
         std::vector<units::Seconds> stops_loading { }; ///< By stop after the first station
         std::vector<SavedRider> riders { };            ///< Of a ride with no trains
         std::vector<SavedTrain> trains { };
+        std::optional<SavedRace> race { };
     };
 
     /// Dice kept by what owns them.

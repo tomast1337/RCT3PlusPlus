@@ -22,6 +22,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -37,6 +38,8 @@ namespace rct3::ui::screens::info
         Sign,     ///< What a sign says
         Passport, ///< On a passport post: the park's passport gift and the stamps it takes
         Advert,   ///< On a billboard: the advert it shows
+        Setup,    ///< On a photo spot or a loudspeaker: its name, and the spot's view or the speaker's volume and music
+        Playing,  ///< On a loudspeaker; has no page: offers switching it on and off
         Move,     ///< Has no page: picks the prop up, to set down elsewhere, turned or raised
         Copy,     ///< Has no page: starts placing another of it, in its colours and turned as it is
         // An animal house's:
@@ -77,6 +80,16 @@ namespace rct3::ui::screens::info
     inline constexpr i32 kHouseLocateControl = 17;
     inline constexpr i32 kHouseScheduleControl = 18;
     inline constexpr i32 kHouseCallKeeperControl = 19;
+    /// A photo spot's or a loudspeaker's name, typed.
+    inline constexpr i32 kItemNameControl = 20;
+    /// Brings the park's view to a photo spot, looking out as it does.
+    inline constexpr i32 kSpotViewControl = 21;
+    /// Saves a picture of a photo spot's view.
+    inline constexpr i32 kSpotPictureControl = 22;
+    /// A loudspeaker's volume, by its steps from 1, on a bar from 0 so the quietest still shows; 0 is taken as 1.
+    inline constexpr i32 kSpeakerVolumeControl = 23;
+    /// A choice: a loudspeaker's tune, 0 for none, k for ItemSetupFacts::music[k - 1].
+    inline constexpr i32 kSpeakerMusicControl = 24;
     inline constexpr i32 kMostWaveOn = 600;   ///< Chosen by eye
     inline constexpr i32 kWaveOnStep = 10;    ///< Chosen by eye
     inline constexpr i32 kMostWaveEvery = 30; ///< Chosen by eye: minutes
@@ -134,6 +147,18 @@ namespace rct3::ui::screens::info
         std::vector<HouseThought> thoughts { };
     };
 
+    /// What a photo spot's or a loudspeaker's window sets.
+    struct ItemSetupFacts
+    {
+        bool speaker = false; ///< A loudspeaker, else a photo spot
+        std::string name { }; ///< As the park keeps it: "%ME%" and a number shows the prop's name and that number
+        i32 volume = 1;       ///< A speaker's, 1 to `loudest`
+        i32 loudest = 1;
+        std::span<const std::u16string> music { }; ///< The tunes a speaker may play
+        usize tune = 0;                            ///< Of `music`, from 1; 0 for none
+        bool playing = false;                      ///< A speaker's switch
+    };
+
     struct SceneryTabInfo
     {
         SceneryTab tab = SceneryTab::Destroy;
@@ -153,6 +178,7 @@ namespace rct3::ui::screens::info
         std::optional<PoolComplexFacts> pool { };  ///< When it is a changing room
         std::optional<PassportFacts> passport { }; ///< When it is a passport post
         std::optional<AnimalHouseFacts> house { }; ///< When it is an animal house
+        std::optional<ItemSetupFacts> setup { };   ///< When it is a photo spot or a loudspeaker
         /// When it is a billboard: the name of the advert it shows, empty while it shows its own picture.
         std::optional<std::string> advert { };
         u32 colour_slots = 0;           ///< The colour slots its pictures take (bit k: slot k)
@@ -171,6 +197,9 @@ namespace rct3::ui::screens::info
 
     /// The prop's name, from the string named after its asset; empty when there is none.
     [[nodiscard]] std::u16string scenery_name(const SceneryFacts* facts, const StringTable* strings);
+
+    /// The name a photo spot or a loudspeaker shows: its own, or the prop's name and its number where it keeps the default.
+    [[nodiscard]] std::u16string item_name(const SceneryFacts* facts, const StringTable* strings);
 
     /// The page of `tab`, or the page with no tab open when there is none.
     [[nodiscard]] InfoPage scenery_page(std::optional<SceneryTab> tab, const SceneryFacts* facts, const StringTable* strings);

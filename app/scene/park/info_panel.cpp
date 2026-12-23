@@ -20,6 +20,7 @@
 #include "simulation/galleries.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/import_park.hpp"
+#include "simulation/item_setup.hpp"
 #include "simulation/parties.hpp"
 #include "simulation/rides.hpp"
 #include "simulation/staff/care.hpp"
@@ -446,6 +447,19 @@ namespace rct3::scene::park
                 f.passport->gifts.push_back(gift->name_text);
             }
         }
+        if (const entt::entity spot = simulation::set_up_item(&scene->sim.registry, o.id); spot != entt::null)
+        {
+            const auto& setup = scene->sim.registry.get<simulation::ItemSetup>(spot);
+            f.setup = ui::screens::info::ItemSetupFacts {
+                .speaker = scene->sim.registry.get<simulation::PathItem>(spot).kind == simulation::PathItemKind::Speaker,
+                .name = setup.name,
+                .volume = setup.volume,
+                .loudest = simulation::kLoudestSpeaker,
+                .music = scene->tune_labels,
+                .tune = audio::tune_of(setup.music, scene->tunes),
+                .playing = setup.playing,
+            };
+        }
         if (const entt::entity home = animal_house_of(scene, &o); home != entt::null)
         {
             // The species that need this kind of house, each once though the catalogue lists four animals of each.
@@ -856,8 +870,8 @@ namespace rct3::scene::park
             tab.slot = t.slot;
             tab.action = t.action;
             tab.paints = t.paints;
-            // A changing room's flag opens or closes its complex, as a stall's does.
-            if (t.tab == ui::screens::info::SceneryTab::RoomState)
+            // A changing room's flag opens or closes its complex, and a loudspeaker's switches it, as a stall's opens it.
+            if (t.tab == ui::screens::info::SceneryTab::RoomState || t.tab == ui::screens::info::SceneryTab::Playing)
                 for (const ui::screens::info::StateChoice& c : ui::screens::info::state_choices(ui::screens::info::AttractionKind::Stall))
                     tab.choices.push_back({ std::string(c.icon), std::u16string(assets->strings->get(c.help)) });
             scene->prop_tabs.push_back(t.tab);

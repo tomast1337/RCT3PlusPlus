@@ -356,8 +356,15 @@ declare namespace park {
     /** Brings `parties` parties of guests in at once, each on a path tile of the park picked at random from
      *  `seed` (1 by default), as if they had walked there from the gate. Where each landed and how many it holds. */
     function dropParties(parties: number, seed?: number): { col: Tiles; row: Tiles; guests: number }[];
-    /** The things guests use on the paths: benches, bins, signs and sights, by the placed object each stands as. */
-    function pathItems(): { object: PlacedObjectId; kind: PathItemKind; broken: boolean }[];
+    /** The things guests use on the paths: benches, bins, signs and sights, by the placed object each stands as; a
+     *  photo spot's or a loudspeaker's with what its window sets: its name as kept ("%ME% 1" for the kind's name and
+     *  number), and a speaker's tune file ("" for none), volume (1 to 3) and switch. */
+    function pathItems(): {
+        object: PlacedObjectId;
+        kind: PathItemKind;
+        broken: boolean;
+        setup?: { name: string; music: string; volume: number; playing: boolean };
+    }[];
     /** The park's passport gift, which its passport posts' windows set: how many stamps a guest needs for it, the
      *  item given (by symbol, "" for none), and the items it may be (souvenirs). */
     function passport(): { stampsForGift: number; gift: string; gifts: string[] };

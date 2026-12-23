@@ -81,6 +81,7 @@ namespace rct3::park::track
         usize first_piece = 0;                             ///< Of the track's pieces, the one the course starts on
         std::vector<glm::vec3> other_stations { };         ///< Where the track's other stretches with a station start, in their order
         std::vector<std::vector<glm::vec3>> climbs { };    ///< Of a slide climbed on foot, its pieces' ways up and down (PieceRecord::climbs)
+        std::vector<PieceHole> holes { };                  ///< Of a crazy golf course, its holes in course order (PieceRecord::hole)
         std::vector<pools::PoolOpening> pool_openings { }; ///< Where its pieces join a pool beside them (PieceRecord::pool_sides)
         std::vector<f32> drop_offs { };                    ///< Distances where a slide's riders are let off into the pool, on the way back to its lift
         /// Stretches, from and to a distance, where a slide's car on its way back to its lift is down in the pool's

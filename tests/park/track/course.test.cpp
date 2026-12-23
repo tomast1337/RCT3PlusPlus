@@ -737,3 +737,45 @@ TEST_CASE("a photo section's camera stands at its model's first camera point, or
     check_near(course->photo_cameras[0], glm::vec3(park::object::placed_transform(&objects[0], &camera, &grid) * glm::vec4(-1, 1.5f, -1.4f, 1)));
     check_near(course->photo_cameras[1], glm::vec3(park::object::placed_transform(&objects[1], nullptr, &grid) * glm::vec4(0, 1, 2, 1)));
 }
+
+TEST_CASE("a crazy golf course keeps its holes' ways on foot in course order, placed where each hole stands")
+{
+    save::model::TerrainGrid grid;
+    grid.width = 8;
+    grid.height = 8;
+    grid.tile_size_x = 4;
+    grid.tile_size_z = 4;
+    grid.cells.resize(64);
+    park::track::PieceShape path;
+    path.line.path = { { 2, 0, 0 }, { 0, 0, 0 }, { -2, 0, 0 } };
+    park::track::PieceShape hole = path;
+    hole.record.hole = park::track::PieceHole { .walk_on = { { 2, 0, 1 }, { 1, 0, 1 } }, .walk_off = { { -1, 0, 1 }, { -2, 0, 1 } }, .plays = { { .walks = { { { 1, 0, 1 }, { 1, 0, 0 } } }, .balls = { { { 1, 0, 0 }, { -1, 0, 0 } } } } } };
+    save::model::Ride ride;
+    auto& track = ride.track.emplace();
+    std::vector<save::model::PlacedObject> objects;
+    const std::array<std::string, 3> symbols { "Hole", "Path", "Hole" };
+    for (u64 i = 0; i < symbols.size(); ++i)
+    {
+        save::model::PlacedObject& o = objects.emplace_back();
+        o.id = 100 + i;
+        o.symbol = symbols[i];
+        o.col = static_cast<i32>(i);
+        o.force_absolute_height = true;
+        save::model::TrackPiece& piece = track.pieces.emplace_back();
+        piece.symbol = symbols[i];
+        piece.scenery = o.id;
+    }
+    track.segments = { { .first_piece = 0, .piece_count = 3 } };
+    const park::object::ObjectModels models;
+    const auto shape_of = [&](const save::model::TrackPiece& p, const save::model::PlacedObject&) -> std::optional<const park::track::PieceShape&> { return p.symbol == "Path" ? path : hole; };
+    const park::object::Fitted fitted;
+    const auto course = park::track::track_course(&ride, objects, &models, &grid, &fitted, shape_of, park::track::CarsRun::OneWay);
+    REQUIRE(course);
+    REQUIRE(course->holes.size() == 2);
+    const auto placed = [&](usize object, glm::vec3 p) { return glm::vec3(park::object::placed_transform(&objects[object], nullptr, &grid) * glm::vec4(p, 1)); };
+    check_near(course->holes[0].walk_on.front(), placed(0, { 2, 0, 1 }));
+    check_near(course->holes[1].walk_off.back(), placed(2, { -2, 0, 1 }));
+    REQUIRE(course->holes[1].plays.size() == 1);
+    check_near(course->holes[1].plays[0].balls[0].back(), placed(2, { -1, 0, 0 }));
+    check_near(course->holes[1].plays[0].walks[0].front(), placed(2, { 1, 0, 1 }));
+}

@@ -623,14 +623,10 @@ namespace rct3::ui::screens::info
             list.id = control_id(AttractionControl::Mode);
             list.name = "RideOpModeDialog_Mode";
             list.kind = InfoControlKind::Choice;
-            // The modes its kind allows, changed only while it is not open, as in the game. A mode the park does not
-            // run yet says so.
+            // The modes its kind allows, changed only while it is not open, as in the game.
             const std::vector<save::model::OperatingMode> offers = mode_offers(f->modes, ride->mode);
             for (const save::model::OperatingMode offer : offers)
-            {
-                const std::u16string name = text(strings, kModeNames[static_cast<usize>(offer)]);
-                list.items.push_back(simulation::runs_mode(offer) ? name : filled(text(strings, "Rct3pp_ModeNotRun"), u"%MODE%", name));
-            }
+                list.items.push_back(text(strings, kModeNames[static_cast<usize>(offer)]));
             const auto picked = std::ranges::find(offers, ride->mode);
             list.value = picked == offers.end() ? -1 : static_cast<i32>(picked - offers.begin());
             list.enabled = offers.size() > 1 && ride->base.state != save::model::AttractionState::Open;

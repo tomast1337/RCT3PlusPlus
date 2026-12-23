@@ -12,6 +12,7 @@
 #include "simulation/crowds.hpp"
 #include "simulation/day_clock.hpp"
 #include "simulation/fireworks.hpp"
+#include "simulation/golf.hpp"
 #include "simulation/guest_edits.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/holding.hpp"
@@ -670,6 +671,9 @@ namespace rct3::simulation
 
         // Riders on their feet walk to their seats or off to the paths (simulation/ride_walks.cpp).
         step_ride_walks(world, &phase);
+
+        // Crazy golf players go round the holes (simulation/golf.cpp).
+        step_golf(world, &phase);
 
         // Those the player let go of, or a crash threw, fall and walk back to the paths (simulation/holding.cpp).
         step_let_go(world, &phase);

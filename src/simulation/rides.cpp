@@ -11,6 +11,7 @@
 #include "simulation/components.hpp"
 #include "simulation/day_clock.hpp"
 #include "simulation/enjoyment.hpp"
+#include "simulation/golf.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/holding.hpp"
 #include "simulation/name_cheats.hpp"
@@ -949,7 +950,7 @@ namespace rct3::simulation
                 // Walked through to its end, out at the exit.
                 if (through != nullptr)
                 {
-                    const auto walked = [&](entt::entity g) { return !r.valid(g) || !r.all_of<RideWalk>(g); };
+                    const auto walked = [&](entt::entity g) { return !r.valid(g) || !r.any_of<RideWalk, Golfer>(g); };
                     std::vector<entt::entity> out;
                     std::ranges::copy_if(ride.riders, std::back_inserter(out), walked);
                     if (!out.empty())
@@ -960,7 +961,7 @@ namespace rct3::simulation
                 }
                 // Its riders react to the ride while it runs.
                 for (const entt::entity guest : ride.riders)
-                    if (const auto* mood = r.valid(guest) && !r.all_of<RideWalk>(guest) ? r.try_get<Mood>(guest) : nullptr)
+                    if (const auto* mood = r.valid(guest) && !r.any_of<RideWalk, Golfer>(guest) ? r.try_get<Mood>(guest) : nullptr)
                     {
                         enum : u64
                         {
@@ -1066,7 +1067,14 @@ namespace rct3::simulation
                         else if (r.get<Errand>(guest).queued.value >= kLongQueue.value)
                             tell(&r, guest, Finding::LongQueue, e, now);
                         r.get<Errand>(guest).kind = ErrandKind::Riding;
-                        if (through != nullptr)
+                        if (through != nullptr && r.all_of<GolfCourse>(e))
+                        {
+                            // Players hand over their ticket and go round the holes (simulation/golf.cpp).
+                            const auto* member = r.try_get<Member>(guest);
+                            r.emplace_or_replace<Golfer>(guest, Golfer { .party = member != nullptr && r.valid(member->party) ? member->party : guest });
+                            r.emplace_or_replace<RideWalk>(guest, RideWalk { .points = { paths.centre(*entrance_of(&r, e, 0)) }, .pause = { kTuning.queues.ticket.value } });
+                        }
+                        else if (through != nullptr)
                         {
                             const std::optional<NodeId> out = exit_of(&r, e);
                             RideWalk walk { .points = way_through(through, paths.centre(*entrance_of(&r, e, 0)), paths.centre(*out)), .pause = { kTuning.queues.ticket.value } };

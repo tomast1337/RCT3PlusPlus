@@ -779,6 +779,14 @@ namespace rct3::simulation::tuning
         u32 crowd = 30; ///< Chosen by eye: inside at once when its ride file says nothing, as the smallest house takes
     };
 
+    /// Crazy golf courses.
+    struct Golf
+    {
+        u32 party = 4;                 ///< Chosen by eye: players a hole takes at once, the room a course makes for each
+        units::Seconds swing { 1.5f }; ///< Chosen by eye: lining up a stroke and striking the ball
+        units::Pace ball { 1.2f };     ///< Chosen by eye: a struck ball rolls at
+    };
+
     /// Dives off a pool's boards.
     struct Dives
     {
@@ -882,6 +890,7 @@ namespace rct3::simulation::tuning
         Pools pools;
         Rivers rivers;
         WalkThroughs walk_throughs;
+        Golf golf;
         Climbs climbs;
         Dives dives;
         Surroundings surroundings;

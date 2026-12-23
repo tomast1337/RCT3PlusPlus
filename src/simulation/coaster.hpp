@@ -14,7 +14,8 @@
 // car is not carried off its platform but eased off at a walk, the slope taking it from there. In its turns an open slide's car swings up the trough's wall, as far as the
 // turn's pull outweighs gravity and the wall's friction; swung up past the rims it flies out and crashes. On a shuttle the train runs back and forth between the
 // track's ends, counting its passes through the station. A train that runs off either end of a track with two
-// ends, a shuttle's or an unfinished circuit's, crashes. The speeds are the ride's own, as its park keeps them.
+// ends, a shuttle's or an unfinished circuit's, crashes. A tower's car ridden up and down is carried up and back at
+// the ride's speed (tower_car.hpp). The speeds are the ride's own, as its park keeps them.
 //
 // Units are metres and seconds.
 #pragma once
@@ -133,6 +134,8 @@ namespace rct3::simulation
         Swing, ///< Pushed on each time through the station, the way it is going, harder and then softer
         Tower, ///< Pushed up, braked as it falls back into the station and pushed up again, softer
         Drop,  ///< As a tower, but held at the top of its first climb before it falls
+        /// Carried up its tower at the ride's speed and back down, waiting at the top or stopping at a station there
+        UpAndDown,
     };
 
     /// How a pool slide's car rides its open trough, as its car file has it: a turn swings it up the trough's wall,
@@ -324,6 +327,10 @@ namespace rct3::simulation
         f32 push = 0;               ///< The speed it is being pushed to, negative backwards; 0 when it is not
         units::Distance pushed { }; ///< It has moved under that push
         units::Seconds held { };    ///< It has been held at the top of its climb
+        /// Of a tower ridden up and down: how long its car waits at the top, and how far short of its track's end its
+        /// front stops there.
+        units::Seconds top_wait { };
+        units::Distance top_short { };
         /// Run off an end of its track, or a slide's car over its trough's rim: stopped running, where it left the
         /// track and at the speed it left at
         bool crashed = false;

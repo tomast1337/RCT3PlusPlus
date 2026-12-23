@@ -242,14 +242,14 @@ TEST_CASE("vehicles, operating mode and graphs are written from the ride")
 {
     StringTable s = table();
     s.add("AttractionVehicleDialogLabelNumTrains", u"Trains");
-    s.add("RideOpModeDialog_OpModeShuttle", u"Back and forth");
+    s.add("RideOpModeDialog_OpModeMiniGolf", u"Mini golf");
     s.add("RideOpModeDialog_MinWaitTime", u"Least wait");
     s.add("Graph_Speed", u"Speed");
     save::model::Ride ride;
     ride.kind = save::model::RideKind::Tracked;
     ride.base.symbol = "SpinnerRide:trr";
     ride.trains.resize(3);
-    ride.mode = save::model::OperatingMode::Shuttle;
+    ride.mode = save::model::OperatingMode::MiniGolf;
     ride.options.min_wait.emplace(12);
     const AttractionFacts f { &ride.base, &ride, nullptr };
 
@@ -330,7 +330,7 @@ TEST_CASE("vehicles, operating mode and graphs are written from the ride")
     };
     CHECK(mode.width > 0);
     // A kind whose modes are not known lists the ride's own alone, greyed; one the park does not run says so.
-    CHECK(find(AttractionControl::Mode).items == std::vector<std::u16string> { u"Back and forth (not yet)" });
+    CHECK(find(AttractionControl::Mode).items == std::vector<std::u16string> { u"Mini golf (not yet)" });
     CHECK(find(AttractionControl::Mode).value == 0);
     CHECK_FALSE(find(AttractionControl::Mode).enabled);
     CHECK(find(AttractionControl::BlockSection).column == 0);
@@ -407,7 +407,7 @@ TEST_CASE("a tracked ride's mode list holds the modes its kind allows, lowest fi
     StringTable s = table();
     s.add("RideOpModeDialog_OpModeContinuousCircuit", u"Round");
     s.add("RideOpModeDialog_OpModePoweredLaunch", u"Launched");
-    s.add("RideOpModeDialog_OpModeShuttle", u"Back and forth");
+    s.add("RideOpModeDialog_OpModeMiniGolf", u"Mini golf");
     s.add("Rct3pp_ModeNotRun", u"%MODE% (not yet)");
     s.add("CannotMakeChangeWhileAttractionOpen", u"Not while %NAME% is open");
     save::model::Ride ride;
@@ -415,7 +415,7 @@ TEST_CASE("a tracked ride's mode list holds the modes its kind allows, lowest fi
     ride.base.name = "Zoom";
     ride.mode = PoweredLaunch;
     AttractionFacts f { &ride.base, &ride, nullptr };
-    f.modes = 1u << std::to_underlying(ContinuousCircuit) | 1u << std::to_underlying(PoweredLaunch) | 1u << std::to_underlying(Shuttle);
+    f.modes = 1u << std::to_underlying(ContinuousCircuit) | 1u << std::to_underlying(PoweredLaunch) | 1u << std::to_underlying(MiniGolf);
     const InfoUnits info_units;
     const auto list = [&] {
         const InfoPage page = attraction_page(AttractionTab::Mode, &f, &s, &info_units);
@@ -423,7 +423,7 @@ TEST_CASE("a tracked ride's mode list holds the modes its kind allows, lowest fi
         REQUIRE(found != page.controls.end());
         return *found;
     };
-    CHECK(list().items == std::vector<std::u16string> { u"Round", u"Launched", u"Back and forth (not yet)" });
+    CHECK(list().items == std::vector<std::u16string> { u"Round", u"Launched", u"Mini golf (not yet)" });
     CHECK(list().value == 1);
     CHECK(list().enabled);
     ride.base.state = save::model::AttractionState::Open;

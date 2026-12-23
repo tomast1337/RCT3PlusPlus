@@ -1476,3 +1476,69 @@ TEST_CASE("a reverse lift hill ride is pulled up its hill backwards, let go, and
     CHECK_FALSE(train.crashed);
     CHECK(highest > 29); // Its back was pulled up to the top
 }
+
+TEST_CASE("an elevator and an observation tower run their car up and down the tower at the ride's fixed speed")
+{
+    // A base 5 m tall, a station, and a shaft 40 m tall over it.
+    using enum park::track::CourseKind;
+    park::track::TrackCourse course;
+    course.points = { { 0, 0, 0 }, { 0, 5, 0 }, { 0, 45, 0 } };
+    course.distance = { 0, 5, 45 };
+    course.kinds = { Station, Plain, Plain };
+    course.closed = false;
+    for (const auto mode : { save::model::OperatingMode::Shuttle, save::model::OperatingMode::UpAndDown })
+    {
+        save::model::Ride ride;
+        ride.mode = mode;
+        ride.options.fixed_speed = units::Pace { 3 };
+        CHECK(simulation::runs_mode(mode));
+        const auto c = simulation::coaster_of(&course, &ride);
+        REQUIRE(c);
+        CHECK(c->shuttle == simulation::Shuttle::UpAndDown);
+        CHECK(c->start == 5);
+        CHECK(c->fixed_speed == 3);
+        simulation::Coaster train = *c;
+        train.running = true;
+        bool home = false;
+        f32 highest = 0;
+        for (i32 i = 0; i < 4000 && train.running; ++i)
+        {
+            home = simulation::drive(&train, 0.05f);
+            highest = std::max(highest, train.at);
+        }
+        CHECK(home);
+        CHECK(highest == doctest::Approx(45));
+    }
+}
+
+TEST_CASE("a tower's car waits at the foot of its tower, its back where the track starts")
+{
+    using enum park::track::CourseKind;
+    park::track::TrackCourse course;
+    course.points = { { 0, 0, 0 }, { 0, 8, 0 }, { 0, 9, 0 } };
+    course.distance = { 0, 8, 9 };
+    course.kinds = { Station, Plain, Plain };
+    course.closed = false;
+    save::model::Ride ride;
+    ride.mode = save::model::OperatingMode::UpAndDown;
+    ride.trains.push_back({ .length = units::Distance { 5 } });
+    const auto c = simulation::coaster_of(&course, &ride);
+    REQUIRE(c);
+    CHECK(c->start == 5); // Not the station piece's top, 8 m up
+    CHECK(c->at == 5);
+}
+
+TEST_CASE("a shuttle along level track, as a tram's, runs no train yet")
+{
+    using enum park::track::CourseKind;
+    park::track::TrackCourse course;
+    course.points = { { 0, 0, 0 }, { 0, 0, 5 }, { 0, 0, 45 }, { 0, 0, 50 } };
+    course.distance = { 0, 5, 45, 50 };
+    course.kinds = { Station, Plain, Station, Plain };
+    course.closed = false;
+    save::model::Ride ride;
+    ride.mode = save::model::OperatingMode::Shuttle;
+    ride.options.fixed_speed = units::Pace { 3 };
+    CHECK_FALSE(simulation::coaster_of(&course, &ride));
+}
+

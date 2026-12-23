@@ -21,6 +21,7 @@
 #include "simulation/galleries.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/holding.hpp"
+#include "simulation/item_setup.hpp"
 #include "simulation/park/state.hpp"
 #include "simulation/parties.hpp"
 #include "simulation/ratings.hpp"
@@ -2053,6 +2054,8 @@ namespace rct3::simulation
         r.emplace<PathItem>(e, PathItem { .node = *at, .kind = kind, .object = o->id, .heading = math::atan2(x.x, x.y) });
         if (kind == PathItemKind::Bin)
             r.emplace<Bin>(e, Bin { kNewBinPieces, 0 });
+        if (set_up(kind))
+            r.emplace<ItemSetup>(e, ItemSetup { .name = numbered_item_name(&r, kind) });
         return e;
     }
 

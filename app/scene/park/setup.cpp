@@ -73,6 +73,7 @@
 #include "simulation/fence_wear.hpp"
 #include "simulation/import_park.hpp"
 #include "simulation/import_people.hpp"
+#include "simulation/item_setup.hpp"
 #include "simulation/park/campaigns.hpp"
 #include "simulation/ride_walks.hpp"
 #include "simulation/rides.hpp"
@@ -1290,6 +1291,7 @@ namespace rct3::scene::park
                         const auto model = scene->models.find(rct3::park::object::model_ref(&o));
                         return model == scene->models.end() ? std::nullopt : simulation::sight_of(model->second.category, model->second.feature);
                     });
+                    simulation::import_item_setups(&scene->sim, world->item_setups);
                     simulation::import_scenery(&scene->sim, scene->objects, [&](const save::model::PlacedObject& o) {
                         const auto model = scene->models.find(rct3::park::object::model_ref(&o));
                         return model == scene->models.end() ? 0.0f : simulation::scenery_weight(model->second.category, model->second.feature);

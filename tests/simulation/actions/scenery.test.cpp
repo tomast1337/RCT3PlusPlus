@@ -3,6 +3,7 @@
 #include "park/item_category.hpp"
 #include "simulation/actions/action.hpp"
 #include "simulation/actions/queue.hpp"
+#include "simulation/item_setup.hpp"
 #include "simulation/park/finance.hpp"
 
 #include <algorithm>
@@ -401,4 +402,25 @@ TEST_CASE("taking back what was just placed gives back its price for each still 
     // With none of it left, there is nothing to take back.
     const TakeBackScenery take_back_scenery { .objects = { kRideId + 1, kRideId + 2 } };
     CHECK(check(&p.world, &take_back_scenery).error() == Refusal::Missing);
+}
+
+TEST_CASE("a loudspeaker's setup is changed whole, keeping its name when none is given and its volume in range")
+{
+    Park p;
+    auto& r = p.sim.registry;
+    const entt::entity speaker = r.create();
+    r.emplace<simulation::PathItem>(speaker, simulation::PathItem { .kind = simulation::PathItemKind::Speaker, .object = kTree });
+    r.emplace<simulation::ItemSetup>(speaker, simulation::ItemSetup { .name = "%ME% 1" });
+
+    const Action action { SetUpItem { .object = kTree, .setup = { .name = "", .music = "Tea Party.wma", .volume = 9, .playing = false } } };
+    REQUIRE(simulation::actions::apply(&p.world, &action));
+    const auto& setup = r.get<simulation::ItemSetup>(speaker);
+    CHECK(setup.name == "%ME% 1");
+    CHECK(setup.music == "Tea Party.wma");
+    CHECK(setup.volume == simulation::kLoudestSpeaker);
+    CHECK_FALSE(setup.playing);
+
+    // Only what stands as a photo spot or a loudspeaker has a setup.
+    const SetUpItem gate { .object = kEntrance };
+    CHECK(check(&p.world, &gate).error() == Refusal::Missing);
 }

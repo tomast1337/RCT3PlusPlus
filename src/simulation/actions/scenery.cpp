@@ -12,6 +12,7 @@
 #include "simulation/actions/zoo.hpp"
 #include "simulation/components.hpp"
 #include "simulation/import_park.hpp"
+#include "simulation/item_setup.hpp"
 #include "simulation/park/finance.hpp"
 
 #include <algorithm>
@@ -294,10 +295,18 @@ namespace rct3::simulation::actions
         const auto sign = std::ranges::find(world->signs, action->object, &save::model::SignState::object_ref);
         const std::optional<save::model::BinState> kept_bin = bin != world->bins.end() ? std::optional(*bin) : std::nullopt;
         const std::optional<save::model::SignState> kept_sign = sign != world->signs.end() ? std::optional(*sign) : std::nullopt;
+        // A photo spot or a speaker keeps its name and music.
+        std::optional<ItemSetup> kept_setup;
+        for (const auto [e, item, setup] : world->sim.registry.view<const PathItem, const ItemSetup>().each())
+            if (item.object == action->object)
+                kept_setup = setup;
         take_away(world, &*from);
         world->changed.taken_scenery.push_back({ .by = TakenScenery::By::Moved, .objects = { action->object }, .paid = { } });
         const u64 id = last_object_id(world->objects, &world->rides) + 1;
         put_down(world, action->to, id, kept_bin, kept_sign);
+        for (auto [e, item, setup] : world->sim.registry.view<const PathItem, ItemSetup>().each())
+            if (kept_setup && item.object == id)
+                setup = *kept_setup;
         world->changed.put_scenery.push_back({ .by = PutScenery::By::Move, .objects = { id }, .cost = { } });
     }
 

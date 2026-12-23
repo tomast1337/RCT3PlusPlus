@@ -9,6 +9,7 @@
 #include "simulation/actions/attractions.hpp"
 #include "simulation/actions/developer.hpp"
 #include "simulation/actions/guests.hpp"
+#include "simulation/actions/item_setup.hpp"
 #include "simulation/actions/looks.hpp"
 #include "simulation/actions/park_management.hpp"
 #include "simulation/actions/paths.hpp"
@@ -46,7 +47,9 @@ namespace rct3::simulation::actions
         // Staff patrols, guests and what the park offers them
         PaintPatrol, CopyPatrol, ChangeGuest, UseNameCheat, SetPassportRules, ReplaceBrokenItems, ShowQueueSigns,
         // Developer tools again
-        CloseGate, EditGuest>;
+        CloseGate, EditGuest,
+        // Photo spots and loudspeakers
+        SetUpItem>;
 
     /// Whether `action` can be done in `world` as it is now, and what it costs.
     [[nodiscard]] Outcome check(const World* world, const Action* action);

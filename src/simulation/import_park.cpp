@@ -24,6 +24,7 @@
 #include "simulation/item_setup.hpp"
 #include "simulation/park/state.hpp"
 #include "simulation/parties.hpp"
+#include "simulation/race.hpp"
 #include "simulation/ratings.hpp"
 #include "simulation/ride_walks.hpp"
 #include "simulation/rides.hpp"
@@ -1797,7 +1798,10 @@ namespace rct3::simulation
                 }
             r.emplace<CycleRide>(e, std::move(cycle));
             if (stopping)
+            {
                 r.emplace<Trains>(e, trains_of(&*stopping, &ride));
+                ready_race(&r, e, &ride, RaceFrom::Save);
+            }
             if (ride.base.time_since_crash)
                 r.emplace<Wrecks>(e, Wrecks { .since = ride.base.time_since_crash });
             // A train the park kept crashed is off its track, its cars flying on, burning or gone as the park had each.

@@ -518,6 +518,7 @@ namespace rct3::park::track
             return;
         train->distance = { front };
         train->length = { };
+        train->racing.reset(); // Stood in the track's middle, out of any race's lanes
         f32 at = front;
         const auto fit_of = [&](usize k) -> const object::CarFit& { return fits[std::min(k, fits.size() - 1)]; };
         for (usize k = 0; k < train->cars.size(); ++k)

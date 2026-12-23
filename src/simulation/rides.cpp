@@ -16,6 +16,7 @@
 #include "simulation/name_cheats.hpp"
 #include "simulation/opinion.hpp"
 #include "simulation/parties.hpp"
+#include "simulation/race.hpp"
 #include "simulation/ratings.hpp"
 #include "simulation/ride_walks.hpp"
 #include "simulation/swimming.hpp"
@@ -629,6 +630,7 @@ namespace rct3::simulation
 
             // 5. Trains run, or the ride's cycle does. A cycle ends when the ride's time is up, or a train has come round.
             auto* fleet = r.try_get<Trains>(e);
+            auto* race = fleet != nullptr ? r.try_get<Race>(e) : nullptr;
             std::vector<std::optional<usize>> standing(1 + ride.stops.size()); // The train standing at each station, ready to load
             if (fleet != nullptr)
             {
@@ -683,7 +685,8 @@ namespace rct3::simulation
                     const bool was_running = train.running;
                     const bool was_moving = train.speed != 0;
                     // Opened up, it stands where it is till they are shut again, one held short in its station too.
-                    const bool round = drive(&train, dt, train.doors == Doors::Shut ? room_ahead(fleet->trains, t) : 0.0f, fleet->carriages);
+                    // In a race, as its driver drives it.
+                    const bool round = race != nullptr ? race_on(race, fleet->trains, t, dt, &r.get<Dice>(e).state) : drive(&train, dt, train.doors == Doors::Shut ? room_ahead(fleet->trains, t) : 0.0f, fleet->carriages);
 
                     // 4. A stall while the ride is tested is told, once for each place in a test.
                     if (!attraction.testing)
@@ -847,10 +850,13 @@ namespace rct3::simulation
                     // the train waiting on its slowest car each time. Its riders get off once they are open, every car at once. Held short, it shuts up again
                     // and moves up to load at the station's end; there it loads open, and shuts up before it goes.
                     {
-                        const auto held = at_station ? std::nullopt : held_in_station(&train);
+                        // Karts in from a race open up together, once every one is in; one stopped in traffic is
+                        // still racing.
+                        const auto held = at_station || race != nullptr ? std::nullopt : held_in_station(&train);
+                        const bool together = race == nullptr || all_parked(fleet->trains);
                         const auto off_here = [&](entt::entity g) { return r.valid(g) && (r.get<Errand>(g).off == *held || r.get<Errand>(g).station == *held); };
                         const bool squared = std::ranges::all_of(train.spins, [](const Spin& spin) { return spin.squaring == Squaring::Squared; });
-                        if (train.doors == Doors::Shut && ((at_station && squared) || (held && was_moving && std::ranges::any_of(fleet->riders[t], off_here))))
+                        if (train.doors == Doors::Shut && ((at_station && squared && together) || (held && was_moving && std::ranges::any_of(fleet->riders[t], off_here))))
                         {
                             train.doors = Doors::Opening;
                             train.doors_for = { };
@@ -915,8 +921,9 @@ namespace rct3::simulation
                         attraction.testing = false;
                     }
 
-                    // 11. The first train standing at a station is the one there to load.
-                    if (const auto stop = standing_at(&train); stop && *stop < standing.size() && !standing[*stop])
+                    // 11. The first train standing at a station is the one there to load; in a race, the first kart
+                    // with a seat left.
+                    if (const auto stop = standing_at(&train); stop && *stop < standing.size() && (!standing[*stop] || (race != nullptr && fleet->riders[*standing[*stop]].size() >= ride.capacity)))
                         standing[*stop] = t;
                 }
             }
@@ -1083,7 +1090,11 @@ namespace rct3::simulation
                     const Departure& rules = departure != nullptr ? *departure : Departure { };
                     const bool walking = std::ranges::any_of(*riders, on_their_way);
                     const bool out_of_wait = fleet == nullptr && rules.max_wait && timer.value >= rules.max_wait->value;
-                    bool go = attraction.testing ? !walking : departs(&rules, riders->size(), ride.capacity, timer.value) && (!walking || out_of_wait);
+                    // The karts of a race go together, once all are in and open, their seats filled as one.
+                    const bool karts_ready = race == nullptr || std::ranges::all_of(fleet->trains, [](const Coaster& c) { return c.doors == Doors::Open; });
+                    const usize seated = race == nullptr ? riders->size() : std::ranges::fold_left(fleet->riders, usize { 0 }, [](usize n, const auto& seats) { return n + seats.size(); });
+                    const usize seats = race == nullptr ? ride.capacity : ride.capacity * fleet->trains.size();
+                    bool go = karts_ready && (attraction.testing ? !walking : departs(&rules, seated, seats, timer.value) && (!walking || out_of_wait));
                     // Told to, a ready train waits for one ready at each station beside it told the same; then all go.
                     // shortcut: only the stations right beside count, not those beside them in turn; upgrade if a row of
                     // three or more synced stations turns up in a park.
@@ -1105,8 +1116,17 @@ namespace rct3::simulation
                     {
                         ride.synced = false;
                         ride.released = false;
-                        depart(static_cast<usize>(std::ranges::count_if(*riders, [&](entt::entity g) { return r.valid(g) && r.get<Errand>(g).station == station; })), timer);
-                        if (fleet != nullptr)
+                        depart(race != nullptr ? seated : static_cast<usize>(std::ranges::count_if(*riders, [&](entt::entity g) { return r.valid(g) && r.get<Errand>(g).station == station; })), timer);
+                        if (race != nullptr)
+                        {
+                            for (Coaster& kart : fleet->trains)
+                            {
+                                kart.doors = Doors::Closing;
+                                kart.doors_for = { };
+                            }
+                            start_race(race, fleet->trains, &r.get<Dice>(e).state);
+                        }
+                        else if (fleet != nullptr)
                         {
                             fleet->trains[*standing[station]].doors = Doors::Closing;
                             fleet->trains[*standing[station]].doors_for = { };

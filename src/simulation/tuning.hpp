@@ -18,17 +18,25 @@ namespace rct3::simulation::tuning
     /// Needs and moods while walking about.
     struct Needs
     {
-        units::PerSecond thirst = units::PerSecond::over({ 480 }); ///< From satisfied to desperate in eight minutes
-        units::PerSecond hunger = units::PerSecond::over({ 720 });
-        units::PerSecond bladder = units::PerSecond::over({ 900 });
-        units::PerSecond tiring = units::PerSecond::over({ 3600 }); ///< Energy lost while walking about
-        units::PerSecond gloom = units::PerSecond::over({ 600 });   ///< Happiness lost while a need is pressing
-        units::Share pressing { 0.7f };                             ///< A need this high spoils the guest's mood
-        units::Share want { 0.55f };                                ///< A need this high sends the guest to a shop
-        units::Chance ride_chance { 0.25 };                         ///< Of a guest with no pressing need going for a ride
-        units::Share max_nausea { 0.6f };                           ///< Guests feeling sicker skip rides
-        units::Seconds idle { 5 };                                  ///< Between thoughts while wandering
-        units::Share treat { 0.05f };                               ///< Happiness from buying what was wanted
+        /// Fitted to saves: the median rise of guests between two saves of a park ten minutes apart, over ten
+        /// career parks. Thirst is the one taken at 22-25 degrees, the heat adding to it above `Weather::hot`.
+        units::PerSecond thirst = units::PerSecond::over({ 4500 });
+        units::PerSecond hunger = units::PerSecond::over({ 2130 });  ///< Fitted to saves, as thirst
+        units::PerSecond bladder = units::PerSecond::over({ 4080 }); ///< Fitted to saves, as thirst
+        units::PerSecond tiring = units::PerSecond::over({ 3600 });  ///< Energy lost while walking about
+        /// Fitted to saves: the median happiness lost by guests whose largest need stayed pressing between two saves
+        /// ten minutes apart, by park over eleven career parks, 0.21 to 0.57 in 1000 s; this is the middle one.
+        units::PerSecond gloom = units::PerSecond::over({ 2350 });
+        /// Fitted to saves: between thoughts a guest's happiness drifts back towards neutral, from above as from
+        /// below, about 0.25 in 1000 s; in saves a tenth of all guests sit right on it.
+        units::PerSecond settling = units::PerSecond::over({ 4000 });
+        units::Share neutral { 0.5f };
+        units::Share pressing { 0.7f };     ///< A need this high spoils the guest's mood
+        units::Share want { 0.55f };        ///< A need this high sends the guest to a shop
+        units::Chance ride_chance { 0.25 }; ///< Of a guest with no pressing need going for a ride
+        units::Share max_nausea { 0.6f };   ///< Guests feeling sicker skip rides
+        units::Seconds idle { 5 };          ///< Between thoughts while wandering
+        units::Share treat { 0.05f };       ///< Happiness from buying what was wanted
     };
 
     /// The points a guest gives a ride they just got off, and what those do to them.
@@ -796,14 +804,15 @@ namespace rct3::simulation::tuning
     /// What guests make of the park round them, and the scenery they pass.
     struct Surroundings
     {
-        units::Seconds look { 90 };             ///< Chosen by eye: between a guest's looks at what is round them
+        units::Seconds look { 320 };            ///< Fitted to saves: a guest thinks the park tidy again 313 to 333 s later
         i32 reach = 2;                          ///< Chosen by eye: tiles round a path tile whose scenery counts for it
         f32 plant = 1;                          ///< Chosen by eye: what a tree, shrub or flower bed adds
         f32 ornament = 1.5f;                    ///< Chosen by eye: what other scenery adds
         f32 feature = 4;                        ///< Chosen by eye: what a fountain, effect or animatronic adds
         f32 great = 20;                         ///< Chosen by eye: scenery round a tile from which guests think it great
-        units::Share great_cheer { 0.04f };     ///< Chosen by eye: happiness from thinking the scenery great
-        units::Share tidy_cheer { 0.02f };      ///< Chosen by eye: happiness from thinking the park tidy
+        units::Share great_cheer { 0.16f };     ///< Fitted to saves: happiness still to come to guests whose newest thought this is, under 4 s old
+        units::Share tidy_cheer { 0.08f };      ///< Fitted to saves: happiness from thinking the park tidy, as great_cheer
+        units::Share wish_gloom { 0.095f };     ///< Fitted to saves, as great_cheer: happiness lost by wishing the park had more rides
         units::Chance stop { 0.02 };            ///< Chosen by eye: of stopping to watch an effect or animatronic passed; most walk on
         units::Chance glance { 0.5 };           ///< Chosen by eye: of turning to look at jumping fountains passed
         units::Chance fountain_thought { 0.4 }; ///< Chosen by eye: of liking them, of those who look

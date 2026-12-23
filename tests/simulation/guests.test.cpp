@@ -152,16 +152,68 @@ TEST_CASE("a guest who cannot pay does not go, and stays on the paths")
     CHECK(r.get<Wallet>(guest).cash.value == 100);
 }
 
+namespace
+{
+    /// How often `guest` has wished the park had more rides, of the thoughts they keep.
+    usize wishes(const entt::registry* r, entt::entity guest)
+    {
+        const auto* thoughts = r->try_get<Thoughts>(guest);
+        return thoughts != nullptr ? static_cast<usize>(std::ranges::count(thoughts->recent, ThoughtKind::MoreRides, &Thought::kind)) : 0;
+    }
+} // namespace
+
 TEST_CASE("needs grow and a pressing need spoils the mood")
 {
     Sandbox park;
     park.path({ 0, 0 }, { 1, 0 });
     const auto guest = park.guest({ 0, 0 }, { .thirst = 0.69f, .happiness = 0.5f, .cash = { 0 } });
-    park.run_seconds(120);
+    park.run_seconds(600);
     auto& r = park.world().registry;
-    CHECK(r.get<Needs>(guest).thirst.value > 0.9f);
-    CHECK(r.get<Needs>(guest).hunger.value > 0.1f);
-    CHECK(r.get<Mood>(guest).happiness.value < 0.5f);
+    // About as fast as guests' needs grow in the original's saves: thirst over 4500 s, hunger 2130, bladder 4080.
+    const Needs& needs = r.get<Needs>(guest);
+    CHECK(needs.thirst.value == doctest::Approx(0.69f + 600.0f / 4500).epsilon(0.02));
+    CHECK(needs.hunger.value == doctest::Approx(600.0f / 2130).epsilon(0.02));
+    CHECK(needs.bladder.value == doctest::Approx(600.0f / 4080).epsilon(0.02));
+    // Pressing from the first seconds: more lost than settling back towards neutral gives back, and more again for
+    // each time they wished the park had a ride.
+    const f32 lost = 0.5f - r.get<Mood>(guest).happiness.value - static_cast<f32>(wishes(&r, guest)) * kTuning.surroundings.wish_gloom.value;
+    CHECK(lost == doctest::Approx(600.0f / 2350 - 600.0f / 4000).epsilon(0.05));
+}
+
+TEST_CASE("a calm guest's happiness settles back towards neutral, from above and from below, and stays there")
+{
+    for (const f32 start : { 0.9f, 0.2f })
+    {
+        Sandbox park;
+        park.path({ 0, 0 }, { 1, 0 });
+        const auto guest = park.guest({ 0, 0 }, { .happiness = start, .cash = { 0 } });
+        park.run_seconds(400);
+        auto& r = park.world().registry;
+        // Less for each time they wished the park had a ride, which may have them settle from below for a while.
+        const f32 now = r.get<Mood>(guest).happiness.value + static_cast<f32>(wishes(&r, guest)) * kTuning.surroundings.wish_gloom.value;
+        CHECK(now == doctest::Approx(start + std::clamp(0.5f - start, -0.1f, 0.1f)).epsilon(0.02));
+    }
+}
+
+TEST_CASE("a guest who looks for a ride and finds none to their liking now and then wishes for more, and is the glummer for it")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 4, 0 });
+    const auto guest = park.guest({ 0, 0 }, { .happiness = 0.5f, .cash = { 1000 } });
+    auto& r = park.world().registry;
+    const auto wished = [&] {
+        const auto* thoughts = r.try_get<Thoughts>(guest);
+        return thoughts != nullptr && std::ranges::contains(thoughts->recent, ThoughtKind::MoreRides, &Thought::kind);
+    };
+    f32 before = 0;
+    CHECK(park.run_until(
+        [&] {
+            if (!wished())
+                before = r.get<Mood>(guest).happiness.value;
+            return wished();
+        },
+        3000));
+    CHECK(r.get<Mood>(guest).happiness.value == doctest::Approx(before - kTuning.surroundings.wish_gloom.value).epsilon(0.01));
 }
 
 TEST_CASE("a flat ride takes its queue a load at a time and cheers its riders")
@@ -1369,7 +1421,8 @@ TEST_CASE("walkers keep an even pace and a steady way through tiles, their party
 {
     Sandbox park;
     park.path({ 0, 0 }, { 40, 0 });
-    const auto lead = park.guest({ 0, 0 });
+    park.shop("Drinks", Product::Drink, { 40, 0 }, 150); // Somewhere to head for the whole way, with no stops to think
+    const auto lead = park.guest({ 0, 0 }, { .thirst = 0.9f, .cash = { 1000 } });
     const auto follower = park.guest({ 0, 0 });
     const auto members = std::vector<entt::entity> { lead, follower };
     park.party(&members);
@@ -1392,10 +1445,11 @@ TEST_CASE("walkers keep an even pace and a steady way through tiles, their party
 TEST_CASE("party members walk each in a place of their own, not inside one another")
 {
     Sandbox park;
-    park.path({ 0, 0 }, { 40, 0 });
+    park.path({ 0, 0 }, { 60, 0 });
+    park.shop("Drinks", Product::Drink, { 60, 0 }, 150); // Somewhere to head for the whole way, with no stops to think
     std::vector<entt::entity> members;
     for (i32 i = 0; i < 6; ++i)
-        members.push_back(park.guest({ 0, 0 }));
+        members.push_back(park.guest({ 0, 0 }, { .thirst = i == 0 ? 0.9f : 0.0f, .cash = { 1000 } }));
     park.party(&members);
     auto& r = park.world().registry;
     park.run_seconds(15); // Time to spread out from where they all came in

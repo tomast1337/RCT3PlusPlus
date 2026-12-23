@@ -137,7 +137,8 @@ namespace rct3::simulation::guests
             f32 souvenir_keen = 0;
         };
 
-        std::optional<Destination> choose(const PathNetwork* paths, NodeId at, const std::vector<Offer>* offers, Needs needs, const Mood* mood, const Wallet* wallet, Dice* dice, Taste taste, NameCheats cheats, const Chooser* guest)
+        /// `found_no_ride` is set when they went to look for a ride and none in reach was to their liking.
+        std::optional<Destination> choose(const PathNetwork* paths, NodeId at, const std::vector<Offer>* offers, Needs needs, const Mood* mood, const Wallet* wallet, Dice* dice, Taste taste, NameCheats cheats, const Chooser* guest, bool* found_no_ride)
         {
             struct Want
             {
@@ -251,7 +252,9 @@ namespace rct3::simulation::guests
             if (hot >= kTuning.needs.want.value)
                 if (auto found = ride(Rides::Splashing))
                     return found;
-            return ride(Rides::Any);
+            auto found = ride(Rides::Any);
+            *found_no_ride = !found;
+            return found;
         }
 
         /// The lane of the `place`th of `of` standing together in a ring on a tile, the ring turned by `turn`: the
@@ -436,6 +439,9 @@ namespace rct3::simulation::guests
         // Of those off to a ride with a map: the guest, whose party's map holder then looks at it.
         std::vector<entt::entity>& map_readers = world->buffers.map_readers;
         map_readers.assign(movers.size(), entt::null);
+        // Of those who looked for a ride and found none they liked: the guest, whose party then wishes for more.
+        std::vector<entt::entity>& wishers = world->buffers.wishers;
+        wishers.assign(movers.size(), entt::null);
         if (!paths.nodes().empty())
         {
             share(workers, movers.size(), [&](usize begin, usize end) {
@@ -583,7 +589,10 @@ namespace rct3::simulation::guests
                                     .children = children,
                                     .souvenir_keen = souvenir_keenness_of(&r, movers[i]),
                                 };
-                                goal = choose(&paths, at, &on_offer, want, &feel, &wallet, &dice, taste_of(&r, movers[i]), world->cheats, &chooser);
+                                bool found_no_ride = false;
+                                goal = choose(&paths, at, &on_offer, want, &feel, &wallet, &dice, taste_of(&r, movers[i]), world->cheats, &chooser, &found_no_ride);
+                                if (found_no_ride)
+                                    wishers[i] = movers[i];
                             }
                             // Off to a ride: whoever holds the party's map looks at it, once every guest has
                             // stepped, as that may be another member.
@@ -668,6 +677,25 @@ namespace rct3::simulation::guests
                 for (const entt::entity m : member != nullptr && r.valid(member->party) ? std::span<const entt::entity>(r.get<Party>(member->party).members) : std::span<const entt::entity>(&reader, 1))
                     if (r.all_of<ParkMap>(m))
                         r.emplace_or_replace<Gesture>(m, Gesture { .kind = GestureKind::LookMap, .left = kTuning.gestures.shown });
+            }
+            const f32 now = static_cast<f32>(world->tick) * kTickSeconds;
+            for (const entt::entity wisher : wishers)
+            {
+                if (wisher == entt::null)
+                    continue;
+                const auto* member = r.try_get<Member>(wisher);
+                for (const entt::entity m : member != nullptr && r.valid(member->party) ? std::span<const entt::entity>(r.get<Party>(member->party).members) : std::span<const entt::entity>(&wisher, 1))
+                    if (r.all_of<Mood, Dice>(m))
+                    {
+                        // Glum for it only when it is a new thought, not one they had a moment ago.
+                        const u32 had = r.all_of<Thoughts>(m) ? r.get<Thoughts>(m).had : 0;
+                        think(&r, m, ThoughtKind::MoreRides, entt::null, now);
+                        if (r.get<Thoughts>(m).had != had)
+                        {
+                            auto& happiness = r.get<Mood>(m).happiness.value;
+                            happiness = clamp01(happiness - kTuning.surroundings.wish_gloom.value);
+                        }
+                    }
             }
         }
         return Walked { .movers = std::move(movers), .arrived = std::move(arrived), .crossing = std::move(crossing) };

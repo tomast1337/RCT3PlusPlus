@@ -1693,6 +1693,17 @@ namespace rct3::scene::park
                     log.warning("{}: no {}", rct3::park::ground::kPathToolFile, arrow);
             }
             fit_texture_detail(&scene, &images);
+            // Simple terrain textures: every land surface and cliff face one colour, the average of its picture.
+            if (options->flag(config::game::GameOption::SimpleTerrain))
+            {
+                for (usize i = 0; i <= std::numeric_limits<u8>::max(); ++i)
+                    for (const rct3::park::GroundPaint paint : { rct3::park::GroundPaint::Surface, rct3::park::GroundPaint::Cliff })
+                        if (const auto found = images.find(rct3::park::ground::ground_key(paint, static_cast<u8>(i))); found != images.end())
+                        {
+                            const i32 halvings = ovl::texture::texture_halvings(0, found->second.width, found->second.height);
+                            found->second = ovl::texture::halved(std::move(found->second), halvings);
+                        }
+            }
             if (scene.relief_maps)
                 rct3::park::add_relief_maps(&images, kGroundRelief);
             auto textures = ui::upload_textures(device, &images);

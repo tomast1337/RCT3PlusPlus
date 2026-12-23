@@ -147,6 +147,24 @@ namespace rct3::park::track
                     for (const glm::vec3& p : climb)
                         placed.push_back(glm::vec3(to_world * glm::vec4(p, 1.0f)));
                 }
+                if (const auto& hole = shape->record.hole)
+                {
+                    const auto placed = [&](std::vector<glm::vec3> points) {
+                        for (glm::vec3& p : points)
+                            p = glm::vec3(to_world * glm::vec4(p, 1.0f));
+                        return points;
+                    };
+                    PieceHole& laid = course.holes.emplace_back(PieceHole { .walk_on = placed(hole->walk_on), .walk_off = placed(hole->walk_off) });
+                    for (const PieceHole::Play& play : hole->plays)
+                    {
+                        auto& to = laid.plays.emplace_back();
+                        for (usize k = 0; k < play.walks.size(); ++k)
+                        {
+                            to.walks.push_back(placed(play.walks[k]));
+                            to.balls.push_back(placed(play.balls[k]));
+                        }
+                    }
+                }
                 std::vector<glm::vec3> path = shape->line.path;
                 // Out and back, the cars run along one rail: the left, or the right of a piece laid backwards, which the
                 // way back takes the other way round.

@@ -336,19 +336,19 @@ namespace rct3::park::track
                     for (const auto& [bit, side] : kDrawnSides)
                         if ((q.flags & bit) != 0)
                             r.pool_sides.push_back({ .x = q.x, .z = q.z, .height = q.height, .side = side });
+            const auto points = [](const ovl::Spline& spline) {
+                constexpr i32 kPerPart = 4;
+                std::vector<glm::vec3> out;
+                for (usize i = 0; i + 1 < spline.nodes.size(); ++i)
+                    for (i32 k = 0; k < kPerPart; ++k)
+                        out.push_back(vec(ovl::spline_point(&spline, i, static_cast<f32>(k) / kPerPart)));
+                if (!spline.nodes.empty())
+                    out.push_back(vec(spline.nodes.back().position));
+                return out;
+            };
             // A slide climbed on foot: its walk up, named after the section, and its two rails as its two slides.
             if (const auto loop = splines.find(std::format("{}Loop", t.name)); loop != splines.end())
             {
-                const auto points = [](const ovl::Spline& spline) {
-                    constexpr i32 kPerPart = 4;
-                    std::vector<glm::vec3> out;
-                    for (usize i = 0; i + 1 < spline.nodes.size(); ++i)
-                        for (i32 k = 0; k < kPerPart; ++k)
-                            out.push_back(vec(ovl::spline_point(&spline, i, static_cast<f32>(k) / kPerPart)));
-                    if (!spline.nodes.empty())
-                        out.push_back(vec(spline.nodes.back().position));
-                    return out;
-                };
                 std::vector<std::vector<glm::vec3>> paths;
                 for (i32 n = 1;; ++n)
                 {
@@ -359,6 +359,32 @@ namespace rct3::park::track
                 }
                 const std::array slides { points(left->second), points(right->second) };
                 r.climbs = slide_climbs(points(loop->second), paths, slides);
+            }
+            // A crazy golf hole: its ways on and off, and its plays numbered from 1, each its strokes numbered from 1,
+            // to each the ball's roll and the player's walk after it. Walk-throughs number their stops the same way,
+            // with no ball.
+            const auto walk_on = splines.find(std::format("{}WalkOn", t.name));
+            const auto walk_off = splines.find(std::format("{}WalkOff", t.name));
+            if (walk_on != splines.end() && walk_off != splines.end() && splines.contains(std::format("{}Ball01Stroke01", t.name)))
+            {
+                PieceHole hole { .walk_on = points(walk_on->second), .walk_off = points(walk_off->second) };
+                for (i32 n = 1;; ++n)
+                {
+                    PieceHole::Play play;
+                    for (i32 k = 1;; ++k)
+                    {
+                        const auto walk = splines.find(std::format("{}Walk{:02}Stroke{:02}", t.name, n, k));
+                        const auto ball = splines.find(std::format("{}Ball{:02}Stroke{:02}", t.name, n, k));
+                        if (walk == splines.end() || ball == splines.end() || walk->second.nodes.empty() || ball->second.nodes.empty())
+                            break;
+                        play.walks.push_back(points(walk->second));
+                        play.balls.push_back(points(ball->second));
+                    }
+                    if (play.walks.empty())
+                        break;
+                    hole.plays.push_back(std::move(play));
+                }
+                r.hole = std::move(hole);
             }
             lines.push_back(*line);
         }

@@ -200,6 +200,22 @@ namespace rct3::park::track
         f32 fastest = 0; ///< Radians a second
     };
 
+    /// A crazy golf hole's routes on foot, as its piece's splines name them: the way onto the hole to the tee and
+    /// the way off it from beside the cup, and the plays round it, any of which a player may make. A play is a few
+    /// strokes, each the ball's roll from where it lies once struck and the player's walk after it to where it
+    /// stops; the first roll starts on the tee, the last ends in the cup.
+    struct PieceHole
+    {
+        std::vector<glm::vec3> walk_on { };
+        std::vector<glm::vec3> walk_off { };
+        struct Play
+        {
+            std::vector<std::vector<glm::vec3>> walks { }; ///< By stroke
+            std::vector<std::vector<glm::vec3>> balls { }; ///< By stroke
+        };
+        std::vector<Play> plays { };
+    };
+
     struct PieceRecord
     {
         std::string name; ///< Of the section
@@ -220,6 +236,7 @@ namespace rct3::park::track
         /// Of a slide with no cars, as on an inflatable ship: each way up on foot from its foot in the water and down
         /// one of its slides, laid as drawn. None on other pieces.
         std::vector<std::vector<glm::vec3>> climbs { };
+        std::optional<PieceHole> hole { };        ///< Of a crazy golf hole, laid as drawn; none on other pieces
         std::vector<PieceOpening> pool_sides { }; ///< Where it joins a pool beside: a slide's end, or its track out over the water
         std::optional<f32> drop_off { };          ///< As ovl::TrackSection::drop_off
         std::vector<PiecePush> pushes { };        ///< As ovl::TrackSection::pushes

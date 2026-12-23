@@ -322,6 +322,7 @@ namespace rct3::parkfile
         units::Distance pushed { };
         units::Seconds held { };
         std::vector<SavedRider> riders { };
+        u32 turned = 0; ///< As simulation::Coaster::turned
     };
 
     /// Where a ride is in its cycle, with its trains and riders.

@@ -106,8 +106,8 @@ namespace rct3::simulation
     /// has a station; shuttles, slides and open water are left to their timing.
     [[nodiscard]] std::optional<Coaster> coaster_of(const rct3::park::track::TrackCourse* course, const save::model::Ride* ride);
 
-    /// Whether the park runs a tracked ride in `mode` as the mode says. Not yet: a plain shuttle and an up-and-down
-    /// ride, whose trains stand still on a track with two ends, and a mini golf course, which guests do not play.
+    /// Whether the park runs a tracked ride in `mode` as the mode says. Not yet: a mini golf course, which guests do
+    /// not play. A shuttle runs up and down a tower (an elevator), but not yet along level track (coaster_of).
     [[nodiscard]] bool runs_mode(save::model::OperatingMode mode);
 
     /// Boats for the boat-hire and water-transport rides of `added` (the entities import_rides gave `rides`),

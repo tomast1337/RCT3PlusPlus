@@ -110,6 +110,8 @@ namespace rct3::park::track
         f32 water_pace = 1; ///< As ovl::RideOperatingDefaults::water_pace
         f32 water_hold = 1; ///< As ovl::RideOperatingDefaults::water_hold
         f32 gravity = 1;    ///< As ovl::RideOperatingDefaults::gravity
+        units::Seconds top_wait { };   ///< As ovl::RideOperatingDefaults::top_wait
+        units::Distance top_short { }; ///< As ovl::RideOperatingDefaults::top_short
         /// As ovl::RideOperatingDefaults::flow_speed and the rest; nothing on rides without one.
         struct Flow
         {

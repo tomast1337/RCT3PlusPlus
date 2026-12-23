@@ -4,6 +4,7 @@
 #include "core/types.hpp"
 #include "math/portable.hpp"
 #include "physics/body.hpp"
+#include "simulation/tower_car.hpp"
 #include "simulation/tuning.hpp"
 #include "units/units.hpp"
 
@@ -463,6 +464,9 @@ namespace rct3::simulation
                 swing_cars(c, std::min(left, kStep.value), Going::Standing);
             return false;
         }
+        // A tower's car ridden up and down is carried, not driven.
+        if (c->shuttle == Shuttle::UpAndDown)
+            return drive_up_and_down(c, seconds);
 
         // How far on round the track `to` is from `from`.
         const auto ahead_of = [&](f32 from, f32 to) { return std::fmod(std::fmod(to - from, c->length()) + c->length(), c->length()); };
@@ -504,6 +508,7 @@ namespace rct3::simulation
                 case Shuttle::Drop:
                     return full * math::pow(kBounce, k);
                 case Shuttle::None:
+                case Shuttle::UpAndDown:
                     break;
             }
             return 0.0f;

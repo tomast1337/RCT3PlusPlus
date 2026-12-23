@@ -1057,7 +1057,7 @@ namespace rct3::simulation
     bool runs_mode(save::model::OperatingMode mode)
     {
         using enum save::model::OperatingMode;
-        return mode != Shuttle && mode != UpAndDown && mode != MiniGolf;
+        return mode != MiniGolf;
     }
 
     std::optional<Coaster> coaster_of(const rct3::park::track::TrackCourse* course, const save::model::Ride* ride)
@@ -1070,8 +1070,8 @@ namespace rct3::simulation
             // A track with two ends runs back and forth: how depends on the ride's mode, how long on its circuits.
             // In a mode that goes round, the track is unfinished, and its train runs on off the end; a pool slide's
             // runs off into the pool.
-            // shortcut: a drop tower's car is pushed up like a launched tower's, not hauled up; plain shuttle mode
-            // and the other modes run no train; upgrade when a park has them.
+            // shortcut: a drop tower's car is pushed up like a launched tower's, not hauled up; the other modes run
+            // no train; upgrade when a park has them.
             using enum save::model::OperatingMode;
             const i32 circuits = std::max(ride->options.circuits, 1);
             c.closed = false;
@@ -1106,10 +1106,20 @@ namespace rct3::simulation
                     c.shuttle = ride->mode == FreefallDrop ? Shuttle::Drop : Shuttle::Tower;
                     c.passes = circuits; // One fall back into the station, each circuit
                     break;
+                case Shuttle:
+                case UpAndDown:
+                    // An elevator or an observation tower: its car is carried up the tower and back down.
+                    // shortcut: a shuttle along level track, as a tram's, stands still; upgrade with stops both ways
+                    // at every station.
+                    if (ride->mode == Shuttle && course->points.back().y - course->points.front().y < 0.5f * course->distance.back())
+                        return std::nullopt;
+                    c.shuttle = Shuttle::UpAndDown;
+                    c.passes = 1; // Up once and back
+                    break;
                 default:
                     return std::nullopt;
             }
-            if (c.shuttle != Shuttle::None && ride->mode != ReverseCableLiftHill && !launch_of(ride))
+            if (c.shuttle != Shuttle::None && c.shuttle != Shuttle::UpAndDown && ride->mode != ReverseCableLiftHill && !launch_of(ride))
                 return std::nullopt;
         }
         else
@@ -1172,7 +1182,7 @@ namespace rct3::simulation
         c.lift_speed = ride->options.lift_speed.value;
         // shortcut: stations push at the lift speed, upgrade when the station's own speed is read.
         c.station_speed = ride->options.lift_speed.value;
-        if (ride->options.fixed_speed > units::Pace { } && c.shuttle == Shuttle::None)
+        if (ride->options.fixed_speed > units::Pace { } && (c.shuttle == Shuttle::None || c.shuttle == Shuttle::UpAndDown))
             c.fixed_speed = ride->options.fixed_speed->value;
         c.launch_speed = launch_of(ride);
         c.blocks = ride->options.block_sectioned;
@@ -1180,6 +1190,13 @@ namespace rct3::simulation
             c.train_length = ride->trains[0].length.value;
         if (!ride->trains.empty() && !ride->trains[0].cars.empty())
             c.cars = static_cast<i32>(ride->trains[0].cars.size());
+        // A tower's car waits at its foot, its back where the track starts: as parks keep it, its front a car's length
+        // up, however tall the station piece there.
+        if (c.shuttle == Shuttle::UpAndDown)
+        {
+            c.start = std::min(c.start, c.train_length);
+            c.at = c.start;
+        }
         // Brakes hold each car over them back with the force the ride's file gives (every tracked ride the game
         // ships sets 5000 N), against the whole train's mass as the park keeps it.
         // shortcut: one brake force for every ride and a train built here weighs 500 kg a car, chosen by eye
@@ -1714,7 +1731,11 @@ namespace rct3::simulation
             // stops at each all the same). Each station is the run of station track nearest its entrance.
             // shortcut: an open ride whose kind needs no doors at every station stops empty at one without them,
             // where the game's runs past; upgrade if such a tracked ride turns up.
-            if (stopping && stopping->shuttle == Shuttle::None && stopping->closed && stopping->points.size() == stopping->kinds.size())
+            // An elevator's car stops at the station at the top of its tower the same way, on its way up.
+            // shortcut: its car sets off from the station at the tower's foot, whichever the park numbers first; upgrade
+            // if a park numbers the top one first.
+            const bool up_and_down = stopping && stopping->shuttle == Shuttle::UpAndDown;
+            if (stopping && (up_and_down || (stopping->shuttle == Shuttle::None && stopping->closed)) && stopping->points.size() == stopping->kinds.size())
             {
                 struct Run
                 {
@@ -1737,7 +1758,7 @@ namespace rct3::simulation
                 // there, or else it ends where the track does.
                 if (!runs.empty() && !runs.back().end)
                 {
-                    if (runs.size() > 1 && kinds.front() == Stretch::Station)
+                    if (runs.size() > 1 && kinds.front() == Stretch::Station && !up_and_down)
                     {
                         runs.front().points.insert(runs.front().points.begin(), runs.back().points.begin(), runs.back().points.end());
                         runs.pop_back();
@@ -1748,10 +1769,10 @@ namespace rct3::simulation
                 std::erase_if(runs, [](const Run& run) { return !run.end; });
                 // Before any doors are placed (a test of a newly laid track), trains set off from the first station
                 // along the track, and stop at the others all the same.
-                const auto first = runs.size() > 1 ? (ride.stations.empty() ? std::nullopt : nearest_platform(&world->paths, &ride.stations.front(), runs, &Run::points)).value_or(0) : std::optional<usize> { };
+                const auto first = runs.size() > 1 ? (ride.stations.empty() || up_and_down ? std::nullopt : nearest_platform(&world->paths, &ride.stations.front(), runs, &Run::points)).value_or(0) : std::optional<usize> { };
                 if (first)
                 {
-                    const f32 start = *runs[*first].end;
+                    const f32 start = up_and_down ? stopping->start : *runs[*first].end;
                     const f32 length = stopping->length();
                     std::vector<std::pair<f32, Stop>> others;
                     for (usize k = 0; k < runs.size(); ++k)

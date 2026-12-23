@@ -91,6 +91,13 @@ namespace rct3::audio
     /// more gently to nothing far, as the square of the share of the way still to go.
     [[nodiscard]] f32 ride_music_level(units::Distance away);
 
+    inline constexpr units::Distance kSpeakerNear { 4 }; ///< Chosen by ear: a loudspeaker is full loud on its own path
+    inline constexpr units::Distance kSpeakerFar { 30 }; ///< And gone a few paths on, so it fills its corner of the park only
+
+    /// How loud a loudspeaker's music is heard `away` from it, 0..1, falling off as a ride's does but sooner, and
+    /// `loudness` (its volume over the loudest, 0..1) of that.
+    [[nodiscard]] f32 speaker_music_level(units::Distance away, f32 loudness);
+
     /// A ride keeps its tune as a file of the game's music folder; its window lists the folder's tunes by name.
     inline constexpr std::string_view kTuneExtension = ".wma";
 

@@ -13,6 +13,7 @@
 #include "simulation/coaster.hpp"
 #include "simulation/components.hpp"
 #include "simulation/guests.hpp"
+#include "simulation/item_setup.hpp"
 #include "simulation/rides.hpp"
 #include "simulation/swimming.hpp"
 
@@ -389,7 +390,7 @@ namespace rct3::scene::park
             return;
         }
 
-        // Rides' music: each open ride's track from its entrance, one stream a track however many rides play it, as
+        // Rides' and loudspeakers' music: each open ride's track from its entrance, one stream a track however many rides play it, as
         // loud as the nearest of them, and only the loudest few tracks.
         {
             struct Track
@@ -400,6 +401,16 @@ namespace rct3::scene::park
             };
             std::vector<Track> tracks;
             const glm::vec3 right = glm::normalize(glm::cross(forward, up));
+            const auto hear = [&](std::string_view file, glm::vec3 away, f32 level) {
+                if (level <= 0)
+                    return;
+                const f32 pan = glm::length(away) > 0 ? glm::dot(glm::normalize(away), right) : 0.0f;
+                const auto same = std::ranges::find_if(tracks, [&](const Track& t) { return strings::equals_ignoring_case(t.file, file); });
+                if (same == tracks.end())
+                    tracks.push_back({ file, level, pan });
+                else if (level > same->level)
+                    *same = { file, level, pan };
+            };
             for (usize i = 0; i < scene->rides.rides.size() && i < scene->ride_entities.size() && !sounds->music_folder.empty(); ++i)
             {
                 const std::string& file = scene->rides.rides[i].music;
@@ -407,15 +418,16 @@ namespace rct3::scene::park
                 if (attraction == nullptr || !attraction->open || attraction->testing || !attraction->entrance)
                     continue;
                 const glm::vec3 away = scene->sim.paths.centre(*attraction->entrance) - eye;
-                const f32 level = audio::ride_music_level(units::Distance { glm::length(away) });
-                if (level <= 0)
+                hear(file, away, audio::ride_music_level(units::Distance { glm::length(away) }));
+            }
+            // Loudspeakers switched on play their tunes as rides do, heard from their path.
+            // shortcut: only the music folder's tunes play, not the player's own files; upgrade with custom music.
+            for (const auto [e, item, setup] : r.view<const simulation::PathItem, const simulation::ItemSetup>().each())
+            {
+                if (item.kind != simulation::PathItemKind::Speaker || !setup.playing || setup.music.empty() || sounds->music_folder.empty() || sounds->broken_tracks.contains(setup.music))
                     continue;
-                const f32 pan = glm::length(away) > 0 ? glm::dot(glm::normalize(away), right) : 0.0f;
-                const auto same = std::ranges::find_if(tracks, [&](const Track& t) { return strings::equals_ignoring_case(t.file, file); });
-                if (same == tracks.end())
-                    tracks.push_back({ file, level, pan });
-                else if (level > same->level)
-                    *same = { file, level, pan };
+                const glm::vec3 away = scene->sim.paths.centre(item.node) - eye;
+                hear(setup.music, away, audio::speaker_music_level(units::Distance { glm::length(away) }, static_cast<f32>(setup.volume) / simulation::kLoudestSpeaker));
             }
             std::ranges::sort(tracks, std::ranges::greater { }, &Track::level);
             tracks.resize(std::min(tracks.size(), audio::kHeardTracks));

@@ -66,6 +66,16 @@ TEST_CASE("a ride's music is full near its entrance and falls off by the square 
     CHECK(ride_music_level(rct3::units::Distance { kMusicFar.value * 2 }) == 0);
 }
 
+TEST_CASE("a loudspeaker is heard nearby only, and quieter at a lower volume")
+{
+    CHECK(speaker_music_level(kSpeakerNear, 1) == 1);
+    CHECK(speaker_music_level(kSpeakerNear, 1.0f / 3) == doctest::Approx(1.0f / 3));
+    const rct3::units::Distance halfway { (kSpeakerNear.value + kSpeakerFar.value) / 2 };
+    CHECK(speaker_music_level(halfway, 1) == doctest::Approx(0.25f));
+    CHECK(speaker_music_level(kSpeakerFar, 1) == 0);
+    CHECK(speaker_music_level(kSpeakerFar, 1) < ride_music_level(kSpeakerFar));
+}
+
 TEST_CASE("a ride's tune is kept as its music file and listed by its place among the tunes")
 {
     const std::vector<std::u16string> tunes { u"Calm Lake", u"Tea Party" };

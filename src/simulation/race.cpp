@@ -70,7 +70,8 @@ namespace rct3::simulation
     glm::vec3 track_right(const Coaster* coaster, f32 d)
     {
         const glm::vec3 way = track_way(coaster, d);
-        const glm::vec3 right = glm::cross(way, glm::vec3(0, 1, 0));
+        // Up crossed with the way: the park's axes are left-handed, so the other order points left.
+        const glm::vec3 right = glm::cross(glm::vec3(0, 1, 0), way);
         return glm::length(right) > 1e-4f ? glm::normalize(right) : glm::vec3(1, 0, 0);
     }
 

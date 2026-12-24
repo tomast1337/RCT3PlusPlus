@@ -96,6 +96,14 @@ TEST_CASE("a race's finish is where its station begins, and its corners bend the
     CHECK((race.bends[corner] > 0) == (inward > 0));
 }
 
+TEST_CASE("a track running along +z has its right lane towards +x, where saved parks park lane 1")
+{
+    const Coaster track = oval();
+    const glm::vec3 right = track_right(&track, kStraight / 2);
+    CHECK(right.x == doctest::Approx(1));
+    CHECK(right.z == doctest::Approx(0));
+}
+
 TEST_CASE("karts stand in the station two by two, a kart and a gap apart")
 {
     std::vector karts(5, oval());

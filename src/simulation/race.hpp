@@ -86,9 +86,9 @@ namespace rct3::simulation
 
     /// Between karts standing one behind another in a station, as saved parks have them parked.
     inline constexpr units::Distance kKartGap { 0.32f };
-    /// From the middle of a kart track's left lane to the middle of its right, as saved parks have karts beside each
-    /// other.
-    inline constexpr units::Distance kLaneWidth { 2.28f };
+    /// From the middle of a kart track's left lane to the middle of its right, as saved parks have karts parked
+    /// beside each other in a station.
+    inline constexpr units::Distance kLaneWidth { 1.4f };
 
     /// The way to the right of `coaster`'s track `d` along it, level, a unit vector: where its right lane is.
     [[nodiscard]] glm::vec3 track_right(const Coaster* coaster, f32 d);

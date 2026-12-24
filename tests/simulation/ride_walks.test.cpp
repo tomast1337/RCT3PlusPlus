@@ -254,4 +254,3 @@ TEST_CASE("riders walking on to a train one by one stop coming once its longest 
     CHECK(park.run_until([&] { return r.get<Trains>(ride).trains[0].running; }, 60));
     CHECK(r.get<Trains>(ride).riders[0].size() < 20);
 }
-

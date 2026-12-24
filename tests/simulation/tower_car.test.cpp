@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "simulation/coaster.hpp"
 #include "simulation/tower_car.hpp"
 
-#include <doctest/doctest.h>
+#include "simulation/coaster.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <doctest/doctest.h>
 
 using namespace rct3;
 using namespace rct3::simulation;

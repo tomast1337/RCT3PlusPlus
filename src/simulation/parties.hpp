@@ -82,6 +82,10 @@ namespace rct3::simulation
     /// teens.
     [[nodiscard]] std::array<f64, kPartyKinds> party_weights(const SimWorld* world, bool night);
 
+    /// Whether a guest is on the way out of the park, alone or with their party, or their party has stopped on the
+    /// way out for one of theirs. Not one still on the way in to the gate.
+    [[nodiscard]] bool going_home(const entt::registry* r, entt::entity guest);
+
     /// One tick of the parties: while some members are busy the others wait near them, and once all are back
     /// they stand together a moment and go on behind the leader. Times the phase on `phase`.
     void step_parties(SimWorld* world, std::optional<profiling::Scope>* phase);

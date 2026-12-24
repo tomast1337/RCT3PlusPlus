@@ -56,6 +56,18 @@ namespace rct3::simulation
             }
             return fallback.value_or(from);
         }
+
+        /// The way out of the park someone heads for: its gate, or a spawn point beyond it.
+        std::optional<NodeId> way_out(const entt::registry* r, const Errand& errand)
+        {
+            if (errand.kind != ErrandKind::Heading || !r->valid(errand.target))
+                return std::nullopt;
+            if (const auto* gate = r->try_get<ParkGate>(errand.target))
+                return gate->node;
+            if (const auto* spawn = r->try_get<GuestSpawn>(errand.target))
+                return spawn->node;
+            return std::nullopt;
+        }
     } // namespace
 
     std::array<f64, kPartyKinds> party_weights(const SimWorld* world, bool night)
@@ -91,6 +103,17 @@ namespace rct3::simulation
         return weights;
     }
 
+    bool going_home(const entt::registry* r, entt::entity guest)
+    {
+        const auto* member = r->try_get<Member>(guest);
+        const entt::entity lead = member != nullptr ? r->get<Party>(member->party).leader : guest;
+        if (const auto* outside = r->try_get<Outside>(lead); outside != nullptr && outside->way == Outside::Way::In)
+            return false;
+        const auto* errand = r->try_get<Errand>(lead);
+        const auto* crossing = r->try_get<Crossing>(lead);
+        return (errand != nullptr && way_out(r, *errand)) || (crossing != nullptr && way_out(r, crossing->errand));
+    }
+
     void step_parties(SimWorld* world, std::optional<profiling::Scope>* phase)
     {
         entt::registry& r = world->registry;
@@ -100,7 +123,7 @@ namespace rct3::simulation
         phase->emplace("Parties");
         // 5. Parties: while some are busy (in a ride's queue or on it, at a stall's counter, sitting on a bench, at a
         // passport post), the others walk to a tile near there and wait; once all are back they stand together a
-        // moment, then go on behind the leader.
+        // moment, then go on behind the leader. Nobody waits for one getting up off a bench as they all go home.
         std::vector<u16> taken(paths.nodes().size(), 0); // How many parties wait on each tile
         for (const auto [e, party] : r.view<const Party>().each())
             if (party.gather && party.gather->value < taken.size())
@@ -116,16 +139,6 @@ namespace rct3::simulation
             for (const auto& stop : ride.stops)
                 keep_off(stop.exit);
         }
-        // The way out of the park someone heads for: its gate, or a spawn point beyond it.
-        const auto way_out = [&](const Errand& errand) -> std::optional<NodeId> {
-            if (errand.kind != ErrandKind::Heading || !r.valid(errand.target))
-                return std::nullopt;
-            if (const auto* gate = r.try_get<ParkGate>(errand.target))
-                return gate->node;
-            if (const auto* spawn = r.try_get<GuestSpawn>(errand.target))
-                return spawn->node;
-            return std::nullopt;
-        };
         for (const entt::entity e : sorted(r.view<Party>()))
         {
             Party& party = r.get<Party>(e);
@@ -152,7 +165,7 @@ namespace rct3::simulation
                     busy_at = errand.target;
                     near = r.get<Attraction>(errand.target).entrance;
                 }
-                else if (errand.kind == ErrandKind::Buying || (r.all_of<Linger>(m) && (r.get<Linger>(m).at == PathItemKind::Bench || r.get<Linger>(m).at == PathItemKind::PassportPost)))
+                else if (errand.kind == ErrandKind::Buying || (r.all_of<Linger>(m) && (r.get<Linger>(m).at == PathItemKind::PassportPost || (r.get<Linger>(m).at == PathItemKind::Bench && !going_home(&r, m)))))
                 {
                     busy_at = errand.kind == ErrandKind::Buying ? errand.target : m;
                     near = r.get<Stride>(m).from;
@@ -210,9 +223,9 @@ namespace rct3::simulation
                     // Those going to wait, and those done, who walk over to the others.
                     const bool still = errand.kind == ErrandKind::Waiting && stride.route.empty() && (stride.progress.value >= 1 || stride.from == stride.to);
                     // A leader on the way home stops for them too, or would leave without them.
-                    const bool going_home = m == party.leader && way_out(errand);
+                    const bool leaving = m == party.leader && way_out(&r, errand);
                     // One who found no way over waits a while before looking again (rest counts it down).
-                    const bool joins = errand.kind == ErrandKind::Following || (m == party.leader && errand.kind == ErrandKind::Wandering) || going_home || (still && stride.to != spot && errand.rest == 0);
+                    const bool joins = errand.kind == ErrandKind::Following || (m == party.leader && errand.kind == ErrandKind::Wandering) || leaving || (still && stride.to != spot && errand.rest == 0);
                     if (!joins)
                     {
                         back = back && still && !r.all_of<Lost>(m);
@@ -245,7 +258,7 @@ namespace rct3::simulation
                     stride.progress.value = 1;
                     stride.lane_to = stride.lane_from;
                     back = back && stride.route.empty() && over;
-                    if (going_home)
+                    if (leaving)
                         r.emplace_or_replace<Crossing>(m, Crossing { .ride = busy_at, .errand = errand });
                     if (errand.kind != ErrandKind::Waiting)
                         errand = { .kind = ErrandKind::Waiting, .target = busy_at, .off = off_at };
@@ -284,7 +297,7 @@ namespace rct3::simulation
                 {
                     auto& stride = r.get<Stride>(party.leader);
                     const NodeId at = stride.progress.value < 0.5f ? stride.from : stride.to;
-                    const auto home = crossing->route.empty() ? way_out(crossing->errand) : std::nullopt;
+                    const auto home = crossing->route.empty() ? way_out(&r, crossing->errand) : std::nullopt;
                     if (auto back = home ? paths.route(at, *home) : r.valid(was.target) && r.all_of<CycleRide>(was.target) ? exit_of(&r, was.target, was.off).and_then([&](NodeId out) { return paths.route(at, out); }) : std::nullopt)
                     {
                         back->insert(back->end(), crossing->route.begin(), crossing->route.end());

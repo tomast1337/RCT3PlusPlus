@@ -3,9 +3,11 @@
 
 #include "core/types.hpp"
 #include "simulation/guests.hpp"
+#include "simulation/holding.hpp"
 #include "simulation/parties.hpp"
 #include "simulation/sandbox.hpp"
 #include "simulation/systems.hpp"
+#include "simulation/tuning.hpp"
 
 #include <doctest/doctest.h>
 
@@ -123,27 +125,123 @@ TEST_CASE("a guest sent home walks out through the gate, with their party")
     CHECK(park.run_until([&] { return r.all_of<Left>(leader) && r.all_of<Left>(follower); }, 60));
 }
 
-TEST_CASE("a party on its way home waits for one who sits down, then all go home together")
+TEST_CASE("a party on its way home walks past the benches, however tired")
 {
     Sandbox park;
     park.path({ 0, 0 }, { 12, 0 });
     park.item(PathItemKind::Bench, { 8, 0 });
     auto& r = park.world().registry;
     r.emplace<ParkGate>(r.create(), ParkGate { park.world().paths.find({ 0, 0, 0 }).value() });
-    const auto leader = park.guest({ 12, 0 });
-    const auto tired = park.guest({ 12, 0 }, { .energy = 0.1f });
-    const auto third = park.guest({ 12, 0 });
-    const auto members = std::vector<entt::entity> { leader, tired, third };
+    const auto leader = park.guest({ 12, 0 }, { .energy = 0.1f });
+    const auto follower = park.guest({ 12, 0 }, { .energy = 0.1f });
+    const auto members = std::vector<entt::entity> { leader, follower };
     (void)park.party(&members);
 
     REQUIRE(send_home(&park.world(), leader));
-    REQUIRE(park.run_until([&] { return r.all_of<Linger>(tired); }, 60));
-    park.run_seconds(3);
-    CHECK(r.get<Errand>(leader).kind == ErrandKind::Waiting);
-    // Nobody leaves before the last is up again, and none is left behind.
-    REQUIRE(park.run_until([&] { return r.any_of<Left>(leader) || r.any_of<Left>(tired) || r.any_of<Left>(third); }, 300));
+    CHECK(going_home(&r, leader));
+    CHECK(going_home(&r, follower));
+    bool stopped = false;
+    REQUIRE(park.run_until(
+        [&] {
+            stopped = stopped || r.any_of<Linger>(leader) || r.any_of<Linger>(follower) || (r.all_of<Errand>(leader) && r.get<Errand>(leader).kind == ErrandKind::Waiting);
+            return r.any_of<Left>(leader) || r.any_of<Left>(follower);
+        },
+        120));
+    CHECK_FALSE(stopped);
+    CHECK(r.all_of<Left>(leader));
+    CHECK(r.all_of<Left>(follower));
+}
+
+TEST_CASE("one sitting on a bench gets up when their party sets off home, and nobody waits")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 12, 0 });
+    const auto bench = park.item(PathItemKind::Bench, { 12, 0 });
+    auto& r = park.world().registry;
+    r.emplace<ParkGate>(r.create(), ParkGate { park.world().paths.find({ 0, 0, 0 }).value() });
+    const auto leader = park.guest({ 12, 0 });
+    const auto tired = park.guest({ 12, 0 }, { .energy = 0.1f });
+    const auto members = std::vector<entt::entity> { leader, tired };
+    (void)park.party(&members);
+
+    // The party sets off in the very tick the other has sat down.
+    REQUIRE(send_home(&park.world(), leader));
+    r.emplace<Linger>(tired, Linger { .at = PathItemKind::Bench, .left = kTuning.facilities.sit, .bench = bench });
+    park.run(1);
+    CHECK(r.get<Linger>(tired).rising);
+    park.run_seconds(kTuning.facilities.rise.value + 0.5f);
+    CHECK_FALSE(r.all_of<Linger>(tired));
+    CHECK(r.get<Errand>(leader).kind == ErrandKind::Heading);
+    REQUIRE(park.run_until([&] { return r.any_of<Left>(leader) || r.any_of<Left>(tired); }, 120));
     CHECK(r.all_of<Left>(leader));
     CHECK(r.all_of<Left>(tired));
+}
+
+TEST_CASE("a party whose leader is sent home off a bench goes home together, with those who were waiting")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 12, 0 });
+    park.item(PathItemKind::Bench, { 8, 0 });
+    auto& r = park.world().registry;
+    r.emplace<ParkGate>(r.create(), ParkGate { park.world().paths.find({ 0, 0, 0 }).value() });
+    const auto leader = park.guest({ 8, 0 }, { .energy = 0.1f });
+    const auto other = park.guest({ 8, 0 });
+    const auto members = std::vector<entt::entity> { leader, other };
+    (void)park.party(&members);
+
+    REQUIRE(park.run_until([&] { return r.all_of<Linger>(leader) && r.get<Errand>(other).kind == ErrandKind::Waiting; }, 120));
+    park.run_seconds(5);
+    REQUIRE(send_home(&park.world(), leader));
+    REQUIRE(park.run_until([&] { return r.any_of<Left>(leader) || r.any_of<Left>(other); }, 120));
+    CHECK(r.all_of<Left>(leader));
+    CHECK(r.all_of<Left>(other));
+}
+
+TEST_CASE("a party on its way home waits for one who stops at a passport post, then all go home together")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 12, 0 });
+    const auto post = park.item(PathItemKind::PassportPost, { 8, 0 });
+    auto& r = park.world().registry;
+    r.get<PathItem>(post).object = 7;
+    r.emplace<ParkGate>(r.create(), ParkGate { park.world().paths.find({ 0, 0, 0 }).value() });
+    const auto leader = park.guest({ 12, 0 });
+    const auto other = park.guest({ 12, 0 });
+    r.emplace<Passport>(leader, Passport { .stamps = { { .post = 7 } } }); // Stamped there before
+    const auto members = std::vector<entt::entity> { leader, other };
+    (void)park.party(&members);
+
+    REQUIRE(send_home(&park.world(), leader));
+    REQUIRE(park.run_until([&] { return r.all_of<Linger>(other); }, 60));
+    park.run(2);
+    CHECK(r.get<Errand>(leader).kind == ErrandKind::Waiting);
+    CHECK(going_home(&r, other));
+    REQUIRE(park.run_until([&] { return r.any_of<Left>(leader) || r.any_of<Left>(other); }, 120));
+    CHECK(r.all_of<Left>(leader));
+    CHECK(r.all_of<Left>(other));
+}
+
+TEST_CASE("a party on its way home waits for one picked up, then all go home together")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 12, 0 });
+    auto& r = park.world().registry;
+    r.emplace<ParkGate>(r.create(), ParkGate { park.world().paths.find({ 0, 0, 0 }).value() });
+    const auto leader = park.guest({ 12, 0 });
+    const auto second = park.guest({ 12, 0 });
+    const auto third = park.guest({ 12, 0 });
+    const auto members = std::vector<entt::entity> { leader, second, third };
+    (void)park.party(&members);
+
+    REQUIRE(send_home(&park.world(), leader));
+    park.run_seconds(2);
+    REQUIRE(pick_up(&park.world(), third));
+    park.run_seconds(40);
+    CHECK_FALSE(r.all_of<Left>(leader));
+    REQUIRE(let_go(&park.world(), third, park.world().paths.centre(park.world().paths.find({ 10, 0, 0 }).value())));
+    REQUIRE(park.run_until([&] { return r.any_of<Left>(leader) || r.any_of<Left>(second) || r.any_of<Left>(third); }, 200));
+    CHECK(r.all_of<Left>(leader));
+    CHECK(r.all_of<Left>(second));
     CHECK(r.all_of<Left>(third));
 }
 

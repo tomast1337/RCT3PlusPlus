@@ -333,6 +333,12 @@ namespace rct3::simulation
                         mood.energy.value = clamp01(mood.energy.value + kTuning.facilities.rest.value * dt);
                         mood.nausea.value = clamp01(mood.nausea.value - kTuning.sickness.rest_settle.value * dt);
                         linger->sat.value += dt;
+                        // Nobody stays sitting once they, or their party, set off home.
+                        if (!linger->rising && going_home(&r, g))
+                        {
+                            linger->rising = true;
+                            linger->left = kTuning.facilities.rise;
+                        }
                         if (linger->rising)
                         {
                             if (linger->left.value <= 0)
@@ -423,7 +429,8 @@ namespace rct3::simulation
                         }
                     }
                     // 6. A wandering guest just come to a tile may sit on a bench there when tired or eating, or stop at a
-                    // sight; one following their party may sit too, the others waiting for them (simulation/parties.cpp, 5.).
+                    // sight; one following their party may sit too, the others waiting for them (simulation/parties.cpp, 5.),
+                    // but not on the way home.
                     if ((errand.kind == ErrandKind::Wandering || errand.kind == ErrandKind::Following) && stride.fresh)
                     {
                         const NodeId here = stride.from;
@@ -463,7 +470,7 @@ namespace rct3::simulation
                         };
                         // Worn out, sick, or with something to eat or drink in hand.
                         const bool worn_out = mood.energy.value < kTuning.facilities.tired.value;
-                        if (worn_out || mood.nausea.value >= kTuning.needs.want.value || munching(&r, g))
+                        if ((worn_out || mood.nausea.value >= kTuning.needs.want.value || munching(&r, g)) && !going_home(&r, g))
                             if (const auto free = seat(); free && (worn_out || random::chance(&dice.state, kTuning.facilities.sit_chance.value)))
                             {
                                 r.emplace<Linger>(g, Linger { .at = PathItemKind::Bench, .left = kTuning.facilities.sit, .bench = free->bench, .seat = free->place });

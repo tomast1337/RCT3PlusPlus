@@ -1540,4 +1540,3 @@ TEST_CASE("a shuttle along level track, as a tram's, runs no train yet")
     ride.options.fixed_speed = units::Pace { 3 };
     CHECK_FALSE(simulation::coaster_of(&course, &ride));
 }
-

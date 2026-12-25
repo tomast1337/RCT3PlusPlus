@@ -1390,7 +1390,11 @@ int main(int argc, char** argv)
                         const prof::Scope zone("DeveloperWindows");
                         const render::ScreenView view = dock_developer_windows();
                         const auto scaled = [&](u32 n) { return static_cast<u32>(std::lround(static_cast<f32>(n) * device->render_scale())); };
-                        device->set_view(render::ScreenView { scaled(view.x), scaled(view.y), { scaled(view.size.width), scaled(view.size.height) } });
+                        // The edges are scaled, not corner and size: each rounded on its own, the far edge could land a
+                        // pixel past the scaled screen.
+                        const u32 left = scaled(view.x);
+                        const u32 top = scaled(view.y);
+                        device->set_view(render::ScreenView { left, top, { scaled(view.x + view.size.width) - left, scaled(view.y + view.size.height) - top } });
                         developer_window("Profiler", [&] { draw_profiler(&*device); });
                         developer_window("Log", draw_log);
                         if (park)

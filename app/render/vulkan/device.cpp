@@ -1113,6 +1113,10 @@ namespace rct3::render::vulkan
         if (found == textures_.end() || found->second.depth_id == 0 || found->second.extent.width != extent().width || found->second.extent.height != extent().height)
             return false;
         const Texture& t = found->second;
+        // The view may reach past the screen: only the part inside is copied, the rest of the target keeps its pixels.
+        const VkRect2D area = screen_area();
+        if (area.extent.width == 0 || area.extent.height == 0)
+            return false;
         const VkCommandBuffer cmd = frames_[frame_index_].commands;
         const VkImage screen = screen_.image;
         constexpr VkPipelineStageFlags2 kDepthStages = VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT;
@@ -1127,8 +1131,8 @@ namespace rct3::render::vulkan
         VkImageCopy region { };
         region.srcSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
         region.dstSubresource = region.srcSubresource;
-        region.srcOffset = { static_cast<i32>(screen_area().offset.x), static_cast<i32>(screen_area().offset.y), 0 };
-        region.extent = { extent().width, extent().height, 1 };
+        region.srcOffset = { area.offset.x, area.offset.y, 0 };
+        region.extent = { area.extent.width, area.extent.height, 1 };
         vkCmdCopyImage(cmd, screen, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, t.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
         region.srcSubresource.aspectMask = region.dstSubresource.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
         vkCmdCopyImage(cmd, screen_.depth_image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, t.depth_image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);

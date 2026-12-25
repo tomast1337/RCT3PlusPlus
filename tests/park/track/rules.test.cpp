@@ -208,8 +208,12 @@ TEST_CASE("patterns swap a station run's ends for its own end pieces")
     CHECK(apply_patterns(pieces, { L { 0 }, L { 0 }, L { 2 } }, patterns, false) == std::vector<L> { { 0 }, { 1 }, { 2 } });
     CHECK(apply_patterns(pieces, { L { 2 }, L { 0 } }, patterns, false) == std::vector<L> { { 2 }, { 1 } });
     CHECK(apply_patterns(pieces, { L { 0 }, L { 1 }, L { 0 } }, patterns, false) == std::vector<L> { { 0 }, { 0 }, { 1 } });
-    // On a circuit nothing is last.
-    CHECK(apply_patterns(pieces, { L { 2 }, L { 0 } }, patterns, true) == std::vector<L> { { 2 }, { 0 } });
+    // On a circuit nothing is last: a ring of station stays as laid.
+    CHECK(apply_patterns(pieces, { L { 0 }, L { 0 } }, patterns, true) == std::vector<L> { { 0 }, { 0 } });
+    // A circuit's run is matched across where its list starts again.
+    CHECK(apply_patterns(pieces, { L { 0 }, L { 0 }, L { 2 } }, patterns, true) == std::vector<L> { { 0 }, { 1 }, { 2 } });
+    CHECK(apply_patterns(pieces, { L { 2 }, L { 0 }, L { 0 } }, patterns, true) == std::vector<L> { { 2 }, { 0 }, { 1 } });
+    CHECK(apply_patterns(pieces, { L { 0 }, L { 2 }, L { 0 } }, patterns, true) == std::vector<L> { { 1 }, { 2 }, { 0 } });
 }
 
 TEST_CASE("a pattern lays its piece backwards when asked, unless the piece keeps its way")

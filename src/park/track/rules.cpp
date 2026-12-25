@@ -214,20 +214,25 @@ namespace rct3::park::track
     {
         for (const PiecePattern& pattern : patterns)
         {
-            for (usize start = 0; !pattern.empty() && start + pattern.size() <= track.size(); ++start)
+            if (pattern.empty() || pattern.size() > track.size())
+                continue;
+            // A circuit has no ends: its runs go on from the last piece into the first.
+            const usize starts = circuit ? track.size() : track.size() - pattern.size() + 1;
+            for (usize start = 0; start < starts; ++start)
             {
-                const bool matches = std::ranges::all_of(std::views::iota(usize { 0 }, pattern.size()), [&](usize k) { return passes(pieces, track, start + k, &pattern[k].when, circuit); });
+                const auto at = [&](usize k) { return (start + k) % track.size(); };
+                const bool matches = std::ranges::all_of(std::views::iota(usize { 0 }, pattern.size()), [&](usize k) { return passes(pieces, track, at(k), &pattern[k].when, circuit); });
                 if (!matches)
                     continue;
                 for (usize k = 0; k < pattern.size(); ++k)
                 {
                     const PieceTest& becomes = pattern[k].becomes;
-                    if (becomes.kind != PieceTest::Kind::Piece || passes(pieces, track, start + k, &becomes, circuit))
+                    if (becomes.kind != PieceTest::Kind::Piece || passes(pieces, track, at(k), &becomes, circuit))
                         continue;
                     // A piece that keeps its way is never laid backwards by a pattern.
                     const auto found = std::ranges::find_if(pieces, [&](const PieceShape& p) { return strings::equals_ignoring_case(p.record.name, becomes.name) && !(becomes.backward && (p.record.flags & kPieceKeepsWay) != 0); });
                     if (found != pieces.end())
-                        track[start + k] = { static_cast<usize>(found - pieces.begin()), becomes.backward };
+                        track[at(k)] = { static_cast<usize>(found - pieces.begin()), becomes.backward };
                 }
             }
         }

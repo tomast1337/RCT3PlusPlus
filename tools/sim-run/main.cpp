@@ -45,6 +45,7 @@
 #include "save/model/world.hpp"
 #include "save/save_file.hpp"
 #include "save/value.hpp"
+#include "simulation/animals.hpp"
 #include "simulation/awards.hpp"
 #include "simulation/coaster.hpp"
 #include "simulation/component_tags.hpp"
@@ -53,6 +54,8 @@
 #include "simulation/guests.hpp"
 #include "simulation/import_park.hpp"
 #include "simulation/import_people.hpp"
+#include "simulation/import_zoo.hpp"
+#include "simulation/item_setup.hpp"
 #include "simulation/park/state.hpp"
 #include "simulation/parties.hpp"
 #include "simulation/ratings.hpp"
@@ -292,14 +295,32 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    // 4. Bring over what needs nothing from the game's folder: paths, pools, guests and stalls.
+    // 4. Bring over the paths, guests, stalls and pools, as the game does. With --game, the stalls know what their
+    // items are from the game's carried items, rather than from their names.
+    std::optional<config::game::GameInstall> install;
+    park::CarriedKinds carried; // What guests carry, telling empties from the rest
+    if (game)
+    {
+        const auto game_path = std::filesystem::path(game);
+        auto opened = config::game::open_game_install(&game_path);
+        if (!opened)
+        {
+            out.error("{}: not the game's folder", game);
+            return 1;
+        }
+        install = std::move(*opened);
+        if (const auto folder = install->find("CarriedItems"))
+            for (const std::filesystem::path& overlay_path : park::carried_overlays(&*folder))
+                if (const auto overlay = ovl::Overlay::load(&overlay_path))
+                    park::add_carried_kinds(&*overlay, &carried);
+    }
     simulation::SimWorld world;
     world.seed = rct3::random::Seed { seed };
     simulation::import_paths(&world, world_model->paths, &world_model->terrain);
+    const auto guests = simulation::import_guests(&world, &*people);
+    const usize shops = simulation::import_stalls(&world, &*rides, &carried);
     const auto pool_map = park::pools::saved_pools(&*world_model, world_model->objects);
     simulation::import_pools(&world, &pool_map);
-    const auto guests = simulation::import_guests(&world, &*people);
-    const usize shops = simulation::import_stalls(&world, &*rides);
 
     // 5. With --game, what the park's objects and rides are, from their models: they stay empty without it.
     std::vector<std::optional<simulation::RideTiming>> timings;
@@ -311,21 +332,10 @@ int main(int argc, char** argv)
     std::map<u64, std::array<i32, 2>> gates;                                              // Park entrances, with the tiles each covers
     std::map<u64, f32> scenery;                                                           // What each placed object adds to the scenery round the paths
     std::map<u64, u32> facility_kinds;                                                    // Special attractions' kinds, by attraction
-    park::CarriedKinds carried;                                                           // What guests carry, telling empties from the rest
+    park::object::ObjectModels piece_models;                                              // Each placed object's model
     std::vector<std::optional<park::track::TrackRules>> track_rules(rides->rides.size()); // Tracked rides' kinds' rules
-    if (game)
+    if (install)
     {
-        const auto path = std::filesystem::path(game);
-        const auto install = config::game::open_game_install(&path);
-        if (!install)
-        {
-            out.error("{}: not the game's folder", game);
-            return 1;
-        }
-        if (const auto folder = install->find("CarriedItems"))
-            for (const std::filesystem::path& overlay_path : park::carried_overlays(&*folder))
-                if (const auto overlay = ovl::Overlay::load(&overlay_path))
-                    park::add_carried_kinds(&*overlay, &carried);
         if (awards)
         {
             std::string line;
@@ -390,7 +400,6 @@ int main(int argc, char** argv)
             return at->second ? &*at->second : nullptr;
         });
         // Each coaster's course, checked against where the save has its cars.
-        park::object::ObjectModels piece_models;
         for (const save::model::PlacedObject& o : world_model->objects)
             if (!piece_models.contains(park::object::model_key(&o)))
                 if (auto model = loader.load(o.symbol, o.overlay))
@@ -567,7 +576,14 @@ int main(int argc, char** argv)
     }
 
     // 6. The rides, and what joins them to the paths and each other.
-    const auto ride_entities = simulation::import_rides(&world, &*rides, timings, coasters, guests_room);
+    auto ride_entities = simulation::import_rides(&world, &*rides, timings, coasters, guests_room);
+    for (usize i = 0; i < ride_entities.size(); ++i)
+        if (ride_entities[i] == entt::null && courses[i])
+        {
+            ride_entities[i] = simulation::import_climb_slide(&world, &rides->rides[i], &*courses[i]);
+            if (ride_entities[i] == entt::null)
+                ride_entities[i] = simulation::import_walk_through(&world, &rides->rides[i], &*courses[i], guests_room[i]);
+        }
     usize untested = 0;
     for (usize i = 0; i < ride_entities.size(); ++i)
         if (auto* cycle = ride_entities[i] == entt::null || !track_rules[i] ? nullptr : world.registry.try_get<simulation::CycleRide>(ride_entities[i]))
@@ -602,20 +618,24 @@ int main(int argc, char** argv)
     const simulation::park::ParkState state = simulation::park::park_state(park_model ? &*park_model : nullptr, &*world_model);
     const usize litter = simulation::import_litter(&world, &*people, state.time);
     const usize items = simulation::import_path_items(&world, world_model->objects, world_model->bins, world_model->benches, world_model->signs);
-    const auto staff = simulation::import_staff(&world, &*people);
+    simulation::import_flower_beds(&world, world_model->objects, world_model->flower_beds, [&](const save::model::PlacedObject& o) {
+        const auto model = piece_models.find(park::object::model_ref(&o));
+        return model != piece_models.end() ? model->second.water_capacity : std::nullopt;
+    });
     const usize facilities = simulation::import_facilities(&world, &*rides, [&](const save::model::Ride& ride) -> std::optional<u32> {
         const auto found = facility_kinds.find(ride.base.id);
         return found != facility_kinds.end() ? std::optional(found->second) : std::nullopt;
     });
     const usize galleries = simulation::import_galleries(&world, &*rides, &world_model->enclosures);
     const usize thoughts = simulation::keep_saved_thoughts(&world, &*people, guests, state.time);
-    simulation::import_scenery(&world, world_model->objects, [&](const save::model::PlacedObject& o) {
-        const auto found = scenery.find(o.id);
-        return found != scenery.end() ? found->second : 0.0f;
-    });
     const usize sight_count = simulation::import_sights(&world, world_model->objects, [&](const save::model::PlacedObject& o) {
         const auto found = sights.find(o.id);
         return found != sights.end() ? std::optional(found->second) : std::nullopt;
+    });
+    simulation::import_item_setups(&world, world_model->item_setups);
+    simulation::import_scenery(&world, world_model->objects, [&](const save::model::PlacedObject& o) {
+        const auto found = scenery.find(o.id);
+        return found != scenery.end() ? found->second : 0.0f;
     });
     const bool gate = simulation::import_gate(
                           &world, world_model->objects,
@@ -625,11 +645,30 @@ int main(int argc, char** argv)
                           })
         != entt::null;
     simulation::keep_staff_in(&world, &world_model->terrain);
+    for (auto [e, gate_of] : world.registry.view<simulation::ParkGate>().each())
+        gate_of.closed = park_model && park_model->has_park && !park_model->park.flags.has(save::model::ParkFlag::Open);
     if (park_model && park_model->group_mix)
         simulation::import_party_mix(&world, &*park_model->group_mix);
+    const auto staff = simulation::import_staff(&world, &*people);
     const usize uses = simulation::resume_saved_uses(&world, &*people, guests, staff, world_model->use_points, &carried);
     simulation::import_passport_rules(&world, &*people, world_model->use_points, &carried);
-    out.info("facilities {:d}  galleries {:d}  sights {:d}  gate {}  guests back at a use {:d}", facilities, galleries, sight_count, gate ? "yes" : "none", uses);
+    const simulation::SavedZoo zoo {
+        .people = &*people,
+        .guests = guests,
+        .staff = staff,
+        .objects = world_model->objects,
+        .grid = &world_model->terrain,
+        .enclosures = &world_model->enclosures,
+        .fence_upkeep = world_model->fence_upkeep,
+        .squares_of = [&](const save::model::PlacedObject& o) -> std::optional<std::array<i32, 2>> {
+            const auto model = piece_models.find(park::object::model_key(&o));
+            return model != piece_models.end() ? std::optional(model->second.squares) : std::nullopt;
+        },
+        .name = [](const save::model::ZooAnimal&) { return std::string { }; }, // No language files here
+        .now = park_model ? park_model->clock.time : 0.0f,
+    };
+    simulation::import_saved_zoo(&world, &zoo);
+    out.info("facilities {:d}  galleries {:d}  sights {:d}  gate {}  guests back at a use {:d}  animals {:d}", facilities, galleries, sight_count, gate ? "yes" : "none", uses, world.registry.view<const simulation::Animal>().size());
 
     // 9. The park's time of day, as its file left it, run through every hour.
     simulation::DayWindow hours;
@@ -916,7 +955,8 @@ int main(int argc, char** argv)
     for (const auto [e, a] : r.view<const simulation::Attraction>().each())
     {
         const auto* shop = r.try_get<simulation::Shop>(e);
-        constexpr std::array<const char*, 6> kProducts { "drink", "food", "toilet", "cash", "aid", "brolly" };
+        constexpr std::array kProducts { "drink", "food", "toilet", "cash", "aid", "brolly", "map", "gift" };
+        static_assert(kProducts.size() == std::to_underlying(simulation::Product::Souvenir) + 1);
         const char* sells = !shop ? "ride" : kProducts[static_cast<usize>(shop->product)];
         usize suits = 0; // Guests whose taste takes in a ride's intensity
         const auto* ride = r.try_get<simulation::CycleRide>(e);

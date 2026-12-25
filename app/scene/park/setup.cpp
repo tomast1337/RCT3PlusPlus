@@ -73,6 +73,7 @@
 #include "simulation/fence_wear.hpp"
 #include "simulation/import_park.hpp"
 #include "simulation/import_people.hpp"
+#include "simulation/import_zoo.hpp"
 #include "simulation/item_setup.hpp"
 #include "simulation/park/campaigns.hpp"
 #include "simulation/ride_walks.hpp"
@@ -1325,77 +1326,22 @@ namespace rct3::scene::park
                         parkfile::place_animals(&scene->sim, &(*(*saved)->animals), placed_staff);
                     else
                     {
-                        const save::model::TerrainGrid& g = scene->grid;
-                        const auto enclosure_at = [&](glm::vec2 p) {
-                            const auto col = g.tile_size_x > 0 ? static_cast<i32>(std::floor((p.x - g.origin_x) / g.tile_size_x)) : -1;
-                            const auto row = g.tile_size_z > 0 ? static_cast<i32>(std::floor((p.y - g.origin_z) / g.tile_size_z)) : -1;
-                            return scene->enclosures.at(col, row);
+                        const simulation::SavedZoo zoo {
+                            .people = &scene->people,
+                            .guests = guests,
+                            .staff = kept == nullptr ? std::span<const entt::entity>(staff) : std::span<const entt::entity> { },
+                            .objects = scene->objects,
+                            .grid = &scene->grid,
+                            .enclosures = &scene->enclosures,
+                            .fence_upkeep = world->fence_upkeep,
+                            .squares_of = [&](const save::model::PlacedObject& o) -> std::optional<std::array<i32, 2>> {
+                                const auto model = scene->models.find(rct3::park::object::model_key(&o));
+                                return model != scene->models.end() ? std::optional(model->second.squares) : std::nullopt;
+                            },
+                            .name = [&](const save::model::ZooAnimal& z) { return ui::saved_animal_name(strings, &z); },
+                            .now = *park_model ? (*park_model)->clock.time : 0.0f,
                         };
-                        // The park's own animal houses, beside the keepers' huts the park placed with them.
-                        // shortcut: a house's ground is taken as its model's tiles round the tile it is placed on, with
-                        // its troughs there too; read the saved troughs' places if animals end up eating off the house.
-                        constexpr std::string_view kShelters = "Enclosures\\Shelters\\Shelters"; // As the park names it
-                        constexpr std::string_view kHut = "WardensShed";
-                        std::vector<simulation::AnimalHouse> houses;
-                        for (const save::model::PlacedObject& o : scene->objects)
-                        {
-                            // The park keeps two records of each house, alike but for their ids.
-                            if (o.overlay != kShelters || o.symbol == kHut || std::ranges::any_of(houses, [&](const simulation::AnimalHouse& h) { return h.troughs == tile_point(&g, { o.col, o.row }); }))
-                                continue;
-                            const auto model = scene->models.find(rct3::park::object::model_key(&o));
-                            std::array<i32, 2> span = model != scene->models.end() ? model->second.squares : std::array<i32, 2> { 1, 1 };
-                            if (o.rotation % 2 != 0)
-                                std::swap(span[0], span[1]);
-                            const glm::vec3 middle = tile_point(&g, { o.col, o.row });
-                            const glm::vec2 half { static_cast<f32>(span[0]) * g.tile_size_x / 2, static_cast<f32>(span[1]) * g.tile_size_z / 2 };
-                            simulation::AnimalHouse house { .object = o.id, .enclosure = enclosure_at({ middle.x, middle.z }), .troughs = middle, .low = glm::vec2 { middle.x, middle.z } - half, .high = glm::vec2 { middle.x, middle.z } + half };
-                            const auto hut = std::ranges::min_element(scene->objects, { }, [&](const save::model::PlacedObject& h) { return h.symbol == kHut ? std::abs(h.col - o.col) + std::abs(h.row - o.row) : std::numeric_limits<i32>::max(); });
-                            if (hut != scene->objects.end() && hut->symbol == kHut && std::abs(hut->col - o.col) + std::abs(hut->row - o.row) <= span[0] + span[1])
-                                house.hut = hut->id;
-                            // The park keeps the house's feeding apart, by either of its two records, with the time
-                            // since its keeper filled it in calendar units and what is left in its food trough.
-                            for (const save::model::AnimalHouseCare& care : scene->people.animal_houses)
-                                if (const auto kept_house = std::ranges::find(scene->objects, care.house.id, &save::model::PlacedObject::id); kept_house != scene->objects.end() && kept_house->symbol == o.symbol && kept_house->col == o.col && kept_house->row == o.row)
-                                {
-                                    if (care.feeding <= std::to_underlying(simulation::FeedingSchedule::Often))
-                                        house.schedule = static_cast<simulation::FeedingSchedule>(care.feeding);
-                                    house.since_fed = units::Seconds { care.since_fed / save::model::GameClock::kUnitsPerMonth * simulation::kAnimalMonth.value };
-                                    if (care.food)
-                                        house.food = units::Share { *care.food };
-                                }
-                            houses.push_back(house);
-                        }
-                        // Each keeper keeps the enclosure the park gave them, and the tool in their hands.
-                        std::vector<simulation::KeeperPost> keepers;
-                        for (usize i = 0; kept == nullptr && i < scene->people.staff.size() && i < staff.size(); ++i)
-                            if (const auto* work = std::get_if<save::model::KeeperWork>(&scene->people.staff[i].work); work != nullptr && staff[i] != entt::null)
-                            {
-                                using enum save::model::KeeperTool;
-                                const auto holding = work->holding == Shovel ? std::optional(simulation::KeeperJob::Clearing) : work->holding == Container ? std::optional(simulation::KeeperJob::Filling) : std::nullopt;
-                                keepers.push_back({ .keeper = staff[i], .enclosure = work->enclosure_id, .holding = holding });
-                            }
-                        simulation::import_animal_houses(&scene->sim, houses, keepers);
-                        // Each house's kind is its symbol, and its keepers fetch their tools from its hut.
-                        for (const auto [e, house] : scene->sim.registry.view<const simulation::AnimalHouse>().each())
-                        {
-                            const auto placed = std::ranges::find(scene->objects, house.object, &save::model::PlacedObject::id);
-                            const auto hut = std::ranges::find(scene->objects, house.hut, &save::model::PlacedObject::id);
-                            simulation::HouseCare care { .kind = placed != scene->objects.end() ? placed->symbol : std::string { } };
-                            if (house.hut != 0 && hut != scene->objects.end())
-                                care.hut = tile_point(&g, { hut->col, hut->row });
-                            scene->sim.registry.emplace<simulation::HouseCare>(e, std::move(care));
-                        }
-                        simulation::import_animals(&scene->sim, scene->people.zoo_animals, enclosure_at, [&](const save::model::ZooAnimal& z) { return ui::saved_animal_name(strings, &z); }, *park_model ? (*park_model)->clock.time : 0.0f, scene->people.guests, guests);
-                        simulation::import_dung(&scene->sim, scene->people.litter, enclosure_at);
-                        // Each fence's upkeep as the park left it.
-                        for (const save::model::FenceUpkeepState& f : world->fence_upkeep)
-                            if (f.region >= 0 && static_cast<usize>(f.region) < scene->enclosures.fences.size())
-                                *simulation::fence_care(&scene->sim, f.region) = {
-                                    .reliability = units::Share { f.reliability },
-                                    .inspect_every = f.inspection_interval >= 0 && static_cast<usize>(f.inspection_interval) < simulation::kInspectionSeconds.size() ? static_cast<usize>(f.inspection_interval) : simulation::kRoomInspection,
-                                    .since_inspection = units::Seconds { f.since_inspection },
-                                    .since_breakdown = f.since_breakdown.transform([](f32 s) { return units::Seconds { s }; }),
-                                };
+                        simulation::import_saved_zoo(&scene->sim, &zoo);
                     }
                     if (!scene->sim.registry.view<const simulation::Animal>().empty())
                     {

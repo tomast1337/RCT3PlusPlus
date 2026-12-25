@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <doctest/doctest.h>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -209,6 +210,28 @@ TEST_CASE("a log file is written and write_recent dumps the ring")
     const std::string ring_text((std::istreambuf_iterator<char>(ring)), std::istreambuf_iterator<char>());
     CHECK(ring_text.find("hello 1") != std::string::npos);
     ring.close(); // Windows does not delete an open file
+    std::filesystem::remove_all(dir);
+}
+
+TEST_CASE("opening a log file removes the oldest past the last fifty")
+{
+    const auto dir = std::filesystem::temp_directory_path() / "rct3_log_keep";
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    for (i32 day = 1; day <= 60; ++day)
+        std::ofstream(dir / std::format("2000-01-{:02}_12.00.00.log", day)) << "old";
+    std::ofstream(dir / "notes.txt") << "not a log";
+    {
+        Log log(quiet());
+        REQUIRE(log.open_file(&dir).has_value());
+    }
+    usize logs = 0;
+    for (const auto& e : std::filesystem::directory_iterator(dir))
+        logs += e.path().extension() == ".log" ? 1 : 0;
+    CHECK(logs == 50);
+    CHECK_FALSE(std::filesystem::exists(dir / "2000-01-11_12.00.00.log"));
+    CHECK(std::filesystem::exists(dir / "2000-01-12_12.00.00.log"));
+    CHECK(std::filesystem::exists(dir / "notes.txt"));
     std::filesystem::remove_all(dir);
 }
 

@@ -126,8 +126,8 @@ namespace rct3::logging
         Log(const Log&) = delete;
         Log& operator=(const Log&) = delete;
 
-        /// Starts writing to a new timestamped file in `directory` (created if missing). Entries logged before
-        /// this call are not written to the file. Returns the file's path, or an error text when it cannot be
+        /// Starts writing to a new timestamped file in `directory` (created if missing), removing the oldest log
+        /// files there past the last few dozen. Entries logged before this call are not written to the file. Returns the file's path, or an error text when it cannot be
         /// opened.
         [[nodiscard]] std::expected<std::filesystem::path, std::string> open_file(const std::filesystem::path* directory);
 

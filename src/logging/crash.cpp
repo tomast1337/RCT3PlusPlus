@@ -13,9 +13,18 @@
 #include <cstring> // sigabbrev_np
 #include <string>
 
-// libc++ (the Windows build) has no <stacktrace> yet.
+// libc++ (the Windows build) has no <stacktrace> yet: there the system walks the stack.
 #if __has_include(<stacktrace>)
     #include <stacktrace>
+#elif defined(_WIN32)
+    #include <array>
+    #include <filesystem>
+    #include <format>
+    #define WIN32_LEAN_AND_MEAN
+    #ifndef NOMINMAX
+        #define NOMINMAX
+    #endif
+    #include <windows.h>
 #endif
 
 namespace rct3::logging
@@ -54,8 +63,23 @@ namespace rct3::logging
             std::signal(signal, SIG_DFL);
 #if __has_include(<stacktrace>)
             const std::string stack = std::to_string(std::stacktrace::current(1));
+#elif defined(_WIN32)
+            // shortcut: each frame as its module and offset, without names; upgrade to std::stacktrace when libc++
+            // has it. The offset finds the function in a map or debug build of the same version.
+            std::array<void*, 62> frames { };
+            const u16 count = CaptureStackBackTrace(1, static_cast<DWORD>(frames.size()), frames.data(), nullptr);
+            std::string stack;
+            for (u16 i = 0; i < count; ++i)
+            {
+                HMODULE module = nullptr;
+                std::array<char, MAX_PATH> name { };
+                const auto address = reinterpret_cast<std::uintptr_t>(frames[i]);
+                if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, static_cast<LPCSTR>(frames[i]), &module) && GetModuleFileNameA(module, name.data(), static_cast<DWORD>(name.size())) > 0)
+                    stack += std::format("{:2}# {}+0x{:x}\n", i, std::filesystem::path(name.data()).filename().string(), address - reinterpret_cast<std::uintptr_t>(module));
+                else
+                    stack += std::format("{:2}# 0x{:x}\n", i, address);
+            }
 #else
-            // shortcut: no stack where the standard library has no std::stacktrace; upgrade when libc++ gets it.
             const std::string stack = "(not available in this build)";
 #endif
             const std::string_view version = core::version();

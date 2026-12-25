@@ -10,6 +10,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
+#include <filesystem>
+#include <vector>
 
 #ifdef _WIN32
     #include <io.h>
@@ -23,6 +25,8 @@ namespace rct3::logging
 {
     namespace
     {
+
+        constexpr usize kKeptLogFiles = 50; ///< Older runs' log files kept, with the new one: about two months of daily play
 
         constexpr std::string_view kReset = "\x1b[0m";
         constexpr std::string_view kDim = "\x1b[90m";
@@ -153,6 +157,14 @@ namespace rct3::logging
         std::filesystem::create_directories(*directory, ec);
         if (ec)
             return std::unexpected(std::format("cannot create {}: {}", directory->string(), ec.message()));
+        // Every run starts a file: the oldest go, so the folder does not grow for ever. Their names sort by time.
+        std::vector<std::filesystem::path> old;
+        for (const auto& entry : std::filesystem::directory_iterator(*directory, ec))
+            if (entry.path().extension() == ".log")
+                old.push_back(entry.path());
+        std::ranges::sort(old);
+        for (usize i = 0; i + kKeptLogFiles <= old.size(); ++i)
+            std::filesystem::remove(old[i], ec);
         const std::tm tm = local_time(std::chrono::system_clock::to_time_t(std::chrono::system_clock::now()));
         char name[40];
         std::strftime(name, sizeof name, "%Y-%m-%d_%H.%M.%S.log", &tm);

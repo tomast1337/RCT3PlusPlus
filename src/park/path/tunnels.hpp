@@ -23,8 +23,8 @@ namespace rct3::park::path
     /// Room over a tunnel piece's highest point, in world units: below kTunnelCover, so a lip of ground stays
     /// over the opening.
     inline constexpr f32 kTunnelHeight = 2.75f;
-    /// How far under a tunnel piece's lowest point its hollow starts, so the deck hides the floor's edge. Our
-    /// own value.
+    /// How far under a tunnel piece's lowest point its hollow starts, so the deck hides the floor's edge. Chosen
+    /// by eye.
     inline constexpr f32 kTunnelFloor = 0.1f;
 
     /// The hollows of the tunnel pieces among `paths`.

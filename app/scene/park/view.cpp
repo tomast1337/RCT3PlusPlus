@@ -24,8 +24,8 @@ namespace rct3::scene::park
         constexpr glm::vec4 kContourColour { 1.0f, 1.0f, 1.0f, 0.45f };
         constexpr glm::vec4 kWalkableColour { 0.25f, 0.55f, 1.0f, 0.45f };   ///< Over an enclosure tile animals walk on
         constexpr glm::vec4 kUnwalkableColour { 1.0f, 0.55f, 0.15f, 0.55f }; ///< And over one they keep off
-        /// How far from the middle of the view heights are labelled, in world units: farther, they crowd. Our
-        /// own value.
+        /// How far from the middle of the view heights are labelled, in world units: farther, they crowd. Chosen
+        /// by eye.
         constexpr f32 kLabelReach = 48.0f;
         constexpr glm::vec4 kTickColour { 1.0f, 1.0f, 1.0f, 0.8f };
         constexpr f32 kTickWidth = 0.08f; ///< World units

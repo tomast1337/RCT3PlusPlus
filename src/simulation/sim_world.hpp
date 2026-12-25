@@ -14,6 +14,7 @@
 #include "simulation/ratings.hpp"
 
 #include <cstdint>
+#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -28,9 +29,12 @@ namespace rct3::simulation
         std::unordered_map<NodeId, std::vector<entt::entity>> items_at { };  ///< Path items on each tile, in entity order
         std::vector<bool> guarded { };                                       ///< By tile: guards keep vandals off it
         std::vector<NodeId> ring { }, next { };
-        std::vector<entt::entity> speakers { }; ///< The park's loudspeakers, in entity order
-        std::vector<NodeId> free_benches { };   ///< Tiles with a whole bench that has a seat free, in entity order
-        std::vector<entt::entity> sat_on { };   ///< The bench each sitter sits on, sorted
+        std::vector<entt::entity> speakers { };                                        ///< The park's loudspeakers, in entity order
+        std::vector<NodeId> free_benches { };                                          ///< Tiles with a whole bench that has a seat free, in entity order
+        std::vector<entt::entity> sat_on { };                                          ///< The bench each sitter sits on, sorted
+        std::vector<NodeId> covers { }, shades { };                                    ///< Footpath tiles under cover, and in the shade
+        std::vector<entt::entity> movers { }, followers { }, needy { }, litterers { }; ///< Guests walking, following, with needs, and tidying, in entity order
+        std::vector<std::optional<usize>> standing { };                                ///< The train standing at each station of the ride being stepped
         /// A person walking the paths, in the grid cell they stand in, for keeping people apart.
         struct Body
         {

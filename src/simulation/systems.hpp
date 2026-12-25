@@ -100,6 +100,13 @@ namespace rct3::simulation
         return out;
     }
 
+    /// As sorted, into `out`, which keeps its memory from one tick to the next.
+    template<typename View> void sorted(const View& view, std::vector<entt::entity>* out)
+    {
+        out->assign(view.begin(), view.end());
+        std::ranges::sort(*out);
+    }
+
     /// Advances `world` by one tick, sharing work out over `workers` when given.
     void step(SimWorld* world, std::optional<Workers&> workers = std::nullopt);
 

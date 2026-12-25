@@ -21,7 +21,8 @@ namespace rct3::simulation::guests
         entt::registry& r = world->registry;
         const PathNetwork& paths = world->paths;
         const auto view = r.view<Errand, Stride, Pose, const Member>();
-        const auto followers = sorted(view);
+        std::vector<entt::entity>& followers = world->buffers.followers;
+        sorted(view, &followers);
         share(workers, followers.size(), [&](usize begin, usize end) {
             for (usize i = begin; i < end; ++i)
             {

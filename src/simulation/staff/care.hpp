@@ -15,8 +15,8 @@
 #include "simulation/components.hpp"
 #include "units/units.hpp"
 
+#include <array>
 #include <cstdint>
-#include <vector>
 
 namespace rct3::simulation::staff
 {
@@ -66,7 +66,20 @@ namespace rct3::simulation::staff
 
     /// What they think now, at most one thought about their work and one about how they feel; counts the
     /// thoughts in a row they have been miserable.
-    [[nodiscard]] std::vector<ThoughtKind> staff_thoughts(Staff* staff);
+    struct StaffThoughts
+    {
+        std::array<ThoughtKind, 2> kinds { };
+        usize count = 0;
+        [[nodiscard]] const ThoughtKind* begin() const
+        {
+            return kinds.data();
+        }
+        [[nodiscard]] const ThoughtKind* end() const
+        {
+            return kinds.data() + count;
+        }
+    };
+    [[nodiscard]] StaffThoughts staff_thoughts(Staff* staff);
 
     /// Whether their last thought was the one that made them quit: true once, however long they stay miserable.
     [[nodiscard]] bool quits(const Staff* staff);

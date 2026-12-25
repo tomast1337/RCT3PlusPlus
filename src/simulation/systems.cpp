@@ -203,7 +203,8 @@ namespace rct3::simulation
                     return std::nullopt;
                 };
                 // How often a guest with empties drops one, for the guards about.
-                const std::vector<entt::entity> guests = sorted(guests_view);
+                std::vector<entt::entity>& guests = buffers.litterers;
+                sorted(guests_view, &guests);
                 const bool animals_about = !r.view<const Animal>().empty();
                 const f64 littering = kTuning.litter.dropping.value / (1 + guards * kTuning.litter.guard_calm / std::max(static_cast<f32>(guests.size()), 1.0f));
                 for (const entt::entity g : guests)

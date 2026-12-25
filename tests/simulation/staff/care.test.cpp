@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <cstdint>
 #include <doctest/doctest.h>
+#include <ranges>
+#include <vector>
 
 using namespace rct3::simulation;
 using namespace rct3::simulation::staff;
@@ -139,7 +141,7 @@ TEST_CASE("a warning shakes off laziness, but upsets a worker who was not lazy")
 
 TEST_CASE("staff think about their work and how they feel")
 {
-    const auto thinks = [](Staff s) { return staff_thoughts(&s); };
+    const auto thinks = [](Staff s) { return staff_thoughts(&s) | std::ranges::to<std::vector>(); };
     using enum ThoughtKind;
     CHECK(thinks({ .happiness = rct3::units::Share { 1 }, .load = rct3::units::Share { 0 } }) == std::vector { StaffBored, StaffHappy });
     CHECK(thinks({ .wage_level = 2, .happiness = rct3::units::Share { 0.6f }, .load = rct3::units::Share { 1 } }) == std::vector { StaffTooBusy, StaffMotivated });
@@ -148,12 +150,12 @@ TEST_CASE("staff think about their work and how they feel")
     SUBCASE("one miserable for long thinks of quitting, and stops once content again")
     {
         Staff sad { .happiness = { 0.1f }, .load = { 0.5f } };
-        CHECK(staff_thoughts(&sad) == std::vector { StaffMiserable });
-        for (i32 i = 0; i < 100 && staff_thoughts(&sad) != std::vector { StaffWantToQuit }; ++i)
+        CHECK(std::ranges::to<std::vector>(staff_thoughts(&sad)) == std::vector { StaffMiserable });
+        for (i32 i = 0; i < 100 && std::ranges::to<std::vector>(staff_thoughts(&sad)) != std::vector { StaffWantToQuit }; ++i)
             ;
         CHECK(sad.miserable > 1);
         sad.happiness.value = 0.6f;
-        CHECK(staff_thoughts(&sad) == std::vector { StaffMotivated });
+        CHECK(std::ranges::to<std::vector>(staff_thoughts(&sad)) == std::vector { StaffMotivated });
         CHECK(sad.miserable == 0);
     }
 }
@@ -190,7 +192,7 @@ TEST_CASE("a park inspector keeps their mood, thinks nothing of it and never qui
     for (i32 i = 0; i < 200; ++i)
     {
         care_for(&inspector, false, 10);
-        CHECK(staff_thoughts(&inspector).empty());
+        CHECK(staff_thoughts(&inspector).count == 0);
         CHECK(!quits(&inspector));
     }
     CHECK(inspector.happiness.value == 0.5f);

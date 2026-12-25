@@ -43,7 +43,8 @@ namespace rct3::simulation::guests
         const f32 thirst = 1 + kTuning.weather.heat_per_degree.value * std::max(weather.temperature.value - kTuning.weather.hot.value, 0.0f);
         const f32 hunger = 1 + kTuning.weather.heat_per_degree.value * std::max(kTuning.weather.cold.value - weather.temperature.value, 0.0f);
         const auto view = r.view<Needs, Mood>();
-        const auto guests = sorted(view);
+        std::vector<entt::entity>& guests = world->buffers.needy;
+        sorted(view, &guests);
         share(workers, guests.size(), [&](usize begin, usize end) {
             for (usize i = begin; i < end; ++i)
             {

@@ -632,7 +632,8 @@ namespace rct3::simulation
             // 5. Trains run, or the ride's cycle does. A cycle ends when the ride's time is up, or a train has come round.
             auto* fleet = r.try_get<Trains>(e);
             auto* race = fleet != nullptr ? r.try_get<Race>(e) : nullptr;
-            std::vector<std::optional<usize>> standing(1 + ride.stops.size()); // The train standing at each station, ready to load
+            auto& standing = world->buffers.standing; // The train standing at each station, ready to load
+            standing.assign(1 + ride.stops.size(), std::nullopt);
             if (fleet != nullptr)
             {
                 if (!fleet->trains.empty() && !(upkeep.broken && upkeep.kind == Breakdown::EmergencyStop))

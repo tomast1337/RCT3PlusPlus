@@ -105,27 +105,27 @@ namespace rct3::simulation::staff
         }
     }
 
-    std::vector<ThoughtKind> staff_thoughts(Staff* staff)
+    StaffThoughts staff_thoughts(Staff* staff)
     {
         const auto& t = kTuning.staff;
-        std::vector<ThoughtKind> out;
+        StaffThoughts out;
         if (staff->role == StaffRole::Inspector) // Their thoughts are their reports, made on their rounds
             return out;
         if (staff->load.value < t.bored.value)
-            out.push_back(ThoughtKind::StaffBored);
+            out.kinds[out.count++] = ThoughtKind::StaffBored;
         else if (staff->load.value > t.overworked.value)
-            out.push_back(staff->wage_level == 0 ? ThoughtKind::StaffUnderpaid : ThoughtKind::StaffTooBusy);
+            out.kinds[out.count++] = staff->wage_level == 0 ? ThoughtKind::StaffUnderpaid : ThoughtKind::StaffTooBusy;
         staff->miserable = staff->happiness.value < t.miserable.value ? staff->miserable + 1 : 0;
         if (staff->miserable == t.quit_after + 1) // Once a miserable stretch
-            out.push_back(ThoughtKind::StaffWantToQuit);
+            out.kinds[out.count++] = ThoughtKind::StaffWantToQuit;
         else if (staff->miserable > 0)
-            out.push_back(ThoughtKind::StaffMiserable);
+            out.kinds[out.count++] = ThoughtKind::StaffMiserable;
         else if (staff->laziness.value >= t.tired.value)
-            out.push_back(ThoughtKind::StaffTired);
+            out.kinds[out.count++] = ThoughtKind::StaffTired;
         else if (staff->happiness.value >= t.glad.value)
-            out.push_back(ThoughtKind::StaffHappy);
+            out.kinds[out.count++] = ThoughtKind::StaffHappy;
         else if (staff->laziness.value <= t.keen.value)
-            out.push_back(ThoughtKind::StaffMotivated);
+            out.kinds[out.count++] = ThoughtKind::StaffMotivated;
         return out;
     }
 

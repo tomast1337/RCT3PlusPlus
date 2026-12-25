@@ -409,14 +409,17 @@ namespace rct3::simulation::guests
         const auto shops = r.view<const Shop>();
         const bool cash_machine = std::ranges::any_of(shops, [&](entt::entity e) { return shops.get<const Shop>(e).product == Product::CashMachine; });
         const auto movers_view = r.view<Errand, Stride, Pose, Dice, const Needs, const Mood, const Wallet>();
-        auto movers = sorted(movers_view);
+        std::vector<entt::entity>& movers = world->buffers.movers;
+        sorted(movers_view, &movers);
         std::vector<entt::entity> arrived(movers.size(), entt::null);
         // Of those come to a station to ride on across the park: the rest of their way, from its exit.
         std::vector<std::vector<NodeId>> crossing(movers.size());
         const std::vector<Offer> on_offer = offers(&r);
         // Footpath tiles under cover and in the shade, where guests go out of the rain or the sun.
-        std::vector<NodeId> covers;
-        std::vector<NodeId> shades;
+        std::vector<NodeId>& covers = world->buffers.covers;
+        std::vector<NodeId>& shades = world->buffers.shades;
+        covers.clear();
+        shades.clear();
         for (u32 k = 0; k < paths.nodes().size(); ++k)
         {
             const PathNode& node = paths.nodes()[k];

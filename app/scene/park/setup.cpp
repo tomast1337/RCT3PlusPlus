@@ -1578,6 +1578,7 @@ namespace rct3::scene::park
             scene.day_clock.mode = mode;
             scene.day_clock.park_hours = from_file.park_hours;
         }
+        scene.opening_camera = scene.camera;
 
         // ── 2. Pools ──
         begin(ParkLoadStage::Ground);

@@ -268,6 +268,10 @@ TEST_CASE("the keys page lists the game's commands in groups, any key binding th
     REQUIRE(pause);
     REQUIRE(reset);
     CHECK(pause->game_key);
+    CHECK(reset->enabled);
+    auto light = f.dialog->play_key_box(PlayCommand::TogglePointerLight);
+    REQUIRE(light);
+    CHECK_FALSE(light->enabled); // Not built yet: greyed
 
     // Plain letters and Escape bind; the key leaves the command that had it.
     f.desktop.set_keyboard_focus(rct3::core::as_pointer(reset));

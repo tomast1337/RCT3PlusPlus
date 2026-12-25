@@ -3,7 +3,8 @@
 // What closes what in a park. One panel at a time at the bottom of the screen: opening a tool menu, the map or a
 // files window puts the tool out away, the paths button closes the open menu, and an item list goes with its menu.
 // A ride's window shares that place: it and a tool's panel put each other away. The path panel starts clean each
-// time it opens. Escape closes what is on top, one thing a press, and asks to leave only once nothing is left.
+// time it opens. Escape closes what is on top, one thing a press, and asks to leave only once nothing is left;
+// Backspace closes the window on top.
 // Loading asks first whether to save. A right click leaves the delete and structure tools out.
 //
 //   ./nob script scripts/tests/ui_rules.ts -- --no-intro --no-audio --no-simulate --seed 1
@@ -198,6 +199,11 @@ await ui.click("tools/Map/Map");
 await frames(6);
 await escape();
 expect(ui.find("park_map") === undefined && ui.find(question) === undefined, "Escape to close the map");
+await ui.click("tools/Map/Map");
+await frames(6);
+keys.press("Backspace");
+await frames(4);
+expect(ui.find("park_map") === undefined && ui.find(question) === undefined, "Backspace to close the window on top");
 
 await pick("Rides", "Obj_Rides_ThrillRides");
 await until(() => ui.find("build_list") !== undefined, 300, "the thrill rides' list");

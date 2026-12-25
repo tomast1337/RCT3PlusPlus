@@ -60,8 +60,8 @@ namespace rct3::scene::park::frame
     /// device pixels to each interface unit.
     [[nodiscard]] f32 lay_out_interface(render::Device* device, ParkScene* scene, ui::InterfaceAssets* assets);
 
-    /// Lets Escape close what is on top. Returns the keys left for the interface.
-    [[nodiscard]] ui::KeyboardState take_escape(ParkScene* scene, const ui::InterfaceAssets* assets, const ui::KeyboardState* keyboard);
+    /// Lets the exit and close keys close what is on top. Returns the keys left for the interface.
+    [[nodiscard]] ui::KeyboardState take_escape(ParkScene* scene, const ui::InterfaceAssets* assets, const ParkInput* input, const ui::KeyboardState* keyboard);
 
     /// The pointer in interface units, and whether the interface took it.
     struct InterfacePointer

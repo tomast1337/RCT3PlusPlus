@@ -30,7 +30,8 @@ namespace rct3::park::path
         {
             const auto col = static_cast<u64>(static_cast<u16>(n->spot.col));
             const auto row = static_cast<u64>(static_cast<u16>(n->spot.row));
-            const auto height = static_cast<u64>(static_cast<u32>(n->height));
+            // 28 bits: a negative height's sign would otherwise spill over heading and slope.
+            const auto height = static_cast<u64>(static_cast<u32>(n->height) & 0x0FFF'FFFFU);
             return col | row << 16 | height << 32 | static_cast<u64>(n->heading.value) << 60 | u64 { n->on_slope } << 62;
         }
 

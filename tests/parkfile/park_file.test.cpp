@@ -179,7 +179,7 @@ TEST_CASE("broken files are refused, not trusted")
     {
         auto bytes = header(1, 2);
         chunk(&bytes, "ENTS", 2, std::vector<std::byte>(8, std::byte { 0 }));
-        std::vector<std::byte> wallet(8 + 4 + 4 + 8 * 9 + 1, std::byte { 0 });
+        std::vector<std::byte> wallet(8 + 4 + 4 + parkfile::detail::least_size<simulation::Wallet>(), std::byte { 0 });
         const u64 layout = parkfile::detail::layout_hash<simulation::Wallet>();
         std::memcpy(wallet.data(), &layout, 8);
         wallet[8] = std::byte { 1 };  // one record
@@ -406,6 +406,42 @@ TEST_CASE("a chunk with bytes left after its value is refused")
     const auto read = parkfile::detail::read_chunks(bytes, [&](std::string_view tag, u32, parkfile::detail::Reader& body) { return parkfile::detail::get_chunk(tag, &body, value); });
     REQUIRE_FALSE(read);
     CHECK(read.error().contains("after its value"));
+}
+
+TEST_CASE("entities and component records with bytes left after them, or more than the bytes could hold, are refused")
+{
+    // One entity, and a member record for it: layout hash, count, then the entity and its party.
+    const auto file = [](u32 members, bool spare_in_entities, bool spare_in_members) {
+        parkfile::detail::Writer w;
+        parkfile::detail::write_header(&w, 2);
+        usize at = parkfile::detail::begin_chunk(&w, "ENTS", 2);
+        w.number(u32 { 1 });
+        w.number(u32 { 1 });
+        w.number(u32 { 0 });
+        if (spare_in_entities)
+            w.number(u8 { 0 });
+        parkfile::detail::end_chunk(&w, at);
+        at = parkfile::detail::begin_chunk(&w, "MEMB", 1);
+        w.number(parkfile::detail::layout_hash<simulation::Member>());
+        w.number(members);
+        w.number(u32 { 0 });
+        w.number(entt::to_integral(entt::entity { entt::null }));
+        if (spare_in_members)
+            w.number(u8 { 0 });
+        parkfile::detail::end_chunk(&w, at);
+        return parkfile::detail::finish_file(&w);
+    };
+    REQUIRE(parkfile::read_park_file(file(1, false, false)));
+    const auto entities = parkfile::read_park_file(file(1, true, false));
+    REQUIRE_FALSE(entities);
+    CHECK(entities.error().contains("ENTS"));
+    const auto members = parkfile::read_park_file(file(1, false, true));
+    REQUIRE_FALSE(members);
+    CHECK(members.error().contains("MEMB"));
+    // Two records of eight bytes in eight: refused by its count, before any is read.
+    const auto counted = parkfile::read_park_file(file(2, false, false));
+    REQUIRE_FALSE(counted);
+    CHECK(counted.error().contains("cannot fit"));
 }
 
 TEST_CASE("a list is not believed longer than the bytes left could hold of its smallest item")

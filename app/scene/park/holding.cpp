@@ -96,7 +96,7 @@ namespace rct3::scene::park
                         continue;
                     nearest = t;
                     spot = hit;
-                    allowed = true;
+                    allowed = scene->grid.contains(p.col, p.row) && rct3::park::owned_outright(&scene->grid.at(p.col, p.row));
                 }
             }
             // A guest over a pool complex's water, paving or spa pool, nearer than any path: let go, they swim there.

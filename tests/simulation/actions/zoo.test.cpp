@@ -8,6 +8,7 @@
 #include "simulation/animals.hpp"
 #include "simulation/components.hpp"
 #include "simulation/fence_wear.hpp"
+#include "simulation/guests.hpp"
 #include "simulation/park/finance.hpp"
 #include "simulation/toys.hpp"
 
@@ -423,4 +424,26 @@ TEST_CASE("taking on a challenge to catch escaped animals lets its animals loose
     CHECK_FALSE(p.model.objectives.conditions[1].animals->started);
     let_loose(&p.world, 7, names);
     CHECK(std::ranges::distance(animals) == 3);
+}
+
+TEST_CASE("a guest on the road outside the park is not picked up, and nobody is set down off the park's land")
+{
+    Park p;
+    entt::registry& r = p.sim.registry;
+    const entt::entity guest = r.create();
+    r.emplace<simulation::Pose>(guest, simulation::Pose { .position = { 6, 4, 6 } });
+    r.emplace<simulation::Stride>(guest);
+    r.emplace<simulation::Dice>(guest);
+    r.emplace<simulation::Errand>(guest);
+    r.emplace<simulation::Outside>(guest);
+    const PickUp pick_up { .who = guest };
+    const Outcome refused = check(&p.world, &pick_up);
+    REQUIRE_FALSE(refused);
+    CHECK(refused.error() == Refusal::Forbidden);
+    CHECK(refused.error().told == kOutsideParkKey);
+    r.remove<simulation::Outside>(guest);
+    CHECK(check(&p.world, &pick_up));
+    r.emplace<simulation::Held>(guest);
+    CHECK(check(&p.world, SetDown { .who = guest, .at = { 22, 4, 6 } }).error() == Refusal::Forbidden); // Column 5, not the park's
+    CHECK(check(&p.world, SetDown { .who = guest, .at = { 6, 4, 6 } }));
 }

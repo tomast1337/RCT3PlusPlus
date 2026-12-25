@@ -15,6 +15,7 @@
 #include "simulation/components.hpp"
 #include "simulation/fence_wear.hpp"
 #include "simulation/game_speed.hpp"
+#include "simulation/guests.hpp"
 #include "simulation/holding.hpp"
 #include "simulation/park/finance.hpp"
 #include "simulation/park/messages.hpp"
@@ -453,6 +454,8 @@ namespace rct3::simulation::actions
     {
         if (!world->sim.registry.valid(action->who))
             return std::unexpected(Refusal::Missing);
+        if (world->sim.registry.all_of<Outside>(action->who))
+            return std::unexpected(Refusal(Refusal::Forbidden, std::string(kOutsideParkKey), Refusal::Shown::Message));
         if (!may_pick_up(world, action->who))
             return std::unexpected(Refusal::Forbidden);
         return Checked { };
@@ -470,6 +473,10 @@ namespace rct3::simulation::actions
         const entt::registry& r = world->sim.registry;
         if (!r.valid(action.who) || !r.all_of<Held, Pose>(action.who))
             return std::unexpected(Refusal::Missing);
+        const save::model::TerrainGrid& g = world->grid;
+        const save::model::Tile t { static_cast<i32>(std::floor((action.at.x - g.origin_x) / g.tile_size_x)), static_cast<i32>(std::floor((action.at.z - g.origin_z) / g.tile_size_z)) };
+        if (!g.contains(t.col, t.row) || !rct3::park::owned_outright(&g.at(t.col, t.row)))
+            return std::unexpected(Refusal::Forbidden);
         return Checked { };
     }
 

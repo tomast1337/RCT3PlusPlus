@@ -26,7 +26,7 @@ namespace
         world.seed = random::Seed { 0xC0FF };
         auto& r = world.registry;
         const auto a = r.create();
-        r.emplace<simulation::Visitor>(a, simulation::AgeGroup::Teen, true, "Ada Example", u64 { 7 }, true);
+        r.emplace<simulation::Visitor>(a, simulation::AgeGroup::Teen, true, "Ada Example", i64 { 7 }, true);
         r.emplace<simulation::Pose>(a, glm::vec3 { 1.5f, 2.0f, -3.25f }, 0.5f);
         r.emplace<simulation::Needs>(a, 0.1f, 0.9f, 0.3f);
         r.emplace<simulation::Mood>(a, 0.8f, 0.6f, 0.0f);
@@ -34,7 +34,7 @@ namespace
         const auto gone = r.create();
         const auto b = r.create();
         r.destroy(gone); // A gap in the ids
-        r.emplace<simulation::Visitor>(b, simulation::AgeGroup::Child, false, "", u64 { 0 });
+        r.emplace<simulation::Visitor>(b, simulation::AgeGroup::Child, false, "", i64 { 0 });
         r.emplace<simulation::Needs>(b);
         return world;
     }

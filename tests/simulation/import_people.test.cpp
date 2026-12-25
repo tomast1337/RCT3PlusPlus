@@ -2,7 +2,9 @@
 #include "simulation/import_people.hpp"
 
 #include "simulation/components.hpp"
+#include "simulation/day_clock.hpp"
 #include "simulation/guests.hpp"
+#include "simulation/systems.hpp"
 
 #include <doctest/doctest.h>
 
@@ -74,4 +76,28 @@ TEST_CASE("guests keep the thoughts the park lists for them, about the attractio
     CHECK(thoughts.recent[1].about == ride);
     CHECK(thoughts.recent[1].time.value == doctest::Approx(-40.0f));
     CHECK(thoughts.had == 0); // None new for the park's lists to take in
+}
+
+TEST_CASE("guests saved on their way out still mean to leave, and their stay counts from when they came in")
+{
+    save::model::PeopleModel people;
+    save::model::Guest staying;
+    staying.counters.minutes_in_park = 90;
+    save::model::Guest leaving;
+    leaving.wants_leave_park = true;
+    save::model::Guest closing;
+    closing.leaving_due_to_closed_park = true;
+    people.guests = { staying, leaving, closing };
+
+    simulation::SimWorld world;
+    const auto made = simulation::import_guests(&world, &people);
+    REQUIRE(made.size() == 3);
+    const auto& r = world.registry;
+    CHECK_FALSE(r.get<simulation::Visitor>(made[0]).leaving);
+    CHECK(r.get<simulation::Visitor>(made[1]).leaving);
+    CHECK(r.get<simulation::Visitor>(made[2]).leaving);
+    // Ninety of the park clock's minutes before the park's first tick.
+    const i64 stayed = static_cast<i64>(world.tick) - r.get<simulation::Visitor>(made[0]).arrived;
+    CHECK(static_cast<f32>(stayed) * simulation::kTickSeconds == doctest::Approx(1.5f * simulation::kSecondsPerHour));
+    CHECK(r.get<simulation::Visitor>(made[1]).arrived == static_cast<i64>(world.tick));
 }

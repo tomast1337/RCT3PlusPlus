@@ -46,8 +46,9 @@ namespace rct3::simulation
         AgeGroup age = AgeGroup::Adult;
         bool female = false;
         std::string name;
-        u64 arrived = 0;     ///< Tick the visitor entered the park
-        bool avatar = false; ///< Made by the player, who keeps the photos taken of them
+        i64 arrived = 0;      ///< Tick the visitor entered the park; below nought for one already in a park loaded
+        bool avatar = false;  ///< Made by the player, who keeps the photos taken of them
+        bool leaving = false; ///< Decided to go home: goes, with their party, at the next chance
     };
 
     struct Needs

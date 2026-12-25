@@ -197,8 +197,29 @@ namespace
         cmd.append(cfg.compile_flags);
         fs::path depfile = object;
         depfile.replace_extension(".d");
-        cmd << "-MMD" << "-MF" << depfile.string() << "-c" << source.string() << "-o" << object.string();
+        // -MD, not -MMD: the headers under -isystem (third_party/, the standard library) are listed too.
+        cmd << "-MD" << "-MF" << depfile.string() << "-c" << source.string() << "-o" << object.string();
         return cmd;
+    }
+
+    // Whether `cmd` differs from the command `object` was last made with (its flags, or the compiler), which is kept
+    // beside it; then the object is removed, so a failed compile leaves nothing that looks up to date, and `cmd` kept.
+    bool command_changed(const fs::path& object, const Cmd& cmd)
+    {
+        fs::path kept = object;
+        kept += ".cmd";
+        std::string text;
+        for (const std::string& arg : cmd.args)
+            text += std::format("{}\n", arg);
+        std::string previous;
+        if (std::ifstream in(kept); in)
+            previous.assign(std::istreambuf_iterator<char>(in), { });
+        if (previous == text)
+            return false;
+        std::error_code ec;
+        fs::remove(object, ec);
+        std::ofstream(kept) << text;
+        return true;
     }
 
     // The files the compiler said `object` was made from, in the depfile it wrote next to it; none when it has
@@ -210,9 +231,15 @@ namespace
         std::ifstream in(depfile);
         std::vector<fs::path> inputs;
         std::string word;
-        // "object.o: source.cpp header.hpp \" and so on; our paths have no spaces.
+        std::string rest;
+        // "object.o: source.cpp header.hpp \" and so on; a space in a path is written "\ ".
         while (in >> word)
         {
+            while (word.size() > 1 && word.ends_with('\\') && in >> rest)
+            {
+                word.back() = ' ';
+                word += rest;
+            }
             if (word != "\\" && !word.ends_with(':'))
                 inputs.emplace_back(word);
         }
@@ -220,7 +247,8 @@ namespace
     }
 
     // Starts compiling sources in `procs`, which runs at most cfg.jobs at once; `procs.wait_all()` waits for them.
-    // Objects are rebuilt when the source or a header it includes is newer. False when a compiler could not start.
+    // Objects are rebuilt when the source or a header it includes is newer, or their command changed. False when a
+    // compiler could not start.
     bool compile(const Config& cfg, const std::vector<fs::path>& sources, std::vector<fs::path>& objects, std::vector<CompileEntry>& database, Procs& procs)
     {
         bool ok = true;
@@ -234,8 +262,9 @@ namespace
             if (cfg.database_only)
                 continue;
 
+            const bool changed = command_changed(object, cmd);
             const std::vector<fs::path> deps = depfile_inputs(object);
-            if (!deps.empty() && !needs_rebuild(object, deps))
+            if (!changed && !deps.empty() && !needs_rebuild(object, deps))
                 continue;
 
             procs.make_room();
@@ -282,8 +311,9 @@ namespace
     }
 #endif
 
-    // Links `objects` into `output`. The object list is remembered next to the output so that removing a
-    // source file (which leaves every remaining object older than the binary) still triggers a relink.
+    // Links `objects` into `output`. The object list and the link flags are remembered next to the output so that
+    // removing a source file (which leaves every remaining object older than the binary) or changing a flag still
+    // triggers a relink.
     bool link(const Config& cfg, const fs::path& output, const std::vector<fs::path>& objects)
     {
         if (cfg.database_only)
@@ -291,7 +321,9 @@ namespace
         fs::path list_file = output;
         list_file += ".objects";
 
-        std::string list;
+        std::string list = std::format("{}\n", cfg.cxx);
+        for (const std::string& flag : cfg.link_flags)
+            list += std::format("{}\n", flag);
         for (const auto& o : objects)
             list += std::format("{}\n", o.string());
 
@@ -689,11 +721,13 @@ namespace
         // tests/precompiled.hpp, parsed once per mode (the sanitizer build makes its own). Without its timestamps
         // the file has the same bytes after every checkout, so a compiler cache still serves the tests that load it.
         const fs::path pch = cfg.obj_dir() / "tests_precompiled.pch";
-        if (const std::vector<fs::path> deps = depfile_inputs(pch); !cfg.database_only && (deps.empty() || needs_rebuild(pch, deps)))
+        Config header = tests;
+        header.compile_flags.insert(header.compile_flags.end(), { "-Xclang", "-fno-pch-timestamp", "-x", "c++-header" });
+        const Cmd make_pch = compile_cmd(header, "tests/precompiled.hpp", pch);
+        const bool pch_changed = !cfg.database_only && command_changed(pch, make_pch);
+        if (const std::vector<fs::path> deps = depfile_inputs(pch); !cfg.database_only && (pch_changed || deps.empty() || needs_rebuild(pch, deps)))
         {
-            Config header = tests;
-            header.compile_flags.insert(header.compile_flags.end(), { "-Xclang", "-fno-pch-timestamp", "-x", "c++-header" });
-            if (!run(compile_cmd(header, "tests/precompiled.hpp", pch)))
+            if (!run(make_pch))
                 return false;
         }
         Config precompiled = tests;
@@ -897,7 +931,8 @@ namespace
 
         const Config app = app_config(cfg);
         std::vector<fs::path> lib_sources = core_sources(cfg);
-        if (!compile(app, lib_sources, objects, ignored, procs))
+        // The library as the tests build it: the same command for the same object, or each build would redo the other's.
+        if (!compile(cfg, lib_sources, objects, ignored, procs))
             return false;
         if (!compile_vendored_core(cfg, objects, ignored, procs))
             return false;

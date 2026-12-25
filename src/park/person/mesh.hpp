@@ -90,8 +90,9 @@ namespace rct3::park::person
     /// the lists' memory is reused.
     using PersonRuns = std::map<std::pair<std::string, object::PartBlend>, PersonRun, std::less<>>;
 
-    /// The mesh of `people`, gathered in `runs`, which is emptied first.
-    [[nodiscard]] object::ObjectMesh person_mesh(const PersonLibrary* library, std::span<const PlacedPerson> people, PersonRuns* runs);
+    /// The mesh of `people`, gathered in `runs`, which is emptied first. A caller building again and again
+    /// hands back an old mesh as `reused`, whose lists' memory the new one takes.
+    [[nodiscard]] object::ObjectMesh person_mesh(const PersonLibrary* library, std::span<const PlacedPerson> people, PersonRuns* runs, object::ObjectMesh reused = { });
 
     /// Groups of people that move together, such as the riders of each car: each group one piece of the
     /// result, in the group's own space, and triangles of the same picture drawn together whatever their

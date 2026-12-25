@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <doctest/doctest.h>
 #include <string_view>
+#include <utility>
 
 using namespace rct3;
 
@@ -125,6 +126,17 @@ TEST_CASE("a shape lying on its own keeps its part's blend, so a cut-out picture
     REQUIRE(mesh.batches.size() == 1);
     CHECK(mesh.batches.front().blend == park::object::PartBlend::Cutout);
     CHECK(mesh.batches.front().count == 3);
+
+    // Built again into the old mesh's memory: the same, nothing of the old one left over.
+    park::object::ObjectMesh old = mesh;
+    old.owners.push_back(7);
+    old.missing = 2;
+    const park::object::ObjectMesh again = park::person::person_mesh(&library, lying, &runs, std::move(old));
+    CHECK(again.vertices.size() == mesh.vertices.size());
+    CHECK(again.indices == mesh.indices);
+    CHECK(again.batches.size() == 1);
+    CHECK(again.owners.empty());
+    CHECK(again.missing == 0);
 
     park::person::PersonRuns carried, gathered;
     const std::array<std::span<const park::person::PlacedPerson>, 1> groups { lying };

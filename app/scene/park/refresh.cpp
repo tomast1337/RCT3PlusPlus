@@ -213,10 +213,9 @@ namespace rct3::scene::park
         /// Places the people near enough to see that stand still, or those that move and may be in `view`, as
         /// they are at `clock`, at `levels`. With `simulate`, the simulated guests count as moving and stand
         /// where the simulation has them. The still ones read only what is set when the park loads besides the
-        /// arguments, so they may be placed beside the frame; the moving ones only on it.
-        std::vector<rct3::park::person::PlacedPerson> place_people(const ParkScene* scene, const rct3::park::object::ObjectLevels* levels, f32 clock, bool moving, glm::mat4 view, bool simulate)
+        /// arguments, so they may be placed beside the frame; the moving ones only on it. Added to `placed`.
+        void place_people(std::vector<rct3::park::person::PlacedPerson>* placed, const ParkScene* scene, const rct3::park::object::ObjectLevels* levels, f32 clock, bool moving, glm::mat4 view, bool simulate)
         {
-            std::vector<rct3::park::person::PlacedPerson> placed;
             for (usize i = 0; i < scene->shown_people.size() && i < levels->size(); ++i)
             {
                 const ShownPerson& shown = scene->shown_people[i];
@@ -226,28 +225,28 @@ namespace rct3::scene::park
                 if (!pose || (moving && !maybe_in_view(view, glm::vec3(pose->world[3]))))
                     continue;
                 pose->level = static_cast<usize>((*levels)[i]);
-                placed.push_back(*pose);
+                placed->push_back(*pose);
                 // A lazy river rider's ring round them at the water line, turning with them. The ring slide's riders
                 // sit lying back, which a rider treading water does not fit, so they tread water in it. One with a
                 // float of their own rides that instead.
                 if (scene->swim_ring && shown.guest != entt::null && scene->sim.registry.all_of<simulation::Floating>(shown.guest) && !own_float(&*scene->person_models, &*pose))
-                    placed.push_back({ .world = pose->world, .held = &*scene->swim_ring });
+                    placed->push_back({ .world = pose->world, .held = &*scene->swim_ring });
             }
             // Crazy golf balls out on their holes.
             if (moving && simulate)
                 if (const auto ball = scene->carried_looks.find("GolfBall:cid"); ball != scene->carried_looks.end() && ball->second.full)
                     for (const auto [g, golfer] : scene->sim.registry.view<const simulation::Golfer>().each())
                         if (golfer.ball && maybe_in_view(view, *golfer.ball))
-                            placed.push_back({ .world = glm::translate(glm::mat4(1.0f), *golfer.ball), .held = &*ball->second.full });
+                            placed->push_back({ .world = glm::translate(glm::mat4(1.0f), *golfer.ball), .held = &*ball->second.full });
             // The racer, between its last two steps: its hull about its middle, each wheel turned on its point.
             if (moving && scene->racer && scene->racer_looks)
             {
                 const physics::Racer& racer = *scene->racer;
                 const RacerLooks& looks = *scene->racer_looks;
                 const f32 share = std::clamp(racer.parts[0].owed.value / physics::kStep.value, 0.0f, 1.0f);
-                placed.push_back({ .world = glm::translate(physics::drawn(&racer.parts[0], share), -(looks.shape.low + looks.shape.high) * 0.5f), .held = &looks.hull });
+                placed->push_back({ .world = glm::translate(physics::drawn(&racer.parts[0], share), -(looks.shape.low + looks.shape.high) * 0.5f), .held = &looks.hull });
                 for (usize w = 0; w < looks.wheel_turns.size(); ++w)
-                    placed.push_back({ .world = physics::drawn(&racer.parts[1 + w], share) * looks.wheel_turns[w], .held = &looks.wheel });
+                    placed->push_back({ .world = physics::drawn(&racer.parts[1 + w], share) * looks.wheel_turns[w], .held = &looks.wheel });
             }
             // Litter and sick lying on the paths, with what moves: each piece somewhere about its tile, turned its
             // own way.
@@ -264,7 +263,7 @@ namespace rct3::scene::park
                     const glm::vec3 at = scene->sim.paths.centre(piece.node) + glm::vec3(off.x, 0.0f, off.y);
                     if (!maybe_in_view(view, at))
                         continue;
-                    placed.push_back({ .world = glm::rotate(glm::translate(glm::mat4(1.0f), at), static_cast<f32>(seed >> 16 & 0xffu) / 255.0f * 2.0f * std::numbers::pi_v<f32>, glm::vec3(0.0f, 1.0f, 0.0f)), .held = &*model });
+                    placed->push_back({ .world = glm::rotate(glm::translate(glm::mat4(1.0f), at), static_cast<f32>(seed >> 16 & 0xffu) / 255.0f * 2.0f * std::numbers::pi_v<f32>, glm::vec3(0.0f, 1.0f, 0.0f)), .held = &*model });
                 }
                 // Dung where it lies, turned its own way.
                 for (const auto [e, dung, pose] : scene->sim.registry.view<const simulation::Dung, const simulation::Pose>().each())
@@ -273,7 +272,7 @@ namespace rct3::scene::park
                     if (!model || !maybe_in_view(view, pose.position))
                         continue;
                     const auto seed = static_cast<u32>(entt::to_integral(e)) * core::kGoldenSpread;
-                    placed.push_back({ .world = glm::rotate(glm::translate(glm::mat4(1.0f), pose.position), static_cast<f32>(seed >> 16 & 0xffu) / 255.0f * 2.0f * std::numbers::pi_v<f32>, glm::vec3(0.0f, 1.0f, 0.0f)), .held = &*model });
+                    placed->push_back({ .world = glm::rotate(glm::translate(glm::mat4(1.0f), pose.position), static_cast<f32>(seed >> 16 & 0xffu) / 255.0f * 2.0f * std::numbers::pi_v<f32>, glm::vec3(0.0f, 1.0f, 0.0f)), .held = &*model });
                 }
                 // The animals' toys where they lie.
                 for (const auto [e, toy, pose] : scene->sim.registry.view<const simulation::Toy, const simulation::Pose>().each())
@@ -281,10 +280,9 @@ namespace rct3::scene::park
                     const auto model = scene->toy_looks.find(toy.symbol);
                     const glm::vec3 at = simulation::between_steps(&pose, scene->sim_time / simulation::kTickSeconds).position;
                     if (model != scene->toy_looks.end() && maybe_in_view(view, at))
-                        placed.push_back({ .world = glm::translate(glm::mat4(1.0f), at), .held = &model->second });
+                        placed->push_back({ .world = glm::translate(glm::mat4(1.0f), at), .held = &model->second });
                 }
             }
-            return placed;
         }
 
         /// Starts posing the riders seated in the ride cars away from the frame, each car's in the car's own
@@ -1276,8 +1274,9 @@ namespace rct3::scene::park
         if (!scene->person_models)
             return { };
         const rct3::park::object::ObjectLevels levels = person_levels(scene, eye);
-        std::vector<rct3::park::person::PlacedPerson> placed = place_people(scene, &levels, 0, false, view, scene->simulate);
-        std::ranges::move(place_people(scene, &levels, scene->people_clock, true, view, scene->simulate), std::back_inserter(placed));
+        std::vector<rct3::park::person::PlacedPerson> placed;
+        place_people(&placed, scene, &levels, 0, false, view, scene->simulate);
+        place_people(&placed, scene, &levels, scene->people_clock, true, view, scene->simulate);
         // Riders sit as the cars seat them, without the reactions the riders' own build gives them.
         for (usize i = 0; i < scene->shown_people.size(); ++i)
         {
@@ -1517,7 +1516,11 @@ namespace rct3::scene::park
                     profiling::register_thread("PeopleWorker");
                     PeopleBuild built;
                     rct3::park::person::PersonRuns runs;
-                    built.mesh = profiling::section("Still", [&] { return rct3::park::person::person_mesh(&*scene->person_models, place_people(scene, &levels, 0, false, view, simulate), &runs); });
+                    built.mesh = profiling::section("Still", [&] {
+                        std::vector<rct3::park::person::PlacedPerson> placed;
+                        place_people(&placed, scene, &levels, 0, false, view, simulate);
+                        return rct3::park::person::person_mesh(&*scene->person_models, placed, &runs);
+                    });
                     built.levels = levels;
                     built.simulate = simulate;
                     profiling::unregister_thread();
@@ -1599,12 +1602,16 @@ namespace rct3::scene::park
         if (scene->simulate)
             find_serving_spots(scene);
         // The people in motion are posed away from the frame, again as soon as the last posing is done.
+        // The mesh it replaces goes back to the next posing, which reuses its memory.
+        rct3::park::object::ObjectMesh spare;
         if (ready(&scene->moving_build))
-            scene->moving_people = scene->moving_build.get();
+            spare = std::exchange(scene->moving_people, scene->moving_build.get());
         if (!scene->moving_build.valid())
         {
             const profiling::Scope zone("Moving");
-            scene->moving_build = std::async(std::launch::async, [&library = *scene->person_models, &runs = scene->moving_runs, placed = place_people(scene, &scene->people_levels, scene->people_clock, true, view, scene->simulate)] { return rct3::park::person::person_mesh(&library, placed, &runs); });
+            scene->moving_placed.clear();
+            place_people(&scene->moving_placed, scene, &scene->people_levels, scene->people_clock, true, view, scene->simulate);
+            scene->moving_build = std::async(std::launch::async, [&library = *scene->person_models, &runs = scene->moving_runs, &placed = scene->moving_placed, spare = std::move(spare)] mutable { return rct3::park::person::person_mesh(&library, placed, &runs, std::move(spare)); });
         }
         if (ready(&scene->riders_build))
         {

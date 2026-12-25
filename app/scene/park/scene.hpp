@@ -940,6 +940,8 @@ namespace rct3::scene::park
         /// Kept for moving_build, the only one to touch it, so its memory is reused. Declared first, so it
         /// outlives a build still running when the scene goes.
         rct3::park::person::PersonRuns moving_runs { };
+        /// Whom moving_build poses, kept like moving_runs.
+        std::vector<rct3::park::person::PlacedPerson> moving_placed;
         std::future<rct3::park::object::ObjectMesh> moving_build; ///< The people in motion, posed away from the frame
         rct3::park::person::PersonRuns rider_runs { };            ///< Kept for riders_build, like moving_runs
         rct3::park::person::PersonRuns rider_gathered { };        ///< Kept for riders_build, like moving_runs

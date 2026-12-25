@@ -11,6 +11,8 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <map>
+#include <string>
+#include <string_view>
 
 namespace rct3::park::person
 {
@@ -44,24 +46,51 @@ namespace rct3::park::person
             return n;
         }
 
-        void add_piece(Runs* runs, const PieceModel* piece, const PlacedPerson* person, u8 colour)
+        /// The run for `texture` blended `blend`, made when missing; looking it up copies no name.
+        Run& run_for(Runs* runs, std::string_view texture, object::PartBlend blend)
+        {
+            const auto found = runs->find(std::pair { texture, blend });
+            return found != runs->end() ? found->second : (*runs)[{ std::string(texture), blend }];
+        }
+
+        /// The two keys of a piece's motion a person is between, and how far.
+        struct PiecePose
+        {
+            const ovl::FrameAnimation* motion = nullptr;
+            usize from = 0; ///< Offsets of the two keys in the motion's bytes
+            usize to = 0;
+            f32 along = 0;
+        };
+
+        /// How `piece` is posed for `person`; nothing when it has no corners or no keys for them.
+        std::optional<PiecePose> piece_pose(const PieceModel* piece, const PlacedPerson* person)
         {
             const ovl::FrameMesh& mesh = piece->mesh;
             if (mesh.animations.empty() || mesh.corners.empty())
-                return;
+                return std::nullopt;
             const usize index = piece->motions[person->motion];
             const ovl::FrameAnimation& motion = mesh.animations[index < mesh.animations.size() ? index : 0];
             if (motion.times.empty())
-                return;
+                return std::nullopt;
             const KeyBlend blend = blend_keys(motion.times, person->time, motion_repeats(person->motion));
             const usize size = mesh.key_size();
-            const usize from = blend.from * size;
-            const usize to = blend.to * size;
-            const usize normals = usize { mesh.points } * 4;
-            if (std::max(from, to) + size > motion.keys.size())
-                return;
+            const PiecePose pose { &motion, blend.from * size, blend.to * size, blend.along };
+            if (std::max(pose.from, pose.to) + size > motion.keys.size())
+                return std::nullopt;
+            return pose;
+        }
 
-            Run& run = (*runs)[{ piece->texture, object::PartBlend::Opaque }];
+        void add_piece(Runs* runs, const PieceModel* piece, const PlacedPerson* person, u8 colour)
+        {
+            const auto pose = piece_pose(piece, person);
+            if (!pose)
+                return;
+            const ovl::FrameMesh& mesh = piece->mesh;
+            const ovl::FrameAnimation& motion = *pose->motion;
+            const usize from = pose->from;
+            const usize to = pose->to;
+            const usize normals = usize { mesh.points } * 4;
+            Run& run = run_for(runs, piece->texture, object::PartBlend::Opaque);
             const auto base = static_cast<u32>(run.vertices.size());
             const glm::mat3 turn { person->world };
             const glm::vec2 cell = colour_cell(colour);
@@ -72,9 +101,9 @@ namespace rct3::park::person
                     run.vertices.push_back({ glm::vec3(person->world[3]), glm::vec4(1.0f), { }, { 0.0f, 1.0f, 0.0f } });
                     continue;
                 }
-                const glm::vec3 at = glm::mix(point_at(&motion, from, corner.point), point_at(&motion, to, corner.point), blend.along);
+                const glm::vec3 at = glm::mix(point_at(&motion, from, corner.point), point_at(&motion, to, corner.point), pose->along);
                 const usize n = normals + usize { corner.normal } * 3;
-                const glm::vec3 normal = glm::mix(normal_at(&motion, from + n), normal_at(&motion, to + n), blend.along);
+                const glm::vec3 normal = glm::mix(normal_at(&motion, from + n), normal_at(&motion, to + n), pose->along);
                 run.vertices.push_back({ glm::vec3(person->world * glm::vec4(at, 1.0f)), glm::vec4(1.0f), glm::vec2(corner.uv[0], corner.uv[1]) + cell, turn * normal });
             }
             for (const u16 i : mesh.indices)
@@ -140,7 +169,7 @@ namespace rct3::park::person
                 return;
             const ovl::SimpleSkin& skin = *head->skins[level];
             const std::vector<glm::mat4> bones = pose_bones(head, person);
-            Run& run = (*runs)[{ head->texture, object::PartBlend::Opaque }];
+            Run& run = run_for(runs, head->texture, object::PartBlend::Opaque);
             const auto base = static_cast<u32>(run.vertices.size());
             const glm::vec2 cell = colour_cell(person->look.colours[0]);
             usize vertex = 0;
@@ -265,18 +294,16 @@ namespace rct3::park::person
 
     std::optional<glm::vec3> socket_point(const PieceModel* socket, const PlacedPerson* person)
     {
-        // The socket's triangle, posed as a piece would be, at the person's own place.
-        PlacedPerson own = *person;
-        own.world = glm::mat4(1.0f);
-        Runs runs;
-        add_piece(&runs, socket, &own, 0);
-        const auto& posed = runs[{ socket->texture, object::PartBlend::Opaque }].vertices;
-        if (posed.empty())
+        // The middle of the socket's triangle, posed as a piece would be, at the person's own place.
+        const auto pose = piece_pose(socket, person);
+        if (!pose)
             return std::nullopt;
+        const ovl::FrameMesh& mesh = socket->mesh;
         glm::vec3 sum { 0.0f };
-        for (const GroundVertex& v : posed)
-            sum += v.position;
-        return sum / static_cast<f32>(posed.size());
+        for (const ovl::FrameCorner& corner : mesh.corners)
+            if (corner.point < mesh.points && corner.normal < mesh.normals)
+                sum += glm::mix(point_at(pose->motion, pose->from, corner.point), point_at(pose->motion, pose->to, corner.point), pose->along);
+        return sum / static_cast<f32>(mesh.corners.size());
     }
 
     std::optional<f32> walk_pace(const PieceModel* legs, i32 number)
@@ -353,10 +380,22 @@ namespace rct3::park::person
         }
     } // namespace
 
-    object::ObjectMesh person_mesh(const PersonLibrary* library, std::span<const PlacedPerson> people, PersonRuns* runs)
+    object::ObjectMesh person_mesh(const PersonLibrary* library, std::span<const PlacedPerson> people, PersonRuns* runs, object::ObjectMesh reused)
     {
         gather_people(runs, library, people);
-        object::ObjectMesh mesh { .drawn = people.size() };
+        reused.vertices.clear();
+        reused.indices.clear();
+        reused.batches.clear();
+        object::ObjectMesh mesh { .vertices = std::move(reused.vertices), .indices = std::move(reused.indices), .batches = std::move(reused.batches), .drawn = people.size() };
+        usize vertices = 0;
+        usize indices = 0;
+        for (const auto& [key, run] : *runs)
+        {
+            vertices += run.vertices.size();
+            indices += run.indices.size();
+        }
+        mesh.vertices.reserve(vertices);
+        mesh.indices.reserve(indices);
         for (auto& [key, run] : *runs)
         {
             if (run.vertices.empty())

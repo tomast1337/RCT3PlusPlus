@@ -4,6 +4,7 @@
 #include "core/types.hpp"
 #include "ui/desktop.hpp"
 #include "ui/game_style.hpp"
+#include "ui/widgets/scroll_area.hpp"
 
 #include <doctest/doctest.h>
 
@@ -137,4 +138,21 @@ TEST_CASE("a tick for an extra reports the line's ticks")
     REQUIRE(tick);
     f.click(Fixture::middle(tick->rect()));
     CHECK(f.menu->take_event() == MenuEvent { MenuAction::Extras, 0, 1, { } });
+}
+
+TEST_CASE("the wheel over a long menu scrolls it")
+{
+    StallMenuView v = three_lines();
+    for (usize i = 0; i < 12; ++i)
+        v.lines.push_back(v.lines[2]);
+    Fixture f(std::move(v));
+    auto pane = f.desktop.root().find("menu/menu");
+    auto name = f.desktop.root().find("menu/menu/view/content/ItemName0");
+    REQUIRE(pane);
+    REQUIRE(name);
+    auto* area = dynamic_cast<widgets::ScrollArea*>(&*pane);
+    REQUIRE(area);
+    REQUIRE(area->vertical()->range() > 0);
+    f.desktop.update({ Fixture::middle(name->rect()), false, true, { 0, -1 } });
+    CHECK(area->vertical()->position > 0);
 }

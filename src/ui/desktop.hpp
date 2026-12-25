@@ -143,8 +143,8 @@ namespace rct3::ui
 
         /// The widget under `p` that takes the pointer, if any. Below a modal widget, nothing does.
         [[nodiscard]] std::optional<Widget&> hit(Point p) const;
-        /// The deepest visible widget under `p`, whether it takes the pointer or not; the root when nothing
-        /// else is there.
+        /// The deepest visible widget under `p`, whether it takes the pointer or not, passing over childless
+        /// ones that do not; the root when nothing else is there.
         [[nodiscard]] std::optional<Widget&> deepest(Point p) const;
 
     private:

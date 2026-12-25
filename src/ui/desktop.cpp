@@ -76,6 +76,9 @@ namespace rct3::ui
                 if (Widget* found = deepest_tree(&(**it), p))
                     return found;
             }
+            // A bare drawing laid over its siblings (a dragged row) would hide them from the wheel.
+            if (w->children().empty() && !w->takes_pointer())
+                return nullptr;
             return const_cast<Widget*>(w);
         }
 

@@ -20,6 +20,7 @@
 #include "scene/park/supports.hpp"
 #include "scene/park/view.hpp"
 #include "scene/track/trains.hpp"
+#include "simulation/actions/paths.hpp"
 #include "simulation/import_park.hpp"
 #include "ui/extra_skins.hpp"
 #include "ui/money_text.hpp"
@@ -51,7 +52,6 @@ namespace rct3::scene::park
         constexpr f32 kArrowLift = 0.04f;
         constexpr std::string_view kNoMoney = "PlaceObject_NotEnoughMoney";
         constexpr std::string_view kPickStart = "Rct3pp_Paths_PickStart";
-        constexpr std::string_view kNotOwned = "Rct3pp_Paths_NotOwned";
         constexpr std::string_view kOffMap = "Rct3pp_Paths_OffMap";
         constexpr std::string_view kUnderground = "Rct3pp_Paths_Underground";
         constexpr std::string_view kOccupied = "Rct3pp_Paths_Occupied";
@@ -561,7 +561,7 @@ namespace rct3::scene::park
                 case rct3::park::LayProblem::OffMap:
                     return std::u16string(assets->strings->get(kOffMap));
                 case rct3::park::LayProblem::NotOwned:
-                    return std::u16string(assets->strings->get(kNotOwned));
+                    return std::u16string(assets->strings->get(simulation::actions::kPathNotOwnedKey));
                 case rct3::park::LayProblem::Underground:
                     return std::u16string(assets->strings->get(kUnderground));
                 case rct3::park::LayProblem::Occupied:

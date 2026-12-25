@@ -13,6 +13,7 @@
 #include "simulation/actions/world.hpp"
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace rct3::simulation::actions
@@ -37,6 +38,9 @@ namespace rct3::simulation::actions
         std::vector<save::model::Tile> area { };
         std::string style { };
     };
+
+    /// Told when the paths to take away all stand on land the park does not own.
+    inline constexpr std::string_view kPathNotOwnedKey = "Rct3pp_Paths_NotOwned";
 
     /// Takes the paths saved under `paths` away, paying back what laying each cost, with what guests use on the
     /// tiles they leave bare, paying what taking that away costs; those gone already are passed over.

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "simulation/actions/paths.hpp"
 
+#include "park/boundary_fence.hpp"
 #include "park/edge_walls.hpp"
 #include "park/item_category.hpp"
 #include "park/path/clearance.hpp"
@@ -63,6 +64,7 @@ namespace rct3::simulation::actions
             std::vector<u64> items { };
             units::Money back { }; ///< For the paths
             units::Money items_cost { };
+            bool unowned = false; ///< Some named were left, on land the park does not own
         };
 
         Removal removal(const World* world, std::span<const u64> ids)
@@ -74,6 +76,12 @@ namespace rct3::simulation::actions
                 const auto p = std::ranges::find(world->paths, id, &save::model::PathTile::id);
                 if (p == world->paths.end() || std::ranges::contains(out.paths, id))
                     continue;
+                // As laying them is refused there, so is taking them away.
+                if (!world->grid.contains(p->col, p->row) || !rct3::park::owned_outright(&world->grid.at(p->col, p->row)))
+                {
+                    out.unowned = true;
+                    continue;
+                }
                 out.paths.push_back(id);
                 if (const auto style = rct3::park::path::laid_style(world->path_styles, &*p))
                     out.back += rct3::park::laid_price(&*p, &world->grid, style->piece_cost);
@@ -228,6 +236,8 @@ namespace rct3::simulation::actions
     Outcome check(const World* world, const RemovePaths* action)
     {
         const Removal r = removal(world, action->paths);
+        if (r.paths.empty() && r.unowned)
+            return std::unexpected(Refusal(Refusal::Forbidden, std::string(kPathNotOwnedKey), Refusal::Shown::Message));
         if (r.paths.empty())
             return std::unexpected(Refusal::Missing);
         const units::Money cost = r.items_cost - r.back;

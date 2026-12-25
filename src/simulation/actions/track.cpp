@@ -116,6 +116,27 @@ namespace rct3::simulation::actions
             return piece_price(world, ride, &*shape, &laid->object);
         }
 
+        /// Whether laying `way` in its order, each piece cutting the ground as lay() does, meets a cut that is
+        /// refused: a later piece's cut is held against the ground earlier ones cut and the roofs they keep.
+        bool way_cut_refused(const World* world, std::span<const TrackPieceLaid> way)
+        {
+            save::model::TerrainGrid grid = world->grid;
+            std::vector<save::model::PlacedObject> objects = world->objects;
+            for (const TrackPieceLaid& laid : way)
+            {
+                rct3::park::ground::GroundCuts cuts = rct3::park::track::ground_cuts(std::span(&laid.object, 1), &world->models, &grid, LayTrackPiece { }.smooth_cuts);
+                if (!cuts.footprint.empty())
+                {
+                    const rct3::park::ground::GroundHolds holds = rct3::park::ground::ground_holds(objects, &world->models, world->paths, &grid);
+                    if (!rct3::park::ground::allow_cuts(&cuts, &grid, &holds, world->water.bodies))
+                        return true;
+                    rct3::park::ground::make_cuts(&grid, &cuts);
+                }
+                objects.push_back(laid.object);
+            }
+            return false;
+        }
+
         /// Lays `laid` as LayTrackPiece says, recording it in `record`; false when it is not laid.
         bool lay(World* world, save::model::RideIndex index, const TrackPieceLaid* laid, const LayTrackPiece* how, TrackLaid* record)
         {
@@ -509,10 +530,10 @@ namespace rct3::simulation::actions
             const auto price = laid_price(world, *ride, &laid);
             if (!price)
                 return std::unexpected(Refusal::Missing);
-            if (rct3::park::track::cut_refused(std::span(&laid.object, 1), world->objects, &world->models, world->paths, &world->grid, world->water.bodies))
-                return std::unexpected(Refusal::Forbidden);
             cost += *price;
         }
+        if (way_cut_refused(world, action->way))
+            return std::unexpected(Refusal::Forbidden);
         if (world->park.cash && *world->park.cash < cost)
             return std::unexpected(Refusal::CannotAfford);
         return Checked { .cost = cost };
@@ -535,6 +556,8 @@ namespace rct3::simulation::actions
         const auto ride = tracked(world, action->ride);
         if (!ride || action->pieces.empty())
             return std::unexpected(Refusal::Missing);
+        if (way_cut_refused(world, action->pieces))
+            return std::unexpected(Refusal::Forbidden);
         return Checked { };
     }
 

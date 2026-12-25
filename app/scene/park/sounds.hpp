@@ -60,6 +60,7 @@ namespace rct3::scene::park
         audio::VoiceHandle plume;        ///< The water plume loop after a splash
         units::Seconds plume_left;       ///< What it has left
         std::optional<u32> splashes { }; ///< Times its first car had splashed when last heard
+        bool heard_now = false;          ///< Heard in this update; a train that is not is let go after it
     };
 
     /// What one flat ride is heard making.
@@ -75,6 +76,7 @@ namespace rct3::scene::park
         std::vector<Entry> entries { };
         rct3::park::MotionAt playing { }; ///< When last heard
         std::array<audio::VoiceHandle, audio::kScreamVoices> screams { };
+        bool heard_now = false; ///< Heard in this update; a ride that is not is let go after it
     };
 
     /// A sound of the game's sound packs, made when first played.
@@ -100,10 +102,12 @@ namespace rct3::scene::park
         std::array<std::vector<audio::SoundBuffer>, 3> retches;                    ///< A child's, a woman's, a man's
         std::array<std::vector<audio::SoundBuffer>, 4> screams;                    ///< A man alone, a woman alone, men, women
         std::array<audio::VoiceHandle, 2> chatter_voices;                          ///< Overlapping, so the chatter never stops
-        std::set<entt::entity> heard;                                              ///< Guests whose gesture was heard
+        std::vector<entt::entity> heard;                                           ///< Guests whose gesture was heard, sorted
         std::vector<audio::VoiceHandle> animal_voices;                             ///< Animal calls still heard
         std::array<std::vector<audio::SoundBuffer>, 2> dives;                      ///< Going under off a small board, and off a high one
-        std::set<entt::entity> under;                                              ///< Divers coming back up, their splash heard
+        std::vector<entt::entity> under;                                           ///< Divers coming back up, their splash heard, sorted
+        std::vector<entt::entity> people_now;                                      ///< Scratch: the guests or divers found in this update
+        std::vector<std::pair<entt::entity, usize>> trains_now;                    ///< Scratch: the trains found in this update, by ride and train, sorted
         std::map<std::pair<entt::entity, usize>, audio::VoiceHandle> train_voices; ///< By ride and train
         /// Each set's sounds, by audio::TrackSound; nothing where the set lacks one.
         std::array<std::array<std::optional<audio::SoundBuffer>, audio::kTrackSounds>, audio::kTrackSoundSets> track_sounds;

@@ -71,16 +71,19 @@ namespace rct3::scene::park
         constexpr units::Distance kPoolLoopNear { 8 };  ///< Chosen by ear: full loud this close
         constexpr units::Distance kPoolLoopFar { 60 };  ///< And gone this far
 
+        /// Stops and forgets the trains not heard in this update, all of them outside one.
         void silence_trains(audio::AudioEngine* engine, ParkSounds* sounds)
         {
-            for (const auto& [_, train] : sounds->train_sounds)
-            {
+            std::erase_if(sounds->train_sounds, [&](auto& entry) {
+                TrainSounds& train = entry.second;
+                if (std::exchange(train.heard_now, false))
+                    return false;
                 for (const audio::VoiceHandle voice : train.running)
                     engine->stop(voice);
                 engine->stop(train.chain);
                 engine->stop(train.plume);
-            }
-            sounds->train_sounds.clear();
+                return true;
+            });
         }
 
         /// Stops the flat rides' voices, keeping how far their scripts have run.
@@ -488,11 +491,12 @@ namespace rct3::scene::park
         }
 
         // Guests showing how they feel, heard as they start.
-        std::set<entt::entity> heard;
+        std::vector<entt::entity>& heard = sounds->people_now;
+        heard.clear();
         for (const auto [e, gesture, pose, visitor] : r.view<const simulation::Gesture, const simulation::Pose, const simulation::Visitor>().each())
         {
-            heard.insert(e);
-            if (sounds->heard.contains(e))
+            heard.push_back(e);
+            if (std::ranges::binary_search(sounds->heard, e))
                 continue;
             const bool man = !visitor.female && visitor.age != simulation::AgeGroup::Child;
             const audio::PlayParams params = audio::heard(pose.position, kGestureLevel);
@@ -504,7 +508,8 @@ namespace rct3::scene::park
             else if (gesture.kind == Retch)
                 play_any(engine, sounds->retches[visitor.age == simulation::AgeGroup::Child ? 0 : visitor.female ? 1 : 2], &sounds->random, params);
         }
-        sounds->heard = std::move(heard);
+        std::ranges::sort(heard);
+        std::swap(sounds->heard, heard);
 
         // The animals' calls of the last posing, the nearest first, while few enough of the last are still heard.
         std::erase_if(sounds->animal_voices, [&](audio::VoiceHandle v) { return !engine->is_playing(v); });
@@ -516,20 +521,22 @@ namespace rct3::scene::park
                     sounds->animal_voices.push_back(*played);
 
         // Divers going under, heard as they come back up.
-        std::set<entt::entity> under;
+        std::vector<entt::entity>& under = sounds->people_now;
+        under.clear();
         for (const auto [e, swimmer, pose, errand] : r.view<const simulation::Swimmer, const simulation::Pose, const simulation::Errand>().each())
         {
             if (swimmer.dive != simulation::DiveStep::Surface)
                 continue;
-            under.insert(e);
-            if (sounds->under.contains(e))
+            under.push_back(e);
+            if (std::ranges::binary_search(sounds->under, e))
                 continue;
             const auto* door = r.valid(errand.target) ? r.try_get<simulation::PoolDoor>(errand.target) : nullptr;
             const auto* pool = door != nullptr && r.valid(door->pool) ? r.try_get<simulation::SwimPool>(door->pool) : nullptr;
             const bool high = pool != nullptr && swimmer.board && static_cast<usize>(*swimmer.board) < pool->boards.size() && pool->boards[static_cast<usize>(*swimmer.board)].high;
             play_any(engine, sounds->dives[high ? 1 : 0], &sounds->random, audio::heard(pose.position, kGestureLevel));
         }
-        sounds->under = std::move(under);
+        std::ranges::sort(under);
+        std::swap(sounds->under, under);
 
         // The park's everyday happenings, heard where they happen; showers, spa pools and whirlpools drawn on the
         // water, the nearest few, for as long as they go on.
@@ -645,7 +652,16 @@ namespace rct3::scene::park
             for (const glm::mat4& place : scene->car_places)
                 sounds->car_were.emplace_back(place[3]);
         }
-        std::set<std::pair<entt::entity, usize>> trains;
+        std::vector<std::pair<entt::entity, usize>>& trains = sounds->trains_now;
+        trains.clear();
+        // Whether this is the first car found of train `key`.
+        const auto first_found = [&](std::pair<entt::entity, usize> key) {
+            const auto at = std::ranges::lower_bound(trains, key);
+            if (at != trains.end() && *at == key)
+                return false;
+            trains.insert(at, key);
+            return true;
+        };
         struct HeardTrain
         {
             std::pair<entt::entity, usize> key;
@@ -655,6 +671,7 @@ namespace rct3::scene::park
             const simulation::Coaster* train = nullptr;
         };
         std::vector<HeardTrain> heard_trains;
+        heard_trains.reserve(scene->car_places.size());
         for (usize i = 0; i < scene->car_places.size() && i < scene->car_spots.size(); ++i)
         {
             const glm::vec3 at { scene->car_places[i][3] };
@@ -663,7 +680,7 @@ namespace rct3::scene::park
             const rct3::park::ride::CarSpot spot = scene->car_spots[i];
             const entt::entity ride = spot.ride.value < scene->ride_entities.size() ? scene->ride_entities[spot.ride.value] : entt::null;
             const auto* fleet = ride != entt::null ? r.try_get<simulation::Trains>(ride) : nullptr;
-            if (fleet == nullptr || spot.train >= fleet->trains.size() || !trains.emplace(ride, spot.train).second)
+            if (fleet == nullptr || spot.train >= fleet->trains.size() || !first_found({ ride, spot.train }))
                 continue;
             heard_trains.push_back({ { ride, spot.train }, spot.ride, i, at, velocity, &fleet->trains[spot.train] });
             const std::vector<entt::entity>& riders = fleet->riders[spot.train];
@@ -691,12 +708,14 @@ namespace rct3::scene::park
             if (const rct3::park::ride::CarSpot spot = scene->car_spots[*scene->riding]; spot.ride.value < scene->ride_entities.size())
                 ridden = std::pair(scene->ride_entities[spot.ride.value], spot.train);
         std::ranges::sort(heard_trains, { }, [&](const HeardTrain& t) { return std::pair(t.key != ridden, glm::distance(t.at, eye)); });
-        std::map<std::pair<entt::entity, usize>, TrainSounds> kept;
         for (usize i = 0; i < heard_trains.size(); ++i)
         {
             const HeardTrain& t = heard_trains[i];
-            auto node = sounds->train_sounds.extract(t.key);
-            TrainSounds train = node ? node.mapped() : TrainSounds { .set = t.ride.value < scene->rides.rides.size() ? audio::track_sound_set(scene->rides.rides[t.ride.value].base.overlay_path) : audio::TrackSoundSet::None, .was_running = t.train->running };
+            const auto [slot, fresh] = sounds->train_sounds.try_emplace(t.key);
+            TrainSounds& train = slot->second;
+            if (fresh)
+                train = { .set = t.ride.value < scene->rides.rides.size() ? audio::track_sound_set(scene->rides.rides[t.ride.value].base.overlay_path) : audio::TrackSoundSet::None, .was_running = t.train->running };
+            train.heard_now = true;
             const auto& kit = sounds->track_sounds[static_cast<usize>(train.set)];
             const f32 level = i < audio::kHeardTrains ? kRideLevel : 0.0f;
             const auto params = [&](f32 gain) { return audio::PlayParams { .volume = gain, .at = t.at, .near = audio::kRideNear.value, .far = audio::kRideFar.value }; };
@@ -759,10 +778,8 @@ namespace rct3::scene::park
             }
             train.plume_left = std::max(units::Seconds { }, train.plume_left - elapsed);
             keep(train.plume, sound(WaterPlume), train.plume_left > units::Seconds { } ? level : 0.0f);
-            kept.emplace(t.key, train);
         }
         silence_trains(engine, sounds); // Trains no longer there
-        sounds->train_sounds = std::move(kept);
 
         // Flat rides, and animated scenery with a sound table. Each entry of a ride's item's sound table runs the
         // script of the motion playing, from its start each time the motion changes or comes round again; the nearest
@@ -775,12 +792,12 @@ namespace rct3::scene::park
             f32 distance = 0;
         };
         std::vector<HeardRide> flat_rides;
+        flat_rides.reserve(scene->boned_rides.size());
         for (const ParkScene::BonedRide& boned : scene->boned_rides)
             if (!boned.gate)
                 if (const auto model = scene->models.find(rct3::park::object::model_ref(&scene->objects[boned.object.value])); model != scene->models.end() && (boned.ride != entt::null || !model->second.sounds.empty()))
                     flat_rides.push_back({ &boned, &model->second, glm::distance(glm::vec3(boned.placed[3]), eye) });
         std::ranges::sort(flat_rides, { }, &HeardRide::distance);
-        std::map<std::pair<entt::entity, usize>, FlatRideSounds> flat_kept;
         usize rides_ranked = 0;
         usize scenery_ranked = 0;
         constexpr units::Seconds kWhole { std::numeric_limits<f32>::infinity() }; // Past every step of a script
@@ -793,9 +810,14 @@ namespace rct3::scene::park
             // Scenery's loop is timed here, as it is drawn: its bones are not moved while it is out of view, but it is heard.
             const rct3::park::MotionAt playing = scenery ? rct3::park::flat_ride_motion(flat_rides[i].model->animation_seconds, 0, 0, false, scene->park_clock + scene->objects[boned.object.value].motion_time.value) : boned.playing;
             const std::pair key { boned.ride, scenery ? usize { boned.object.value } : usize { } };
-            auto node = sounds->flat_rides.extract(key);
-            const bool fresh = !node;
-            FlatRideSounds ride = fresh ? FlatRideSounds { .entries = std::vector<FlatRideSounds::Entry>(entries.size()), .playing = playing } : std::move(node.mapped());
+            // A second part of a ride already heard in this update is heard afresh and then forgotten: only the first is kept.
+            const auto [slot, added] = sounds->flat_rides.try_emplace(key);
+            FlatRideSounds spare;
+            const bool fresh = added || slot->second.heard_now;
+            FlatRideSounds& ride = added || !slot->second.heard_now ? slot->second : spare;
+            if (fresh)
+                ride = { .entries = std::vector<FlatRideSounds::Entry>(entries.size()), .playing = playing };
+            ride.heard_now = true;
             const bool heard = (scenery ? scenery_ranked++ < kHeardScenery : rides_ranked++ < kHeardFlatRides) && flat_rides[i].distance < kFlatRideFar.value;
             bool aloud = false; // Catching up runs scripts without playing their sounds
 
@@ -895,10 +917,17 @@ namespace rct3::scene::park
                         voice = play_any(engine, sounds->screams[static_cast<usize>(who)], &sounds->random, { .volume = kScreamLevel, .pitch = pitch(sounds->random), .at = at, .near = kScreamNear.value, .far = kScreamFar.value });
                     }
             }
-            flat_kept.emplace(key, std::move(ride));
         }
-        silence_flat_rides(engine, sounds); // Rides no longer there
-        sounds->flat_rides = std::move(flat_kept);
+        std::erase_if(sounds->flat_rides, [&](auto& entry) {
+            FlatRideSounds& ride = entry.second;
+            if (std::exchange(ride.heard_now, false))
+                return false;
+            for (FlatRideSounds::Entry& e : ride.entries)
+                engine->stop(e.voice);
+            for (const audio::VoiceHandle voice : ride.screams)
+                engine->stop(voice);
+            return true; // A ride no longer there
+        });
     }
 
     void stop_park_sounds(audio::AudioEngine* engine, ParkSounds* sounds)

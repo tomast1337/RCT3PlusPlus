@@ -9,7 +9,9 @@
 #include "simulation/fireworks.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/import_people.hpp"
+#include "simulation/parties.hpp"
 #include "simulation/rides.hpp"
+#include "simulation/sandbox.hpp"
 #include "simulation/staff/patrol.hpp"
 #include "simulation/staff/work.hpp"
 #include "simulation/stalls.hpp"
@@ -1173,6 +1175,28 @@ TEST_CASE("paths laid and taken away come and go from the network; walkers and r
     CHECK(r.get<simulation::Errand>(walker).kind == simulation::ErrandKind::Wandering);
     CHECK_FALSE(r.valid(litter));
     CHECK_FALSE(world.paths.route(at(1), at(3)));
+}
+
+TEST_CASE("guests on a path taken away look round a while, then walk over to the nearest path")
+{
+    simulation::Sandbox park;
+    park.path({ 0, 0 }, { 4, 0 });
+    auto& r = park.world().registry;
+    const simulation::NodeId end = *park.world().paths.find({ 4, 0, 0 });
+    const auto alone = park.guest({ 4, 0 });
+    const std::vector<entt::entity> members { park.guest({ 4, 0 }), park.guest({ 4, 0 }) };
+    const auto party = park.party(&members);
+    r.get<simulation::Party>(party).gather = end;
+    save::model::TerrainGrid grid;
+    save::model::PathTile tile;
+    tile.kind = save::model::PathKind::Ground;
+    tile.col = 4;
+    simulation::remove_path(&park.world(), &tile, &grid);
+    CHECK_FALSE(r.get<simulation::Party>(party).gather);
+    park.run_seconds(simulation::kTuning.walking.lost_wait.value / 2);
+    CHECK_FALSE(r.all_of<simulation::Stride>(alone)); // Still looking round
+    const auto back = [&](entt::entity g) { return r.all_of<simulation::Stride>(g) && !park.world().paths.nodes()[r.get<simulation::Stride>(g).from.value].removed; };
+    CHECK(park.run_until([&] { return back(alone) && back(members[0]) && back(members[1]); }, simulation::kTuning.walking.lost_wait.value + 30));
 }
 
 TEST_CASE("paths on the ground and the people on them follow the ground when it moves")

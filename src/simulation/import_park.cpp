@@ -591,25 +591,39 @@ namespace rct3::simulation
             return;
         paths.remove(*gone);
         auto& r = world->registry;
+        std::vector<entt::entity> stranded; // Guests left on no path
         for (const auto [e, stride, pose] : r.view<Stride, const Pose>().each())
         {
             const bool crossing = std::ranges::contains(stride.route, *gone);
             if (stride.from != *gone && stride.to != *gone && !crossing)
                 continue;
+            // Onto another path on the same tile, if there is one; otherwise left standing where it was (staff
+            // find their own way back, simulation/staff/work.cpp).
             if (stride.from == *gone)
-            {
-                // Onto another path on the same tile, if there is one; otherwise left standing where it was.
-                // shortcut: someone on a tile left without paths stays there; move them to the nearest path
-                // by distance if that turns out to matter.
-                const auto other = paths.nearest(pose.position);
-                stride.from = other.value_or(*gone);
-            }
+                stride.from = paths.nearest(pose.position).value_or(*gone);
+            auto* errand = r.try_get<Errand>(e);
+            if (stride.from == *gone && r.all_of<Visitor>(e) && !r.any_of<Staff, RideWalk, Swimmer>(e) && errand != nullptr && errand->kind != ErrandKind::Riding)
+                stranded.push_back(e);
             stride.to = stride.from;
             stride.progress.value = 1;
             stride.route.clear();
-            if (auto* errand = r.try_get<Errand>(e); errand != nullptr && errand->kind == ErrandKind::Heading)
+            if (errand != nullptr && errand->kind == ErrandKind::Heading)
                 *errand = { };
         }
+        // Those left on no path look round a while, then walk over the ground to the nearest path.
+        for (const entt::entity e : stranded)
+        {
+            throw_person(world, e, r.get<Pose>(e).position, { }, path_to_rejoin(&paths, r.get<Pose>(e).position));
+            if (auto* drop = r.try_get<Dropped>(e))
+            {
+                drop->thrown = false;
+                drop->tumble.reset();
+                r.emplace_or_replace<Gesture>(e, GestureKind::LookRound, kTuning.walking.lost_wait);
+            }
+        }
+        for (const auto [p, party] : r.view<Party>().each())
+            if (party.gather == *gone)
+                party.gather.reset();
         std::vector<entt::entity> swept;
         for (const auto [e, litter] : r.view<const Litter>().each())
             if (litter.node == *gone)

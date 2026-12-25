@@ -2,7 +2,7 @@
 //
 // The game's keys in a park. The reset key takes the camera back to the view the park opened with. One key, one
 // effect: a camera key moves the camera, but once the construction panel's piece list was clicked it has the
-// keyboard, and the same key only goes to the list.
+// keyboard, and the same key only goes to the list; Escape still puts the panel away.
 //
 //   ./nob script scripts/tests/game_keys.ts -- --no-intro --no-audio --seed 1
 
@@ -60,6 +60,12 @@ await frames(2);
 expect((await moved("Down")) === 0, "Down to step the list, not move the camera");
 log("piece", piece, "then", build.construction()?.piece);
 expect(build.construction()?.piece !== piece, "Down to step the piece list");
+keys.press("Escape");
+await frames(3);
+expect(
+    ui.find("placing/body/construction/list") === undefined,
+    "Escape to put the panel away while the list has the keyboard",
+);
 build.stop();
 
 // The keys page shows the commands not built yet greyed. Screenshot: the pointer light and flattening rows.

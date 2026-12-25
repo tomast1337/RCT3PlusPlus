@@ -535,11 +535,14 @@ namespace rct3::render::opengl
         if (found == textures_.end() || found->second.depth_id == 0 || found->second.extent.width != extent().width || found->second.extent.height != extent().height)
             return false;
         const Texture& t = found->second;
+        // The view may reach past the screen: only the part inside is copied, the rest of the target keeps its pixels.
         const ScreenView area = screen_area();
+        if (area.size.width == 0 || area.size.height == 0)
+            return false;
         const auto x = static_cast<GLint>(area.x);
         const auto y = static_cast<GLint>(area.y);
-        const auto width = static_cast<GLsizei>(extent().width);
-        const auto height = static_cast<GLsizei>(extent().height);
+        const auto width = static_cast<GLsizei>(area.size.width);
+        const auto height = static_cast<GLsizei>(area.size.height);
         gl.CopyImageSubData(screen_.texture, GL_TEXTURE_2D, 0, x, y, 0, t.texture, GL_TEXTURE_2D, 0, 0, 0, 0, width, height, 1);
         gl.CopyImageSubData(screen_.depth, GL_TEXTURE_2D, 0, x, y, 0, t.depth, GL_TEXTURE_2D, 0, 0, 0, 0, width, height, 1);
         return true;

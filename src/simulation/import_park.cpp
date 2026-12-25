@@ -126,10 +126,12 @@ namespace rct3::simulation
                 const std::string_view name = product_named(item.name) ? std::string_view(item.name) : std::string_view(item.kind_symbol);
                 const rct3::park::CarriedKind* kind = kind_of(kinds->items, item.kind_symbol);
                 // What it feeds or quenches says what it is; a name only where its kind is unknown or does neither.
-                const auto product = kind && kind->map ? std::optional(Product::Map) : kind && kind->effects[0] > 0 ? std::optional(Product::Food) : kind && kind->effects[1] > 0 ? std::optional(Product::Drink) : product_named(name) ? product_named(name) : kind && keepsake(kind) ? std::optional(Product::Souvenir) : std::nullopt;
+                const auto product = kind && kind->map ? std::optional(Product::Map) : kind && kind->sun_cream ? std::optional(Product::SunCream) : kind && kind->effects[0] > 0 ? std::optional(Product::Food) : kind && kind->effects[1] > 0 ? std::optional(Product::Drink) : product_named(name) ? product_named(name) : kind && keepsake(kind) ? std::optional(Product::Souvenir) : std::nullopt;
                 if (!product)
                     continue;
                 Ware& ware = menu.emplace_back(Ware { *product, serve_named(name), item.price, item.kind_symbol });
+                if (*product == Product::SunCream)
+                    ware.spf = std::max(kind->effects[2], 1.0f);
                 // An extra goes on when the stall offers it and it is ticked on the item, or the guest picks.
                 if (kind)
                 {

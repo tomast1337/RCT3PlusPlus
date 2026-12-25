@@ -81,6 +81,7 @@ namespace rct3::simulation
             mood.nausea = { };
             mood.wet = { };
             mood.heat = { };
+            mood.sunburn = { };
         }
         return count;
     }

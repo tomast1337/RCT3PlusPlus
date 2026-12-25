@@ -31,6 +31,7 @@ namespace rct3::simulation
         Umbrella,    ///< Keeps the rain off
         Map,         ///< A park map: its party goes for rides more often
         Souvenir,    ///< A hat, a balloon, a T-shirt or the like, kept
+        SunCream,    ///< Slows burning in the sun
     };
 
     /// Whether a shop's food or drink is cold (ice cream, a slush), hot (coffee, soup) or neither.
@@ -55,6 +56,7 @@ namespace rct3::simulation
         units::Money cost { }; ///< Of its stock, with the extras going on, to the park for each one sold
         /// Most a guest pays for it, with those extras, in mild weather, the cold and the heat; none when not known.
         std::array<units::Money, 3> worth { };
+        f32 spf = 1; ///< Of sun cream, how many times slower it makes its wearer burn
     };
 
     struct Shop

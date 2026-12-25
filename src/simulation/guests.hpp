@@ -66,6 +66,7 @@ namespace rct3::simulation
         units::Share tolerance { 0.5f }; ///< How well the guest's stomach takes rides: the higher, the wilder the rides they go on and the slower they sicken
         units::Share wet { };            ///< From dry (0) to soaked (1)
         units::Share heat { };           ///< From cool (0) to sweltering (1), out in the hot sun
+        units::Share sunburn { };        ///< From none (0) to burnt red (1), out in the warm sun
     };
 
     /// A place outside the park, mostly where its road leaves the map, where arriving guests appear and walk to
@@ -106,6 +107,13 @@ namespace rct3::simulation
     /// A guest carrying an umbrella, up while it rains.
     struct Umbrella
     {
+    };
+
+    /// A guest wearing sun cream, which slows their burning in the sun by its protection factor.
+    // shortcut: it lasts until they go home; upgrade when how long it lasts in the original is seen.
+    struct SunCream
+    {
+        f32 spf = 1;
     };
 
     /// A guest carrying a park map. Their party goes for rides more often, and they look at it on picking one.

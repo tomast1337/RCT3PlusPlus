@@ -58,7 +58,7 @@ namespace rct3::simulation
             const glm::vec3 at { p.position.x, p.position.y, p.position.z };
             r.emplace<Pose>(e, at, units::Radians { -p.heading.value }, at, units::Radians { -p.heading.value }); // The original turns the other way
             r.emplace<Needs>(e, need(g.needs.food), need(g.needs.drink), std::clamp(g.needs.toilet, 0.0f, 1.0f));
-            r.emplace<Mood>(e, g.mood_now.happiness, g.mood_now.energy, g.mood_now.nausea, kTuning.sickness.tolerance_per_saved_level.value * static_cast<f32>(std::to_underlying(g.nausea_tolerance) + 1), g.wetness);
+            r.emplace<Mood>(e, g.mood_now.happiness, g.mood_now.energy, g.mood_now.nausea, kTuning.sickness.tolerance_per_saved_level.value * static_cast<f32>(std::to_underlying(g.nausea_tolerance) + 1), g.wetness, units::Share { }, std::clamp(g.mood_now.sunburn.value_or(0), 0.0f, 1.0f));
             const save::model::Cash& c = g.cash;
             if (g.favourite_ride)
                 r.emplace<Favourite>(e, Favourite { .ride = entt::null, .saved = g.favourite_ride.id, .score = g.favourite_ride_rating });

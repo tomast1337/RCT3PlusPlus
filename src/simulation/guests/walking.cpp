@@ -119,7 +119,7 @@ namespace rct3::simulation::guests
 
         /// Where the guest goes next: a shop or facility for the most pressing need there is one for, else now
         /// and then a ride. In the rain with no umbrella, a guest getting wet wants one first, and rides only
-        /// under cover. On a hot day food and drink is best cold, on a cold day hot; a guest too hot wants
+        /// under cover. On a hot day food and drink is best cold, on a cold day hot; a guest burning in the sun with no sun cream on wants some; a guest too hot wants
         /// something cold to eat or drink, or a ride that splashes them. A party with a map goes for rides more
         /// often; one without now and then goes to buy one, and one with cash to spare a souvenir (souvenirs.hpp). A child never picks a ride not for children, and a party
         /// with `children` among them seldom does.
@@ -127,6 +127,7 @@ namespace rct3::simulation::guests
         struct Chooser
         {
             bool rained_on = false; ///< Getting wet, with no umbrella
+            bool sunlit = false;    ///< Out in the sun, with no sun cream on
             f32 daring = 0;         ///< Added to the wildest ride they would go on
             units::Degrees temperature { };
             bool with_map = false; ///< They or their party carry a park map
@@ -147,8 +148,9 @@ namespace rct3::simulation::guests
                 bool cold = false; ///< Only something cold will do
             };
             const f32 hot = mood->heat.value;
-            std::array<Want, 8> wants { {
+            std::array<Want, 9> wants { {
                 { guest->rained_on && mood->wet.value > 0 ? 1.0f : 0.0f, Product::Umbrella },
+                { guest->sunlit ? mood->sunburn.value : 0.0f, Product::SunCream },
                 { needs.thirst.value, Product::Drink },
                 { needs.hunger.value, Product::Food },
                 { hot, Product::Drink, true },
@@ -568,6 +570,7 @@ namespace rct3::simulation::guests
                                     feel.tolerance.value = std::min(feel.tolerance.value, r.get<Mood>(m).tolerance.value);
                                     feel.wet.value = std::max(feel.wet.value, r.get<Mood>(m).wet.value);
                                     feel.heat.value = std::max(feel.heat.value, r.get<Mood>(m).heat.value);
+                                    feel.sunburn.value = std::max(feel.sunburn.value, r.get<Mood>(m).sunburn.value);
                                     feel.energy.value = std::min(feel.energy.value, r.get<Mood>(m).energy.value);
                                 }
                             }
@@ -580,6 +583,7 @@ namespace rct3::simulation::guests
                             {
                                 const Chooser chooser {
                                     .rained_on = weather.rain && !r.all_of<Umbrella>(movers[i]),
+                                    .sunlit = weather.sunny && !r.all_of<SunCream>(movers[i]),
                                     .daring = night && age_of(&r, movers[i]) == AgeGroup::Teen ? kTuning.night.daring.value : 0,
                                     .temperature = weather.temperature,
                                     .with_map = with_map,

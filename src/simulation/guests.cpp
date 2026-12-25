@@ -693,7 +693,8 @@ namespace rct3::simulation
             usize level = 0;
             for (; level + 1 < kTuning.arrivals.stomachs.size() && stomach >= kTuning.arrivals.stomachs[level].value; ++level)
                 stomach -= kTuning.arrivals.stomachs[level].value;
-            r.emplace<Mood>(guest, Mood { .happiness = kTuning.arrivals.mood, .energy = { 1 }, .tolerance = { kTuning.sickness.tolerance_per_saved_level.value * static_cast<f32>(level + 1) } });
+            const f32 burnt = static_cast<f32>(random::unit(dice)) * kTuning.weather.burnt_on_arrival * std::max(weather_in(&r).temperature.value, 0.0f);
+            r.emplace<Mood>(guest, Mood { .happiness = kTuning.arrivals.mood, .energy = { 1 }, .tolerance = { kTuning.sickness.tolerance_per_saved_level.value * static_cast<f32>(level + 1) }, .sunburn = { clamp01(burnt) } });
             const auto* draw = r.ctx().find<Draw>();
             // Where the park sets how guests come in, each comes in a little over its setting.
             if (draw != nullptr)

@@ -374,7 +374,12 @@ namespace rct3::simulation
                         about(ThoughtKind::Litter, litter_on(stride.from) >= kTuning.litter.dirty_path);
                         about(ThoughtKind::Raining, weather.rain && !r.all_of<Umbrella>(g));
                         about(ThoughtKind::Soaked, mood.wet.value >= kTuning.needs.want.value);
-                        about(ThoughtKind::Hot, weather.temperature.value >= kTuning.weather.hot.value || mood.heat.value >= kTuning.needs.want.value);
+                        // Burning in the sun, they say they need some shade: the fifth of the six ways to say it being hot.
+                        // shortcut: picks that text by its place in the English texts; upgrade if a language orders them otherwise.
+                        const bool burning = weather.sunny && mood.sunburn.value >= kTuning.needs.want.value;
+                        about(ThoughtKind::Hot, weather.temperature.value >= kTuning.weather.hot.value || mood.heat.value >= kTuning.needs.want.value || burning);
+                        if (auto* said = r.try_get<Thoughts>(g); burning && said != nullptr && !said->recent.empty() && said->recent.front().kind == ThoughtKind::Hot && said->recent.front().time.value == now)
+                            said->recent.front().variant = 4;
                         about(ThoughtKind::Thunder, weather.storm);
                         about(ThoughtKind::GoHome, errand.kind == ErrandKind::Heading && r.valid(errand.target) && r.all_of<ParkGate>(errand.target));
                         about(ThoughtKind::Cold, weather.temperature.value < kTuning.weather.cold.value);

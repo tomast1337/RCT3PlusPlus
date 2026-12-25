@@ -57,18 +57,21 @@ namespace rct3::simulation::staff
         const f32 reach = kTuning.shows.reach.value;
         const auto square_of = [&](glm::vec3 p) { return glm::ivec2 { static_cast<i32>(std::floor(p.x / (2 * reach))), static_cast<i32>(std::floor(p.z / (2 * reach))) }; };
         const auto key = [](glm::ivec2 s) { return (static_cast<u64>(static_cast<u32>(s.x)) << 32) | static_cast<u32>(s.y); };
-        std::optional<std::unordered_map<u64, std::vector<glm::vec3>>> guests_by_square;
+        auto& guests_by_square = world->buffers.guests_by_square;
+        bool guests_sorted = false;
         const auto guests_near = [&](glm::vec3 at) {
-            if (!guests_by_square)
+            if (!guests_sorted)
             {
-                guests_by_square.emplace();
+                guests_sorted = true;
+                for (auto& [square, guests] : guests_by_square)
+                    guests.clear();
                 for (const auto [g, visitor, pose] : r.view<const Visitor, const Pose>(entt::exclude<Left>).each())
-                    (*guests_by_square)[key(square_of(pose.position))].push_back(pose.position);
+                    guests_by_square[key(square_of(pose.position))].push_back(pose.position);
             }
             const glm::ivec2 square = square_of(at);
             for (i32 dx = -1; dx <= 1; ++dx)
                 for (i32 dz = -1; dz <= 1; ++dz)
-                    if (const auto found = guests_by_square->find(key(square + glm::ivec2 { dx, dz })); found != guests_by_square->end() && std::ranges::any_of(found->second, [&](glm::vec3 p) { return glm::distance(p, at) <= reach; }))
+                    if (const auto found = guests_by_square.find(key(square + glm::ivec2 { dx, dz })); found != guests_by_square.end() && std::ranges::any_of(found->second, [&](glm::vec3 p) { return glm::distance(p, at) <= reach; }))
                         return true;
             return false;
         };

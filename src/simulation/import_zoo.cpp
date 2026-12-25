@@ -44,7 +44,7 @@ namespace rct3::simulation
             // The park keeps two records of each house, alike but for their ids.
             if (o.overlay != kShelters || o.symbol == kHut || std::ranges::any_of(houses, [&](const AnimalHouse& h) { return h.troughs == tile_point(o.col, o.row); }))
                 continue;
-            std::array<i32, 2> span = zoo->squares_of(o).value_or(std::array<i32, 2> { 1, 1 });
+            std::array<i32, 2> span = zoo->squares_of(&o).value_or(std::array<i32, 2> { 1, 1 });
             if (o.rotation % 2 != 0)
                 std::swap(span[0], span[1]);
             const glm::vec3 middle = tile_point(o.col, o.row);
@@ -86,7 +86,7 @@ namespace rct3::simulation
                 care.hut = tile_point(hut->col, hut->row);
             world->registry.emplace<HouseCare>(e, std::move(care));
         }
-        import_animals(world, zoo->people->zoo_animals, enclosure_at, zoo->name, zoo->now, zoo->people->guests, zoo->guests);
+        import_animals(world, zoo->people->zoo_animals, enclosure_at, [&](const save::model::ZooAnimal& z) { return zoo->name(&z); }, zoo->now, zoo->people->guests, zoo->guests);
         import_dung(world, zoo->people->litter, enclosure_at);
         // Each fence's upkeep as the park left it.
         for (const save::model::FenceUpkeepState& f : zoo->fence_upkeep)

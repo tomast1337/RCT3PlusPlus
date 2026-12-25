@@ -1334,11 +1334,11 @@ namespace rct3::scene::park
                             .grid = &scene->grid,
                             .enclosures = &scene->enclosures,
                             .fence_upkeep = world->fence_upkeep,
-                            .squares_of = [&](const save::model::PlacedObject& o) -> std::optional<std::array<i32, 2>> {
-                                const auto model = scene->models.find(rct3::park::object::model_key(&o));
+                            .squares_of = [&](const save::model::PlacedObject* o) -> std::optional<std::array<i32, 2>> {
+                                const auto model = scene->models.find(rct3::park::object::model_key(o));
                                 return model != scene->models.end() ? std::optional(model->second.squares) : std::nullopt;
                             },
-                            .name = [&](const save::model::ZooAnimal& z) { return ui::saved_animal_name(strings, &z); },
+                            .name = [&](const save::model::ZooAnimal* z) { return ui::saved_animal_name(strings, z); },
                             .now = *park_model ? (*park_model)->clock.time : 0.0f,
                         };
                         simulation::import_saved_zoo(&scene->sim, &zoo);

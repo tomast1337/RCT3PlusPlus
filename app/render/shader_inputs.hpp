@@ -5,6 +5,7 @@
 // the draw's own.
 #pragma once
 
+#include "core/types.hpp"
 #include "render/types.hpp"
 
 #include <array>
@@ -23,6 +24,9 @@ namespace rct3::render
         glm::vec4 d { };
     };
     static_assert(sizeof(ShaderConstants) == 128);
+
+    /// Added to the Lit shaders' flags (`c.w`) for a pass that writes depth alone, as app/shaders/lit.slang reads it.
+    inline constexpr u32 kDepthOnlyFlag = 128;
 
     [[nodiscard]] ShaderConstants shader_constants(const DrawCommand* command, Shader shader);
 

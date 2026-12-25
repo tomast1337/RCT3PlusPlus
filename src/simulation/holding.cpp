@@ -83,7 +83,11 @@ namespace rct3::simulation
         const Errand& errand = r->get<Errand>(person);
         if (errand.kind == ErrandKind::Queueing && r->valid(errand.target))
             if (auto* ride = r->try_get<CycleRide>(errand.target))
+            {
                 std::erase(ride->queue, person);
+                for (Stop& stop : ride->stops)
+                    std::erase(stop.queue, person);
+            }
         // The next member leads meanwhile; the others wait for them (5.).
         if (const auto* member = r->try_get<Member>(person); member != nullptr && r->valid(member->party))
         {

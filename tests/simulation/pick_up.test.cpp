@@ -39,6 +39,23 @@ TEST_CASE("a guest picked up out of a queue leaves it, and those behind move up"
     CHECK(r.all_of<Held>(held));
 }
 
+TEST_CASE("a guest picked up out of a later station's queue leaves that queue")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 2, 0 });
+    const auto ride = park.flat_ride("Spinner", { 2, 0 }, 0, { .capacity = 1, .cycle_seconds = 60 });
+    auto& r = park.world().registry;
+    auto& cycle = r.get<CycleRide>(ride);
+    cycle.stops.emplace_back();
+    const auto guest = park.guest({ 0, 0 });
+    r.get<Errand>(guest) = { .kind = ErrandKind::Queueing, .target = ride, .station = 1 };
+    cycle.stops[0].queue.push_back(guest);
+    REQUIRE(pick_up(&park.world(), guest));
+    CHECK(r.get<CycleRide>(ride).stops[0].queue.empty());
+    park.run_seconds(2); // The ride goes on without them
+    CHECK(r.all_of<Held>(guest));
+}
+
 TEST_CASE("a rider cannot be picked up, and a guest picked up thinks of it")
 {
     Sandbox park;

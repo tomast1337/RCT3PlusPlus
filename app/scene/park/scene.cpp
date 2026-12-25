@@ -76,6 +76,15 @@ namespace rct3::scene::park
         return ref.index < scene->rides.rides.size() ? &scene->rides.rides[ref.index].base : nullptr;
     }
 
+    std::optional<const save::model::PlacedObject&> placed_object(const ParkScene* scene, u64 id)
+    {
+        if (const auto place = scene->object_places.find(id); place != scene->object_places.end() && place->second < scene->objects.size() && scene->objects[place->second].id == id)
+            return scene->objects[place->second];
+        if (const auto o = std::ranges::find(scene->objects, id, &save::model::PlacedObject::id); o != scene->objects.end())
+            return *o;
+        return std::nullopt;
+    }
+
     bool clickable_prop(const ParkScene* scene, const save::model::PlacedObject* o)
     {
         if (scene->attractions.contains(o->id) || o->fixture)

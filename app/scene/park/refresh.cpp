@@ -564,8 +564,8 @@ namespace rct3::scene::park
                 const auto fountain_at = [&](simulation::NodeId node) -> std::optional<save::model::PlacedObjectIndex> {
                     for (const auto [e, item] : r.view<const simulation::PathItem>().each())
                         if (item.kind == simulation::PathItemKind::Fountain && item.node == node)
-                            if (const auto k = std::ranges::find(scene->objects, item.object, &save::model::PlacedObject::id); k != scene->objects.end())
-                                return save::model::PlacedObjectIndex { static_cast<usize>(k - scene->objects.begin()) };
+                            if (const auto k = placed_object(scene, item.object))
+                                return save::model::PlacedObjectIndex { static_cast<usize>(&*k - scene->objects.data()) };
                     return std::nullopt;
                 };
                 const auto node_of = [&](save::model::PlacedObjectIndex object) -> std::optional<simulation::NodeId> {
@@ -1581,6 +1581,15 @@ namespace rct3::scene::park
                         fire_park_particles(&scene->particles, burst, pose.position, glm::vec3 { 0, 1, 0 });
             }
             scene->bodies_seen = std::move(bodies);
+        }
+        // The objects' places by id, for posing people at path items, filled again once objects come or go while
+        // the still people are not being posed beside the frame.
+        if (scene->object_places_of != scene->objects.size() && !scene->people_build.valid())
+        {
+            scene->object_places.clear();
+            for (usize k = 0; k < scene->objects.size(); ++k)
+                scene->object_places.emplace(scene->objects[k].id, k);
+            scene->object_places_of = scene->objects.size();
         }
         // The people in motion are posed away from the frame, again as soon as the last posing is done.
         if (ready(&scene->moving_build))

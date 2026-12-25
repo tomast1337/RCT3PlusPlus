@@ -45,8 +45,8 @@ namespace rct3::scene::park
         {
             const auto& r = scene->sim.registry;
             const auto* path_item = r.valid(item) ? r.try_get<simulation::PathItem>(item) : nullptr;
-            const auto o = path_item != nullptr ? std::ranges::find(scene->objects, path_item->object, &save::model::PlacedObject::id) : scene->objects.end();
-            if (o == scene->objects.end() || o->hidden)
+            const auto o = path_item != nullptr ? placed_object(scene, path_item->object) : std::nullopt;
+            if (!o || o->hidden)
                 return std::nullopt;
             const auto model = scene->models.find(rct3::park::object::model_ref(&*o));
             return glm::vec3(rct3::park::object::placed_transform(&*o, model != scene->models.end() ? &model->second : nullptr, &scene->grid, &scene->fitted)[3]);
@@ -204,8 +204,8 @@ namespace rct3::scene::park
         const auto* item = linger != nullptr && r.valid(linger->bench) ? r.try_get<simulation::PathItem>(linger->bench) : nullptr;
         if (item == nullptr || linger->at == simulation::PathItemKind::Sight || linger->at == simulation::PathItemKind::PhotoSpot)
             return std::nullopt;
-        const auto o = std::ranges::find(scene->objects, item->object, &save::model::PlacedObject::id);
-        const auto model = o != scene->objects.end() && !o->hidden ? scene->models.find(rct3::park::object::model_ref(&*o)) : scene->models.end();
+        const auto o = placed_object(scene, item->object);
+        const auto model = o && !o->hidden ? scene->models.find(rct3::park::object::model_ref(&*o)) : scene->models.end();
         if (model == scene->models.end() || linger->seat >= model->second.seat_places.size())
             return std::nullopt;
         return rct3::park::object::placed_transform(&*o, &model->second, &scene->grid, &scene->fitted) * model->second.seat_places[linger->seat];
@@ -503,8 +503,8 @@ namespace rct3::scene::park
             if (const auto* linger = r.try_get<simulation::Linger>(shown.guest); linger != nullptr && linger->at == simulation::PathItemKind::PhotoSpot)
             {
                 const auto* item = r.valid(linger->bench) ? r.try_get<simulation::PathItem>(linger->bench) : nullptr;
-                const auto o = item != nullptr ? std::ranges::find(scene->objects, item->object, &save::model::PlacedObject::id) : scene->objects.end();
-                if (o != scene->objects.end() && !o->hidden)
+                const auto o = item != nullptr ? placed_object(scene, item->object) : std::nullopt;
+                if (o && !o->hidden)
                 {
                     constexpr f32 kRowGap = 0.6f;  ///< Chosen by eye: between two in the row
                     constexpr f32 kRowBack = 0.8f; ///< Chosen by eye: from the view to the row

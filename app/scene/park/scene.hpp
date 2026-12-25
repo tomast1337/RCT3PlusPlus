@@ -585,6 +585,10 @@ namespace rct3::scene::park
         render::TextureHandle blank;     ///< For ground without a picture
         render::TextureHandle variation; ///< Noise the ground's shade wanders by (park/ground/variation.hpp)
         std::vector<save::model::PlacedObject> objects;
+        /// By id, each object's place in `objects` as it was when every person was last posed (refresh.cpp keeps
+        /// it then, as no posing reads it). A change since may leave a place wrong: placed_object checks it.
+        std::unordered_map<u64, usize> object_places;
+        usize object_places_of = 0; ///< How many objects `object_places` was filled for
         rct3::park::object::ObjectModels models;
         rct3::park::object::ModelPictures pictures; ///< For painting the batches new levels bring
         rct3::park::object::Leans leans;            ///< Of the built pieces that follow a slope
@@ -1224,6 +1228,9 @@ namespace rct3::scene::park
 
     /// The part every attraction has of `ref`, the ride's or the stall's; nothing when the park has no such one.
     [[nodiscard]] save::model::AttractionCommon* attraction_common(ParkScene* scene, rct3::park::AttractionRef ref);
+
+    /// The placed object with id `id`, found by `object_places` where it is right; nothing once it is gone.
+    [[nodiscard]] std::optional<const save::model::PlacedObject&> placed_object(const ParkScene* scene, u64 id);
 
     /// Whether the object is a prop the panel can tell about: one of the park's own.
     [[nodiscard]] bool clickable_prop(const ParkScene* scene, const save::model::PlacedObject* o);

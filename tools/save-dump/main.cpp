@@ -4,6 +4,7 @@
 //
 //   save-dump --people PATH...   (people and animals model: counts and validation summary)
 //   save-dump --fences PATH...   (each ride's kind and the fence it has)
+//   save-dump --music PATH...    (the tune each ride and loudspeaker plays, by file name)
 //   save-dump --trains PATH...   (saved trains and cars grouped by state number, with what each shows)
 //   save-dump --paths PATH...    (raised paths and queues grouped by stored slope, with their pieces and heights)
 //   save-dump --effect PATH...   (particle effects: emitters, particles, the pictures they use and the most alive at once)
@@ -628,6 +629,32 @@ int main(int argc, char** argv)
                 continue;
             for (const Ride& ride : model->rides)
                 out.info("fence {} | {} | {} | {} | {}", argv[i], ride.base.symbol, ride.base.overlay_path, ride.fence_symbol, ride.fence_overlay);
+        }
+        return 0;
+    }
+
+    // `save-dump --music FILE...`: the tune each ride and loudspeaker plays, as the save names its file.
+    if (has_flag(argc, argv, "--music"))
+    {
+        using namespace rct3::save;
+        using namespace rct3::save::model;
+        for (i32 i = 1; i < argc; ++i)
+        {
+            if (std::strncmp(argv[i], "--", 2) == 0)
+                continue;
+            const std::vector<char> raw = read_file(argv[i]);
+            const auto file = read_save(std::as_bytes(std::span(raw)), { .verify_checksum = false });
+            if (!file)
+                continue;
+            const ObjectIndex index(&*file);
+            if (const auto model = load_rides(&*file, &index))
+                for (const Ride& ride : model->rides)
+                    if (!ride.music.empty())
+                        out.info("music {} | ride {} | {}", argv[i], ride.base.name, ride.music);
+            if (const auto world = load_world(&*file, &index))
+                for (const ItemSetupState& setup : world->item_setups)
+                    if (!setup.music.empty())
+                        out.info("music {} | speaker {} | {}", argv[i], setup.name, setup.music);
         }
         return 0;
     }

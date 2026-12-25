@@ -4,6 +4,7 @@
 #include "simulation/components.hpp"
 #include "simulation/research.hpp"
 
+#include <algorithm>
 #include <utility>
 
 namespace rct3::simulation::actions
@@ -35,6 +36,20 @@ namespace rct3::simulation::actions
         while (action.to != world->park.loan && (action.to > world->park.loan) == (move == park::LoanMove::Borrow) && park::change_loan(&world->park, { world->model.finance.max_loan }, move))
         {
         }
+    }
+
+    Outcome check(const World* world, SetEntranceFee action)
+    {
+        if (!world->model.has_finance || world->model.finance.entrance_fee_fixed())
+            return std::unexpected(Refusal::Forbidden);
+        if (std::clamp(action.fee, units::Money { }, park::kMostEntranceFee).value == world->model.finance.entrance_fee)
+            return std::unexpected(Refusal::NothingToDo);
+        return Checked { };
+    }
+
+    void apply(World* world, SetEntranceFee action)
+    {
+        world->model.finance.entrance_fee = static_cast<i32>(std::clamp(action.fee, units::Money { }, park::kMostEntranceFee).value);
     }
 
     Outcome check(const World*, OpenPark)

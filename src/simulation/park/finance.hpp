@@ -56,6 +56,10 @@ namespace rct3::simulation::park
     /// How much the loan moves at a time: 1,000.00. Chosen by eye: a few presses buy a ride.
     inline constexpr units::Money kLoanStep { 100'000 };
 
+    /// The entrance fee's limits and step: up to 100.00, by 1.00, as the game's park window offers it.
+    inline constexpr units::Money kMostEntranceFee { 10'000 };
+    inline constexpr units::Money kEntranceFeeStep { 100 };
+
     enum class LoanMove : u8
     {
         Borrow,

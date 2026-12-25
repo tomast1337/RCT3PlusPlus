@@ -132,3 +132,23 @@ TEST_CASE("research is not focused before the park knows what it can research")
     CHECK(simulation::actions::apply(&p.world, &action).error() == Refusal::Missing);
     CHECK_FALSE(p.research.focus);
 }
+
+TEST_CASE("the entrance fee is set between nought and its most, but not where the scenario fixes it or the park keeps no money")
+{
+    Park p;
+    const Action no_money { SetEntranceFee { .fee = units::Money { 500 } } };
+    CHECK(simulation::actions::apply(&p.world, &no_money).error() == Refusal::Forbidden);
+    p.model.has_finance = true;
+    REQUIRE(simulation::actions::apply(&p.world, &no_money));
+    CHECK(p.model.finance.entrance_fee == 500);
+    CHECK(simulation::actions::apply(&p.world, &no_money).error() == Refusal::NothingToDo);
+    const Action too_dear { SetEntranceFee { .fee = units::Money { 1'000'000 } } };
+    REQUIRE(simulation::actions::apply(&p.world, &too_dear));
+    CHECK(p.model.finance.entrance_fee == simulation::park::kMostEntranceFee.value);
+    const Action below_nought { SetEntranceFee { .fee = units::Money { -100 } } };
+    REQUIRE(simulation::actions::apply(&p.world, &below_nought));
+    CHECK(p.model.finance.entrance_fee == 0);
+    p.model.finance.flags = save::model::Finance::kEntranceFeeFixed;
+    CHECK(simulation::actions::apply(&p.world, &no_money).error() == Refusal::Forbidden);
+    CHECK(p.model.finance.entrance_fee == 0);
+}

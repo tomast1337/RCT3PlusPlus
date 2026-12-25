@@ -259,6 +259,17 @@ namespace rct3::ui::screens::management
             }
         }
 
+        /// The entrance fee's spinner, on the park window and the finances summary, where the running park lets the
+        /// player change it; false where it is shown as a plain line instead.
+        bool entrance_fee_control(ManagementPage* page, const ManagementFacts* f, const StringTable* strings, const info::InfoUnits* units)
+        {
+            if (f->state == nullptr || f->park == nullptr || !f->park->has_finance || f->park->finance.entrance_fee_fixed())
+                return false;
+            const units::Money fee { f->park->finance.entrance_fee };
+            page->controls.push_back({ .id = kEntranceFeeControl, .name = "FinancialSummary_EntranceFee", .kind = info::InfoControlKind::Number, .label = text(strings, "FinancialSummary_EntranceFee"), .value = static_cast<i32>(fee.value), .maximum = static_cast<i32>(simulation::park::kMostEntranceFee.value), .step = static_cast<i32>(simulation::park::kEntranceFeeStep.value), .shown = money(units, fee) });
+            return true;
+        }
+
         // ----- park operations -----
 
         void park_view(ManagementPage* page, const ManagementFacts* f, const StringTable* strings, const info::InfoUnits* units)
@@ -270,7 +281,8 @@ namespace rct3::ui::screens::management
                 status = text(strings, m->park.flags.has(save::model::ParkFlag::Open) ? "AttractionStatusOpen" : "AttractionStatusClosed");
             page->lines.push_back({ text(strings, "AttractionListDialogParameterStatus"), status, false, "AttractionListDialogParameterStatus" });
             const bool finance = f->park != nullptr && f->park->has_finance;
-            page->lines.push_back({ text(strings, "FinancialSummary_EntranceFee"), finance ? money(units, units::Money { f->park->finance.entrance_fee }) : std::u16string(kDash), false, "FinancialSummary_EntranceFee" });
+            if (!entrance_fee_control(page, f, strings, units))
+                page->lines.push_back({ text(strings, "FinancialSummary_EntranceFee"), finance ? money(units, units::Money { f->park->finance.entrance_fee }) : std::u16string(kDash), false, "FinancialSummary_EntranceFee" });
             page->lines.push_back({ text(strings, "Park_OpeningTime"), m != nullptr ? clock_text(m->park.opening_minutes, false) : std::u16string(kDash), false, "Park_OpeningTime" });
             page->lines.push_back({ text(strings, "Park_ClosingTime"), m != nullptr ? clock_text(m->park.closing_minutes, false) : std::u16string(kDash), false, "Park_ClosingTime" });
             page->lines.push_back({ text(strings, "ObjectiveCondition_ParkGuests"), f->state != nullptr ? whole(f->state->guests) : std::u16string(kDash), false, "ObjectiveCondition_ParkGuests" });
@@ -498,7 +510,8 @@ namespace rct3::ui::screens::management
             if (m != nullptr)
                 interest = ascii(std::format("{:.1f} % ", m->interest_rate_percent)) + text(strings, "FinancialSummary_PercentPerYear");
             line("Money_LoanInterest", interest);
-            line("FinancialSummary_EntranceFee", m != nullptr ? money(units, units::Money { m->entrance_fee }) : std::u16string(kDash));
+            if (!entrance_fee_control(page, f, strings, units))
+                line("FinancialSummary_EntranceFee", m != nullptr ? money(units, units::Money { m->entrance_fee }) : std::u16string(kDash));
             // While the park runs, what it and the company are worth now; otherwise as saved.
             std::u16string value(kDash);
             std::u16string company(kDash);

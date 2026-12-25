@@ -32,8 +32,8 @@ namespace rct3::simulation::actions
 {
 
     using Action = std::variant<
-        LoanStep, SetLoan, OpenPark, SetResearchBudget, FocusResearch, SetResearchPriority, StartCampaign, SetSpeed, TogglePause, SetDayMode, ChangeRide, CallMechanic, RenameAttraction, EditShow, SetRideSpeed, SetRideMusic, ChangeStall, SetAttractionState, HireStaff, FireStaff, ChangeStaff, PaintObject, PaintAttraction, SetRideFence, SetRideDoors, SetTrains, SetCarKind, PlaceScenery, PlaceStructure, MoveScenery, RemoveScenery, TakeBackScenery, ShapeGround, PaintGround, BuyLand, PourWater, RemoveLake,
-        MakeWaterfall, RemoveWaterfalls, LayPath, PaintPaths, RemovePaths,
+        LoanStep, SetLoan, SetEntranceFee, OpenPark, SetResearchBudget, FocusResearch, SetResearchPriority, StartCampaign, SetSpeed, TogglePause, SetDayMode, ChangeRide, CallMechanic, RenameAttraction, EditShow, SetRideSpeed, SetRideMusic, ChangeStall, SetAttractionState, HireStaff, FireStaff, ChangeStaff, PaintObject, PaintAttraction, SetRideFence, SetRideDoors, SetTrains, SetCarKind, PlaceScenery, PlaceStructure, MoveScenery, RemoveScenery, TakeBackScenery, ShapeGround, PaintGround, BuyLand, PourWater,
+        RemoveLake, MakeWaterfall, RemoveWaterfalls, LayPath, PaintPaths, RemovePaths,
         // Developer tools, host only in a shared park
         UseDeveloperTool, SetParkValues,
         // Attractions built and pulled down

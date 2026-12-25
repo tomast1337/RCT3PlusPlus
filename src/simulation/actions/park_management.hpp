@@ -25,6 +25,13 @@ namespace rct3::simulation::actions
         units::Money to { };
     };
 
+    /// Sets what guests pay at the gate, kept between nought and park::kMostEntranceFee. Refused where the park
+    /// keeps no money or its scenario fixes the fee.
+    struct SetEntranceFee
+    {
+        units::Money fee { };
+    };
+
     /// Opens the park to guests, or closes it.
     struct OpenPark
     {
@@ -60,6 +67,8 @@ namespace rct3::simulation::actions
     void apply(World* world, LoanStep action);
     [[nodiscard]] Outcome check(const World* world, SetLoan action);
     void apply(World* world, SetLoan action);
+    [[nodiscard]] Outcome check(const World* world, SetEntranceFee action);
+    void apply(World* world, SetEntranceFee action);
     [[nodiscard]] Outcome check(const World* world, OpenPark action);
     void apply(World* world, OpenPark action);
     [[nodiscard]] Outcome check(const World* world, SetResearchBudget action);

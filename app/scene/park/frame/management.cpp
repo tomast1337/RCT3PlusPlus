@@ -249,6 +249,8 @@ namespace rct3::scene::park::frame
             simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::LoanStep { .move = *asks.borrow ? simulation::park::LoanMove::Borrow : simulation::park::LoanMove::Repay });
         if (asks.loan)
             simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SetLoan { .to = *asks.loan });
+        if (asks.entrance_fee)
+            simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SetEntranceFee { .fee = *asks.entrance_fee });
         if (asks.research_budget)
             simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SetResearchBudget { .per_month = *asks.research_budget });
         if (asks.campaign_kind)

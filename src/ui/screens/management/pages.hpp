@@ -178,6 +178,9 @@ namespace rct3::ui::screens::management
     /// The finances loan page's bar setting the loan, in hundredths, a simulation::park::kLoanStep at a time.
     inline constexpr i32 kLoanControl = 0;
 
+    /// The entrance fee's spinner on the park window's first tab and the finances summary, in hundredths.
+    inline constexpr i32 kEntranceFeeControl = 0;
+
     /// The finances ledger's button writing it out (ledger_csv), by its place among the page's buttons.
     inline constexpr usize kExportLedgerButton = 0;
 

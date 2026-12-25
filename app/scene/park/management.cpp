@@ -187,6 +187,11 @@ namespace rct3::scene::park
                 asks.loan = units::Money { change->value };
                 window->age_page();
             }
+            if (change && change->id == ui::screens::management::kEntranceFeeControl && (park_page || (topic == ui::screens::management::ManagementTopic::Finances && finance == ui::screens::management::FinancePage::Summary)))
+            {
+                asks.entrance_fee = units::Money { change->value };
+                window->age_page();
+            }
             if (change && topic == ui::screens::management::ManagementTopic::Research)
             {
                 if (change->id == ui::screens::management::kResearchBudgetControl)

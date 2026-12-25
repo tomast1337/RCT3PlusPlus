@@ -121,6 +121,35 @@ TEST_CASE("the park window says whether a cheat was ever used in the park")
     CHECK(value_of(&cheated_page, u"Cheats used:") == u"Yes");
 }
 
+TEST_CASE("the park window and the finances summary offer a spinner for the entrance fee, unless the scenario fixes it")
+{
+    const StringTable s = test_strings();
+    save::model::ParkModel park;
+    park.has_park = true;
+    park.has_finance = true;
+    park.finance.entrance_fee = 1'500;
+    simulation::park::ParkState state;
+    const ManagementFacts management_facts { .park = &park, .state = &state };
+    for (const ManagementTopic topic : { ManagementTopic::ParkOperations, ManagementTopic::Finances })
+    {
+        const ManagementPage page = management_page(topic, 0, &management_facts, &s, &kUnits);
+        const auto fee = std::ranges::find(page.controls, kEntranceFeeControl, &InfoControl::id);
+        REQUIRE(fee != page.controls.end());
+        CHECK(fee->kind == InfoControlKind::Number);
+        CHECK(fee->value == 1'500);
+        CHECK(fee->maximum == simulation::park::kMostEntranceFee.value);
+        CHECK(fee->step == simulation::park::kEntranceFeeStep.value);
+        CHECK(std::ranges::none_of(page.lines, [](const InfoLine& l) { return l.name == "FinancialSummary_EntranceFee"; }));
+    }
+    park.finance.flags = save::model::Finance::kEntranceFeeFixed;
+    for (const ManagementTopic topic : { ManagementTopic::ParkOperations, ManagementTopic::Finances })
+    {
+        const ManagementPage page = management_page(topic, 0, &management_facts, &s, &kUnits);
+        CHECK(page.controls.empty());
+        CHECK(std::ranges::any_of(page.lines, [](const InfoLine& l) { return l.name == "FinancialSummary_EntranceFee"; }));
+    }
+}
+
 TEST_CASE("the rating breakdown lists each part with its sign, leaving out penalties that take nothing, then the score")
 {
     StringTable s;

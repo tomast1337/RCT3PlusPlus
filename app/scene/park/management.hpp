@@ -42,6 +42,8 @@ namespace rct3::scene::park
         std::optional<bool> borrow;       ///< Borrow a step of loan, or repay one (ui::screens::management::kBorrowButton, kRepayButton)
         bool export_ledger = false;       ///< Write the ledger out (ui::screens::management::kExportLedgerButton)
         std::optional<units::Money> loan; ///< Borrow or repay towards this loan (ui::screens::management::kLoanControl)
+        /// Charge guests this at the gate (ui::screens::management::kEntranceFeeControl)
+        std::optional<units::Money> entrance_fee;
         /// Put every attraction in `listed` in this state (ui::screens::management::kOpenCloseAllButton)
         std::optional<save::model::AttractionState> state_all;
         std::vector<ui::screens::management::ManagementRow> listed;

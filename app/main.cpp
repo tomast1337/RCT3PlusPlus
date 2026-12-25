@@ -1135,13 +1135,20 @@ int main(int argc, char** argv)
             load_widgets(false);
     };
     // Without it, the player is asked for its folder; runs nobody watches keep the error in the log.
-    std::optional<rct3::scene::FindGameScreen> find_game;
+    std::optional<rct3::scene::FindGameScene> find_game;
     std::optional<config::game::GameInstall> game_chosen; ///< On the first-run screen this frame
     if (find_game_asked || (!install && !headless && !script_file && !no_intro_asked && !env.path(config::EnvVar::GamePath) && backend != render::Backend::Null))
     {
         const auto places = config::game::usual_install_places(&env);
         const std::filesystem::path folder = install ? install->root() : settings.path(config::Setting::GamePath).value_or(std::filesystem::path { });
-        find_game = rct3::scene::create_find_game_screen(&places, install ? std::nullopt : std::optional(install.error()), &folder);
+        const std::string_view language = settings.get(config::Setting::Language).value_or(rct3::ui::kDefaultLanguage);
+        auto created = rct3::scene::create_find_game_scene(&*device, &places, install ? std::nullopt : std::optional(install.error()), &folder, language, scale);
+        if (!created)
+        {
+            log.critical("first-run screen: {}", created.error());
+            return 1;
+        }
+        find_game = std::move(*created);
     }
     else
         start_game();
@@ -1277,6 +1284,10 @@ int main(int argc, char** argv)
                     // A script waits out the window taking the size its recording asked for, so the frames it counts are all recorded.
                     if (script && record_resize_frames == 0)
                     {
+                        if (find_game)
+                            script->show_first_run(&find_game->desktop, rct3::scene::find_game_scale(&*device, &*find_game));
+                        else
+                            script->show_first_run(nullptr, 1);
                         script->tick(&*device, phase == Phase::Running && park ? &*park : nullptr, phase == Phase::Running && front ? &*front : nullptr);
                         // Asked for before the front end is up, it waits for it.
                         if (const auto wanted = phase == Phase::Running && front ? script->take_career() : std::nullopt)
@@ -1325,8 +1336,6 @@ int main(int argc, char** argv)
                     device->ui_new_frame();
                     window->ui_new_frame();
                     ImGui::NewFrame();
-                    if (find_game)
-                        game_chosen = rct3::scene::draw_find_game_screen(&*find_game);
                     if (phase == Phase::Intro)
                     {
                         startup->sequence.update(elapsed, skip_requested());
@@ -1391,7 +1400,7 @@ int main(int argc, char** argv)
                                 ImGui::SetNextWindowFocus();
                             developer_window("Debug", [&] { rct3::scene::park::draw_debug_tab(&*device, &*park, &front->assets); });
                         }
-                        if (const rct3::ui::Desktop* desktop = park ? park->desktop.get() : widgets ? &widgets->desktop : front ? &front->live->desktop : nullptr)
+                        if (const rct3::ui::Desktop* desktop = park ? park->desktop.get() : widgets ? &widgets->desktop : front ? &front->live->desktop : find_game ? &find_game->desktop : nullptr)
                         {
                             pick_widget(desktop, &view, window->pointer());
                             developer_window("Interface", draw_ui_inspector);
@@ -1487,6 +1496,17 @@ int main(int argc, char** argv)
                             }
                         }
                     }
+                    else if (find_game)
+                    {
+                        const auto p = game_pointer();
+                        const rct3::ui::PointerState pointer { { p.x, p.y }, p.left, !ImGui::GetIO().WantCaptureMouse, { p.wheel_x, p.wheel_y } };
+                        const rct3::ui::KeyboardState no_keys;
+                        auto choice = rct3::scene::update_find_game_scene(&*device, &*find_game, &pointer, ImGui::GetIO().WantCaptureKeyboard ? &no_keys : &keys, elapsed);
+                        if (const auto copied = find_game->desktop.take_clipboard())
+                            window->set_clipboard(*copied);
+                        game_chosen = std::move(choice.accepted);
+                        quit = quit || choice.quit;
+                    }
                     else if (phase == Phase::Running && (widgets || front))
                     {
                         // The developer windows come first: where they want the pointer, the game does not get it.
@@ -1521,6 +1541,8 @@ int main(int argc, char** argv)
                         cursor = rct3::platform::Window::developer_cursor();
                     else if (phase == Phase::Running && park && front)
                         cursor = rct3::scene::park::park_scene_cursor(&*park);
+                    else if (find_game)
+                        cursor = find_game->desktop.cursor().value_or(cursor);
                     else if (phase == Phase::Running && widgets)
                         cursor = widgets->desktop.cursor().value_or(cursor);
                     else if (phase == Phase::Running && front)
@@ -1566,7 +1588,9 @@ int main(int argc, char** argv)
                         }
                         else if (front)
                             rct3::scene::draw_front_end_scene(&*device, &*front);
-                        else if (!find_game)
+                        else if (find_game)
+                            rct3::scene::draw_find_game_scene(&*device, &*find_game);
+                        else
                             rct3::scene::draw_ui_demo(&*device, &*ui_demo, now);
                     }
                     prof::section("DeveloperUi", [&] { device->draw_ui(); });
@@ -1633,6 +1657,7 @@ int main(int argc, char** argv)
                         log.info("game install: {} (chosen)", install->root().string());
                         settings.set(config::Setting::GamePath, install->root().string());
                         save_settings();
+                        rct3::scene::destroy_find_game_scene(&*device, &*find_game);
                         find_game.reset();
                         start_game();
                     }
@@ -1687,6 +1712,8 @@ int main(int argc, char** argv)
     }
     if (front)
         rct3::scene::destroy_front_end_scene(&*device, &*front);
+    if (find_game)
+        rct3::scene::destroy_find_game_scene(&*device, &*find_game);
     rct3::scene::destroy_ui_demo(&*device, &*ui_demo);
     device->shutdown();
     return status;

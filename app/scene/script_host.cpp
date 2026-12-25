@@ -2372,6 +2372,8 @@ namespace rct3::scene
             return std::pair<ui::Widget&, f32> { park_->desktop->root(), park::park_interface_scale(device_, park_) };
         if (front_ != nullptr)
             return std::pair<ui::Widget&, f32> { front_->live->desktop.root(), front_end_scale(device_, front_) };
+        if (first_run_ != nullptr)
+            return std::pair<ui::Widget&, f32> { first_run_->root(), first_run_scale_ };
         return std::nullopt;
     }
 

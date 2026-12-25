@@ -4,7 +4,8 @@
 //
 // The ground under a flat ride, a stall or anything else whose item says it holds the ground never moves.
 // A raised path lets the ground sink under it, but not rise into its deck; a path laid on the ground follows it
-// while its tile stays near flat; a path underground never minds. Items that keep a height of their own (set
+// while its tile stays near flat. The ground over a path tunnel or a buried track piece may not come down into
+// its room, where it would no longer open round it (path/tunnels.hpp, track/ground.hpp). Items that keep a height of their own (set
 // to a fixed height, or raised off the ground) let the ground move until it would rise through the base of
 // one of their solid squares. Everything else standing on the ground (trees, rocks, fences, walls, lamps)
 // follows it: once the ground under it moved, it is seated again on the ground's new height.
@@ -41,11 +42,12 @@ namespace rct3::park::ground
     /// What the land tools must leave be on each tile, by tile (row << 16 | column), gathered as a stroke starts.
     struct GroundHolds
     {
-        std::unordered_set<u32> held;       ///< Tiles under items that hold the ground
-        path::SolidTiles raised;            ///< Solid squares of items that keep a height of their own
-        std::unordered_map<u32, f32> decks; ///< The lowest underside of the raised paths over a tile
-        std::unordered_set<u32> paved;      ///< Tiles with a path on the ground
-        std::vector<usize> followers;       ///< Items that stand on the ground and follow it, of the objects
+        std::unordered_set<u32> held;                    ///< Tiles under items that hold the ground
+        path::SolidTiles raised;                         ///< Solid squares of items that keep a height of their own
+        std::unordered_map<u32, f32> decks;              ///< The lowest underside of the raised paths over a tile
+        std::unordered_set<u32> paved;                   ///< Tiles with a path on the ground
+        std::unordered_map<u32, std::vector<f32>> roofs; ///< How high the ground over each tunnel or buried piece must stay
+        std::vector<usize> followers;                    ///< Items that stand on the ground and follow it, of the objects
     };
 
     [[nodiscard]] GroundHolds ground_holds(std::span<const save::model::PlacedObject> objects, const object::ObjectModels* models, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid* grid);

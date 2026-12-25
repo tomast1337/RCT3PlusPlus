@@ -138,23 +138,24 @@ namespace rct3::ui
         return out;
     }
 
-    font::Font font_from_baked(const BakedFont* baked, std::span<const font::Font::Page> pages)
+    font::Font font_from_baked(const BakedFont* baked, std::span<const font::Font::Page> pages, f32 pixels_per_unit)
     {
+        const f32 unit = 1 / pixels_per_unit;
         std::vector<font::CodedGlyph> glyphs;
         glyphs.reserve(baked->glyphs.size());
         for (const BakedGlyph& b : baked->glyphs)
         {
             font::CodedGlyph g { b.code, { } };
-            g.glyph.advance = b.advance;
+            g.glyph.advance = b.advance * unit;
             if (b.page < pages.size() && !b.box.empty())
             {
-                g.glyph.box = b.box;
+                g.glyph.box = { b.box.x0 * unit, b.box.y0 * unit, b.box.x1 * unit, b.box.y1 * unit };
                 g.glyph.uv = b.uv;
                 g.glyph.page = pages[b.page].texture;
             }
             glyphs.push_back(g);
         }
-        return font::Font::from_glyphs(glyphs, baked->line_height, baked->descent);
+        return font::Font::from_glyphs(glyphs, baked->line_height * unit, baked->descent * unit);
     }
 
 } // namespace rct3::ui

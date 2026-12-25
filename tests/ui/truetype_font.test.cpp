@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/truetype_font.hpp"
 
+#include "assets/embedded_files.hpp"
 #include "core/types.hpp"
+#include "ui/fallback_font.hpp"
 
 #include <array>
 #include <cstdint>
@@ -203,6 +205,41 @@ TEST_CASE("baking renders the asked codes the font has")
         CHECK(f.ascent() == 8);
         CHECK_FALSE(f.find(u'C'));
     }
+
+    SUBCASE("baked at twice its size, measured in units")
+    {
+        const auto twice = bake_truetype(&*file, 20, ranges, { .page_side = 32 });
+        REQUIRE(twice);
+        const std::array<Font::Page, 1> pages = { { { 7, 32, 32 } } };
+        const Font f = font_from_baked(&*twice, pages, 2);
+        REQUIRE(f.find(u'A'));
+        CHECK(f.find(u'A')->advance == 6);
+        CHECK(f.find(u'A')->box == Rect { 0, -7, 5, 0 });
+        CHECK(f.line_height() == 10);
+    }
+}
+
+TEST_CASE("the built-in font reads and renders every letter of the interface's alphabets")
+{
+    const auto bytes = rct3::assets::embedded_file(kBuiltInFont);
+    REQUIRE(bytes);
+    const auto* first = reinterpret_cast<const u8*>(bytes->data());
+    const auto file = read_truetype({ first, first + bytes->size() });
+    REQUIRE(file);
+    CHECK(file->cap_per_em > 0.6f); // Read from the outline of H, not the ascent it falls back to
+    CHECK(file->cap_per_em < file->ascent_per_em);
+
+    const auto baked = bake_truetype(&*file, 14, kFallbackRanges);
+    REQUIRE(baked);
+    CHECK(baked->line_height > 14);
+    for (char16_t code = u' '; code <= u'~'; ++code)
+        CHECK_MESSAGE(find(&*baked, code), "code ", static_cast<u32>(code));
+    // Accents, Greek and Cyrillic are found through the font's character map.
+    for (const char16_t code : { u'é', u'ß', u'Ł', u'Ω', u'Ж' })
+        CHECK_MESSAGE(find(&*baked, code), "code ", static_cast<u32>(code));
+    const BakedGlyph* h = find(&*baked, u'H');
+    REQUIRE(h);
+    CHECK(-h->box.y0 == doctest::Approx(file->cap_per_em * 14).epsilon(0.1));
 }
 
 TEST_CASE("bad sizes are refused")

@@ -56,7 +56,8 @@ to build and run rct3++, report a bug or send a change, and [SECURITY.md](SECURI
 
 ## License
 
-GPL-3.0-or-later. See [LICENSE](LICENSE).
+GPL-3.0-or-later. See [LICENSE](LICENSE). The built-in Noto Sans font is under the SIL Open Font License
+1.1 ([assets/fonts/OFL.txt](assets/fonts/OFL.txt)); vendored libraries in `third_party/` keep their own licences.
 
 RollerCoaster Tycoon is a registered trademark of Chris Sawyer. Frontier and the Frontier logo are
 trademarks of Frontier Developments plc. This project is not affiliated with, endorsed by, or

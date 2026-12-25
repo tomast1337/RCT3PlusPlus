@@ -1183,12 +1183,15 @@ namespace
             for (const char* doc : { "README.md", "LICENSE", "CHANGELOG.md" })
                 fs::copy_file(doc, game / doc);
             fs::copy("assets/icon", game / "icons");
+            // Every binary has the built-in font (assets/fonts), whose licence must go with it.
+            fs::copy_file("assets/fonts/OFL.txt", game / "NotoSans-OFL.txt");
             for (const auto& main_cpp : find_sources("tools", ".cpp"))
             {
                 const std::string name = std::format("{}{}", main_cpp.parent_path().filename().string(), kExe);
                 fs::copy_file(cfg.out_dir() / name, tools / name);
             }
             fs::copy_file("LICENSE", tools / "LICENSE");
+            fs::copy_file("assets/fonts/OFL.txt", tools / "NotoSans-OFL.txt");
         }
         catch (const fs::filesystem_error& e)
         {

@@ -5,7 +5,7 @@
 // boxes on the baseline, page coordinates, advances) so text layout does not tell them apart.
 //
 // The renderer trusts the file's tables: read fonts we ship or fetch with a checksum, never files from saves
-// or user content.
+// or user content. Outlines are rendered without hinting, so a font's hinting tables are not needed.
 #pragma once
 
 #include "core/types.hpp"
@@ -17,10 +17,15 @@
 #include <filesystem>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace rct3::ui
 {
+
+    /// Noto Sans (SIL Open Font License 1.1, its text beside it), built into the program from assets/ by this
+    /// path: for text drawn before the game's own fonts are at hand.
+    inline constexpr std::string_view kBuiltInFont = "fonts/NotoSans-Regular.ttf";
 
     /// A TrueType file read into memory and checked to be one.
     struct TrueTypeFile
@@ -70,7 +75,8 @@ namespace rct3::ui
     /// left out.
     [[nodiscard]] std::expected<BakedFont, std::string> bake_truetype(const TrueTypeFile* file, f32 em_pixels, std::span<const CodeRange> ranges, BakeOptions options = { });
 
-    /// The baked font on its uploaded pages, in the order of BakedFont::pages.
-    [[nodiscard]] font::Font font_from_baked(const BakedFont* baked, std::span<const font::Font::Page> pages);
+    /// The baked font on its uploaded pages, in the order of BakedFont::pages. A font baked at
+    /// `pixels_per_unit` times its size in units, to stay sharp on a scaled interface, is measured back in units.
+    [[nodiscard]] font::Font font_from_baked(const BakedFont* baked, std::span<const font::Font::Page> pages, f32 pixels_per_unit = 1);
 
 } // namespace rct3::ui

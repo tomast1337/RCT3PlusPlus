@@ -239,7 +239,7 @@ namespace rct3::scene::park
                     const save::model::TerrainGrid& g = scene->grid;
                     ImGui::Text("At tile %.0f, %.0f", std::floor((pose->position.x - g.origin_x) / g.tile_size_x), std::floor((pose->position.z - g.origin_z) / g.tile_size_z));
                 }
-                const f32 hours = static_cast<f32>(scene->sim.tick - std::min(scene->sim.tick, visitor.arrived)) * simulation::kTickSeconds / simulation::kSecondsPerHour;
+                const f32 hours = static_cast<f32>(std::max<i64>(static_cast<i64>(scene->sim.tick) - visitor.arrived, 0)) * simulation::kTickSeconds / simulation::kSecondsPerHour;
                 ImGui::Text("In the park %.1f hours (since the park was opened here)", static_cast<f64>(hours));
                 if (page != nullptr)
                     ImGui::Text("Rides %d, food %d, drinks %d, souvenirs %d (as their page keeps them)", page->counters.rides, page->counters.food_items, page->counters.drinks, page->counters.souvenirs);

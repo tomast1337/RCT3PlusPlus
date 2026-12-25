@@ -103,3 +103,19 @@ TEST_CASE("guests done with the park go home by day: the broke with no cash mach
     CHECK(park.run_until([&] { return r.all_of<Left>(miserable); }, 1200));
     CHECK_FALSE(r.all_of<Left>(content));
 }
+
+TEST_CASE("a content guest who had decided to leave when the park was saved goes home at once, with their party")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 5, 0 });
+    auto& r = park.world().registry;
+    r.emplace<ParkGate>(r.create(), ParkGate { park.world().paths.find({ 0, 0, 0 }).value() });
+    const auto staying = park.guest({ 5, 0 });
+    const auto leaving = park.guest({ 5, 0 });
+    const auto friend_of = park.guest({ 5, 0 });
+    const auto members = std::vector<entt::entity> { friend_of, leaving };
+    park.party(&members);
+    r.get<Visitor>(leaving).leaving = true;
+    CHECK(park.run_until([&] { return r.all_of<Left>(leaving) && r.all_of<Left>(friend_of); }, 120));
+    CHECK_FALSE(r.all_of<Left>(staying));
+}

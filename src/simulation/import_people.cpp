@@ -54,7 +54,9 @@ namespace rct3::simulation
             const save::model::Person& p = g.person;
             const entt::entity e = r.create();
             out[i] = e;
-            r.emplace<Visitor>(e, age_group(p.type), p.sub_type == std::to_underlying(save::model::Sex::Female), p.name, u64 { 0 }, g.is_avatar);
+            // The saved stay is in the park clock's minutes; it reaches back before the park's first tick.
+            const auto stayed = static_cast<i64>(static_cast<f32>(std::max(g.counters.minutes_in_park, 0)) * kSecondsPerHour / 60 / kTickSeconds);
+            r.emplace<Visitor>(e, age_group(p.type), p.sub_type == std::to_underlying(save::model::Sex::Female), p.name, static_cast<i64>(world->tick) - stayed, g.is_avatar, g.wants_leave_park || g.leaving_due_to_closed_park);
             const glm::vec3 at { p.position.x, p.position.y, p.position.z };
             r.emplace<Pose>(e, at, units::Radians { -p.heading.value }, at, units::Radians { -p.heading.value }); // The original turns the other way
             r.emplace<Needs>(e, need(g.needs.food), need(g.needs.drink), std::clamp(g.needs.toilet, 0.0f, 1.0f));

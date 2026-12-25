@@ -294,20 +294,21 @@ namespace rct3::simulation::guests
             const auto* vip = r->try_get<Vip>(guest);
             if (vip != nullptr && !vip->leaving)
                 return std::nullopt;
+            // One who decided before the park was saved goes now, and their party with them.
+            const auto* member = r->try_get<Member>(guest);
+            const bool decided = member != nullptr ? std::ranges::any_of(r->get<Party>(member->party).members, [&](entt::entity m) { return r->get<Visitor>(m).leaving; }) : r->get<Visitor>(guest).leaving;
             const auto done = [&](entt::entity g) {
                 f64 chance = 0;
                 if (const auto* mood = r->try_get<Mood>(g))
                     chance = mood->happiness.value < kTuning.leaving.fed_up.value ? kTuning.leaving.fed_up_leave.value : mood->energy.value < kTuning.leaving.worn_out.value && mood->happiness.value < kTuning.leaving.enjoying.value ? kTuning.leaving.worn_out_leave.value : 0;
-                // shortcut: guests from a save count their stay from when the park was loaded; read their saved
-                // time in the park once its unit is settled.
-                const f32 hours = static_cast<f32>(tick - r->get<Visitor>(g).arrived) * kTickSeconds / kSecondsPerHour;
+                const f32 hours = static_cast<f32>(static_cast<i64>(tick) - r->get<Visitor>(g).arrived) * kTickSeconds / kSecondsPerHour;
                 chance += hours > 2 * kTuning.leaving.long_stay_hours ? 2 * kTuning.leaving.long_stay.value : hours > kTuning.leaving.long_stay_hours ? kTuning.leaving.long_stay.value : 0;
                 if (const auto* wallet = r->try_get<Wallet>(g); wallet != nullptr && wallet->cash.value < kTuning.facilities.low_cash.value && (!cash_machine || wallet->bank.value <= 0))
                     chance += kTuning.leaving.broke.value;
                 return chance;
             };
             f64 fed_up = done(guest);
-            if (const auto* member = r->try_get<Member>(guest))
+            if (member != nullptr)
             {
                 const auto& members = r->get<Party>(member->party).members;
                 fed_up = 0;
@@ -316,9 +317,9 @@ namespace rct3::simulation::guests
                 fed_up /= static_cast<f64>(std::max<usize>(members.size(), 1));
             }
             const f64 chance = fed_up + (night && age_of(r, guest) != AgeGroup::Teen ? kTuning.leaving.night.value : 0) + (storm ? kTuning.leaving.storm.value : 0);
-            if (vip == nullptr && (chance == 0 || !random::chance(&dice->state, chance * kTuning.needs.idle.value)))
+            if (vip == nullptr && !decided && (chance == 0 || !random::chance(&dice->state, chance * kTuning.needs.idle.value)))
                 return std::nullopt;
-            if (const auto* member = r->try_get<Member>(guest); member != nullptr && (!r->get<Party>(member->party).away.empty() || std::ranges::any_of(r->get<Party>(member->party).members, [&](entt::entity m) { return m != guest && r->get<Errand>(m).kind != ErrandKind::Following; })))
+            if (member != nullptr && (!r->get<Party>(member->party).away.empty() || std::ranges::any_of(r->get<Party>(member->party).members, [&](entt::entity m) { return m != guest && r->get<Errand>(m).kind != ErrandKind::Following; })))
                 return std::nullopt;
             for (const auto [gate, at_gate] : r->view<const ParkGate>().each())
                 if (auto walk = paths->route(at, at_gate.node, Walker::Guest, r->get<Wallet>(guest).cash.value))

@@ -104,7 +104,7 @@ namespace rct3::simulation
         auto& r = world_.registry;
         const NodeId n = node(at, level);
         const entt::entity e = r.create();
-        r.emplace<Visitor>(e, AgeGroup::Adult, false, std::format("Guest {}", ++guests_), world_.tick);
+        r.emplace<Visitor>(e, AgeGroup::Adult, false, std::format("Guest {}", ++guests_), static_cast<i64>(world_.tick));
         r.emplace<Pose>(e, world_.paths.centre(n), 0.0f);
         r.emplace<Needs>(e, setup.hunger, setup.thirst, setup.bladder, setup.swim);
         r.emplace<Mood>(e, setup.happiness, setup.energy, setup.nausea);

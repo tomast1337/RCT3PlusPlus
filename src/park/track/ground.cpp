@@ -113,6 +113,15 @@ namespace rct3::park::track
         return out;
     }
 
+    bool cut_refused(std::span<const save::model::PlacedObject> pieces, std::span<const save::model::PlacedObject> objects, const object::ObjectModels* models, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid* grid, std::span<const save::model::WaterBody> bodies)
+    {
+        const std::vector<ground::GroundCut> cuts = ground_cuts(pieces, models, grid, false).footprint;
+        if (cuts.empty())
+            return false;
+        const ground::GroundHolds holds = ground::ground_holds(objects, models, paths, grid);
+        return ground::cuts_refused(cuts, grid, &holds, bodies);
+    }
+
     std::vector<GroundOpening> buried_hollows(std::span<const save::model::PlacedObject> objects, const object::ObjectModels* models, const save::model::TerrainGrid* grid)
     {
         constexpr std::array kHollowing { ItemCategory::TrackPiece, ItemCategory::Ride, ItemCategory::RideEntrance, ItemCategory::RideExit, ItemCategory::Stall, ItemCategory::ParkEntrance };

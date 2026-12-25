@@ -55,6 +55,10 @@ namespace rct3::park::track
     /// tiles they pass into, and when `smooth` the tiles round those sloped down to meet them.
     [[nodiscard]] ground::GroundCuts ground_cuts(std::span<const save::model::PlacedObject> items, const object::ObjectModels* models, const save::model::TerrainGrid* grid, bool smooth);
 
+    /// Whether the ground `pieces` (their models loaded) pass into may not be cut (ground::cuts_refused), with
+    /// `objects` and `paths` standing in the park and `bodies` its water.
+    [[nodiscard]] bool cut_refused(std::span<const save::model::PlacedObject> pieces, std::span<const save::model::PlacedObject> objects, const object::ObjectModels* models, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid* grid, std::span<const save::model::WaterBody> bodies);
+
     /// The hollows of the pieces of track, rides, stalls and ride doors among `objects` (their models loaded)
     /// that lie under the ground.
     [[nodiscard]] std::vector<GroundOpening> buried_hollows(std::span<const save::model::PlacedObject> objects, const object::ObjectModels* models, const save::model::TerrainGrid* grid);

@@ -336,11 +336,7 @@ namespace rct3::scene::track
         /// Whether the ground `pieces` (their models loaded) would cut may not be cut.
         bool cut_refused(const park::ParkScene* scene, std::span<const save::model::PlacedObject> pieces)
         {
-            const std::vector<rct3::park::ground::GroundCut> cuts = rct3::park::track::ground_cuts(pieces, &scene->models, &scene->grid, false).footprint;
-            if (cuts.empty())
-                return false;
-            const rct3::park::ground::GroundHolds holds = rct3::park::ground::ground_holds(scene->objects, &scene->models, scene->footpaths.paths, &scene->grid);
-            return rct3::park::ground::cuts_refused(cuts, &scene->grid, &holds, scene->footpaths.water.bodies);
+            return rct3::park::track::cut_refused(pieces, scene->objects, &scene->models, scene->footpaths.paths, &scene->grid, scene->footpaths.water.bodies);
         }
 
         /// Whether piece `o` (its model loaded) stands higher over the ground than its ride's kind lets track stand,

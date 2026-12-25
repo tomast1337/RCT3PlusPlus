@@ -37,6 +37,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 
 namespace rct3::scene::park::frame
@@ -65,42 +66,49 @@ namespace rct3::scene::park::frame
         ui::Desktop& desktop = *scene->desktop;
         if (auto messages = desktop.root().find_as<ui::screens::park_view::MessageDrawer>(kMessagesName))
         {
-            // shortcut: only rides and stalls can be gone to, not people or path items; add them when a message names one.
-            // Saved parks keep messages without their subject's name, so it is filled in from the attraction.
-            ui::screens::park_view::name_subjects(&scene->park.messages, scene->rides.rides, scene->rides.stalls, &*assets->strings);
-            std::vector<ui::screens::park_view::DrawerMessage> shown = ui::screens::park_view::drawer_messages(&scene->park.messages, &*assets->strings, &messages->style());
-            // A message about an attraction shows the attraction's own icon, the one it has in the build lists, and
-            // the camera when it has none.
             const auto items = loaded_items(&scene->build);
-            for (usize i = 0; i < shown.size(); ++i)
+            // The list changes only as messages come and go, attractions are built or removed, the items are read or a
+            // display starts or ends; the language cannot change in a park.
+            const auto made_from = std::tuple { scene->park.messages.list.size(), scene->park.messages.last_serial, scene->rides.rides.size(), scene->rides.stalls.size(), items.size(), scene->fireworks.playing.empty() };
+            if (made_from != scene->drawer_made_from)
             {
-                // An invention shows the item's icon and leads to it in its build list.
-                if (const auto& b = scene->park.messages.list[i].build_item; b && *b < items.size())
+                scene->drawer_made_from = made_from;
+                // shortcut: only rides and stalls can be gone to, not people or path items; add them when a message names one.
+                // Saved parks keep messages without their subject's name, so it is filled in from the attraction.
+                ui::screens::park_view::name_subjects(&scene->park.messages, scene->rides.rides, scene->rides.stalls, &*assets->strings);
+                std::vector<ui::screens::park_view::DrawerMessage> shown = ui::screens::park_view::drawer_messages(&scene->park.messages, &*assets->strings, &messages->style());
+                // A message about an attraction shows the attraction's own icon, the one it has in the build lists, and
+                // the camera when it has none.
+                for (usize i = 0; i < shown.size(); ++i)
                 {
-                    if (!items[*b].icon.empty())
-                        shown[i].icon = items[*b].icon;
+                    // An invention shows the item's icon and leads to it in its build list.
+                    if (const auto& b = scene->park.messages.list[i].build_item; b && *b < items.size())
+                    {
+                        if (!items[*b].icon.empty())
+                            shown[i].icon = items[*b].icon;
+                        shown[i].clickable = true;
+                        continue;
+                    }
+                    // A display's shows the fireworks, while they last.
+                    if (scene->park.messages.list[i].text_key == kDisplayMessage)
+                    {
+                        shown[i].icon = "Firework_Icon";
+                        shown[i].clickable = !scene->fireworks.playing.empty();
+                        continue;
+                    }
+                    const auto& subject = scene->park.messages.list[i].subject;
+                    const auto ref = subject ? attraction_with(&scene->rides, *subject) : std::nullopt;
+                    if (!ref)
+                        continue;
+                    std::string overlay = ref->kind == rct3::park::AttractionRef::Kind::Stall ? scene->rides.stalls[ref->index].base.overlay_path : scene->rides.rides[ref->index].base.overlay_path;
+                    std::ranges::replace(overlay, '\\', '/');
+                    const auto item = std::ranges::find_if(items, [&](const rct3::park::BuildItem& it) { return !it.icon.empty() && strings::equals_ignoring_case(it.overlay, overlay); });
+                    if (item != items.end())
+                        shown[i].icon = item->icon;
                     shown[i].clickable = true;
-                    continue;
                 }
-                // A display's shows the fireworks, while they last.
-                if (scene->park.messages.list[i].text_key == kDisplayMessage)
-                {
-                    shown[i].icon = "Firework_Icon";
-                    shown[i].clickable = !scene->fireworks.playing.empty();
-                    continue;
-                }
-                const auto& subject = scene->park.messages.list[i].subject;
-                const auto ref = subject ? attraction_with(&scene->rides, *subject) : std::nullopt;
-                if (!ref)
-                    continue;
-                std::string overlay = ref->kind == rct3::park::AttractionRef::Kind::Stall ? scene->rides.stalls[ref->index].base.overlay_path : scene->rides.rides[ref->index].base.overlay_path;
-                std::ranges::replace(overlay, '\\', '/');
-                const auto item = std::ranges::find_if(items, [&](const rct3::park::BuildItem& it) { return !it.icon.empty() && strings::equals_ignoring_case(it.overlay, overlay); });
-                if (item != items.end())
-                    shown[i].icon = item->icon;
-                shown[i].clickable = true;
+                messages->show(shown);
             }
-            messages->show(shown);
             scene->message_alert = scene->message_alert || messages->take_alert();
             const auto serial = messages->take_clicked();
             const auto message = serial ? std::ranges::find(scene->park.messages.list, *serial, &simulation::park::ParkMessage::serial) : scene->park.messages.list.end();

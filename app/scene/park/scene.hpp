@@ -1043,6 +1043,9 @@ namespace rct3::scene::park
         units::Seconds since_hover_pick; ///< Since that was looked at
         bool leave = false;
         bool message_alert = false;
+        /// What the message drawer's list was last made from: the messages' count and newest serial, the rides', stalls' and
+        /// build items' counts, and whether fireworks play. It is made again only when one of them changes.
+        std::optional<std::tuple<usize, u64, usize, usize, usize, bool>> drawer_made_from;
         u32 built = 0;                                                 ///< Things put down so far, each heard as a thump (scene/park/sounds.hpp)
         u32 levels_won = 0;                                            ///< Levels of the scenario won while playing, each heard as a fanfare (scene/park/sounds.hpp)
         std::optional<usize> pool_complex_asked;                       ///< Of the pools' rooms, one whose complex the player was asked to sell

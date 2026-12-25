@@ -168,6 +168,7 @@ namespace rct3::ui::screens::park_view
     void MessageDrawer::show(std::span<const DrawerMessage> messages)
     {
         messages_.assign(messages.rbegin(), messages.rend());
+        rows_stale_ = true;
         u64 newest = 0;
         usize fresh = 0;
         for (const auto& m : messages_)
@@ -275,18 +276,21 @@ namespace rct3::ui::screens::park_view
         if (since_press_)
             *since_press_ += context.elapsed;
 
-        // Each message's row is as tall as its text wrapped to the row's width.
-        const auto font = context.fonts ? context.fonts->get(font::FontRole::Small) : std::nullopt;
-        row_heights_.clear();
-        for (const auto& m : messages_)
+        // Each message's row is as tall as its text wrapped to the row's width, worked out again when the messages change.
+        if (const auto font = context.fonts ? context.fonts->get(font::FontRole::Small) : std::nullopt; rows_stale_)
         {
-            f32 height = kEmptyRow;
-            if (font)
+            row_heights_.clear();
+            for (const auto& m : messages_)
             {
-                if (const auto lines = break_lines(&*font, m.text, kTextRight - kTextLeft - (m.mood.empty() ? 0 : kMoodShift)).size(); lines > 0)
-                    height = static_cast<f32>(lines) * font->line_height() + kRowPadding;
+                f32 height = kEmptyRow;
+                if (font)
+                {
+                    if (const auto lines = break_lines(&*font, m.text, kTextRight - kTextLeft - (m.mood.empty() ? 0 : kMoodShift)).size(); lines > 0)
+                        height = static_cast<f32>(lines) * font->line_height() + kRowPadding;
+                }
+                row_heights_.push_back(height);
             }
-            row_heights_.push_back(height);
+            rows_stale_ = !font; // Without the font yet, every row is the empty one's height until it comes
         }
 
         // The arrows step one message at a time. Stepping newer never leaves the rows short of a page when

@@ -161,7 +161,8 @@ namespace rct3::ui::screens::park_view
 
         MessageDrawerStyle style_;
         std::vector<DrawerMessage> messages_; ///< Newest first
-        std::vector<f32> row_heights_;        ///< Of each message, newest first, as of the last update
+        std::vector<f32> row_heights_;        ///< Of each message, newest first
+        bool rows_stale_ = true;              ///< The messages changed since the row heights were worked out
         u64 seen_ = 0;
         bool shown_ = false;
         bool alert_ = false;

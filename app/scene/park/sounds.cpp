@@ -57,6 +57,7 @@ namespace rct3::scene::park
         constexpr f32 kEffectLevel = 0.9f;              ///< Chosen by ear: a firework's launch or bang, near it
         constexpr f32 kShowMusicLevel = 0.8f;           ///< Chosen by ear: a firework display's music, over the park's sounds
         constexpr usize kHeardFlatRides = 4;            ///< Chosen by ear: the nearest flat rides heard, to spare voices
+        constexpr usize kHeardScenery = 4;              ///< Chosen by ear: and the nearest animated scenery, apart from them
         constexpr units::Distance kFlatRideNear { 10 }; ///< Chosen by ear: a flat ride's machinery is full loud this close
         constexpr units::Distance kFlatRideFar { 120 }; ///< And gone this far
         constexpr units::Distance kScreamNear { 5 };    ///< Chosen by ear: its riders' screams are full loud this close
@@ -760,9 +761,10 @@ namespace rct3::scene::park
         silence_trains(engine, sounds); // Trains no longer there
         sounds->train_sounds = std::move(kept);
 
-        // Flat rides. Each entry of a ride's item's sound table runs the script of the motion playing, from its start
-        // each time the motion changes or comes round again; the nearest few rides are heard. While one runs wild
-        // enough, a few of its riders scream at a time, a new voice as soon as one ends.
+        // Flat rides, and animated scenery with a sound table. Each entry of a ride's item's sound table runs the
+        // script of the motion playing, from its start each time the motion changes or comes round again; the nearest
+        // few rides are heard, and the nearest few scenery items, which loop their first motion. While a ride runs
+        // wild enough, a few of its riders scream at a time, a new voice as soon as one ends.
         struct HeardRide
         {
             const ParkScene::BonedRide* boned = nullptr;
@@ -771,21 +773,27 @@ namespace rct3::scene::park
         };
         std::vector<HeardRide> flat_rides;
         for (const ParkScene::BonedRide& boned : scene->boned_rides)
-            if (boned.ride != entt::null && !boned.gate)
-                if (const auto model = scene->models.find(rct3::park::object::model_ref(&scene->objects[boned.object.value])); model != scene->models.end())
+            if (!boned.gate)
+                if (const auto model = scene->models.find(rct3::park::object::model_ref(&scene->objects[boned.object.value])); model != scene->models.end() && (boned.ride != entt::null || !model->second.sounds.empty()))
                     flat_rides.push_back({ &boned, &model->second, glm::distance(glm::vec3(boned.placed[3]), eye) });
         std::ranges::sort(flat_rides, { }, &HeardRide::distance);
-        std::map<entt::entity, FlatRideSounds> flat_kept;
+        std::map<std::pair<entt::entity, usize>, FlatRideSounds> flat_kept;
+        usize rides_ranked = 0;
+        usize scenery_ranked = 0;
         constexpr units::Seconds kWhole { std::numeric_limits<f32>::infinity() }; // Past every step of a script
         for (usize i = 0; i < flat_rides.size(); ++i)
         {
             const ParkScene::BonedRide& boned = *flat_rides[i].boned;
             const auto& entries = flat_rides[i].model->sounds;
             const glm::vec3 at(boned.placed[3]);
-            auto node = sounds->flat_rides.extract(boned.ride);
+            const bool scenery = boned.ride == entt::null;
+            // Scenery's loop is timed here, as it is drawn: its bones are not moved while it is out of view, but it is heard.
+            const rct3::park::MotionAt playing = scenery ? rct3::park::flat_ride_motion(flat_rides[i].model->animation_seconds, 0, 0, false, scene->park_clock + scene->objects[boned.object.value].motion_time.value) : boned.playing;
+            const std::pair key { boned.ride, scenery ? usize { boned.object.value } : usize { } };
+            auto node = sounds->flat_rides.extract(key);
             const bool fresh = !node;
-            FlatRideSounds ride = fresh ? FlatRideSounds { .entries = std::vector<FlatRideSounds::Entry>(entries.size()), .playing = boned.playing } : std::move(node.mapped());
-            const bool heard = i < kHeardFlatRides && flat_rides[i].distance < kFlatRideFar.value;
+            FlatRideSounds ride = fresh ? FlatRideSounds { .entries = std::vector<FlatRideSounds::Entry>(entries.size()), .playing = playing } : std::move(node.mapped());
+            const bool heard = (scenery ? scenery_ranked++ < kHeardScenery : rides_ranked++ < kHeardFlatRides) && flat_rides[i].distance < kFlatRideFar.value;
             bool aloud = false; // Catching up runs scripts without playing their sounds
 
             // Runs each entry's script for `motion` up to `until`.
@@ -815,6 +823,8 @@ namespace rct3::scene::park
                         {
                             const auto played = engine->play(&sound->buffer, { .volume = 0, .at = at, .near = kFlatRideNear.value, .far = kFlatRideFar.value, .loop = sound->loops });
                             entry.voice = played ? *played : audio::VoiceHandle { };
+                            if (played && scenery)
+                                ++sounds->scenery_played[names[pick]];
                         }
                     }
                 }
@@ -824,19 +834,19 @@ namespace rct3::scene::park
                     audio::restart_script(&entry.play, kWhole);
             };
             // First heard partway through a ride: what its start set going is still going.
-            if (fresh && boned.playing.motion > rct3::park::kRideStarting && boned.playing.motion <= rct3::park::kRideStopping)
-                for (usize motion = rct3::park::kRideStarting; motion < boned.playing.motion; ++motion)
+            if (fresh && playing.motion > rct3::park::kRideStarting && playing.motion <= rct3::park::kRideStopping)
+                for (usize motion = rct3::park::kRideStarting; motion < playing.motion; ++motion)
                 {
                     run(motion, kWhole);
                     restart();
                 }
             aloud = heard;
-            if (boned.playing.motion != ride.playing.motion || boned.playing.seconds < ride.playing.seconds)
+            if (playing.motion != ride.playing.motion || playing.seconds < ride.playing.seconds)
             {
                 run(ride.playing.motion, kWhole);
                 restart();
             }
-            ride.playing = boned.playing;
+            ride.playing = playing;
             const units::Seconds now { ride.playing.seconds };
             run(ride.playing.motion, now);
             for (usize k = 0; k < entries.size() && k < ride.entries.size(); ++k)
@@ -858,8 +868,8 @@ namespace rct3::scene::park
             }
 
             // Its riders' screams, not a show's audience's.
-            const auto* cycle = r.try_get<simulation::CycleRide>(boned.ride);
-            const auto* attraction = r.try_get<simulation::Attraction>(boned.ride);
+            const auto* cycle = scenery ? nullptr : r.try_get<simulation::CycleRide>(boned.ride);
+            const auto* attraction = cycle != nullptr ? r.try_get<simulation::Attraction>(boned.ride) : nullptr;
             const bool show = attraction != nullptr && std::ranges::find(scene->shows, attraction->saved, &save::model::RideShow::ride) != scene->shows.end();
             const bool screaming = cycle != nullptr && cycle->phase == simulation::RidePhase::Running && cycle->intensity.value >= audio::kScreamingIntensity.value && !cycle->riders.empty() && !show;
             if (!heard)
@@ -882,7 +892,7 @@ namespace rct3::scene::park
                         voice = play_any(engine, sounds->screams[static_cast<usize>(who)], &sounds->random, { .volume = kScreamLevel, .pitch = pitch(sounds->random), .at = at, .near = kScreamNear.value, .far = kScreamFar.value });
                     }
             }
-            flat_kept.emplace(boned.ride, std::move(ride));
+            flat_kept.emplace(key, std::move(ride));
         }
         silence_flat_rides(engine, sounds); // Rides no longer there
         sounds->flat_rides = std::move(flat_kept);

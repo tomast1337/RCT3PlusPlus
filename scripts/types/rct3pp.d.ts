@@ -423,6 +423,8 @@ declare namespace park {
     function setDayMode(mode: "hours" | "day" | "night"): void;
     /** Where the park is in its day and what the sky shows (fractions of a day from midnight), and its mode. */
     function dayClock(): { time: number; shown: number; mode: "hours" | "day" | "night" };
+    /** The sounds animated scenery started since the park opened, by name: how many times each (with --audio). */
+    function scenerySounds(): Record<string, number>;
     /** The calendar, in units of 90 a week and 360 a month. */
     function date(): number;
     /** Levels of the scenario won since the park opened, each heard as a fanfare. */

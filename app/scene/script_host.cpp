@@ -2051,6 +2051,7 @@ namespace rct3::scene
                 playing.push_back({ { "file", m.file }, { "volume", m.volume } });
             return playing;
         });
+        engine_.define("park.scenerySounds", [this](const Json&) { return Json(scenery_sounds_); });
         engine_.define("rides.list", [this](const Json&) {
             const park::ParkScene& park = park_of(park_);
             Json rides = Json::array();

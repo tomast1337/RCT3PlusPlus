@@ -98,6 +98,7 @@
 //   rides.show(i)       opens ride `i`'s window, as clicking the ride does
 //   rides.music()       the ride tunes heard: { file, volume }, volume 0..1 as last set, a tune once however many
 //                       rides play it (with --audio)
+//   park.scenerySounds()  the sounds animated scenery started since the park opened: { name: times } (with --audio)
 //   people.list()       each person shown in the park: { index, name, staff, post? } (post: a seller's object)
 //   people.rename(i, name)  renames person `i` of people.list(), as their window's name box does
 //   editor.shown()      whether the developer windows' editor (F12) was drawn on the last frame
@@ -241,6 +242,11 @@ namespace rct3::scene
         {
             park_sounds_ = *played;
         }
+        /// The sounds animated scenery started so far, by name.
+        void hear_scenery_sounds(std::map<std::string, u32> played)
+        {
+            scenery_sounds_ = std::move(played);
+        }
         /// Whether the recording asked for started.
         void recording(bool started)
         {
@@ -288,6 +294,7 @@ namespace rct3::scene
         f32 advance_ = 0;
         std::vector<HeardMusic> ride_music_;
         std::map<std::string, u32> park_sounds_;
+        std::map<std::string, u32> scenery_sounds_;
         render::Device* device_ = nullptr; ///< While a tick runs
         park::ParkScene* park_ = nullptr;
         FrontEndScene* front_ = nullptr;

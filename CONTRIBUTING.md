@@ -55,6 +55,11 @@ object of strings, nested objects joining their names with `_` (`{"Rct3pp": {"Us
 gives `Rct3pp_UsualKeys`). A language without a file, or a key a file lacks, uses English. Strings may name
 values in braces, `{count} guests`, filled in when shown.
 
+The first-run screen, shown before the game's files are found, draws its text with
+[Noto Sans](https://github.com/notofonts/latin-greek-cyrillic) (the static, unhinted Regular weight of release
+2.015), built in from `assets/fonts/` under the SIL Open Font License 1.1, whose text is beside it
+(`assets/fonts/OFL.txt`) and goes into every package.
+
 Text the game's fonts cannot draw (Greek, Cyrillic, arrows and other signs) falls back to
 [GNU Unifont](https://unifoundry.com/unifont/), rendered with the vendored [stb_truetype](third_party/stb/).
 The font is not in the repository: `./nob fetch` downloads a pinned release into `downloads/` and checks

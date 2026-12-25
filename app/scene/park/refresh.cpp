@@ -1608,12 +1608,20 @@ namespace rct3::scene::park
         }
     }
 
-    rct3::park::object::FlowFades flow_fades(const ParkScene* scene)
+    void gather_object_inputs(ParkScene* scene)
     {
-        return rct3::park::water::flow_fades(&scene->rides, scene->objects, &scene->models, [&](save::model::RideIndex ride) { return ride.value < scene->track_rules.size() && scene->track_rules[ride.value].pool_ride; });
+        ObjectInputs& inputs = scene->object_inputs;
+        inputs.chains = rct3::park::chain_runs(&scene->rides, scene->objects, &scene->models);
+        inputs.fades = rct3::park::water::flow_fades(&scene->rides, scene->objects, &scene->models, [&](save::model::RideIndex ride) { return ride.value < scene->track_rules.size() && scene->track_rules[ride.value].pool_ride; });
+        inputs.apart.clear();
+        for (const ParkScene::BonedRide& boned : scene->boned_rides)
+            inputs.apart.push_back(boned.object.value);
+        inputs.apart.append_range(rct3::park::twins(scene->objects, inputs.apart));
+        inputs.boned = scene->boned_rides.size();
+        inputs.members = rct3::park::object::chunk_members(scene->objects, rct3::park::object::ChunkGrid::of(scene->grid.width, scene->grid.height, kGroundChunk));
     }
 
-    std::optional<ObjectBuild> build_objects(const ParkScene* scene, glm::vec3 eye, const rct3::park::object::LevelPlan* shown, usize shown_chunks, f32 band, const rct3::park::object::LevelScales* scales, bool supports, const rct3::park::object::Broken* broken, const rct3::park::object::Chains* chains, const rct3::park::object::FlowFades* fades, const rct3::park::object::Broken* damaged, const rct3::park::object::Broken* stepped)
+    std::optional<ObjectBuild> build_objects(const ParkScene* scene, glm::vec3 eye, const rct3::park::object::LevelPlan* shown, usize shown_chunks, f32 band, const rct3::park::object::LevelScales* scales, bool supports, const rct3::park::object::Broken* broken, const rct3::park::object::Broken* damaged, const rct3::park::object::Broken* stepped)
     {
         ObjectBuild built;
         built.plan = profiling::section("Levels", [&] { return rct3::park::object::plan_levels(scene->objects, &scene->models, scene->anchors, eye, band, scales); });
@@ -1622,13 +1630,9 @@ namespace rct3::scene::park
             built.plan.finer[i] = rct3::park::object::kNotDrawn;
             built.plan.coarser[i] = rct3::park::object::kNotDrawn;
         };
-        std::vector<usize> moving;
-        for (const ParkScene::BonedRide& boned : scene->boned_rides)
-            moving.push_back(boned.object.value);
-        // Drawn apart, moving; a twin the save keeps of one would stand still in it.
-        for (const auto& list : { moving, rct3::park::twins(scene->objects, moving) })
-            for (const usize i : list)
-                leave_out(i);
+        const ObjectInputs& inputs = scene->object_inputs;
+        for (const usize i : inputs.apart)
+            leave_out(i);
         for (usize i = 0; !supports && i < scene->objects.size() && i < built.plan.steady.size(); ++i)
         {
             if (scene->objects[i].overlay == rct3::park::support::kSupportOverlay)
@@ -1638,7 +1642,7 @@ namespace rct3::scene::park
             return std::nullopt;
         // Only the chunks holding an object whose level changed are built again; all when the objects did.
         const rct3::park::object::ChunkGrid grid = rct3::park::object::ChunkGrid::of(scene->grid.width, scene->grid.height, kGroundChunk);
-        const std::vector<std::vector<u32>> members = rct3::park::object::chunk_members(scene->objects, grid);
+        const std::vector<std::vector<u32>>& members = inputs.members;
         const std::vector<bool> changed = rct3::park::object::changed_chunks(&built.plan, shown, members);
         built.chunk_count = grid.count();
         built.whole = shown->steady.size() != built.plan.steady.size() || shown_chunks != built.chunk_count;
@@ -1653,7 +1657,7 @@ namespace rct3::scene::park
             {
                 for (const u32 i : members[c])
                     only[i] = (*levels)[i];
-                shapes->mesh = profiling::section("Mesh", [&] { return rct3::park::object::object_mesh(scene->objects, &scene->models, &scene->grid, only, &core::kEmpty<rct3::park::object::ColourOverrides>, &scene->leans, &scene->fitted, &*broken, &*chains, &*fades, &*damaged, &*stepped); });
+                shapes->mesh = profiling::section("Mesh", [&] { return rct3::park::object::object_mesh(scene->objects, &scene->models, &scene->grid, only, &core::kEmpty<rct3::park::object::ColourOverrides>, &scene->leans, &scene->fitted, &*broken, &inputs.chains, &inputs.fades, &*damaged, &*stepped); });
                 shapes->billboards = profiling::section("Gather", [&] { return rct3::park::object::gather_billboards(scene->objects, &scene->models, scene->anchors, only); });
                 for (const u32 i : members[c])
                     only[i] = rct3::park::object::kNotDrawn;
@@ -1771,9 +1775,18 @@ namespace rct3::scene::park
         if (scene->since_rebuild < kObjectRebuildInterval || scene->object_build.valid() || scene->objects_pending || scene->supports.stale)
             return; // Stale supports change the objects first (refresh_supports)
         scene->since_rebuild = { };
-        scene->object_build = std::async(std::launch::async, [scene, eye, shown = scene->levels, shown_chunks = scene->object_chunks.size(), band = scene->blend_band, scales = scene->level_scales, supports = scene->show_supports, broken = scene->broken_objects, chains = rct3::park::chain_runs(&scene->rides, scene->objects, &scene->models), fades = flow_fades(scene), damaged = scene->damaged_panels, stepped = scene->stepped_panels] {
+        // The levels are let go on a change, and are for fewer objects once some are added.
+        const bool changed = scene->levels.steady.size() != scene->objects.size() || scene->object_inputs.boned != scene->boned_rides.size();
+        const ParkScene::PlannedFor now { .eye = eye, .band = scene->blend_band, .scales = scene->level_scales };
+        // The plan would be the one shown.
+        if (!changed && scene->planned_for && glm::distance(scene->planned_for->eye, eye) < kPlanEyeStep.value && scene->planned_for->band == now.band && scene->planned_for->scales == now.scales)
+            return;
+        if (changed || !scene->planned_for)
+            profiling::section("Inputs", [&] { gather_object_inputs(scene); });
+        scene->planned_for = now;
+        scene->object_build = std::async(std::launch::async, [scene, eye, shown = scene->levels, shown_chunks = scene->object_chunks.size(), band = scene->blend_band, scales = scene->level_scales, supports = scene->show_supports, broken = scene->broken_objects, damaged = scene->damaged_panels, stepped = scene->stepped_panels] {
             profiling::register_thread("ObjectWorker");
-            auto built = profiling::section("Objects", [&] { return build_objects(scene, eye, &shown, shown_chunks, band, &scales, supports, &broken, &chains, &fades, &damaged, &stepped); });
+            auto built = profiling::section("Objects", [&] { return build_objects(scene, eye, &shown, shown_chunks, band, &scales, supports, &broken, &damaged, &stepped); });
             profiling::unregister_thread();
             return built;
         });

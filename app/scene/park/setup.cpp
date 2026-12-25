@@ -1915,9 +1915,8 @@ namespace rct3::scene::park
             }
             profiling::section("ObjectBuffers", [&] {
                 const rct3::park::object::LevelPlan shown { };
-                const rct3::park::object::Chains chains = rct3::park::chain_runs(&scene.rides, scene.objects, &scene.models);
-                const rct3::park::object::FlowFades fades = flow_fades(&scene);
-                if (auto built = build_objects(&scene, rct3::park::eye(&scene.camera), &shown, 0, scene.blend_band, &scene.level_scales, scene.show_supports, &scene.broken_panels, &chains, &fades, &scene.damaged_panels, &scene.stepped_panels))
+                gather_object_inputs(&scene);
+                if (auto built = build_objects(&scene, rct3::park::eye(&scene.camera), &shown, 0, scene.blend_band, &scene.level_scales, scene.show_supports, &scene.broken_panels, &scene.damaged_panels, &scene.stepped_panels))
                     show_objects(device, &scene, std::move(*built));
             });
             if (auto sky = load_sky(device, install, options, rct3::park::background_theme(world->sky_background), &scene); !sky)

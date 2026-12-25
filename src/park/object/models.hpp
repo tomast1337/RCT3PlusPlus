@@ -376,6 +376,8 @@ namespace rct3::park::object
         f32 detail = 1;
         f32 distance = 1;
         std::optional<f32> walls_coarse_beyond { };
+
+        bool operator==(const LevelScale&) const = default;
     };
     /// By DetailKind.
     using LevelScales = std::array<LevelScale, kDetailKinds>;

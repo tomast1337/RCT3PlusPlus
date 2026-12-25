@@ -217,6 +217,9 @@ namespace rct3::scene::park
 
     /// The object buffers are built again at most this often while the view moves.
     inline constexpr units::Seconds kObjectRebuildInterval { 0.25f };
+    /// The eye moves this far before the objects' levels are planned again. Chosen by eye: far below the steps
+    /// between levels, so no level shows late, and a still view plans nothing.
+    inline constexpr units::Distance kPlanEyeStep { 0.5f };
     /// Of a frame, spent at most putting newly built chunks of objects in their buffers (at least one a frame).
     /// Chosen by eye: a pan's chunks show within a few frames without a frame standing out.
     inline constexpr units::Seconds kChunksShownBudget { 0.002f };
@@ -404,6 +407,16 @@ namespace rct3::scene::park
 
     /// Each of an ObjectChunk's sets, steady, finer and coarser.
     inline constexpr std::array<ShownObjects ObjectChunk::*, 3> kChunkSets { &ObjectChunk::steady, &ObjectChunk::finer, &ObjectChunk::coarser };
+
+    /// What the object builds read that changes only with the objects and the rides' track, kept between builds.
+    struct ObjectInputs
+    {
+        rct3::park::object::Chains chains;
+        rct3::park::object::FlowFades fades;
+        std::vector<usize> apart;              ///< Drawn apart, moving, and the twins the save keeps of them, which would stand still
+        usize boned = 0;                       ///< ParkScene::boned_rides when gathered: more move once a ride is seated
+        std::vector<std::vector<u32>> members; ///< By chunk, its objects (rct3::park::object::chunk_members)
+    };
 
     /// A batch of one chunk's objects.
     struct ChunkBatch
@@ -619,6 +632,16 @@ namespace rct3::scene::park
         f32 blend_band = 0;
         rct3::park::object::LevelScales level_scales { }; ///< Each kind's detail and draw distance; set as blend_band is
         units::Seconds since_rebuild;                     ///< Since the levels were last looked at
+        /// What the levels were last planned from; planned again only once the eye moves kPlanEyeStep from it, the
+        /// options change or the objects do.
+        struct PlannedFor
+        {
+            glm::vec3 eye { 0.0f };
+            f32 band = 0;
+            rct3::park::object::LevelScales scales { };
+        };
+        std::optional<PlannedFor> planned_for;
+        ObjectInputs object_inputs; ///< Gathered when the levels are let go (gather_object_inputs)
         /// Meshes for levels that differ from those shown, while being built. Building only reads what is
         /// set when the park loads, so it may run beside the frame; it must be waited for before the scene
         /// goes.

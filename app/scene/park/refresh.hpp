@@ -58,14 +58,14 @@ namespace rct3::scene::park
     /// changes. The still ones' levels are only taken on with them, so the moving ones keep to the same levels.
     void refresh_people(ParkScene* scene, glm::vec3 eye, glm::mat4 view, units::Seconds elapsed);
 
-    /// The fades of the park's flowing water (park/water/flow.hpp), pool slides told by their kind's rules.
-    [[nodiscard]] rct3::park::object::FlowFades flow_fades(const ParkScene* scene);
+    /// Gathers ParkScene::object_inputs again from the objects and the rides' track; only while no build runs.
+    void gather_object_inputs(ParkScene* scene);
 
     /// The objects' meshes at the levels seen from `eye` for the chunks whose levels differ from `shown` (all
     /// when `shown_chunks` is not the park's count), or nothing when none do; without the supports unless
-    /// `supports`. Reads only what is set when the park loads besides its arguments, so it may run beside the
-    /// frame.
-    std::optional<ObjectBuild> build_objects(const ParkScene* scene, glm::vec3 eye, const rct3::park::object::LevelPlan* shown, usize shown_chunks, f32 band, const rct3::park::object::LevelScales* scales, bool supports, const rct3::park::object::Broken* broken, const rct3::park::object::Chains* chains, const rct3::park::object::FlowFades* fades, const rct3::park::object::Broken* damaged, const rct3::park::object::Broken* stepped);
+    /// `supports`. Reads only what is set when the park loads and ParkScene::object_inputs besides its
+    /// arguments, so it may run beside the frame.
+    std::optional<ObjectBuild> build_objects(const ParkScene* scene, glm::vec3 eye, const rct3::park::object::LevelPlan* shown, usize shown_chunks, f32 band, const rct3::park::object::LevelScales* scales, bool supports, const rct3::park::object::Broken* broken, const rct3::park::object::Broken* damaged, const rct3::park::object::Broken* stepped);
 
     /// `vertices` with the bands of `bands` into `out`, for the crossing shaders.
     void crossing_vertices(std::vector<CrossingVertex>* out, std::span<const rct3::park::GroundVertex> vertices, std::span<const std::pair<glm::vec4, glm::vec2>> bands);

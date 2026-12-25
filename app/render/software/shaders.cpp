@@ -5,6 +5,7 @@
 #include "render/software/shaders.hpp"
 
 #include "core/types.hpp"
+#include "render/shader_inputs.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -269,8 +270,8 @@ namespace rct3::render::software
                 if (coarser != (cross.y > 0.0f))
                     return false;
             }
-            // Depth only (128, as lit.slang's flags): a shadow map's pass, whose colour nothing reads.
-            if (!d->shade || (static_cast<u32>(u.c.w) & 128u) != 0u)
+            // Depth only: a shadow map's pass, whose colour nothing reads.
+            if (!d->shade || (static_cast<u32>(u.c.w) & kDepthOnlyFlag) != 0u)
             {
                 // Only whether the pixel is drawn: the discards below, by the picture's alpha.
                 const f32 alpha = (kMode == 4 ? 1.0f : read(d, &texture(d), uv).a) * vertex_colour.a;

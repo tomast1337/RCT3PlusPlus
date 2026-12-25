@@ -660,11 +660,11 @@ int main(int argc, char** argv)
         .grid = &world_model->terrain,
         .enclosures = &world_model->enclosures,
         .fence_upkeep = world_model->fence_upkeep,
-        .squares_of = [&](const save::model::PlacedObject& o) -> std::optional<std::array<i32, 2>> {
-            const auto model = piece_models.find(park::object::model_key(&o));
+        .squares_of = [&](const save::model::PlacedObject* o) -> std::optional<std::array<i32, 2>> {
+            const auto model = piece_models.find(park::object::model_key(o));
             return model != piece_models.end() ? std::optional(model->second.squares) : std::nullopt;
         },
-        .name = [](const save::model::ZooAnimal&) { return std::string { }; }, // No language files here
+        .name = [](const save::model::ZooAnimal*) { return std::string { }; }, // No language files here
         .now = park_model ? park_model->clock.time : 0.0f,
     };
     simulation::import_saved_zoo(&world, &zoo);

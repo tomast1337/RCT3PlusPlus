@@ -33,8 +33,8 @@ namespace rct3::simulation
         const save::model::TerrainGrid* grid = nullptr;
         const save::model::EnclosureMap* enclosures = nullptr;
         std::span<const save::model::FenceUpkeepState> fence_upkeep { };
-        std::function<std::optional<std::array<i32, 2>>(const save::model::PlacedObject&)> squares_of { };
-        std::function<std::string(const save::model::ZooAnimal&)> name { };
+        std::function<std::optional<std::array<i32, 2>>(const save::model::PlacedObject*)> squares_of { };
+        std::function<std::string(const save::model::ZooAnimal*)> name { };
         f32 now = 0;
     };
 

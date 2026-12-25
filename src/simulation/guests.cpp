@@ -683,7 +683,7 @@ namespace rct3::simulation
         for (const auto [age, is_female] : who)
         {
             const entt::entity guest = members.emplace_back(r.create());
-            r.emplace<Visitor>(guest, age, is_female, std::string { }, static_cast<i64>(world->tick));
+            r.emplace<Visitor>(guest, Visitor { .age = age, .female = is_female, .arrived = static_cast<i64>(world->tick) });
             r.emplace<Pose>(guest, paths.centre(at), 0.0f);
             // Some come wishing for a swim already, however much they like pools, and some needing the toilet.
             const auto liking = std::clamp(static_cast<f32>(random::unit(dice)), kTuning.pools.least_liking.value, kTuning.pools.most_liking.value);

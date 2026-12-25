@@ -36,59 +36,45 @@ namespace rct3::config::game
             return fs::is_directory(*path, error);
         }
 
-        /// Through Proton: the install is <library>/steamapps/common/<game>; each game played through Proton
-        /// has a prefix under <library>/steamapps/compatdata, a Windows user's folders inside it.
-        std::optional<fs::path> in_proton_prefix(const fs::path* install)
-        {
-            const fs::path game = install->lexically_normal();
-            const fs::path common = (game.has_filename() ? game : game.parent_path()).parent_path();
-            if (common.filename() != "common")
-                return std::nullopt;
-            const fs::path compat = common.parent_path() / "compatdata";
-            std::error_code error;
-            for (const auto& prefix : fs::directory_iterator(compat, error))
-                for (const std::string_view documents : kDocuments)
-                {
-                    const fs::path saves = prefix.path() / "pfx" / "drive_c" / "users" / "steamuser" / documents / kFolderName;
-                    if (is_folder(&saves))
-                        return saves;
-                }
-            return std::nullopt;
-        }
-
-        /// Through Wine (a GOG or disc install, or one Heroic runs): the install is inside a prefix's drive_c, whose
-        /// users each have a Documents folder.
-        std::optional<fs::path> in_wine_prefix(const fs::path* install)
-        {
-            for (fs::path folder = install->lexically_normal(); folder.has_relative_path(); folder = folder.parent_path())
-            {
-                if (folder.filename() != "drive_c")
-                    continue;
-                std::error_code error;
-                for (const auto& user : fs::directory_iterator(folder / "users", error))
-                    for (const std::string_view documents : kDocuments)
-                    {
-                        const fs::path saves = user.path() / documents / kFolderName;
-                        if (is_folder(&saves))
-                            return saves;
-                    }
-                return std::nullopt;
-            }
-            return std::nullopt;
-        }
-
     } // namespace
 
     std::optional<fs::path> find_game_saves(const Environment* env, const fs::path* install)
     {
         if (const auto folder = env->path(EnvVar::GameSaves))
             return *folder;
-        if (auto proton = in_proton_prefix(install))
-            return proton;
-        if (auto wine = in_wine_prefix(install))
-            return wine;
+        // 1. Through Proton: the install is <library>/steamapps/common/<game>; each game played through Proton has a
+        // prefix under <library>/steamapps/compatdata, a Windows user's folders inside it.
+        const fs::path game = install->lexically_normal();
+        if (const fs::path common = (game.has_filename() ? game : game.parent_path()).parent_path(); common.filename() == "common")
+        {
+            std::error_code error;
+            for (const auto& prefix : fs::directory_iterator(common.parent_path() / "compatdata", error))
+                for (const std::string_view documents : kDocuments)
+                {
+                    const fs::path saves = prefix.path() / "pfx" / "drive_c" / "users" / "steamuser" / documents / kFolderName;
+                    if (is_folder(&saves))
+                        return saves;
+                }
+        }
+        // 2. Through Wine (a GOG or disc install, or one Heroic runs): the install is inside a prefix's drive_c, whose
+        // users each have a Documents folder.
+        for (fs::path folder = game; folder.has_relative_path(); folder = folder.parent_path())
+        {
+            if (folder.filename() != "drive_c")
+                continue;
+            std::error_code error;
+            for (const auto& user : fs::directory_iterator(folder / "users", error))
+                for (const std::string_view documents : kDocuments)
+                {
+                    const fs::path saves = user.path() / documents / kFolderName;
+                    if (is_folder(&saves))
+                        return saves;
+                }
+            break;
+        }
+        // 3. On Windows, asked from the system.
 #ifdef _WIN32
-        // Asked from the system: Documents is not always in the profile (backed up to OneDrive, moved to another drive).
+        // Documents is not always in the profile (backed up to OneDrive, moved to another drive).
         std::array<wchar_t, MAX_PATH> documents { };
         if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_PERSONAL, nullptr, SHGFP_TYPE_CURRENT, documents.data())))
         {

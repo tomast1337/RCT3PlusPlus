@@ -1596,6 +1596,8 @@ namespace rct3::scene::park
                 scene->object_places.emplace(scene->objects[k].id, k);
             scene->object_places_of = scene->objects.size();
         }
+        if (scene->simulate)
+            find_serving_spots(scene);
         // The people in motion are posed away from the frame, again as soon as the last posing is done.
         if (ready(&scene->moving_build))
             scene->moving_people = scene->moving_build.get();

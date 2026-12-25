@@ -23,6 +23,9 @@ namespace rct3::scene::park
     /// standing: gone home, or seated on a ride.
     [[nodiscard]] std::optional<rct3::park::person::PlacedPerson> pose_person(const ParkScene* scene, usize i, f32 clock, bool simulate);
 
+    /// Fills scene->serving_spots from the simulation, for the vendors posed this frame.
+    void find_serving_spots(ParkScene* scene);
+
     /// The motion a person sliding down a slope plays, by name: on their front facing down it (`heading`, as
     /// simulation::Pose has it, against their `drift`), on their back facing up it, else sitting; staff, who
     /// have no sliding motions, flail.

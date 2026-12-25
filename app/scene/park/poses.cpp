@@ -167,16 +167,9 @@ namespace rct3::scene::park
         /// The motion of vendor `shown`, standing at `at`, and how far into it they are.
         std::pair<i32, f32> vendor_motion(const ParkScene* scene, const ShownPerson* shown, glm::vec3 at)
         {
-            for (const auto [g, errand, pose] : scene->sim.registry.view<const simulation::Errand, const simulation::Pose>().each())
-                if (errand.kind == simulation::ErrandKind::Buying && glm::distance(pose.position, at) < kServeReach)
-                {
-                    const f32 served = served_for(&errand);
-                    const f32 half = simulation::kTuning.facilities.served.value / 2;
-                    return served < half ? std::pair { kServeMotion, served } : std::pair { kTakeMoneyMotion, served - half };
-                }
-            for (const auto [g, walk, pose] : scene->sim.registry.view<const simulation::RideWalk, const simulation::Pose>().each())
-                if (!walk.off && walk.next == 1 && walk.pause.value > 0 && glm::distance(pose.position, at) < kServeReach)
-                    return { kTakeMoneyMotion, simulation::kTuning.queues.ticket.value - walk.pause.value };
+            for (const ServingSpot& spot : scene->serving_spots)
+                if (glm::distance(spot.at, at) < kServeReach)
+                    return { spot.motion, spot.time };
             const f32 turn = scene->park_clock / kVendorTurnSeconds + static_cast<f32>(entt::to_integral(shown->guest));
             const auto whole = static_cast<usize>(turn);
             return { whole % kShelvesEvery == 0 ? kShelvesMotion : kBoredMotion, (turn - static_cast<f32>(whole)) * kVendorTurnSeconds };
@@ -184,6 +177,22 @@ namespace rct3::scene::park
     } // namespace
 
     const std::array<i32, kGaits> kGaitMotions { rct3::park::person::motion::kWalk, rct3::park::person::motion_number("run").value_or(rct3::park::person::motion::kWalk), rct3::park::person::motion_number("walktired").value_or(rct3::park::person::motion::kWalk), rct3::park::person::motion_number("walksick").value_or(rct3::park::person::motion::kWalk), rct3::park::person::motion_number("walktoilet").value_or(rct3::park::person::motion::kWalk) };
+
+    void find_serving_spots(ParkScene* scene)
+    {
+        // Guests buying first, then riders handing over their ticket: a vendor takes the first in reach.
+        scene->serving_spots.clear();
+        for (const auto [g, errand, pose] : scene->sim.registry.view<const simulation::Errand, const simulation::Pose>().each())
+            if (errand.kind == simulation::ErrandKind::Buying)
+            {
+                const f32 served = served_for(&errand);
+                const f32 half = simulation::kTuning.facilities.served.value / 2;
+                scene->serving_spots.push_back(served < half ? ServingSpot { pose.position, kServeMotion, served } : ServingSpot { pose.position, kTakeMoneyMotion, served - half });
+            }
+        for (const auto [g, walk, pose] : scene->sim.registry.view<const simulation::RideWalk, const simulation::Pose>().each())
+            if (!walk.off && walk.next == 1 && walk.pause.value > 0)
+                scene->serving_spots.push_back({ pose.position, kTakeMoneyMotion, simulation::kTuning.queues.ticket.value - walk.pause.value });
+    }
 
     rct3::park::person::PlacedPerson dressed(const ShownPerson* shown)
     {

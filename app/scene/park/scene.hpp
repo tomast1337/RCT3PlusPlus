@@ -464,6 +464,15 @@ namespace rct3::scene::park
         simulation::DiveStep dive = simulation::DiveStep::None; ///< How far with a dive when last looked at
     };
 
+    /// A guest a vendor within reach of `at` serves, or takes money from, with the vendor's motion and how far
+    /// into it they are.
+    struct ServingSpot
+    {
+        glm::vec3 at { 0.0f };
+        i32 motion = 0;
+        f32 time = 0;
+    };
+
     using rct3::park::person::Outfit;
 
     /// A photo of a player's guest to draw: where from, and the start of its file name.
@@ -915,6 +924,7 @@ namespace rct3::scene::park
         /// What guests carry from stalls, by its carried item's symbol (as `Burger:cid`).
         std::map<std::string, CarriedLook, std::less<>> carried_looks;
         std::vector<ShownPerson> shown_people;
+        std::vector<ServingSpot> serving_spots;                      ///< Filled each frame by find_serving_spots
         std::vector<entt::entity> bodies_seen;                       ///< The bodies of killed animals already marked by the kill's particles
         std::vector<entt::entity> staff_walkers;                     ///< By place in people.staff, the simulated worker of each; null for one not walked
         std::vector<ui::screens::management::StaffLook> staff_looks; ///< Of each worker, for the staff window; filled each frame

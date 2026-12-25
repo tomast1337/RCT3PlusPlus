@@ -408,6 +408,9 @@ namespace rct3::scene::park
             stop_ride_music(engine, sounds);
             for (const auto& [_, voice] : std::exchange(sounds->pool_voices, { }))
                 engine->stop(voice);
+            for (const auto& [_, voice] : sounds->fires)
+                engine->stop(voice);
+            sounds->fires.clear(); // Lit again once the park runs
             return;
         }
 

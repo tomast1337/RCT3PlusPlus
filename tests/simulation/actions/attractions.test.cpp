@@ -353,3 +353,42 @@ TEST_CASE("a track piece into ground that may not be cut is refused and leaves t
     CHECK(ride.track->pieces.size() == 1);
     CHECK(p.grid.cells[3].corners[0] < 3);
 }
+
+TEST_CASE("a way or design whose later piece cuts the ground over an earlier one is refused whole")
+{
+    Park p;
+    save::model::Ride& ride = p.rides.rides.emplace_back();
+    ride.kind = save::model::RideKind::Tracked;
+    ride.base.id = 60;
+    ride.track.emplace().segments.resize(1);
+    // A deep piece the ground covers, then one higher on the same tile whose cut would open the ground over it.
+    p.track_catalogues["Kit"].pieces.push_back({ .record = { .name = "Deep", .cost = 500 } });
+    p.track_catalogues["Kit"].pieces.push_back({ .record = { .name = "Shallow", .cost = 500 } });
+    const TrackPieceLaid deep { .piece = "Deep", .object = { .symbol = "Deep:tks", .overlay = "Kit", .col = 3, .row = 0, .base_height = 0 } };
+    const TrackPieceLaid shallow { .piece = "Shallow", .object = { .symbol = "Shallow:tks", .overlay = "Kit", .col = 3, .row = 0, .base_height = 0 } };
+    for (const auto& [laid, solid] : { std::pair { &deep, std::array<i32, 2> { 0, 2 } }, std::pair { &shallow, std::array<i32, 2> { 2, 4 } } })
+    {
+        rct3::park::object::ObjectModel m;
+        m.category = std::to_underlying(rct3::park::ItemCategory::TrackPiece);
+        m.ground_height = false;
+        m.levels = { { 100, { }, { } } };
+        m.solid = { solid };
+        p.models.emplace(rct3::park::object::model_key(&laid->object), m);
+    }
+    p.grid.cells[3].corners.fill(4);
+    p.grid.cells[3].flags = static_cast<u8>(save::model::TileFlag::Owned);
+    // Each alone may be laid.
+    const CompleteTrack deep_alone { .ride = ride.base.id, .way = { deep } };
+    const CompleteTrack shallow_alone { .ride = ride.base.id, .way = { shallow } };
+    CHECK(check(&p.world, &deep_alone));
+    CHECK(check(&p.world, &shallow_alone));
+    const units::Money cash = *p.state.cash;
+    for (const Action& action : { Action { CompleteTrack { .ride = ride.base.id, .way = { deep, shallow } } }, Action { LayDesign { .ride = ride.base.id, .pieces = { deep, shallow } } } })
+    {
+        const Outcome outcome = simulation::actions::apply(&p.world, &action);
+        CHECK((!outcome && outcome.error() == Refusal::Forbidden));
+        CHECK(ride.track->pieces.empty());
+        CHECK(*p.state.cash == cash);
+        CHECK(p.grid.cells[3].corners == std::array<f32, 4> { 4, 4, 4, 4 });
+    }
+}

@@ -48,8 +48,11 @@
 #include "simulation/swimming.hpp"
 #include "simulation/tuning.hpp"
 #include "simulation/weather_cycle.hpp"
+#include "ui/widgets/dropdown.hpp"
 #include "ui/widgets/edit_box.hpp"
 #include "ui/widgets/label.hpp"
+#include "ui/widgets/list_box.hpp"
+#include "ui/widgets/slider.hpp"
 #include "units/units.hpp"
 
 #include <algorithm>
@@ -83,9 +86,11 @@ namespace rct3::scene::park
 
     bool typing(const ParkScene* scene)
     {
-        // A label has the focus only while its text is selected for copying, and Control+C is a game key too.
+        // A label has the focus only while its text is selected for copying, and Control+C is a game key too. A list
+        // picks by the letter typed, and a list, slider or drop-down steps by the arrows: one key, one effect, until
+        // a press elsewhere takes the focus.
         const ui::Widget* focus = scene->desktop ? core::as_pointer(scene->desktop->keyboard_focus()) : nullptr;
-        return dynamic_cast<const ui::widgets::EditBox*>(focus) != nullptr || dynamic_cast<const ui::widgets::Label*>(focus) != nullptr;
+        return dynamic_cast<const ui::widgets::EditBox*>(focus) != nullptr || dynamic_cast<const ui::widgets::Label*>(focus) != nullptr || dynamic_cast<const ui::widgets::ListBox*>(focus) != nullptr || dynamic_cast<const ui::widgets::Slider*>(focus) != nullptr || dynamic_cast<const ui::widgets::Dropdown*>(focus) != nullptr;
     }
 
     bool ripple_at(ParkScene* scene, ui::Point at, ui::Point size)

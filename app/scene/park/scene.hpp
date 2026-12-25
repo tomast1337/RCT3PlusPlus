@@ -1135,7 +1135,8 @@ namespace rct3::scene::park
     /// from and the player's changes. Guests, staff and the simulation are not kept.
     [[nodiscard]] std::vector<std::byte> save_park(const ParkScene* scene);
 
-    /// Whether a box of the park's interface has the keyboard, or selected text to copy, so keys are not the game's.
+    /// Whether a box, list, slider or drop-down of the park's interface has the keyboard, or selected text to copy, so
+    /// keys are not the game's.
     [[nodiscard]] bool typing(const ParkScene* scene);
 
     /// Has the simulated flat ride `ride` seat its riders on the object that has the

@@ -60,6 +60,18 @@ namespace rct3::simulation
             s.line.clear();
             return &s;
         }
+
+        /// The nodes after `from` up to `to`, as the search came by them, in one list of the right size.
+        std::vector<NodeId> walk_back(const Search* s, NodeId from, NodeId to)
+        {
+            usize steps = 0;
+            for (NodeId at = to; at != from; at = s->came[at.value])
+                ++steps;
+            std::vector<NodeId> walk(steps);
+            for (NodeId at = to; at != from; at = s->came[at.value])
+                walk[--steps] = at;
+            return walk;
+        }
     } // namespace
 
     u64 PathNetwork::key(i32 col, i32 row)
@@ -329,13 +341,7 @@ namespace rct3::simulation
             }
         if (aimed(from.value))
             return NearestRoute { s.target[from.value], std::vector<NodeId> { } };
-        const auto walk_to = [&](NodeId to) {
-            std::vector<NodeId> walk;
-            for (NodeId at = to; at != from; at = s.came[at.value])
-                walk.push_back(at);
-            std::ranges::reverse(walk);
-            return NearestRoute { s.target[to.value], std::move(walk) };
-        };
+        const auto walk_to = [&](NodeId to) { return NearestRoute { s.target[to.value], walk_back(&s, from, to) }; };
         s.reached[from.value] = s.stamp;
         s.came[from.value] = from;
         // One standing in a queue may walk out along their own line.
@@ -437,13 +443,7 @@ namespace rct3::simulation
                 s.reached[n->value] = s.stamp;
                 s.came[n->value] = at;
                 if (!nodes_[n->value].queue)
-                {
-                    std::vector<NodeId> walk;
-                    for (NodeId back = *n; back != from; back = s.came[back.value])
-                        walk.push_back(back);
-                    std::ranges::reverse(walk);
-                    return walk;
-                }
+                    return walk_back(&s, from, *n);
                 s.line.push_back(*n);
             }
         }

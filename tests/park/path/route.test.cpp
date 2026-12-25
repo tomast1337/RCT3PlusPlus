@@ -253,3 +253,39 @@ TEST_CASE("across a dip a route bridges it level rather than ramp down into it")
     CHECK(std::ranges::all_of(*route, [](const RouteStep& s) { return s.piece.start == 0 && s.piece.end == 0; }));
     CHECK(std::ranges::count_if(*route, [](const RouteStep& s) { return !s.piece.ground; }) == 4);
 }
+
+TEST_CASE("below height 0 a route is found as it is higher up")
+{
+    // Each case again with all the ground 10 units lower: the same tiles, ways and slopes, 10 units down.
+    const auto same_lower = [](save::model::TerrainGrid g, save::model::Tile from, save::model::Tile goal) {
+        const auto high_start = started_at(from);
+        const auto high = find_route(&high_start, goal, &g, { }, Money { 1000 });
+        for (save::model::TerrainCell& c : g.cells)
+            for (f32& corner : c.corners)
+                corner -= 10;
+        const auto low_start = started_at(from);
+        const auto low = find_route(&low_start, goal, &g, { }, Money { 1000 });
+        REQUIRE(high);
+        REQUIRE(low);
+        REQUIRE(low->size() == high->size());
+        for (usize i = 0; i < low->size(); ++i)
+        {
+            const RouteStep& a = (*high)[i];
+            const RouteStep& b = (*low)[i];
+            CHECK(a.piece.spot == b.piece.spot);
+            CHECK(a.heading == b.heading);
+            CHECK(a.slope == b.slope);
+            CHECK(a.piece.start - 10 == b.piece.start);
+            CHECK(a.piece.end - 10 == b.piece.end);
+        }
+    };
+    same_lower(owned_grid(10, 10), { 1, 1 }, { 6, 4 });
+    save::model::TerrainGrid ridged = owned_grid(12, 3);
+    ridge(&ridged, 5, 2);
+    ridge(&ridged, 6, 2);
+    same_lower(ridged, { 1, 1 }, { 10, 1 });
+    save::model::TerrainGrid mountain = owned_grid(14, 3);
+    for (i32 col = 4; col <= 9; ++col)
+        ridge(&mountain, col, 12);
+    same_lower(mountain, { 1, 1 }, { 12, 1 });
+}

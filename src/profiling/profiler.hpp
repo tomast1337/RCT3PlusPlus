@@ -90,6 +90,8 @@ namespace rct3::profiling
         f64 p50 = 0;
         f64 p95 = 0;
         f64 period_max = 0;       ///< Maximum over the current and previous one-second periods
+        f64 total = 0;            ///< Of every time the scope ran, since it first did
+        usize calls = 0;          ///< Times the scope ran, since it first did
         std::vector<f64> history; ///< Oldest first, at most kHistoryLength values
     };
 

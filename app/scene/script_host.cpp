@@ -2039,6 +2039,12 @@ namespace rct3::scene
             const StructureTools& t = park_of(park_).structures;
             return std::ranges::count(t.marks, u8 { 1 });
         });
+        engine_.define("park.sounds", [this](const Json&) {
+            Json out = Json::object();
+            for (const auto& [kind, count] : park_sounds_)
+                out[kind] = count;
+            return out;
+        });
         engine_.define("rides.music", [this](const Json&) {
             Json playing = Json::array();
             for (const HeardMusic& m : ride_music_)

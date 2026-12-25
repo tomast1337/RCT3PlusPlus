@@ -128,6 +128,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -235,6 +236,11 @@ namespace rct3::scene
         {
             ride_music_ = std::move(playing);
         }
+        /// The park's everyday sounds since it opened, by kind, as the park's sounds count them.
+        void hear_park_sounds(const std::map<std::string, u32>* played)
+        {
+            park_sounds_ = *played;
+        }
         /// Whether the recording asked for started.
         void recording(bool started)
         {
@@ -281,6 +287,7 @@ namespace rct3::scene
         scripting::Json recorded_; ///< What the last recording wrote; null before one ends
         f32 advance_ = 0;
         std::vector<HeardMusic> ride_music_;
+        std::map<std::string, u32> park_sounds_;
         render::Device* device_ = nullptr; ///< While a tick runs
         park::ParkScene* park_ = nullptr;
         FrontEndScene* front_ = nullptr;

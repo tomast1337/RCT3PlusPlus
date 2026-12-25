@@ -1455,6 +1455,7 @@ int main(int argc, char** argv)
                             for (const auto& [file, music] : park_sounds->ride_music)
                                 heard.push_back({ .file = file, .volume = music.volume });
                             script->hear_ride_music(std::move(heard));
+                            script->hear_park_sounds(&park_sounds->everyday_played);
                         }
                         // Leaving, or loading another park in its place (asked for here or by a script): its loading
                         // screen shows next.

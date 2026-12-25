@@ -111,7 +111,7 @@ namespace rct3::particles
     ///   Name              string     name
     ///   Duration          float32    seconds
     ///   RenderType        int32      look
-    ///   NumBeams          int32      beams; the shipped lasers use 1 to 50
+    ///   NumBeams          int32      beams; the shipped lasers use 1 to 50, more than 256 are read as 256
     ///   Power             float32    power; 20 to 500 in the shipped lasers, the short ones broad or many-beamed
     ///   TrailDuration     float32    trail_seconds
     ///   ImageSpread       float32    drawing_scale, the angle the pad's width of 32 spans; 10 in every shipped laser

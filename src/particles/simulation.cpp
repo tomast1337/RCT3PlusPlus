@@ -130,7 +130,7 @@ namespace rct3::particles
         {
             // shortcut: a full pool drops new particles, upgrade to recycling the oldest if effects thin out
             if (live_.count() >= capacity_)
-                continue;
+                return target;
             // The emitter turns over its owner's life; its up is where its particles head.
             const glm::vec3 angles = emitter->spin_offset + emitter->spin_rate * age;
             const glm::quat turn = glm::angleAxis(angles.z, glm::vec3(0, 0, 1)) * glm::angleAxis(angles.y, glm::vec3(0, 1, 0)) * glm::angleAxis(angles.x, glm::vec3(1, 0, 0));

@@ -22,6 +22,7 @@ namespace rct3::particles
         constexpr std::array<std::string_view, 2> kJetClasses { "WaterJetDesc", "WaterJetBaseDesc" };
         constexpr std::array<std::string_view, 2> kLaserClasses { "LaserDesc", "LaserBaseDesc" };
         constexpr std::array<std::string_view, 1> kDrawingClasses { "LaserWritingLetter" };
+        constexpr i64 kMostBeams = 256; ///< Beams of one laser, at most: the shipped ones have up to 50
 
         f32 number(const save::Value* parent, std::string_view name)
         {
@@ -204,7 +205,7 @@ namespace rct3::particles
             .look = look == 1 ? LaserLook::Plane
                 : look == 2   ? LaserLook::Drawing
                               : LaserLook::Cone,
-            .beams = static_cast<i32>(whole(&fields, "NumBeams")),
+            .beams = static_cast<i32>(std::clamp<i64>(whole(&fields, "NumBeams"), 0, kMostBeams)),
             .power = number(&fields, "Power"),
             .trail_seconds = number(&fields, "TrailDuration"),
             .drawing_scale = number(&fields, "ImageSpread"),

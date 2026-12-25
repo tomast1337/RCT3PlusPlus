@@ -5,9 +5,12 @@
 #include "particles/display.hpp"
 #include "save/save_file.hpp"
 
+#include <algorithm>
 #include <bit>
+#include <cmath>
 #include <cstdint>
 #include <doctest/doctest.h>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -105,8 +108,9 @@ namespace
     };
 
     /// An effect (id 1) with two emitters (2, 3) sharing one particle (4), which has an emitter of its own (5)
-    /// emitting the same particle again. The second emitter emits `second_emits`.
-    std::vector<std::byte> invented_effect(u64 second_emits = 4)
+    /// emitting the same particle again. The second emitter emits `second_count` of `second_emits`; the particle's
+    /// opacity runs from 0 at time 0 to 1 at `opacity_end`.
+    std::vector<std::byte> invented_effect(u64 second_emits = 4, u32 second_count = 20, f32 opacity_end = 0.5f)
     {
         const Attr opacity { "ColourA", "struct", 0, { { "ColourATimes", "array", 0, { { "ColourATimesElement", "float32", 4 } } }, { "ColourAValues", "array", 0, { { "ColourAValuesElement", "float32", 4 } } }, { "wrap", "bool", 1 } } };
         const std::vector<std::pair<std::string, std::vector<Attr>>> classes {
@@ -128,13 +132,13 @@ namespace
         skin.put("Glow", 4);
         Bytes curve;
         const auto full_curve = float_list({ 0.0f, 1.0f });
-        const auto half_curve = float_list({ 0.0f, 0.5f });
+        const auto half_curve = float_list({ 0.0f, opacity_end });
         curve.field(&half_curve).field(&full_curve).put_u8(0);
         b.put_u32(5);
         const auto refs = ref_list({ 2, 3 });
         b.put_u32(kEffect).put_u64(1).put_f32(2.5f).field(&refs).field(&sound);
         b.put_u32(kEmitter).put_u64(2).put_u32(10).put_u64(4).put_f32(0.0f);
-        b.put_u32(kEmitter).put_u64(3).put_u32(20).put_u64(second_emits).put_f32(0.5f);
+        b.put_u32(kEmitter).put_u64(3).put_u32(second_count).put_u64(second_emits).put_f32(0.5f);
         const auto particle_refs = ref_list({ 5 });
         b.put_u32(kParticle).put_u64(4).field(&curve).put_f32(0.75f).field(&particle_refs).field(&skin);
         b.put_u32(kEmitter).put_u64(5).put_u32(1).put_u64(4).put_f32(0.25f);
@@ -148,8 +152,8 @@ namespace
     }
 
     /// A display (id 1) with two launchers, the second named by an item object (id 2), and three shots out of
-    /// time order. The last shot fires from launcher `last_launcher`.
-    std::vector<std::byte> invented_display(u32 last_launcher = 1)
+    /// time order. The last shot fires from launcher `last_launcher`, `last_seconds` into the display.
+    std::vector<std::byte> invented_display(u32 last_launcher = 1, f32 last_seconds = 2.0f)
     {
         const Attr launcher { "SceneryEntriesElement", "struct", 20, { { "Col", "int32", 4 }, { "Row", "int32", 4 }, { "Dir", "int32", 4 }, { "SID", "reference", 8 } } };
         const Attr shot { "EntriesElement", "struct", 0, { { "Name", "string", 0 }, { "SceneryEntry", "int32", 4 }, { "SlotIndex", "int32", 4 }, { "Time", "float32", 4 }, { "Track", "float32", 4 } } };
@@ -180,7 +184,7 @@ namespace
         shots.put_u32(3);
         put_shot(shots, "Fireworks\\Peony.frw", 0, 2, 4.5f, 1);
         put_shot(shots, "Fireworks\\Comet.frw", 1, 0, 0.5f, 0);
-        put_shot(shots, "Willow", last_launcher, 7, 2.0f, 3);
+        put_shot(shots, "Willow", last_launcher, 7, last_seconds, 3);
         b.put_u32(2);
         const auto show_name = text("Night Sky");
         b.put_u32(0).put_u64(1).field(&show_name).put_u32(0x0f0).field(&launchers).field(&shots);
@@ -381,6 +385,27 @@ TEST_CASE("an effect reads with shared and circular references each read once")
     CHECK(p.colour[0].at(0.25f) == doctest::Approx(1));
     REQUIRE(p.emitters.size() == 1);
     CHECK(effect->emitters[p.emitters[0]].particle == second.particle);
+}
+
+TEST_CASE("an effect's counts and times out of range are held in range")
+{
+    const auto effect = read_effect(invented_effect(4, 2'000'000'000, std::numeric_limits<f32>::quiet_NaN()));
+    REQUIRE(effect.has_value());
+    const Emitter& second = effect->emitters[effect->roots[1]];
+    CHECK(second.count > 0);
+    CHECK(second.count <= 1 << 20);
+    const Curve& opacity = effect->particles[*second.particle].colour[3];
+    CHECK(std::ranges::all_of(opacity.times, [](f32 t) { return std::isfinite(t); }));
+    CHECK(opacity.at(0.25f) == doctest::Approx(1)); // The broken time is read as 0, so the last value holds
+}
+
+TEST_CASE("a display shot at a time that is not a number fires at the start")
+{
+    const auto display = read_display(invented_display(1, std::numeric_limits<f32>::quiet_NaN()));
+    REQUIRE(display.has_value());
+    REQUIRE(display->shots.size() == 3);
+    CHECK(display->shots[0].effect == "Willow");
+    CHECK(display->shots[0].seconds == doctest::Approx(0));
 }
 
 TEST_CASE("files without an effect, or with a reference to the wrong kind, are refused")

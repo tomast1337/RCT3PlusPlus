@@ -19,6 +19,9 @@ namespace rct3::particles
         constexpr std::string_view kEffectClass = "ParticleBaseDesc";
         constexpr std::string_view kEmitterClass = "ParticleEmitterDesc";
         constexpr std::string_view kParticleClass = "ParticleDesc";
+        /// An emitter's particles over its owner's life, at most: many times what a run's pool holds, so a count
+        /// from a broken file cannot keep a step busy.
+        constexpr f32 kMostParticles = 1 << 20;
 
         f32 number(const save::DecodedObject* o, std::string_view name, f32 fallback)
         {
@@ -67,6 +70,8 @@ namespace rct3::particles
             Curve c;
             if (const auto t = v->field(name + "Times"))
                 c.times = floats(&*t);
+            // A time that is not a number would fall between every point and read past the curve's end.
+            std::ranges::replace_if(c.times, [](f32 time) { return !std::isfinite(time); }, 0.0f);
             if (const auto values = v->field(name + "Values"))
                 c.values = floats(&*values);
             if (const auto w = v->field("wrap"); w && w->kind() == save::ValueKind::Bool)
@@ -186,11 +191,12 @@ namespace rct3::particles
                 return std::unexpected(EffectError::BadObject);
             if (!is_particle)
             {
+                const f32 count = number(&*o, "NumParticles", 0);
                 Emitter e {
                     .start = number(&*o, "StartTime", 0),
                     .end = number(&*o, "EndTime", 1),
                     .time_random = number(&*o, "TimeRandom", 0),
-                    .count = static_cast<i32>(number(&*o, "NumParticles", 0)),
+                    .count = std::isfinite(count) ? static_cast<i32>(std::clamp(count, 0.0f, kMostParticles)) : 0,
                     .count_scaled = number(&*o, "NumParticlesModifierEnable", 0) != 0,
                     .speed = number(&*o, "ParticleSpeed", 0),
                     .speed_random = number(&*o, "SpeedRandom", 0),

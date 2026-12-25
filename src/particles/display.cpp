@@ -105,6 +105,8 @@ namespace rct3::particles
             if (const auto dot = effect.rfind('.'); dot != std::string::npos)
                 effect.resize(dot);
             const i64 kind = whole(entry, "EffectType");
+            // Shots are sorted by time, which a time that is not a number would leave undefined.
+            const f32 seconds = number(entry, "Time");
             return {
                 .kind = kind == 1 ? ShotKind::Laser
                     : kind == 2   ? ShotKind::WaterJet
@@ -112,7 +114,7 @@ namespace rct3::particles
                 .effect = std::move(effect),
                 .launcher = launcher,
                 .tube = static_cast<i32>(whole(entry, "SlotIndex")),
-                .seconds = number(entry, "Time"),
+                .seconds = std::isfinite(seconds) ? seconds : 0.0f,
                 .lane = static_cast<i32>(whole(entry, "Track")),
             };
         }

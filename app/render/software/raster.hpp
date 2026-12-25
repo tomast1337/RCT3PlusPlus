@@ -85,7 +85,7 @@ namespace rct3::render::software
         bool depth_test = true;
         bool depth_write = true;
         bool colour_write = true;
-        /// False when only which pixels are drawn matters, not their colour (Texture::colour_read).
+        /// False when only which pixels are drawn matters, not their colour: colour writes are off.
         bool shade = true;
         f32 fade = 1;
         ShaderConstants constants;

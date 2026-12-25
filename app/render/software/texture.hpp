@@ -23,9 +23,6 @@ namespace rct3::render::software
         std::vector<glm::vec4> floats; ///< Rgba32Float
         std::vector<f32> depth;        ///< Targets only
         bool target = false;
-        /// A target whose colour a draw or a read has used. Until then passes into it need only its depth (as a
-        /// shadow map's), so their fragments are not shaded.
-        bool colour_read = false;
         /// Targets made with readable depth: the id their depth is drawn with under.
         u32 depth_id = 0;
         /// An entry that stands for a target's depth: reads that target's depth instead, in red.

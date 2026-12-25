@@ -3,15 +3,19 @@
 
 #include "core/types.hpp"
 #include "parkfile/binary.hpp"
+#include "simulation/animal_looks.hpp"
+#include "simulation/animals.hpp"
 #include "simulation/component_tags.hpp"
 #include "simulation/components.hpp"
 #include "simulation/fingerprint.hpp"
+#include "simulation/guest_edits.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/parties.hpp"
 #include "simulation/rides.hpp"
 #include "simulation/sandbox.hpp"
 #include "simulation/staff/patrol.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstring>
 #include <doctest/doctest.h>
@@ -308,7 +312,7 @@ TEST_CASE("a park file with a byte changed inside a value is refused")
     }
 }
 
-TEST_CASE("a park whose entities point at ones not in it is refused")
+TEST_CASE("a link to an entity the park destroyed is kept as none, and one to an entity it never had is refused")
 {
     SimWorld world;
     auto& r = world.registry;
@@ -316,12 +320,76 @@ TEST_CASE("a park whose entities point at ones not in it is refused")
     const auto party = r.create();
     r.emplace<simulation::Party>(party, simulation::Party { .leader = guest, .members = { guest } });
     r.emplace<simulation::Member>(guest, party);
-    REQUIRE(parkfile::read_park_file(parkfile::write_park_file(&world)));
-    // The party gone, its member still names it.
+    const auto before = parkfile::write_park_file(&world);
+    // The party gone, its member still names it, as the park may keep links to entities gone.
     r.destroy(party);
-    const auto read = parkfile::read_park_file(parkfile::write_park_file(&world));
-    REQUIRE_FALSE(read);
-    CHECK(read.error().contains("MEMB"));
+    const auto after = parkfile::write_park_file(&world);
+    const auto read = parkfile::read_park_file(after);
+    REQUIRE_MESSAGE(read, read.error());
+    CHECK(read->registry.get<simulation::Member>(guest).party == entt::null);
+
+    // A file written before such links were dropped on save: the entities of `after` and the member of `before`.
+    struct Chunk
+    {
+        std::string tag { };
+        u32 version = 0;
+        std::vector<std::byte> body { };
+    };
+    const auto chunks_of = [](std::span<const std::byte> bytes) {
+        std::vector<Chunk> chunks;
+        REQUIRE(parkfile::detail::read_chunks(bytes, [&](std::string_view tag, u32 version, parkfile::detail::Reader& body) -> std::expected<void, std::string> {
+            const auto rest = body.slice(body.left());
+            chunks.push_back({ .tag = std::string(tag), .version = version, .body = { rest.begin(), rest.end() } });
+            return { };
+        }));
+        return chunks;
+    };
+    const auto file_of = [](const std::vector<Chunk>* chunks) {
+        parkfile::detail::Writer w;
+        parkfile::detail::write_header(&w, static_cast<u32>(chunks->size()));
+        for (const Chunk& c : *chunks)
+        {
+            const usize at = parkfile::detail::begin_chunk(&w, c.tag, c.version);
+            w.bytes(c.body.data(), c.body.size());
+            parkfile::detail::end_chunk(&w, at);
+        }
+        return parkfile::detail::finish_file(&w);
+    };
+    std::vector<Chunk> old = chunks_of(after);
+    const auto old_member = std::ranges::find(old, std::string("MEMB"), &Chunk::tag);
+    REQUIRE(old_member != old.end());
+    const std::vector<Chunk> written_before = chunks_of(before);
+    old_member->body = std::ranges::find(written_before, std::string("MEMB"), &Chunk::tag)->body;
+    const auto old_read = parkfile::read_park_file(file_of(&old));
+    REQUIRE_MESSAGE(old_read, old_read.error());
+    CHECK(old_read->registry.get<simulation::Member>(guest).party == entt::null);
+
+    // The member's party made one the park never had: layout hash, count and entity come before it.
+    const u32 never = 1000;
+    std::memcpy(old_member->body.data() + 8 + 4 + 4, &never, 4); // Tests run on little-endian machines
+    const auto damaged = parkfile::read_park_file(file_of(&old));
+    REQUIRE_FALSE(damaged);
+    CHECK(damaged.error().contains("MEMB"));
+}
+
+TEST_CASE("an adopter who went home and was let go of leaves none behind in a saved park")
+{
+    simulation::Sandbox park;
+    park.path({ 0, 0 }, { 6, 0 });
+    auto& r = park.world().registry;
+    r.emplace<simulation::ParkGate>(r.create(), simulation::ParkGate { park.world().paths.find({ 0, 0, 0 }).value() });
+    const auto guest = park.guest({ 6, 0 });
+    const simulation::Animal yak_record { .species = "yak", .name = "Yak" };
+    const entt::entity yak = simulation::add_animal(&park.world(), &yak_record, { 3, 0, 3 });
+    r.emplace<simulation::Adoption>(yak, simulation::Adoption { .adopters = { { .guest = guest, .name = "Ann B" } } });
+    REQUIRE(simulation::send_home(&park.world(), guest));
+    REQUIRE(park.run_until([&] { return !r.valid(guest); }, 180));
+    const auto read = parkfile::read_park_file(parkfile::write_park_file(&park.world()));
+    REQUIRE_MESSAGE(read, read.error());
+    const auto& adopters = read->registry.get<simulation::Adoption>(yak).adopters;
+    REQUIRE(adopters.size() == 1);
+    CHECK(adopters[0].guest == entt::null);
+    CHECK(adopters[0].name == "Ann B"); // They pay all the same
 }
 
 TEST_CASE("a chunk with bytes left after its value is refused")

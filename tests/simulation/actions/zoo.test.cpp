@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "core/types.hpp"
 #include "park/build_catalogue.hpp"
+#include "parkfile/park_file.hpp"
 #include "simulation/actions/action.hpp"
 #include "simulation/actions/queue.hpp"
 #include "simulation/animal_care.hpp"
@@ -226,6 +227,17 @@ TEST_CASE("an animal is sold out of its crate, released when grown and well, and
         CHECK_FALSE(p.sim.registry.valid(z));
         CHECK(*p.state.cash > units::Money { 1'000'000 });
         CHECK(check(&p.world, SellAnimal { .animal = z }).error() == Refusal::Missing);
+    }
+    SUBCASE("sold, its young stay, and the park saves with them, their father none")
+    {
+        const simulation::Animal foal_record { .species = "Zebra", .overlay = "Animals", .name = "Zia", .adult = false, .father = z };
+        const entt::entity foal = simulation::add_animal(&p.sim, &foal_record, { 6, 4, 6 });
+        const Action sell { SellAnimal { .animal = z } };
+        REQUIRE(simulation::actions::apply(&p.world, &sell));
+        REQUIRE(p.sim.registry.valid(foal));
+        const auto read = parkfile::read_park_file(parkfile::write_park_file(&p.sim));
+        REQUIRE_MESSAGE(read, read.error());
+        CHECK(read->registry.get<simulation::Animal>(foal).father == entt::null);
     }
     SUBCASE("released; a young one is not, the player told in a box")
     {

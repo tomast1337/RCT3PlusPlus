@@ -330,3 +330,21 @@ TEST_CASE("taking a path away leaves what stands on its tile while another path 
         CHECK(refused.error().told == simulation::park::kCannotPayKey);
     }
 }
+
+TEST_CASE("paths on land the park does not own are left where they are, and pay nothing back")
+{
+    Park p;
+    p.paths.push_back(rct3::park::ground_path({ 1, 0 }, "Gravel", 7));
+    p.paths.push_back(rct3::park::ground_path({ 4, 0 }, "Gravel", 9)); // Off the park's land
+    const RemovePaths unowned { .paths = { 9 } };
+    const Outcome refused = check(&p.world, &unowned);
+    REQUIRE_FALSE(refused);
+    CHECK(refused.error() == Refusal::Forbidden);
+    CHECK(refused.error().told == kPathNotOwnedKey);
+    // Over an area, the park's own paths go and the others stay.
+    const Action both { RemovePaths { .paths = { 7, 9 } } };
+    REQUIRE(simulation::actions::apply(&p.world, &both));
+    REQUIRE(p.paths.size() == 1);
+    CHECK(p.paths[0].id == 9);
+    CHECK(p.state.cash == units::Money { 1'001'000 });
+}

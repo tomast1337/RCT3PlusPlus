@@ -2,6 +2,7 @@
 #include "ui/widgets/slider.hpp"
 
 #include "ui/desktop.hpp"
+#include "ui/widgets/scroll_area.hpp"
 
 #include <doctest/doctest.h>
 
@@ -122,4 +123,33 @@ TEST_CASE("a bar takes the value under the pointer from its left edge")
     CHECK(bar.value() == doctest::Approx(0.75));
     desktop.update({ { 260, 5 }, true, true });
     CHECK(bar.value() == doctest::Approx(1));
+}
+
+TEST_CASE("in a list that scrolls, the wheel scrolls it unless the slider was clicked")
+{
+    Desktop desktop;
+    ScrollBarStyle bar;
+    bar.thickness = 10;
+    bar.wheel_step = 30;
+    ScrollArea& area = desktop.root().add<ScrollArea>("area", bar);
+    area.placement = top_left(0, 0, 130, 100);
+    area.content().add<Widget>("tall").placement = top_left(0, 0, 50, 400);
+    Slider& slider = area.content().add<Slider>("slider", style());
+    slider.placement = top_left(0, 0, 120, 20);
+    slider.maximum = 100;
+    slider.set_value(50);
+    desktop.layout({ 0, 0, 300, 300 });
+    desktop.update({ { 200, 200 }, false, true });
+
+    desktop.update({ { 60, 10 }, false, true, { 0, -1 } });
+    CHECK(area.vertical()->position == 30);
+    CHECK(slider.value() == 50);
+
+    area.vertical()->position = 0;
+    desktop.layout({ 0, 0, 300, 300 });
+    desktop.set_keyboard_focus(&slider);
+    desktop.update({ { 200, 200 }, false, true }); // As after the click that gave it the keyboard
+    desktop.update({ { 60, 10 }, false, true, { 0, -2 } });
+    CHECK(area.vertical()->position == 0);
+    CHECK(slider.value() == doctest::Approx(40));
 }

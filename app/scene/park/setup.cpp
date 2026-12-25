@@ -1977,6 +1977,13 @@ namespace rct3::scene::park
                 g.guest_intake = p.guest_intake;
                 g.publicity_level = p.publicity_level;
                 scene.park_model.campaigns = saved->campaigns;
+                if (const auto& standing = saved->standing)
+                {
+                    scene.park_model.awards = standing->awards;
+                    scene.park.messages = { .list = { standing->messages.begin(), standing->messages.end() }, .last_serial = standing->last_serial };
+                    scene.park_model.finance.entrance_fee = standing->entrance_fee;
+                    scene.park.rating_bonus = standing->rating_bonus;
+                }
                 // The simulation counts its totals again from nought.
                 scene.week_began = { .intake = -p.week_intake, .income = -p.week_income, .cash = p.week_cash };
             }

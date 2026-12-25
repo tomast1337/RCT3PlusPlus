@@ -1466,6 +1466,7 @@ int main(int argc, char** argv)
                                 heard.push_back({ .file = file, .volume = music.volume });
                             script->hear_ride_music(std::move(heard));
                             script->hear_park_sounds(&park_sounds->everyday_played);
+                            script->hear_scenery_sounds({ park_sounds->scenery_played.begin(), park_sounds->scenery_played.end() });
                         }
                         // Leaving, or loading another park in its place (asked for here or by a script): its loading
                         // screen shows next.

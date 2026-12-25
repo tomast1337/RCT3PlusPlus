@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "audio/sound_scripts.hpp"
 
+#include "park/bone_poses.hpp"
+
 #include <array>
 #include <doctest/doctest.h>
+#include <limits>
 
 using namespace rct3::audio;
 using rct3::ovl::SoundCue;
@@ -56,6 +59,31 @@ TEST_CASE("a new animation's script starts over, keeping the volume and pitch re
     CHECK(play.volume.at(Seconds { 0.0f }) == doctest::Approx(0.9f));
     CHECK(play.pitch.at(Seconds { 100.0f }) == doctest::Approx(1.5f));
     CHECK(next_cue(kMotor, &play, Seconds { 0.5f }) == SoundCue::Start);
+}
+
+TEST_CASE("animated scenery's looping motion starts its sound again each time round")
+{
+    // A 3 s loop whose script groans at 1 s, timed by the park's clock as scenery is, from 0.5 s into the loop.
+    constexpr std::array kGroan { SoundStep { .at = 1.0f, .cue = SoundCue::Start } };
+    constexpr std::array kLoop { 3.0f };
+    ScriptPlay play { };
+    rct3::park::MotionAt was = rct3::park::flat_ride_motion(kLoop, 0, 0, false, 0.5f);
+    usize groans = 0;
+    for (f32 clock = 0.5f; clock < 9.0f; clock += 0.25f)
+    {
+        const rct3::park::MotionAt now = rct3::park::flat_ride_motion(kLoop, 0, 0, false, clock);
+        CHECK(now.motion == 0);
+        if (now.seconds < was.seconds)
+        {
+            while (next_cue(kGroan, &play, Seconds { std::numeric_limits<f32>::infinity() }))
+                ++groans;
+            restart_script(&play, Seconds { std::numeric_limits<f32>::infinity() });
+        }
+        while (next_cue(kGroan, &play, Seconds { now.seconds }))
+            ++groans;
+        was = now;
+    }
+    CHECK(groans == 3); // At 1, 4 and 7 s on the clock
 }
 
 TEST_CASE("a silent script does nothing")

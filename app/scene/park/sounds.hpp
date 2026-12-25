@@ -3,8 +3,8 @@
 // The park's people heard from the camera, by the rules of audio/park_voices.hpp: the chatter of the crowd
 // about the point looked at, a guest's cheer, laugh or retching as they show how they feel, a diver's splash, and screams from
 // the riders of a train going fast or dropping, the trains themselves by the rules of audio/ride_sounds.hpp, and
-// the roar of each waterfall, and a firework display's music while it plays. Flat rides are heard by the rules of
-// audio/sound_scripts.hpp, the nearest few, and each open ride's music from its entrance (audio/ride_sounds.hpp). Particle effects are heard by the
+// the roar of each waterfall, and a firework display's music while it plays. Flat rides and animated scenery are heard by
+// the rules of audio/sound_scripts.hpp, the nearest few of each, and each open ride's music from its entrance (audio/ride_sounds.hpp). Particle effects are heard by the
 // sounds they name (fireworks launching and bursting), from where each began. The park's everyday happenings are
 // heard where they happen (simulation/everyday_sounds.hpp): a cry of surprise, a bench breaking, a ride breaking
 // down, a pool slide's rider setting off and splashing down, and the nearest few showers and spa pools in use and
@@ -140,7 +140,9 @@ namespace rct3::scene::park
         std::vector<ovl::Overlay> sound_packs;
         std::vector<std::vector<ovl::SoundItem>> pack_sounds;                                        ///< By pack
         std::map<std::string, std::optional<PackSound>, strings::LessIgnoringCase> pack_sounds_made; ///< Nothing where no pack has it
-        std::map<entt::entity, FlatRideSounds> flat_rides;
+        /// By ride, and for animated scenery (no ride) by its placed object as well.
+        std::map<std::pair<entt::entity, usize>, FlatRideSounds> flat_rides;
+        std::map<std::string, u32, strings::LessIgnoringCase> scenery_played;   ///< Sounds animated scenery started, by name, since the park opened
         std::map<std::string, RideMusic, strings::LessIgnoringCase> ride_music; ///< By track, one for all rides playing it
         std::set<std::string, strings::LessIgnoringCase> broken_tracks;         ///< That would not play, not tried again
         // The park's everyday happenings (simulation/everyday_sounds.hpp) and each pool whirlpool drawn on the water.

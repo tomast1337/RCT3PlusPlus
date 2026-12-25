@@ -5,6 +5,7 @@
 #include "ui/money_text.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <format>
@@ -300,7 +301,7 @@ namespace rct3::ui::screens::options
         const auto row = [&](std::u16string text, Widget& keys) {
             y += k.row_gap;
             auto& name = list.add<widgets::Label>(std::format("{}_label", keys.name()), std::move(text), style_.rows.font);
-            name.style.colour = style_.rows.text_colour;
+            name.style.colour = keys.enabled ? style_.rows.text_colour : style_.rows.disabled_colour;
             name.style.vertical = Align::Centre;
             name.placement = top_left(k.name_x, y, k.name_width, k.row_height);
             keys.placement = top_left(k.keys_x, y, width - k.keys_right - k.keys_x, k.row_height);
@@ -333,9 +334,15 @@ namespace rct3::ui::screens::options
                 std::u16string name = str(strings, info.label_key);
                 if (name.empty())
                     name = ascii(info.label_key.substr(kKeySettingPrefix.size()));
+                // shortcut: the pointer light and flattening while placing are not built, so their rows show greyed;
+                // drop them from this list once they are.
+                const bool inert = std::ranges::contains(std::array { PlayCommand::TogglePointerLight, PlayCommand::FlattenTerrain, PlayCommand::FlattenTerrainSmooth }, info.command);
                 if (!info.fixed.empty())
                 {
                     widgets::Label& keys = fixed(info.label_key, std::u16string(info.fixed));
+                    keys.enabled = !inert;
+                    if (inert)
+                        keys.style.colour = style_.rows.disabled_colour;
                     keys.style.horizontal = Align::Start;
                     row(std::move(name), keys);
                     keys.placement.offsets.x0 += 3;
@@ -344,6 +351,7 @@ namespace rct3::ui::screens::options
                 const auto& combo = keys_.play_key(info.command);
                 widgets::KeyBox& b = box(info.label_key, combo ? std::vector { *combo } : std::vector<KeyCombo> { });
                 b.game_key = true;
+                b.enabled = !inert;
                 b.tooltip = str(strings, kKeyChange);
                 play_boxes_.at(static_cast<usize>(info.command)) = &b;
                 row(std::move(name), b);

@@ -78,17 +78,20 @@ namespace rct3::scene::park::frame
         return scale;
     }
 
-    ui::KeyboardState take_escape(ParkScene* scene, const ui::InterfaceAssets* assets, const ui::KeyboardState* keyboard)
+    ui::KeyboardState take_escape(ParkScene* scene, const ui::InterfaceAssets* assets, const ParkInput* input, const ui::KeyboardState* keyboard)
     {
         ui::Desktop& desktop = *scene->desktop;
-        // Escape closes what is on top, one thing a press: a person held is put down and a ride left; then the window
-        // on top (an item list empties its search first), the open menu, a path trail going on, the tool out with
-        // its panel, and the window of a ride or a person. With nothing left it asks to leave, as the guide's quit
-        // does, and with that question open it answers it. A window being typed in takes the key itself.
+        // The exit key (Escape unless rebound) closes what is on top, one thing a press: a person held is put down and
+        // a ride left; then the window on top (an item list empties its search first), the open menu, a path trail
+        // going on, the tool out with its panel, and the window of a ride or a person. With nothing left it asks to
+        // leave, as the guide's quit does, and with that question open it answers it. A window being typed in takes
+        // the key itself. The close key closes the window on top alone.
         const bool asking = desktop.root().find(kQuestionName).has_value();
         ui::KeyboardState keys = *keyboard;
         const auto is_escape = [](const ui::KeyPress& k) { return k.key == ui::Key::Escape; };
-        if (!asking && std::ranges::any_of(keys.presses, is_escape))
+        const bool exit = std::ranges::contains(input->commands, ui::PlayCommand::ExitGame);
+        const bool close = std::ranges::contains(input->commands, ui::PlayCommand::CloseTopmostWindow);
+        if (!asking && (exit || close))
         {
             const auto window_of = [&](ui::Widget* w) {
                 while (w != nullptr && w->parent() != nullptr && w->parent() != &desktop.root())
@@ -104,7 +107,13 @@ namespace rct3::scene::park::frame
             auto tools = desktop.root().find_as<ui::screens::park_view::ToolRow>(kToolsName);
             const bool tool_out = ride_placing(scene) || scene->building.ride || scene->structures.tool != StructureTools::Tool::None || scene->deleting.tool != DeleteTools::Tool::None || scene->pooling.item || scene->enclosing.item || land_tool(scene) || tool_panel_out(scene);
             bool taken = true;
-            if (scene->holding)
+            if (!exit)
+            {
+                if (top != nullptr && !(focus && window_of(&*focus) != nullptr))
+                    top->on_key({ .key = ui::Key::Escape });
+                taken = false;
+            }
+            else if (scene->holding)
                 hold_person(scene, { }, { }, Hold::GiveBack);
             else if (scene->riding_along())
                 stop_riding(scene);
@@ -323,6 +332,8 @@ namespace rct3::scene::park::frame
                 ride_action(scene, assets, ui::screens::park_view::RideCameraAction::PreviousTrain);
             else if (c == ui::PlayCommand::NextCoasterCamType)
                 ride_action(scene, assets, ui::screens::park_view::RideCameraAction::ChangeType);
+            else if (c == ui::PlayCommand::ResetCamera && !scene->riding_along())
+                scene->camera = scene->opening_camera;
         }
     }
 

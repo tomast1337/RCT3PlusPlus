@@ -507,6 +507,7 @@ namespace rct3::scene::park
         save::model::TerrainGrid grid;
         random::Seed seed;
         rct3::park::ParkCamera camera;
+        rct3::park::ParkCamera opening_camera;  ///< The view the park opened with, which the reset key goes back to
         std::vector<GroundChunk> ground_chunks; ///< kGroundChunk tiles square, row by row, then the land round the park
         render::PipelineHandle ground_pipeline;
         /// The ground drawn see-through while building under it: its depth alone, then its colour faded over

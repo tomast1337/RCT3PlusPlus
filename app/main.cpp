@@ -1359,6 +1359,14 @@ int main(int argc, char** argv)
                         keys = std::move(translated.keyboard);
                         play_commands = std::move(translated.play);
                         screenshot = std::ranges::contains(play_commands, rct3::ui::PlayCommand::ScreenSnapshot);
+                        // The movie key starts a recording into the screenshots folder, and stops it.
+                        if (park && std::ranges::contains(play_commands, rct3::ui::PlayCommand::ScreenMovie))
+                        {
+                            if (recorder)
+                                stop_recording(std::nullopt);
+                            else if (!record_asked)
+                                record_asked.emplace().settings.path = std::format("movie_{:%Y%m%d_%H%M%S}.mp4", std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()));
+                        }
                         if (const auto to = script ? script->take_screenshot() : std::nullopt)
                         {
                             screenshot = true;

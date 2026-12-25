@@ -151,7 +151,7 @@ namespace rct3::scene::park
         const ParkInput* input = scene->desktop->limit ? &limited_input : given_input;
         const f32 scale = frame::lay_out_interface(device, scene, assets);
         ui::Desktop& desktop = *scene->desktop;
-        const ui::KeyboardState keys = frame::take_escape(scene, assets, keyboard);
+        const ui::KeyboardState keys = frame::take_escape(scene, assets, input, keyboard);
         const auto [pointer, over_interface] = frame::update_interface(device, scene, assets, options, input, &keys, scale, elapsed);
         // Riding along, the park takes no clicks: the whole screen counts as interface.
         const bool over = over_interface || scene->riding_along();

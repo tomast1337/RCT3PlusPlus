@@ -686,6 +686,25 @@ namespace rct3::scene::park
             }
         }
 
+        /// Fills ParkScene::car_facts again for the cars as they are now.
+        void note_car_facts(ParkScene* scene)
+        {
+            scene->car_facts.assign(scene->cars.size(), { });
+            for (usize i = 0; i < scene->cars.size(); ++i)
+            {
+                ParkScene::CarFacts& facts = scene->car_facts[i];
+                if (const auto model = scene->models.find(rct3::park::object::model_ref(&scene->cars[i])); model != scene->models.end())
+                    facts.model = model->second;
+                const rct3::park::ride::CarSpot spot = scene->car_spots[i];
+                facts.first_seated = facts.model && !facts.model->seat_places.empty() && std::ranges::none_of(std::views::iota(usize { 0 }, i), [&](usize k) {
+                    const ParkScene::CarFacts& other = scene->car_facts[k];
+                    return scene->car_spots[k].ride == spot.ride && scene->car_spots[k].train == spot.train && other.model && !other.model->seat_places.empty();
+                });
+            }
+            for (usize a = 0; a < scene->arm_cars.size(); ++a)
+                scene->car_facts[scene->arm_cars[a].car].arm = a;
+        }
+
     } // namespace
 
     /// The relief map uploaded beside picture `name` (park/relief_maps.hpp), or none.
@@ -863,6 +882,7 @@ namespace rct3::scene::park
             scene->car_mesh_places.insert(scene->car_mesh_places.end(), arm.joints.size(), scene->car_places[arm.car]);
         profiling::section("Mesh", [&] { rct3::park::move_meshes(&scene->car_meshes, scene->car_mesh_places); });
         add_textures(device, scene, scene->car_meshes.mesh.batches);
+        note_car_facts(scene);
     }
 
     void drop_ride_cars(ParkScene* scene, save::model::RideIndex ride_index)
@@ -895,6 +915,7 @@ namespace rct3::scene::park
         }
         if (scene->riding)
             scene->riding = kept[*scene->riding];
+        note_car_facts(scene);
     }
 
     void replace_ride_cars(render::Device* device, ParkScene* scene, const config::game::GameInstall* install, save::model::RideIndex ride_index)

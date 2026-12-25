@@ -109,8 +109,8 @@ namespace rct3::scene::park
             usize k = *carrier;
             if (k < scene->car_places.size())
             {
-                const auto arm = std::ranges::find(scene->arm_cars, k, &ParkScene::ArmCar::car);
-                return arm != scene->arm_cars.end() ? scene->car_places[k] * arm->seats : scene->car_places[k];
+                const std::optional<usize> arm = scene->car_facts[k].arm;
+                return arm ? scene->car_places[k] * scene->arm_cars[*arm].seats : scene->car_places[k];
             }
             k -= scene->cars.size();
             return k < scene->seat_carriers.size() ? scene->seat_carriers[k] : glm::mat4(1.0f);
@@ -166,10 +166,10 @@ namespace rct3::scene::park
             {
                 if (fleet != nullptr && scene->car_spots[car].train != train)
                     continue;
-                const auto model = scene->models.find(rct3::park::object::model_ref(&scene->cars[car]));
-                const usize seats = model != scene->models.end() ? model->second.seat_places.size() : 0;
+                const auto& model = scene->car_facts[car].model;
+                const usize seats = model ? model->seat_places.size() : 0;
                 if (seat < seats)
-                    return Seat { car, model->second.seat_places[seat] };
+                    return Seat { car, model->seat_places[seat] };
                 seat -= seats;
             }
             return std::nullopt;
@@ -310,8 +310,8 @@ namespace rct3::scene::park
                 std::optional<u8> seating;
                 if (seat->carrier && *seat->carrier < scene->cars.size())
                 {
-                    if (const auto model = scene->models.find(rct3::park::object::model_ref(&scene->cars[*seat->carrier])); model != scene->models.end())
-                        seating = model->second.seating;
+                    if (const auto& model = scene->car_facts[*seat->carrier].model)
+                        seating = model->seating;
                 }
                 else if (const auto flat = scene->ride_seatings.find(scene->sim.registry.get<simulation::Errand>(shown.guest).target); flat != scene->ride_seatings.end())
                     seating = flat->second;
@@ -810,8 +810,8 @@ namespace rct3::scene::park
             const auto spot = std::ranges::find_if(scene->car_spots, [&](const rct3::park::ride::CarSpot& s) { return s.ride == ride && s.lift == lift; });
             if (!course || lift >= course->lifts.size() || spot == scene->car_spots.end())
                 return std::nullopt;
-            const auto model = scene->models.find(rct3::park::object::model_ref(&scene->cars[static_cast<usize>(spot - scene->car_spots.begin())]));
-            if (model == scene->models.end())
+            const auto& model = scene->car_facts[static_cast<usize>(spot - scene->car_spots.begin())].model;
+            if (!model)
                 return std::nullopt;
             const rct3::park::track::LiftRun& run = course->lifts[lift];
             f32 at = run.from;
@@ -820,7 +820,7 @@ namespace rct3::scene::park
                 const simulation::Carriage& car = fleet->carriages[lift];
                 at = car.was_at.value + (car.at.value - car.was_at.value) * std::clamp(scene->sim_time / simulation::kTickSeconds, 0.0f, 1.0f);
             }
-            return std::pair<glm::mat4, const rct3::park::object::ObjectModel&> { rct3::park::track::lift_car_place(&*course, run, &model->second, at), model->second };
+            return std::pair<glm::mat4, const rct3::park::object::ObjectModel&> { rct3::park::track::lift_car_place(&*course, run, &*model, at), *model };
         };
         for (usize i = 0; i < scene->cars.size(); ++i)
         {
@@ -894,7 +894,7 @@ namespace rct3::scene::park
                     place = glm::translate(glm::mat4(1.0f), simulation::track_right(&train, at) * across) * place;
                 }
                 // A car that spins whole turns about its up, before a slide's car swings in its trough.
-                if (train.spinning && !std::ranges::contains(scene->arm_cars, i, &ParkScene::ArmCar::car))
+                if (train.spinning && !scene->car_facts[i].arm)
                     place = place * glm::rotate(glm::mat4(1.0f), part_turn(i, train, train.spins).value, glm::vec3(0, 1, 0));
                 // A slide's car swung up its trough's wall, turned about its shape's pivot.
                 if (train.trough && train.lean.value != 0)
@@ -947,12 +947,12 @@ namespace rct3::scene::park
                     const auto* wreck = wrecks != nullptr && spot.train < wrecks->trains.size() && car < wrecks->trains[spot.train].size() ? &wrecks->trains[spot.train][car] : nullptr;
                     place = wreck != nullptr ? simulation::wrecked(wreck, &place, std::clamp(scene->sim_time / simulation::kTickSeconds, 0.0f, 1.0f)) : glm::mat4(0.0f);
                 }
-                else if (const auto model = scene->models.find(rct3::park::object::model_ref(&scene->cars[i])); model != scene->models.end())
+                else if (const auto& model = scene->car_facts[i].model)
                 {
                     // Through the water: sprays from its splash points as it splashes, a wake behind it now and then.
                     const glm::vec3 velocity = seconds > 0 ? (glm::vec3(place[3]) - glm::vec3(scene->car_places[i][3])) / seconds : glm::vec3(0.0f);
                     // Only cars that spray, and the one ridden for the water on the lens, look for the park's water.
-                    const bool looks = !model->second.splash_points.empty() || scene->riding == i;
+                    const bool looks = !model->splash_points.empty() || scene->riding == i;
                     const rct3::park::track::TrackCourse& course = *scene->courses[spot.ride.value];
                     // shortcut: a splash ride whose track says nothing of water (a sea serpent diving into its
                     // lake) is taken as wet all along, splashing where its fall stops short; upgrade once such a
@@ -961,7 +961,7 @@ namespace rct3::scene::park
                     const bool dry_splasher = cycle != nullptr && cycle->splash && std::ranges::none_of(course.wet, std::identity { });
                     const bool in_water = dry_splasher || (looks && rct3::park::water::water_above(&scene->water.surface, glm::vec3(place[3])).has_value());
                     const rct3::park::CarSplash splash = rct3::park::car_splash(&scene->car_waters[i], &course, spot.front_wheels + moved[i], in_water, velocity, seconds);
-                    for (const rct3::park::object::SplashPoint& point : model->second.splash_points)
+                    for (const rct3::park::object::SplashPoint& point : model->splash_points)
                         if (point.wake ? splash.wake : splash.splash)
                             fire_park_particles(&scene->particles, point.wake ? kWakeEffect : kSplashEffects[std::min<usize>(point.strength, 2)], glm::vec3(place * glm::vec4(point.position, 1.0f)), glm::vec3(place[1]));
                     // Past a photo section, a train's first car with seats has its riders photographed by the
@@ -969,13 +969,9 @@ namespace rct3::scene::park
                     const glm::vec3 was(scene->car_places[i][3]);
                     const glm::vec3 now(place[3]);
                     const f32 step = glm::distance(was, now);
-                    const bool first_seated = !model->second.seat_places.empty() && std::ranges::none_of(std::views::iota(usize { 0 }, i), [&](usize k) {
-                        const auto other = scene->models.find(rct3::park::object::model_ref(&scene->cars[k]));
-                        return scene->car_spots[k].ride == spot.ride && scene->car_spots[k].train == spot.train && other != scene->models.end() && !other->second.seat_places.empty();
-                    });
                     const bool wanted = options->flag(config::game::GameOption::AllPhotos) && options->flag(config::game::GameOption::CoasterCameraPhotos);
                     // shortcut: photos past a few waiting are dropped, as at photo spots.
-                    if (wanted && aboard && first_seated && step > 0 && step < kPhotoStepMost && scene->photos.size() < 4)
+                    if (wanted && aboard && scene->car_facts[i].first_seated && step > 0 && step < kPhotoStepMost && scene->photos.size() < 4)
                         for (const glm::vec3& camera : course.photo_cameras)
                         {
                             const glm::vec3 way = (now - was) / step;
@@ -983,8 +979,8 @@ namespace rct3::scene::park
                                 continue;
                             std::vector<glm::vec3> heads;
                             glm::vec3 middle { 0.0f };
-                            for (const glm::mat4& seat : model->second.seat_places)
-                                middle += heads.emplace_back(place * seat * glm::vec4(0, kPhotoHeadUp, 0, 1)) / static_cast<f32>(model->second.seat_places.size());
+                            for (const glm::mat4& seat : model->seat_places)
+                                middle += heads.emplace_back(place * seat * glm::vec4(0, kPhotoHeadUp, 0, 1)) / static_cast<f32>(model->seat_places.size());
                             const glm::vec3 look = middle - camera;
                             const f32 yaw = std::atan2(look.x, look.z);
                             const f32 pitch = std::asin(std::clamp(-look.y / glm::length(look), -1.0f, 1.0f));
@@ -1198,14 +1194,14 @@ namespace rct3::scene::park
         // A car that is itself a stand-in rider, a test's dummy, gives way to a real rider from boarding till it
         // stands empty again, off a slide's end and back with them.
         for (usize i = 0; i < scene->car_places.size() && i < scene->car_waters.size(); ++i)
-            if (const auto model = scene->car_waters[i].ridden ? scene->models.find(rct3::park::object::model_ref(&scene->cars[i])) : scene->models.end(); model != scene->models.end() && model->second.stand_in)
+            if (scene->car_waters[i].ridden && scene->car_facts[i].model && scene->car_facts[i].model->stand_in)
                 scene->car_mesh_places[i] = glm::mat4(0.0f);
         // Cars their bones move are drawn apart. A boat out on the water rows, with the oars its turn calls for; one
         // on a course rows with both while its train moves.
         for (ParkScene::BonedCar& boned : scene->boned_cars)
         {
             scene->car_mesh_places[boned.car] = glm::mat4(0.0f);
-            const rct3::park::object::ObjectModel& model = scene->models.at(rct3::park::object::model_key(&scene->cars[boned.car]));
+            const rct3::park::object::ObjectModel& model = *scene->car_facts[boned.car].model;
             const rct3::park::ride::CarSpot spot = scene->car_spots[boned.car];
             const entt::entity ride = scene->simulate && spot.ride.value < scene->ride_entities.size() ? scene->ride_entities[spot.ride.value] : entt::null;
             const auto* boats = ride != entt::null ? scene->sim.registry.try_get<simulation::Boats>(ride) : nullptr;

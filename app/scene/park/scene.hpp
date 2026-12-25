@@ -752,6 +752,14 @@ namespace rct3::scene::park
         rct3::park::object::Fitted saved_cars;            ///< Where the park kept each car, by id
         std::vector<glm::mat4> car_places;                ///< Where each car stands now, by car
         std::vector<rct3::park::CarWater> car_waters;     ///< Of each car, the water it runs through
+        /// What each car's drawing asks of it every frame, worked out once whenever `cars` change.
+        struct CarFacts
+        {
+            std::optional<const rct3::park::object::ObjectModel&> model; ///< None where its model is missing
+            bool first_seated = false;                                   ///< The first car with seats of its train
+            std::optional<usize> arm;                                    ///< Its place in `arm_cars`, if it is one
+        };
+        std::vector<CarFacts> car_facts; ///< By car
         std::optional<usize> riding;                      ///< The car the view rides along in, of `cars`
         /// The flat ride and the rider seat or fixed camera on it the view looks out from; never with `riding`.
         std::optional<std::pair<save::model::RideIndex, usize>> riding_flat;

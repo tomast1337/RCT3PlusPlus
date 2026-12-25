@@ -65,6 +65,10 @@ namespace rct3::scene::park
         constexpr f32 kScreamHighestPitch = 1.35f;      ///< like different riders
         constexpr f32 kRideMusicLevel = 0.6f;           ///< Chosen by ear: a ride's music near it, under its machinery and screams
         constexpr f32 kLowestScriptPitch = 0.05f;       ///< A script winding a motor down takes its pitch to 0, which cannot play
+        constexpr usize kHeardPoolLoops = 4;            ///< Chosen by ear: the nearest showers, spa pools and whirlpools heard
+        constexpr f32 kPoolLoopLevel = 0.5f;            ///< Chosen by ear: under the crowd near a pool
+        constexpr units::Distance kPoolLoopNear { 8 };  ///< Chosen by ear: full loud this close
+        constexpr units::Distance kPoolLoopFar { 60 };  ///< And gone this far
 
         void silence_trains(audio::AudioEngine* engine, ParkSounds* sounds)
         {
@@ -189,6 +193,20 @@ namespace rct3::scene::park
             constexpr std::array<std::array<std::string_view, 1>, 2> kDives { { { "Splash2Sml" }, { "SplashMedium1" } } };
             for (usize i = 0; i < kDives.size(); ++i)
                 s.dives[i] = sounds_named(&items, kDives[i]);
+            constexpr std::array<std::array<std::string_view, 3>, 4> kSurprises { { { "SurpriseBoy1", "SurpriseBoy2", "SurpriseBoy3" }, { "SurpriseGirl1", "SurpriseGirl2", "SurpriseGirl3" }, { "SurpriseFemale1", "SurpriseFemale2", "SurpriseFemale3" }, { "SurpriseMale1", "SurpriseMale2" } } };
+            for (usize i = 0; i < kSurprises.size(); ++i)
+                s.surprises[i] = sounds_named(&items, kSurprises[i]);
+            constexpr std::array<std::string_view, 4> kBenchBreaks { "BenchCollapse01", "BenchCollapse02", "BenchCollapse03", "BenchCollapse04" };
+            s.bench_breaks = sounds_named(&items, kBenchBreaks);
+            constexpr std::array<std::string_view, 2> kMalfunctions { "Malfunction01", "Malfunction02" };
+            s.malfunctions = sounds_named(&items, kMalfunctions);
+            constexpr std::array<std::string_view, 4> kSlides { "Slide1", "Slide2", "Slide3", "Slide4" };
+            s.slides = sounds_named(&items, kSlides);
+            constexpr std::array<std::string_view, 1> kSlideSplashes { "SplashBig1" };
+            s.slide_splashes = sounds_named(&items, kSlideSplashes);
+            constexpr std::array<std::array<std::string_view, 1>, 3> kPoolLoops { { { "ShowerRun1" }, { "Jacuzzi1" }, { "Whirlpool1" } } };
+            for (usize i = 0; i < kPoolLoops.size(); ++i)
+                s.pool_loops[i] = sounds_named(&items, kPoolLoops[i]);
         }
         constexpr std::array<std::string_view, 4> kExplosions { "CoasterExplosion01", "CoasterExplosion02", "CoasterExplosion03", "CoasterExplosion04" };
         s.explosions = main(kExplosions);
@@ -387,6 +405,8 @@ namespace rct3::scene::park
             silence_trains(engine, sounds);
             silence_flat_rides(engine, sounds);
             stop_ride_music(engine, sounds);
+            for (const auto& [_, voice] : std::exchange(sounds->pool_voices, { }))
+                engine->stop(voice);
             return;
         }
 
@@ -506,6 +526,66 @@ namespace rct3::scene::park
             play_any(engine, sounds->dives[high ? 1 : 0], &sounds->random, audio::heard(pose.position, kGestureLevel));
         }
         sounds->under = std::move(under);
+
+        // The park's everyday happenings, heard where they happen; showers, spa pools and whirlpools drawn on the
+        // water, the nearest few, for as long as they go on.
+        {
+            simulation::hear_everyday(&scene->sim, &sounds->everyday_watch, &sounds->everyday);
+            for (const simulation::EverydayHeardShot& shot : sounds->everyday.shots)
+            {
+                using enum simulation::EverydayShot;
+                constexpr std::array<std::string_view, 5> kKinds { "surprise", "bench", "breakdown", "slide", "splash" };
+                ++sounds->everyday_played[std::string(kKinds[static_cast<usize>(shot.shot)])];
+                const std::vector<audio::SoundBuffer>& set = shot.shot == Surprise ? sounds->surprises[static_cast<usize>(shot.crier)] : shot.shot == BenchBreaks ? sounds->bench_breaks : shot.shot == Breakdown ? sounds->malfunctions : shot.shot == SlideDown ? sounds->slides : sounds->slide_splashes;
+                const audio::PlayParams params = shot.shot == Breakdown ? audio::PlayParams { .volume = kRideLevel, .at = shot.at, .near = kFlatRideNear.value, .far = kFlatRideFar.value } : audio::heard(shot.at, kGestureLevel);
+                play_any(engine, set, &sounds->random, params);
+            }
+            struct Going
+            {
+                u64 place = 0;
+                usize loop = 0; ///< Of ParkSounds::pool_loops
+                glm::vec3 at { 0.0f };
+            };
+            std::vector<Going> going;
+            for (const simulation::PoolLoopAt& loop : sounds->everyday.loops)
+                going.push_back({ loop.place, static_cast<usize>(loop.loop), loop.at });
+            // A whirlpool's place: past every pool loop's, by its place in the list; its height, the nearest pool water's.
+            constexpr u64 kWhirlpools = u64 { 1 } << 63;
+            const auto& waves = scene->water.pool_waves;
+            for (usize i = 0; i < waves.size(); ++i)
+                if (waves[i].kind == rct3::park::pools::PoolWaveKind::Whirlpool)
+                {
+                    f32 level = eye.y;
+                    f32 nearest = std::numeric_limits<f32>::max();
+                    for (const auto [e, pool] : r.view<const simulation::SwimPool>().each())
+                        for (const glm::vec3& w : pool.water)
+                            if (const f32 d = glm::distance(glm::vec2(w.x, w.z), waves[i].from); d < nearest)
+                            {
+                                nearest = d;
+                                level = w.y;
+                            }
+                    going.push_back({ kWhirlpools | i, 2, { waves[i].from.x, level, waves[i].from.y } });
+                }
+            std::ranges::sort(going, { }, [&](const Going& g) { return glm::distance(g.at, eye); });
+            going.resize(std::min(going.size(), kHeardPoolLoops));
+            std::map<u64, audio::VoiceHandle> kept;
+            for (const Going& g : going)
+            {
+                auto voice = sounds->pool_voices.extract(g.place);
+                if (voice && engine->is_playing(voice.mapped()))
+                    kept.emplace(g.place, voice.mapped());
+                else
+                {
+                    constexpr std::array<std::string_view, 3> kLoops { "shower", "spa", "whirlpool" };
+                    ++sounds->everyday_played[std::string(kLoops[g.loop])];
+                    if (const auto played = play_any(engine, sounds->pool_loops[g.loop], &sounds->random, { .volume = kPoolLoopLevel, .at = g.at, .near = kPoolLoopNear.value, .far = kPoolLoopFar.value, .loop = true }); played.valid())
+                        kept.emplace(g.place, played);
+                }
+            }
+            for (const auto& [_, voice] : sounds->pool_voices)
+                engine->stop(voice); // No longer going, or farther than the nearest few
+            sounds->pool_voices = std::move(kept);
+        }
 
         // Crashed trains' wrecks: heard landing, softer, and blowing up, and their fires burning where they lie.
         std::map<std::tuple<entt::entity, usize, usize>, std::pair<i32, simulation::WreckState>> wrecks_heard;
@@ -831,6 +911,9 @@ namespace rct3::scene::park
         silence_flat_rides(engine, sounds);
         sounds->flat_rides.clear();
         stop_ride_music(engine, sounds);
+        for (const auto& [_, voice] : std::exchange(sounds->pool_voices, { }))
+            engine->stop(voice);
+        sounds->everyday_watch = { }; // What goes on in the next park opened has not just happened
     }
 
 } // namespace rct3::scene::park

@@ -379,6 +379,10 @@ declare namespace park {
     function wildBirds(): { kind: "duck" | "gull"; col: Tiles; row: Tiles; resting: boolean }[];
     /** Breaks every bench, bin and sign at once, as vandals would; how many it broke. */
     function breakPathItems(): number;
+    /** The park's everyday sounds since it opened, by kind ("surprise", "bench", "breakdown", "slide", "splash",
+     *  and "shower", "spa" and "whirlpool" for each time one starts to be heard), heard near or not; empty without
+     *  --audio. */
+    function sounds(): Record<string, number>;
     /** Sets the energy of every guest to `share` (0 to 1), as a long day would; how many guests. */
     function tireGuests(share: number): number;
     /** Sets the cash of every guest to `hundredths`, as a day of spending would; how many guests. */

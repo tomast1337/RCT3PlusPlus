@@ -5,7 +5,10 @@
 // the riders of a train going fast or dropping, the trains themselves by the rules of audio/ride_sounds.hpp, and
 // the roar of each waterfall, and a firework display's music while it plays. Flat rides are heard by the rules of
 // audio/sound_scripts.hpp, the nearest few, and each open ride's music from its entrance (audio/ride_sounds.hpp). Particle effects are heard by the
-// sounds they name (fireworks launching and bursting), from where each began.
+// sounds they name (fireworks launching and bursting), from where each began. The park's everyday happenings are
+// heard where they happen (simulation/everyday_sounds.hpp): a cry of surprise, a bench breaking, a ride breaking
+// down, a pool slide's rider setting off and splashing down, and the nearest few showers and spa pools in use and
+// whirlpools drawn on the water, for as long as they go on.
 // Building is heard too, not placed in the world: a thump each time something is put down (a ride, stall, piece of
 // track, scenery, structure or pool work), at most one in a short while; paths, fences and taking things away are
 // silent. A stroke shaping the ground rumbles once, as loud as land_tools.hpp says, until it ends.
@@ -24,6 +27,7 @@
 #include "park/bone_poses.hpp"
 #include "simulation/crash.hpp"
 #include "simulation/entt.hpp"
+#include "simulation/everyday_sounds.hpp"
 #include "strings/ascii.hpp"
 #include "units/units.hpp"
 
@@ -139,6 +143,17 @@ namespace rct3::scene::park
         std::map<entt::entity, FlatRideSounds> flat_rides;
         std::map<std::string, RideMusic, strings::LessIgnoringCase> ride_music; ///< By track, one for all rides playing it
         std::set<std::string, strings::LessIgnoringCase> broken_tracks;         ///< That would not play, not tried again
+        // The park's everyday happenings (simulation/everyday_sounds.hpp) and each pool whirlpool drawn on the water.
+        simulation::EverydayWatch everyday_watch;
+        simulation::EverydayHeard everyday;
+        std::array<std::vector<audio::SoundBuffer>, 4> surprises; ///< By simulation::Crier
+        std::vector<audio::SoundBuffer> bench_breaks;
+        std::vector<audio::SoundBuffer> malfunctions;
+        std::vector<audio::SoundBuffer> slides;
+        std::vector<audio::SoundBuffer> slide_splashes;
+        std::array<std::vector<audio::SoundBuffer>, 3> pool_loops; ///< A shower's, a spa pool's (by simulation::PoolLoop) and a whirlpool's
+        std::map<u64, audio::VoiceHandle> pool_voices;             ///< By simulation::PoolLoopAt::place, and the whirlpools after
+        std::map<std::string, u32> everyday_played;                ///< Of each kind, since the park opened, heard or not, for scripts
     };
 
     [[nodiscard]] ParkSounds load_park_sounds(const config::game::GameInstall* install, u32 seed);

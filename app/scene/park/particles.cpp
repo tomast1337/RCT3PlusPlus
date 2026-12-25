@@ -8,7 +8,10 @@
 #include <cmath>
 #include <cstddef>
 #include <format>
+#include <functional>
+#include <ranges>
 #include <tuple>
+#include <utility>
 
 namespace rct3::scene::park
 {
@@ -20,12 +23,9 @@ namespace rct3::scene::park
         /// At most this many particles alive in one effect; the busiest firework keeps about 4300.
         constexpr usize kRunCapacity = 8192;
 
-        struct Corner
-        {
-            glm::vec3 position;
-            glm::vec4 colour;
-            glm::vec2 uv;
-        };
+        using Corner = ParkParticles::Corner;
+        // A batch's quads go to the device as they lie.
+        static_assert(sizeof(std::array<Corner, 6>) == 6 * sizeof(Corner));
 
         constexpr std::array kAttributes {
             render::VertexAttribute { 0, render::VertexFormat::Float3, offsetof(Corner, position) },
@@ -106,17 +106,17 @@ namespace rct3::scene::park
     {
         particles->heard.clear();
         std::erase_if(particles->fired, [](const ParkParticles::Shown& s) { return s.run.finished(); });
-        std::vector<std::pair<f32, ParkParticles::Shown*>> near;
+        particles->near.clear();
         for (auto* list : { &particles->shown, &particles->fired })
             for (ParkParticles::Shown& shown : *list)
             {
                 shown.awake = false;
                 if (const f32 d = glm::distance(shown.position, eye); d < kShowDistance)
-                    near.emplace_back(d, &shown);
+                    particles->near.emplace_back(d, &shown);
             }
-        std::ranges::sort(near, { }, &std::pair<f32, ParkParticles::Shown*>::first);
+        std::ranges::sort(particles->near, { }, &std::pair<f32, ParkParticles::Shown*>::first);
         usize alive = 0;
-        for (const auto& [distance, shown] : near)
+        for (const auto& [distance, shown] : particles->near)
         {
             if (alive >= budget)
                 break;
@@ -140,7 +140,7 @@ namespace rct3::scene::park
         }
     }
 
-    void draw_park_particles(render::Device* device, const ParkParticles* particles, glm::mat4 view_projection, glm::vec3 eye, glm::vec3 target, const render::SceneLight* light)
+    void draw_park_particles(render::Device* device, ParkParticles* particles, glm::mat4 view_projection, glm::vec3 eye, glm::vec3 target, const render::SceneLight* light)
     {
         if (!particles->library || !particles->added || !particles->mixed)
             return;
@@ -152,12 +152,13 @@ namespace rct3::scene::park
         const f32 dim = std::clamp(std::max({ light->sky.r, light->sky.g, light->sky.b }) + std::max(light->sun_direction.y, 0.0f) * std::max({ light->sun.r, light->sun.g, light->sun.b }), 0.05f, 1.0f);
 
         // One batch per atlas and blending; mixed ones farthest first.
-        struct Quad
+        for (ParkParticles::Batch& batch : particles->batches)
         {
-            f32 distance;
-            std::array<Corner, 6> corners;
-        };
-        std::map<std::pair<std::string, bool>, std::vector<Quad>> batches;
+            batch.distances.clear();
+            batch.quads.clear();
+        }
+        const particles::Sprite* last_sprite = nullptr;
+        ParkParticles::Batch* into = nullptr;
         for (const auto* list : { &particles->shown, &particles->fired })
             for (const ParkParticles::Shown& shown : *list)
             {
@@ -169,6 +170,20 @@ namespace rct3::scene::park
                     const particles::Sprite* sprite = shown.sprites[live.kind[i]];
                     if (live.age[i] < 0 || sprite == nullptr || sprite->frames.empty())
                         continue;
+                    if (sprite != last_sprite)
+                    {
+                        // Kept in the order the batches are drawn in, by atlas then blending.
+                        const auto key = [](const ParkParticles::Batch& b) { return std::pair { b.atlas, b.blended }; };
+                        const std::pair wanted { std::string_view(sprite->atlas), sprite->blended };
+                        auto at = std::ranges::lower_bound(particles->batches, wanted, { }, key);
+                        if (at == particles->batches.end() || key(*at) != wanted)
+                        {
+                            const auto atlas = particles->atlases.find(sprite->atlas);
+                            at = particles->batches.insert(at, { .atlas = sprite->atlas, .blended = sprite->blended, .texture = atlas != particles->atlases.end() ? atlas->second : render::TextureHandle { } });
+                        }
+                        last_sprite = sprite;
+                        into = &*at;
+                    }
                     // shortcut: no trails or taller drawing yet (BurnLength, UpScale); upgrade when fireworks are
                     // compared with the original.
                     const particles::Look look = particles::look(&shown.run.effect(), &live, i);
@@ -192,29 +207,25 @@ namespace rct3::scene::park
                     const Corner b { p + across - along, c, { f[2], f[3] } };
                     const Corner d { p + across + along, c, { f[2], f[1] } };
                     const Corner e { p - across + along, c, { f[0], f[1] } };
-                    batches[{ sprite->atlas, sprite->blended }].push_back({ glm::distance(p, eye), { a, b, d, a, d, e } });
+                    into->distances.push_back(glm::distance(p, eye));
+                    into->quads.push_back({ a, b, d, a, d, e });
                 }
             }
-        for (auto& [key, quads] : batches)
+        for (ParkParticles::Batch& batch : particles->batches)
         {
-            const auto atlas = particles->atlases.find(key.first);
-            if (atlas == particles->atlases.end())
+            if (batch.quads.empty() || !batch.texture)
                 continue;
-            if (key.second)
-                std::ranges::sort(quads, std::greater { }, &Quad::distance);
-            std::vector<Corner> corners;
-            corners.reserve(quads.size() * 6);
-            for (const Quad& q : quads)
-                corners.insert(corners.end(), q.corners.begin(), q.corners.end());
-            const auto vertices = device->allocate_transient(std::as_bytes(std::span(corners)));
+            if (batch.blended)
+                std::ranges::sort(std::views::zip(batch.distances, batch.quads), std::greater { }, [](const auto& q) { return std::get<0>(q); });
+            const auto vertices = device->allocate_transient(std::as_bytes(std::span(batch.quads)));
             if (!vertices)
                 continue;
             render::DrawCommand draw;
-            draw.pipeline = key.second ? particles->mixed : particles->added;
+            draw.pipeline = batch.blended ? particles->mixed : particles->added;
             draw.vertices = *vertices;
-            draw.count = static_cast<u32>(corners.size());
+            draw.count = static_cast<u32>(batch.quads.size() * 6);
             draw.transform = view_projection;
-            draw.texture = atlas->second;
+            draw.texture = batch.texture;
             draw.filter = render::Filter::Linear;
             device->draw(draw);
         }

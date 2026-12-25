@@ -15,12 +15,14 @@
 #include "render/device.hpp"
 #include "units/units.hpp"
 
+#include <array>
 #include <filesystem>
 #include <map>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace rct3::scene::park
@@ -39,6 +41,24 @@ namespace rct3::scene::park
             bool awake = false; ///< Ran in the last advance, so it is drawn
         };
 
+        /// A corner of a particle's quad, as the device takes it.
+        struct Corner
+        {
+            glm::vec3 position;
+            glm::vec4 colour;
+            glm::vec2 uv;
+        };
+
+        /// One atlas's particles of one blending, gathered each frame into lists kept from frame to frame.
+        struct Batch
+        {
+            std::string_view atlas { }; ///< Into the library's sprites
+            bool blended = false;
+            render::TextureHandle texture { };
+            std::vector<f32> distances { };               ///< By quad, from the eye
+            std::vector<std::array<Corner, 6>> quads { }; ///< Two triangles each
+        };
+
         /// A sound an effect began this frame, to be heard from where it began.
         struct Sound
         {
@@ -54,6 +74,8 @@ namespace rct3::scene::park
         std::vector<Sound> heard; ///< Since the last advance
         random::RandomState random;
         std::map<std::string, render::TextureHandle> atlases;
+        std::vector<Batch> batches;               ///< By atlas then blending, as drawn
+        std::vector<std::pair<f32, Shown*>> near; ///< The effects near enough to run, by distance
         render::PipelineHandle added;
         render::PipelineHandle mixed;
     };
@@ -70,7 +92,7 @@ namespace rct3::scene::park
     /// alive; the rest wait and are not drawn. Gathers the sounds they began in `heard`, in place of the last.
     void advance_park_particles(ParkParticles* particles, units::Seconds elapsed, glm::vec3 eye, usize budget);
     /// Draws them into the open pass, lit by `light` (smoke dims at night; fire does not).
-    void draw_park_particles(render::Device* device, const ParkParticles* particles, glm::mat4 view_projection, glm::vec3 eye, glm::vec3 target, const render::SceneLight* light);
+    void draw_park_particles(render::Device* device, ParkParticles* particles, glm::mat4 view_projection, glm::vec3 eye, glm::vec3 target, const render::SceneLight* light);
     void destroy_park_particles(render::Device* device, ParkParticles* particles);
 
 } // namespace rct3::scene::park

@@ -255,6 +255,39 @@ TEST_CASE("a saved park keeps its running campaigns")
     CHECK_FALSE(running->campaigns[1].attraction.has_value());
 }
 
+TEST_CASE("a saved park keeps the awards won, the danger that bars the safety awards, the messages, the entrance fee and the rating bonus")
+{
+    parkfile::SavedPark park = small_park();
+    const auto older = parkfile::read_saved_park(parkfile::write_saved_park(&park));
+    REQUIRE(older);
+    CHECK_FALSE(older->standing.has_value()); // Stand as the original park has them
+    parkfile::SavedStanding standing { .entrance_fee = 1250, .rating_bonus = 36 };
+    standing.awards.earned = { { 3 }, { }, { 7, 30 } };
+    standing.awards.prize_money = { 500, -200 };
+    standing.awards.dangerous_coaster_events = 2;
+    standing.messages.push_back({ .serial = 4, .text_key = "Award_Fine", .age = units::Seconds { 30 }, .award = 30 });
+    standing.messages.push_back({ .serial = 5, .text_key = "Thought_PI_Ride_Crashed1", .subject = 77, .subject_name = "Big Dipper", .place = glm::vec3 { 1, 2, 3 } });
+    standing.last_serial = 5;
+    park.standing = standing;
+    const auto kept = parkfile::read_saved_park(parkfile::write_saved_park(&park));
+    REQUIRE(kept);
+    REQUIRE(kept->standing.has_value());
+    const parkfile::SavedStanding& back = *kept->standing;
+    CHECK(back.awards.earned == std::vector<std::vector<i32>> { { 3 }, { }, { 7, 30 } });
+    CHECK(back.awards.prize_money == std::vector<i32> { 500, -200 });
+    CHECK(back.awards.dangerous_coaster_events == std::optional<i32>(2));
+    CHECK_FALSE(back.awards.dangerous_pool_events.has_value());
+    REQUIRE(back.messages.size() == 2);
+    CHECK(back.messages[0].award == std::optional<i32>(30));
+    CHECK(back.messages[0].age.value == 30);
+    CHECK(back.messages[1].subject == std::optional<u64>(77));
+    CHECK(back.messages[1].subject_name == "Big Dipper");
+    CHECK(back.messages[1].place == std::optional(glm::vec3 { 1, 2, 3 }));
+    CHECK(back.last_serial == 5);
+    CHECK(back.entrance_fee == 1250);
+    CHECK(back.rating_bonus == 36);
+}
+
 TEST_CASE("a saved park keeps its firework displays, with those the player made, and where each stands in its day")
 {
     parkfile::SavedPark park = small_park();

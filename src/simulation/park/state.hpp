@@ -37,7 +37,6 @@ namespace rct3::simulation::park
         std::optional<RatingParts> rating_parts; ///< How the rating was made up; none until a week has been rated
         bool harder_rating = false;              ///< The scenario asks for a harder rating
         /// Points a prize adds to each week's score, out of 1000, fading week by week.
-        /// shortcut: not kept in the park file, so a park saved and opened again loses what is left of it.
         f32 rating_bonus = 0;
         f32 time = 0;                   ///< Calendar units since the park's calendar began, as the park file keeps them
         f32 zero_time = 0;              ///< Where the calendar's weeks are counted from

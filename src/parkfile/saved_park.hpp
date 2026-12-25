@@ -53,6 +53,9 @@
 //   "CHTS" v1  bool, true: a cheat was used in the park. Only when one was.
 //   "CAMP" v1  std::vector<save::model::Campaign>: the marketing campaigns running. Only when any are; without it,
 //              none run.
+//   "STND" v1  SavedStanding: the awards given with the months' record of them, the park's messages, the entrance
+//              fee and what is left of a prize's rating bonus. Saves made before it lack it; they keep the original
+//              park's.
 //   "SIMS" v2  SavedSimulation: the run's seed, tick and gameplay rolls, the dice of the attractions, the gates and
 //              the fences, and what the park's books and calendar had taken in of the run. Saves made before it lack it,
 //              and v1 is skipped; their run starts afresh from the seed it is opened with.
@@ -83,6 +86,7 @@
 #include "simulation/components.hpp"
 #include "simulation/day_clock.hpp"
 #include "simulation/guests.hpp"
+#include "simulation/park/messages.hpp"
 #include "simulation/park/rating.hpp"
 #include "simulation/race.hpp"
 #include "simulation/research.hpp"
@@ -403,6 +407,16 @@ namespace rct3::parkfile
         u64 sites_due = 0;                      ///< The tick the enclosures' grounds are next looked over at
     };
 
+    /// What the park has been given and told since the original park, and what it asks at the gate.
+    struct SavedStanding
+    {
+        save::model::Awards awards { };                          ///< With the dangerous events that bar the safety awards
+        std::vector<simulation::park::ParkMessage> messages { }; ///< Oldest first
+        u64 last_serial = 0;
+        i32 entrance_fee = 0; ///< Hundredths, as save::model::Finance keeps it
+        f32 rating_bonus = 0; ///< simulation::park::ParkState::rating_bonus
+    };
+
     struct SavedPark
     {
         std::vector<std::byte> base;
@@ -431,6 +445,7 @@ namespace rct3::parkfile
         std::vector<SavedRun> runs;                                    ///< Of the rides kept mid-cycle
         bool cheats_used = false;
         std::vector<save::model::Campaign> campaigns;            ///< Those running
+        std::optional<SavedStanding> standing;                   ///< None in saves made before it was kept
         std::optional<SavedSimulation> simulation;               ///< None in saves made before the run was kept
         std::vector<std::byte> world;                            ///< The simulated park as a park file; empty in saves made before it was kept
         std::optional<std::vector<particles::Display>> displays; ///< None in saves made before displays were kept

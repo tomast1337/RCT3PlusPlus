@@ -9,6 +9,7 @@
 //   version     u32, the file format version (kParkFileVersion when written)
 //   chunk count u32
 //   chunks      each: tag (4 ASCII bytes), version u32, length u64, then `length` bytes of payload
+//   checksum    u64, FNV-1a over every byte before it (from version 2; version 1 files end with the chunks)
 //
 // Chunks, in the order written:
 //
@@ -25,7 +26,8 @@
 //
 // Records name only entities in use. A reader skips chunks whose tag it does not know, so newer files with extra
 // chunks still load; it refuses a chunk whose version it does not read, or whose layout differs from its own, and
-// a file whose version is newer than its own. Writing what was read gives the same bytes.
+// a file whose version is newer than its own, whose checksum does not match, or whose values name an entity that is
+// not in it. Writing what was read gives the same bytes.
 //
 // A park the player saves uses this container with chunks of its own, and keeps one of these inside; see
 // saved_park.hpp.
@@ -48,7 +50,7 @@
 namespace rct3::parkfile
 {
 
-    inline constexpr u32 kParkFileVersion = 1;
+    inline constexpr u32 kParkFileVersion = 2; ///< 2 adds the checksum
 
     [[nodiscard]] std::vector<std::byte> write_park_file(const simulation::SimWorld* world);
 

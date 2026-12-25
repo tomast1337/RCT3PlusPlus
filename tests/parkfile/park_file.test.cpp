@@ -7,12 +7,17 @@
 #include "simulation/components.hpp"
 #include "simulation/fingerprint.hpp"
 #include "simulation/guests.hpp"
+#include "simulation/parties.hpp"
 #include "simulation/rides.hpp"
 #include "simulation/sandbox.hpp"
 #include "simulation/staff/patrol.hpp"
 
+#include <array>
 #include <cstring>
 #include <doctest/doctest.h>
+#include <optional>
+#include <string_view>
+#include <vector>
 
 using namespace rct3;
 using simulation::SimWorld;
@@ -127,6 +132,9 @@ TEST_CASE("chunks of a newer build are skipped, but other versions of known ones
 {
     const auto guests_world = two_guests();
     auto bytes = parkfile::write_park_file(&guests_world);
+    // Without its checksum, as a version 1 file, so a chunk can be put on the end.
+    bytes.resize(bytes.size() - 8);
+    bytes[8] = std::byte { 1 };
     const u32 chunks = 1 + std::to_integer<u32>(bytes[12]) + (std::to_integer<u32>(bytes[13]) << 8);
     bytes[12] = std::byte { static_cast<u8>(chunks) };
     bytes[13] = std::byte { static_cast<u8>(chunks >> 8) };
@@ -285,4 +293,69 @@ TEST_CASE("a park saved mid-run and read back goes on as the run never saved")
     const u64 unbroken = run(std::array { 2400U });
     CHECK(run(std::array { 240U, 960U, 1200U }) == unbroken);
     CHECK(run(std::array { 1U, 2399U }) == unbroken);
+}
+
+TEST_CASE("a park file with a byte changed inside a value is refused")
+{
+    const auto guests_world = two_guests();
+    const auto good = parkfile::write_park_file(&guests_world);
+    // Every byte changed, header, layout hashes and values alike.
+    for (usize n = 0; n < good.size(); ++n)
+    {
+        auto bytes = good;
+        bytes[n] ^= std::byte { 0x10 };
+        CHECK_FALSE(parkfile::read_park_file(bytes));
+    }
+}
+
+TEST_CASE("a park whose entities point at ones not in it is refused")
+{
+    SimWorld world;
+    auto& r = world.registry;
+    const auto guest = r.create();
+    const auto party = r.create();
+    r.emplace<simulation::Party>(party, simulation::Party { .leader = guest, .members = { guest } });
+    r.emplace<simulation::Member>(guest, party);
+    REQUIRE(parkfile::read_park_file(parkfile::write_park_file(&world)));
+    // The party gone, its member still names it.
+    r.destroy(party);
+    const auto read = parkfile::read_park_file(parkfile::write_park_file(&world));
+    REQUIRE_FALSE(read);
+    CHECK(read.error().contains("MEMB"));
+}
+
+TEST_CASE("a chunk with bytes left after its value is refused")
+{
+    parkfile::detail::Writer w;
+    parkfile::detail::write_header(&w, 1);
+    const usize at = parkfile::detail::begin_chunk(&w, "TEST", 1);
+    w.number(parkfile::detail::layout_hash<u32>());
+    w.number(u32 { 7 });
+    w.number(u8 { 0 }); // Spare
+    parkfile::detail::end_chunk(&w, at);
+    const auto bytes = parkfile::detail::finish_file(&w);
+    u32 value = 0;
+    const auto read = parkfile::detail::read_chunks(bytes, [&](std::string_view tag, u32, parkfile::detail::Reader& body) { return parkfile::detail::get_chunk(tag, &body, value); });
+    REQUIRE_FALSE(read);
+    CHECK(read.error().contains("after its value"));
+}
+
+TEST_CASE("a list is not believed longer than the bytes left could hold of its smallest item")
+{
+    struct Big
+    {
+        std::array<u64, 64> words { };
+    };
+    parkfile::detail::Writer w;
+    w.number(u32 { 100 }); // A hundred items of 512 bytes, in a thousand bytes
+    w.bytes(std::vector<std::byte>(1000).data(), 1000);
+    const auto bytes = w.take();
+    parkfile::detail::Reader r(bytes);
+    std::vector<Big> items;
+    parkfile::detail::get(&r, items);
+    CHECK_FALSE(r.ok());
+    CHECK(items.empty()); // Refused before any was made
+    CHECK(parkfile::detail::least_size<Big>() == 512);
+    CHECK(parkfile::detail::least_size<std::vector<Big>>() == 4);
+    CHECK(parkfile::detail::least_size<std::optional<Big>>() == 1);
 }

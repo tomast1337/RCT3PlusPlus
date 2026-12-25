@@ -215,8 +215,12 @@ namespace rct3::parkfile::detail
     /// The magic, the format version and the number of chunks to come.
     void write_header(Writer* w, u32 chunks);
 
-    /// Checks the header and calls `chunk` with each chunk's tag, version and payload, in file order; stops at
-    /// the first error, its own or the callback's. A chunk the callback leaves unread in part is an error.
+    /// Ends a file whose header and chunks are written: adds the checksum over them, and hands the bytes over.
+    [[nodiscard]] std::vector<std::byte> finish_file(Writer* w);
+
+    /// Checks the header and the checksum, and calls `chunk` with each chunk's tag, version and payload, in file
+    /// order; stops at the first error, its own or the callback's. A chunk the callback reads past its end is an
+    /// error; one it leaves unread is skipped (get_chunk refuses bytes left after the value it reads).
     std::expected<void, std::string> read_chunks(std::span<const std::byte> bytes, const std::function<std::expected<void, std::string>(std::string_view tag, u32 version, Reader& body)>& chunk);
 
     // ----- values field by field -----
@@ -451,6 +455,44 @@ namespace rct3::parkfile::detail
         }
     }
 
+    /// The fewest bytes a value of `T` can take in a chunk, so a list's count can be held under what the bytes left
+    /// could hold. A member kept as -1 for none takes at least what its optional does.
+    template<typename T> usize least_size()
+    {
+        if constexpr (std::same_as<T, bool>)
+            return 1;
+        else if constexpr (std::is_enum_v<T>)
+            return sizeof(std::underlying_type_t<T>);
+        else if constexpr (Scalar<T>)
+            return sizeof(T);
+        else if constexpr (std::same_as<T, std::string> || IsVector<T>::value)
+            return 4;
+        else if constexpr (IsOptional<T>::value || IsVariant<T>::value)
+            return 1;
+        else if constexpr (IsArray<T>::value)
+            return std::tuple_size_v<T> * least_size<typename T::value_type>();
+        else if constexpr (IsGlm<T>::value)
+            return static_cast<usize>(T::length()) * least_size<typename T::value_type>();
+        else if constexpr (IsBitset<T>::value)
+            return (T { }.size() + 7) / 8;
+        else if constexpr (IsQuat<T>::value)
+            return 4 * least_size<typename T::value_type>();
+        else if constexpr (IsId<T>::value)
+            return least_size<decltype(T { }.value)>();
+        else if constexpr (std::same_as<T, std::monostate>)
+            return 0;
+        else
+        {
+            // Worked out from a value, as a struct's members are only reachable through one; once per type.
+            static const usize size = [] {
+                const T sample { };
+                const auto& [... members] = sample;
+                return (least_size<std::remove_cvref_t<decltype(members)>>() + ... + 0);
+            }();
+            return size;
+        }
+    }
+
     /// Reads into `value`; a reader that runs out leaves the rest at zero and is no longer ok.
     template<typename T> void get(Reader* r, T& value)
     {
@@ -464,9 +506,9 @@ namespace rct3::parkfile::detail
             value = r->text();
         else if constexpr (IsVector<T>::value)
         {
-            // Every element takes at least a byte, so a count past the bytes left is not believed.
+            // A count past what the bytes left could hold is not believed, before any memory is taken for it.
             const auto count = r->number<u32>();
-            if (count > r->left())
+            if (count > r->left() / std::max<usize>(least_size<typename T::value_type>(), 1))
             {
                 r->fail();
                 return;
@@ -572,9 +614,9 @@ namespace rct3::parkfile::detail
     {
         if constexpr (IsVector<T>::value)
         {
-            // Every element takes at least a byte, so a count past the bytes left is not believed.
+            // A count past what the bytes left could hold is not believed.
             const auto count = r->number<u32>();
-            if (count > r->left())
+            if (count > r->left() / std::max<usize>(least_size<typename T::value_type>(), 1))
             {
                 r->fail();
                 return;
@@ -636,6 +678,8 @@ namespace rct3::parkfile::detail
         get(r, value);
         if (!r->ok())
             return std::unexpected(std::format("{}: ends early", tag));
+        if (r->left() != 0)
+            return std::unexpected(std::format("{}: {} bytes after its value", tag, r->left()));
         return { };
     }
 

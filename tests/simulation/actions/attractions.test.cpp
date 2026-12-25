@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "core/types.hpp"
 #include "park/demolish_refund.hpp"
+#include "park/item_category.hpp"
 #include "simulation/actions/action.hpp"
 #include "simulation/actions/queue.hpp"
 #include "simulation/park/finance.hpp"
 
 #include <algorithm>
+#include <array>
 #include <doctest/doctest.h>
+#include <utility>
 
 using namespace rct3;
 using namespace rct3::simulation::actions;
@@ -313,4 +316,40 @@ TEST_CASE("a tracked ride's stations take platforms of its type, each a new obje
     CHECK(std::ranges::count_if(p.objects, [](const save::model::PlacedObject& o) { return o.overlay == "Tracks/Platforms/Wood/Plat" && o.hidden; }) == 2);
     // There is no side to build on of a track never split.
     CHECK(check(&p.world, SetTrackSplit { .ride = 60 }).error() == Refusal::NothingToDo);
+}
+
+TEST_CASE("a track piece into ground that may not be cut is refused and leaves the park as it was")
+{
+    Park p;
+    save::model::Ride& ride = p.rides.rides.emplace_back();
+    ride.kind = save::model::RideKind::Tracked;
+    ride.base.id = 60;
+    ride.track.emplace().segments.resize(1);
+    p.track_catalogues["Kit"].pieces.push_back({ .record = { .name = "Straight", .cost = 500 } });
+    const TrackPieceLaid laid { .piece = "Straight", .object = { .symbol = "Straight:tks", .overlay = "Kit", .col = 3, .row = 0, .base_height = 0 } };
+    rct3::park::object::ObjectModel m;
+    m.category = std::to_underlying(rct3::park::ItemCategory::TrackPiece);
+    m.ground_height = false;
+    m.levels = { { 100, { }, { } } };
+    m.solid = { std::array<i32, 2> { 0, 2 } };
+    p.models.emplace(rct3::park::object::model_key(&laid.object), m);
+    p.grid.cells[3].corners.fill(3); // A hill on the tile the park does not own, the piece half in it
+    const LayTrackPiece lay_track_piece { .ride = ride.base.id, .laid = laid };
+    const Outcome piece_checked = check(&p.world, &lay_track_piece);
+    CHECK((!piece_checked && piece_checked.error() == Refusal::Forbidden));
+    const CompleteTrack complete_track { .ride = ride.base.id, .way = { laid } };
+    const Outcome way_checked = check(&p.world, &complete_track);
+    CHECK((!way_checked && way_checked.error() == Refusal::Forbidden));
+    const units::Money cash = *p.state.cash;
+    const Action action { lay_track_piece };
+    (void)simulation::actions::apply(&p.world, &action);
+    CHECK(ride.track->pieces.empty());
+    CHECK(*p.state.cash == cash);
+    CHECK(p.grid.cells[3].corners == std::array<f32, 4> { 3, 3, 3, 3 });
+    // Owned, the same piece is laid and its ground cut.
+    p.grid.cells[3].flags = static_cast<u8>(save::model::TileFlag::Owned);
+    CHECK(check(&p.world, &lay_track_piece));
+    REQUIRE(simulation::actions::apply(&p.world, &action));
+    CHECK(ride.track->pieces.size() == 1);
+    CHECK(p.grid.cells[3].corners[0] < 3);
 }

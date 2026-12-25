@@ -15,6 +15,8 @@
 #include <algorithm>
 #include <format>
 #include <glm/geometric.hpp>
+#include <optional>
+#include <span>
 #include <unordered_map>
 
 namespace rct3::simulation::actions
@@ -128,6 +130,17 @@ namespace rct3::simulation::actions
             if (how->over && over == track.pieces.end())
                 return false;
             save::model::PlacedObject* old = over != track.pieces.end() ? object_of(world, over->scenery) : nullptr;
+            // The ground it passes into is cut down round it, sharply or smoothly; a piece whose own tiles may not be
+            // cut is not laid.
+            const std::span<const save::model::PlacedObject> standing(&laid->object, 1);
+            rct3::park::ground::GroundCuts cuts = rct3::park::track::ground_cuts(standing, &world->models, &world->grid, how->smooth_cuts);
+            std::optional<rct3::park::ground::GroundHolds> holds;
+            if (!cuts.footprint.empty())
+            {
+                holds = rct3::park::ground::ground_holds(world->objects, &world->models, world->paths, &world->grid);
+                if (!rct3::park::ground::allow_cuts(&cuts, &world->grid, &*holds, world->water.bodies))
+                    return false;
+            }
             const units::Money cost = piece_price(world, index, &shape, &laid->object);
             if (!park::book(&world->park, &world->model.finance, &world->ledger_month, cost, park::LedgerLine::RideConstruction, how->charge))
                 return false;
@@ -158,15 +171,11 @@ namespace rct3::simulation::actions
             }
             record->cost += cost;
             record->at = record->at.value_or(rct3::park::track::start_of(&laid->object, &shape, laid->reversed, &world->grid).position);
-            // The ground it passes into is cut down round it, sharply or smoothly, the scenery standing there seated
-            // again.
+            // The scenery standing where the ground is cut is seated again.
             // shortcut: the cut costs nothing, upgrade when the original's price for moving ground is matched.
-            const std::span<const save::model::PlacedObject> standing(&laid->object, 1);
             record->reground = record->reground || !rct3::park::track::buried_hollows(standing, &world->models, &world->grid).empty();
-            if (rct3::park::ground::GroundCuts cuts = rct3::park::track::ground_cuts(standing, &world->models, &world->grid, how->smooth_cuts); !cuts.footprint.empty())
+            if (!cuts.footprint.empty())
             {
-                const rct3::park::ground::GroundHolds holds = rct3::park::ground::ground_holds(world->objects, &world->models, world->paths, &world->grid);
-                (void)rct3::park::ground::allow_cuts(&cuts, &world->grid, &holds, world->water.bodies);
                 save::model::Tile low = cuts.footprint.front().tile;
                 save::model::Tile high = low;
                 for (const std::vector<rct3::park::ground::GroundCut>* part : { &cuts.footprint, &cuts.rim })
@@ -176,7 +185,7 @@ namespace rct3::simulation::actions
                         high = { std::max(high.col, cut.tile.col), std::max(high.row, cut.tile.row) };
                     }
                 rct3::park::ground::make_cuts(&world->grid, &cuts);
-                (void)rct3::park::ground::seat_followers(world->objects, &holds, &world->models, &world->grid, low, high);
+                (void)rct3::park::ground::seat_followers(world->objects, &*holds, &world->models, &world->grid, low, high);
                 record->reground = true;
             }
             const bool closed_before = track.circuit;
@@ -472,6 +481,8 @@ namespace rct3::simulation::actions
         const auto cost = ride ? laid_price(world, *ride, &action->laid) : std::nullopt;
         if (!cost || (action->over && !std::ranges::contains(world->rides.rides[ride->value].track->pieces, *action->over, &save::model::TrackPiece::id)))
             return std::unexpected(Refusal::Missing);
+        if (rct3::park::track::cut_refused(std::span(&action->laid.object, 1), world->objects, &world->models, world->paths, &world->grid, world->water.bodies))
+            return std::unexpected(Refusal::Forbidden);
         if (action->charge == park::Charge::IfAffordable && world->park.cash && *world->park.cash < *cost && *cost > units::Money { })
             return std::unexpected(Refusal::CannotAfford);
         return Checked { .cost = *cost };
@@ -494,10 +505,14 @@ namespace rct3::simulation::actions
             return std::unexpected(Refusal::Missing);
         units::Money cost;
         for (const TrackPieceLaid& laid : action->way)
-            if (const auto price = laid_price(world, *ride, &laid))
-                cost += *price;
-            else
+        {
+            const auto price = laid_price(world, *ride, &laid);
+            if (!price)
                 return std::unexpected(Refusal::Missing);
+            if (rct3::park::track::cut_refused(std::span(&laid.object, 1), world->objects, &world->models, world->paths, &world->grid, world->water.bodies))
+                return std::unexpected(Refusal::Forbidden);
+            cost += *price;
+        }
         if (world->park.cash && *world->park.cash < cost)
             return std::unexpected(Refusal::CannotAfford);
         return Checked { .cost = cost };

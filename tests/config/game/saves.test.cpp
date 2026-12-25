@@ -37,9 +37,9 @@ namespace
         Library(Library&&) = delete;
         Library& operator=(Library&&) = delete;
 
-        fs::path add_saves(std::string_view id) const
+        fs::path add_saves(std::string_view id, std::string_view documents = "Documents") const
         {
-            const fs::path saves = root / "steamapps" / "compatdata" / id / "pfx" / "drive_c" / "users" / "steamuser" / "Documents" / "RCT3";
+            const fs::path saves = root / "steamapps" / "compatdata" / id / "pfx" / "drive_c" / "users" / "steamuser" / documents / "RCT3";
             fs::create_directories(saves);
             return saves;
         }
@@ -64,6 +64,29 @@ TEST_CASE("the game's saves are found in a Proton prefix of the install's Steam 
     CHECK(find_game_saves(&environment, &library.install) == saves);
     const auto path = library.install / "";
     CHECK(find_game_saves(&environment, &path) == saves); // A trailing separator
+}
+
+TEST_CASE("the game's saves are found in an older Proton or Wine prefix, whose Documents is named My Documents")
+{
+    const Environment environment;
+    SUBCASE("Proton")
+    {
+        const Library library;
+        const fs::path saves = library.add_saves("222", "My Documents");
+        CHECK(find_game_saves(&environment, &library.install) == saves);
+    }
+    SUBCASE("Wine")
+    {
+        const fs::path prefix = fs::temp_directory_path() / "rct3pp_fake_old_wine";
+        std::error_code error;
+        fs::remove_all(prefix, error);
+        const fs::path install = prefix / "drive_c" / "Games" / "Some Game";
+        fs::create_directories(install);
+        const fs::path saves = prefix / "drive_c" / "users" / "someone" / "My Documents" / "RCT3";
+        fs::create_directories(saves);
+        CHECK(find_game_saves(&environment, &install) == saves);
+        fs::remove_all(prefix, error);
+    }
 }
 
 TEST_CASE("an install outside a Steam library has no game saves next to it")

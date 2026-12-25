@@ -5,6 +5,7 @@
 #include "ui/desktop.hpp"
 #include "ui/game_style.hpp"
 #include "ui/widgets/scroll_area.hpp"
+#include "ui/widgets/spinner.hpp"
 
 #include <doctest/doctest.h>
 
@@ -140,19 +141,40 @@ TEST_CASE("a tick for an extra reports the line's ticks")
     CHECK(f.menu->take_event() == MenuEvent { MenuAction::Extras, 0, 1, { } });
 }
 
-TEST_CASE("the wheel over a long menu scrolls it")
+TEST_CASE("the wheel over a long menu scrolls it, and changes a price only once it is clicked")
 {
     StallMenuView v = three_lines();
     for (usize i = 0; i < 12; ++i)
         v.lines.push_back(v.lines[2]);
     Fixture f(std::move(v));
     auto pane = f.desktop.root().find("menu/menu");
-    auto name = f.desktop.root().find("menu/menu/view/content/ItemName0");
+    auto price = f.desktop.root().find("menu/menu/view/content/ItemPrice0");
     REQUIRE(pane);
-    REQUIRE(name);
+    REQUIRE(price);
     auto* area = dynamic_cast<widgets::ScrollArea*>(&*pane);
+    auto* spinner = dynamic_cast<widgets::Spinner*>(&*price);
     REQUIRE(area);
+    REQUIRE(spinner);
     REQUIRE(area->vertical()->range() > 0);
-    f.desktop.update({ Fixture::middle(name->rect()), false, true, { 0, -1 } });
-    CHECK(area->vertical()->position > 0);
+
+    SUBCASE("over a name")
+    {
+        auto name = f.desktop.root().find("menu/menu/view/content/ItemName0");
+        REQUIRE(name);
+        f.desktop.update({ Fixture::middle(name->rect()), false, true, { 0, -1 } });
+        CHECK(area->vertical()->position > 0);
+    }
+    SUBCASE("over a price not clicked")
+    {
+        f.desktop.update({ Fixture::middle(spinner->rect()), false, true, { 0, -1 } });
+        CHECK(area->vertical()->position > 0);
+        CHECK(spinner->value() == 150);
+    }
+    SUBCASE("over a price typed in")
+    {
+        f.click(Fixture::middle(spinner->field().rect()));
+        f.desktop.update({ Fixture::middle(spinner->rect()), false, true, { 0, -1 } });
+        CHECK(area->vertical()->position == 0);
+        CHECK(spinner->value() == 145);
+    }
 }

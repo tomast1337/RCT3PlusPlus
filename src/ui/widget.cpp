@@ -45,6 +45,16 @@ namespace rct3::ui
             std::rotate(children_.begin(), it, it + 1);
     }
 
+    bool Widget::parents_take_wheel(Point notches) const
+    {
+        for (Widget* p = parent_; p != nullptr; p = p->parent_)
+        {
+            if (p->enabled && p->on_wheel(notches))
+                return true;
+        }
+        return false;
+    }
+
     std::optional<Widget&> Widget::find(std::string_view path) const
     {
         const usize slash = path.find('/');

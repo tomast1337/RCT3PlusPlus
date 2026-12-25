@@ -227,6 +227,10 @@ namespace rct3::ui
         {
             return false;
         }
+        /// Offers the wheel to the parents first, as the desktop would were this widget not there: for a
+        /// widget the wheel changes a value of, so a list that can scroll scrolls instead. Returns whether
+        /// one of them used it.
+        bool parents_take_wheel(Point notches) const;
 
         /// Whether pressing this widget, or a child that does not take it, gives it the keyboard focus.
         [[nodiscard]] virtual bool takes_focus() const

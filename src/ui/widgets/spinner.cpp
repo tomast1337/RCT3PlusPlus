@@ -153,6 +153,9 @@ namespace rct3::ui::widgets
     {
         if (notches.y == 0)
             return false;
+        // Unless clicked first, it changes only where nothing around it scrolls.
+        if (!has_keyboard_focus() && !field().has_keyboard_focus() && parents_take_wheel(notches))
+            return true;
         step_by(static_cast<i64>(std::lround(notches.y)));
         return true;
     }

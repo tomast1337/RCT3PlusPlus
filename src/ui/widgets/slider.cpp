@@ -95,6 +95,9 @@ namespace rct3::ui::widgets
     {
         if (notches.y == 0)
             return false;
+        // Unless clicked first, it changes only where nothing around it scrolls.
+        if (!has_keyboard_focus() && parents_take_wheel(notches))
+            return true;
         move_to(value_ + notches.y * key_step());
         return true;
     }

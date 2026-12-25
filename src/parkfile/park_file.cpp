@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "parkfile/park_file.hpp"
 
+#include "core/hash.hpp"
 #include "core/types.hpp"
 #include "parkfile/binary.hpp"
 #include "simulation/component_tags.hpp"
@@ -40,6 +41,33 @@ namespace rct3::parkfile
         std::string_view name(const std::array<char, 4>* tag)
         {
             return { tag->data(), tag->size() };
+        }
+
+        /// Calls `f` with every entity `value` holds, in its members, lists and optionals.
+        template<typename T, typename F> void each_entity(const T* value, const F& f)
+        {
+            if constexpr (std::same_as<T, entt::entity>)
+                f(*value);
+            else if constexpr (Scalar<T> || std::same_as<T, std::string> || IsGlm<T>::value || IsBitset<T>::value || IsQuat<T>::value || IsId<T>::value || std::same_as<T, std::monostate> || std::same_as<T, std::vector<bool>>)
+                return;
+            else if constexpr (IsVector<T>::value || IsArray<T>::value)
+            {
+                for (const auto& item : *value)
+                    each_entity(&item, f);
+            }
+            else if constexpr (IsOptional<T>::value)
+            {
+                if (*value)
+                    each_entity(&**value, f);
+            }
+            else if constexpr (IsVariant<T>::value)
+                std::visit([&](const auto& held) { each_entity(&held, f); }, *value);
+            else
+            {
+                const auto& [... members] = *value;
+                // NOLINTNEXTLINE(clang-analyzer-core.CallAndMessage): the analyzer loses track of structured binding packs
+                (each_entity(&members, f), ...);
+            }
         }
 
         template<typename T> void write_component(Writer* w, const entt::registry* registry, std::string_view tag)
@@ -217,7 +245,7 @@ namespace rct3::parkfile
                 put_chunk(&w, name(&t.tag), kComponentVersion, ctx.get<T>());
         };
         std::apply([&](auto... t) { (park_value(t), ...); }, simulation::kParkValues);
-        return w.take();
+        return finish_file(&w);
     }
 
     std::expected<void, std::string> read_park_file(std::span<const std::byte> bytes, SimWorld* world)
@@ -230,7 +258,31 @@ namespace rct3::parkfile
         std::apply([&](auto... t) { (world->registry.ctx().erase<typename decltype(t)::Type>(), ...); }, simulation::kParkValues);
         world->paths.clear_links();
         bool have_entities = false;
-        return read_chunks(bytes, [&](std::string_view tag, u32 version, Reader& body) { return read_chunk(tag, version, &body, world, &have_entities); });
+        if (auto read = read_chunks(bytes, [&](std::string_view tag, u32 version, Reader& body) { return read_chunk(tag, version, &body, world, &have_entities); }); !read)
+            return read;
+        // Every entity a value names is none or one in the park, so the park never runs on one that is not.
+        // shortcut: not checked that it is of the kind the value means (a party's leader a guest), nor that enums
+        // and places in lists are in range; add those checks per component if damaged files that pass this turn up.
+        const entt::registry& r = world->registry;
+        std::expected<void, std::string> result;
+        const auto check = [&]<typename T>(std::string_view tag, const T& value) {
+            each_entity(&value, [&](entt::entity e) {
+                if (result && e != entt::null && !r.valid(e))
+                    result = std::unexpected(std::format("{}: names entity {}, which is not in the park", tag, entt::to_integral(e)));
+            });
+        };
+        const auto component = [&]<typename T>(simulation::Tagged<T> t) {
+            if constexpr (!std::is_empty_v<T>)
+                for (const auto [e, value] : r.view<const T>().each())
+                    check(name(&t.tag), value);
+        };
+        std::apply([&](auto... t) { (component(t), ...); }, simulation::kComponents);
+        const auto park_value = [&]<typename T>(simulation::Tagged<T> t) {
+            if (const auto* value = r.ctx().find<T>())
+                check(name(&t.tag), *value);
+        };
+        std::apply([&](auto... t) { (park_value(t), ...); }, simulation::kParkValues);
+        return result;
     }
 
     std::expected<SimWorld, std::string> read_park_file(std::span<const std::byte> bytes)
@@ -243,11 +295,32 @@ namespace rct3::parkfile
 
     namespace detail
     {
+        namespace
+        {
+            /// FNV-1a over the file, enough to tell a damaged one.
+            u64 checksum(std::span<const std::byte> bytes)
+            {
+                u64 sum = core::kFnv64Offset;
+                for (const std::byte b : bytes)
+                    sum = (sum ^ std::to_integer<u64>(b)) * core::kFnv64Prime;
+                return sum;
+            }
+        } // namespace
+
         void write_header(Writer* w, u32 chunks)
         {
             w->bytes(kMagic.data(), kMagic.size());
             w->number(kParkFileVersion);
             w->number(chunks);
+        }
+
+        std::vector<std::byte> finish_file(Writer* w)
+        {
+            std::vector<std::byte> bytes = w->take();
+            Writer sum;
+            sum.number(checksum(bytes));
+            bytes.append_range(sum.take());
+            return bytes;
         }
 
         std::expected<void, std::string> read_chunks(std::span<const std::byte> bytes, const std::function<std::expected<void, std::string>(std::string_view tag, u32 version, Reader& body)>& chunk)
@@ -258,11 +331,25 @@ namespace rct3::parkfile
             if (!r.ok() || magic != kMagic)
                 return std::unexpected("not a park file");
             const auto version = r.number<u32>();
-            const auto chunks = r.number<u32>();
             if (!r.ok())
                 return std::unexpected("the header is cut short");
             if (version == 0 || version > kParkFileVersion)
                 return std::unexpected(std::format("file format version {} is newer than this build reads ({})", version, kParkFileVersion));
+            // Version 1 files have no checksum.
+            if (version >= 2)
+            {
+                if (bytes.size() < kMagic.size() + 4 + sizeof(u64))
+                    return std::unexpected("the file is cut short");
+                const auto body = bytes.first(bytes.size() - sizeof(u64));
+                Reader stored(bytes.last(sizeof(u64)));
+                if (stored.number<u64>() != checksum(body))
+                    return std::unexpected("the file is damaged: its checksum does not match");
+                r = Reader(body);
+                r.slice(kMagic.size() + 4);
+            }
+            const auto chunks = r.number<u32>();
+            if (!r.ok())
+                return std::unexpected("the header is cut short");
             if (chunks > r.left() / kChunkHeader)
                 return std::unexpected(std::format("{} chunks cannot fit in {} bytes", chunks, r.left()));
             for (u32 i = 0; i < chunks; ++i)

@@ -790,7 +790,7 @@ namespace rct3::parkfile
         }
         if (park->displays)
             put_chunk(&w, "FWKS", 3, *park->displays);
-        return w.take();
+        return finish_file(&w);
     }
 
     std::expected<SavedPark, std::string> read_saved_park(std::span<const std::byte> bytes)

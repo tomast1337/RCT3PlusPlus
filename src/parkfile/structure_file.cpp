@@ -16,7 +16,7 @@ namespace rct3::parkfile
         Writer w;
         write_header(&w, 1);
         put_chunk(&w, "STRC", 1, *structure);
-        return w.take();
+        return finish_file(&w);
     }
 
     std::expected<save::model::Structure, std::string> read_structure_file(std::span<const std::byte> bytes)

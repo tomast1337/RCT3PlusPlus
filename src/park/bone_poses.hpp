@@ -44,10 +44,18 @@ namespace rct3::park
     /// The turn a rotation key stands for: about its direction, by its length in radians.
     [[nodiscard]] glm::mat4 key_turn(glm::vec3 axis_angle);
 
-    /// By bone of `rig`: how `time` seconds into motion `motion` moves the bone and everything it carries,
-    /// from where it stands to where it is (model space). Times outside the motion hold its ends; a motion the
-    /// rig lacks leaves every bone standing.
-    [[nodiscard]] std::vector<glm::mat4> bone_moves(const BoneRig* rig, usize motion, f32 time);
+    /// What bone_moves works out, with the lists it works in, kept by its caller to reuse their memory.
+    struct BoneMoves
+    {
+        std::vector<glm::mat4> moves; ///< By bone, the result
+        std::vector<glm::mat4> local;
+        std::vector<char> done;
+    };
+
+    /// By bone of `rig`, into `out->moves`: how `time` seconds into motion `motion` moves the bone and
+    /// everything it carries, from where it stands to where it is (model space). Times outside the motion hold
+    /// its ends; a motion the rig lacks leaves every bone standing.
+    void bone_moves(const BoneRig* rig, usize motion, f32 time, BoneMoves* out);
 
     /// Flat rides' motions: standing, starting, running and stopping.
     inline constexpr usize kRideStanding = 0;

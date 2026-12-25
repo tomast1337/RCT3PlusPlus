@@ -764,7 +764,7 @@ namespace rct3::scene::park
             std::optional<usize> arm;                                    ///< Its place in `arm_cars`, if it is one
         };
         std::vector<CarFacts> car_facts; ///< By car
-        std::optional<usize> riding;                      ///< The car the view rides along in, of `cars`
+        std::optional<usize> riding;     ///< The car the view rides along in, of `cars`
         /// The flat ride and the rider seat or fixed camera on it the view looks out from; never with `riding`.
         std::optional<std::pair<save::model::RideIndex, usize>> riding_flat;
         FlatEye flat_eye = FlatEye::Seat; ///< On a flat ride, from a seat or one of its own fixed cameras
@@ -815,6 +815,8 @@ namespace rct3::scene::park
             glm::mat4 seats { 1.0f };
         };
         std::vector<ArmCar> arm_cars;
+        /// Of the arm car placed last, the angles its ride's pieces hold, kept to reuse its memory.
+        std::vector<std::optional<rct3::park::track::ArmAngles>> held_angles;
         /// A car whose bones move as it goes, as a rowing boat's oars do: its place in `cars`, drawn apart from
         /// the other cars, a piece per bone, and the stroke it rows. Each stroke is rowed to its end before the next.
         struct BonedCar
@@ -892,6 +894,8 @@ namespace rct3::scene::park
             rct3::park::MotionAt playing { };   ///< Its motion when last drawn, and how far in, for its sounds
         };
         std::vector<BonedRide> boned_rides;
+        rct3::park::BoneMoves posed_bones;  ///< Of the boned ride or car posed last, kept to reuse its memory
+        std::vector<glm::mat4> bone_places; ///< Where that one's pieces stand, kept likewise
         /// Where each boned ride's seat bones carry their seats now, all rides' seats in turn.
         std::vector<glm::mat4> seat_carriers;
         std::optional<rct3::park::person::PersonLibrary> person_models;                   ///< Of the park's people

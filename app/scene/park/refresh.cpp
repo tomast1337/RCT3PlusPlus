@@ -423,7 +423,8 @@ namespace rct3::scene::park
                 }
                 boned.playing = playing;
                 const auto [motion, time] = playing;
-                std::vector<glm::mat4> moves = rct3::park::bone_moves(&*model->second.rig, motion, time);
+                rct3::park::bone_moves(&*model->second.rig, motion, time, &scene->posed_bones);
+                std::vector<glm::mat4>& moves = scene->posed_bones.moves;
                 // A water cannon a guest fires turns its gun to the guest they spray, or sweeps it about with no
                 // one in reach, and shoots water from its nozzle.
                 if (const auto& aim = model->second.aim_bones; aim && scene->simulate)
@@ -528,7 +529,8 @@ namespace rct3::scene::park
                         }
                     }
                 }
-                std::vector<glm::mat4> places(boned.bones.size());
+                std::vector<glm::mat4>& places = scene->bone_places;
+                places.resize(boned.bones.size());
                 for (usize p = 0; p < places.size(); ++p)
                     places[p] = boned.placed * moves[static_cast<usize>(boned.bones[p])];
                 rct3::park::move_meshes(&boned.mesh, places);
@@ -1003,7 +1005,7 @@ namespace rct3::scene::park
         {
             const usize i = *scene->riding;
             const rct3::park::ride::CarSpot spot = scene->car_spots[i];
-            ovl::RideCameraTuning tuning = scene->models.at(rct3::park::object::model_key(&scene->cars[i])).ride_look;
+            ovl::RideCameraTuning tuning = scene->car_facts[i].model.value().ride_look;
             // On a lift chain the view shakes as the train sets for the chain, from when this car is on it.
             const entt::entity ride = scene->simulate && spot.ride.value < scene->ride_entities.size() ? scene->ride_entities[spot.ride.value] : entt::null;
             const auto* fleet = ride != entt::null ? scene->sim.registry.try_get<simulation::Trains>(ride) : nullptr;
@@ -1021,7 +1023,7 @@ namespace rct3::scene::park
                 ahead = glm::vec3(rct3::park::track::moved_along(&*course, &scene->saved_cars.at(scene->cars[i].id), { spot.front_wheels, spot.rear_wheels }, moved[i] + tuning.look_ahead) * (*seat)[3]);
             // Eyes on a moving part turn with it, as the part is drawn turned below.
             glm::mat4 eye_place = scene->car_places[i] * *seat;
-            if (const rct3::park::object::ObjectModel& model = scene->models.at(rct3::park::object::model_key(&scene->cars[i])); model.ride_eyes_on_part && train && !spot.lift)
+            if (const rct3::park::object::ObjectModel& model = scene->car_facts[i].model.value(); model.ride_eyes_on_part && train && !spot.lift)
             {
                 rct3::park::object::CarPart part = *model.car_part;
                 part.turned_by_track = train->swinging && train->swinging->turned_by_track;
@@ -1216,8 +1218,10 @@ namespace rct3::scene::park
                 boned.since = boned.stroke && scene->park_clock - boned.since < 2 * length ? boned.since + length : scene->park_clock;
                 boned.stroke = boat ? std::optional(simulation::stroke(boat->turning)) : coursing ? std::optional(simulation::Stroke::Both) : std::nullopt;
             }
-            const std::vector<glm::mat4> moves = rct3::park::bone_moves(&*model.rig, boned.stroke ? motion(*boned.stroke) : model.rig->motions.size(), scene->park_clock - boned.since);
-            std::vector<glm::mat4> places(moves.size());
+            rct3::park::bone_moves(&*model.rig, boned.stroke ? motion(*boned.stroke) : model.rig->motions.size(), scene->park_clock - boned.since, &scene->posed_bones);
+            const std::vector<glm::mat4>& moves = scene->posed_bones.moves;
+            std::vector<glm::mat4>& places = scene->bone_places;
+            places.resize(moves.size());
             for (usize b = 0; b < places.size(); ++b)
                 places[b] = scene->car_places[boned.car] * moves[b];
             rct3::park::move_meshes(&boned.mesh, places);
@@ -1246,7 +1250,8 @@ namespace rct3::scene::park
             std::optional<rct3::park::track::ArmAngles> angles;
             if (const save::model::Ride& ride = scene->rides.rides[spot.ride.value]; ride.track && scene->courses[spot.ride.value])
             {
-                std::vector<std::optional<rct3::park::track::ArmAngles>> held;
+                std::vector<std::optional<rct3::park::track::ArmAngles>>& held = scene->held_angles;
+                held.clear();
                 for (const save::model::TrackPiece& piece : std::span(ride.track->pieces).subspan(std::min(scene->courses[spot.ride.value]->first_piece, ride.track->pieces.size())))
                     held.push_back(piece.arm_angles);
                 angles = rct3::park::track::arm_angles_at(&(*scene->courses[spot.ride.value]), held, (spot.front_wheels + spot.rear_wheels) / 2 + moved[arm.car]);
@@ -1447,7 +1452,7 @@ namespace rct3::scene::park
                 for (const u64 post : posts)
                 {
                     const auto object = found.find(post);
-                    const auto model = object != found.end() && !object->second->hidden ? scene->models.find(rct3::park::object::model_key(object->second)) : scene->models.end();
+                    const auto model = object != found.end() && !object->second->hidden ? scene->models.find(rct3::park::object::model_ref(object->second)) : scene->models.end();
                     if (served.contains(post) || model == scene->models.end() || !model->second.vendor_place)
                         continue;
                     const save::model::Sex sex = random::below(&scene->looks, 2) == 0 ? save::model::Sex::Male : save::model::Sex::Female;

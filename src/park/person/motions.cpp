@@ -452,60 +452,66 @@ namespace rct3::park::person
 
     std::optional<RiderMotions> rider_motions(u8 seating)
     {
-        // By the names of each seating's motions; empty where it has none of that kind.
-        struct Names
-        {
-            u8 seating = 0;
-            std::string_view ride, wait, hands_up, cover_eyes, strained;
-        };
-        constexpr std::array kSeatings = std::to_array<Names>({
-            { 0, "ridestand", "ridestandwait", "handsupstandloop", "covereyesstandloop", "geforcestand" },
-            { 1, "ridesit", "", "", "", "" },
-            { 2, "ridecar", "", "", "", "" },
-            { 3, "ridelay", "ridelaywait", "handsuplayloop", "covereyeslayloop", "geforcelay" },
-            { 4, "ridebike", "", "", "", "geforcebike" },
-            { 5, "ridecar", "", "", "", "" },
-            { 6, "ridehorse", "", "", "", "" },
-            { 9, "ridesitvreel", "", "handsupvreelloop", "covereyesvreelloop", "geforcevreel" },
-            { 10, "ridesitharnessloop", "ridesitharnesswait", "handsupharnessloop", "covereyesharnessloop", "geforceharness" },
-            { 11, "ridesitbarloop", "ridesitbarwait", "handsupbarloop", "covereyesbarloop", "geforcebar" },
-            { 12, "idlestandard", "", "", "", "" },
-            { 13, "ridesitharnessfeetdangleloop", "ridesitharnessfeetdanglewait", "handsupharnessfeetdangleloop", "covereyesharnessfeetdangleloop", "geforceharnessfeetdangle" },
-            { 14, "ridehorsesteeple", "", "handsuphorsesteepleloop", "covereyeshorsesteepleloop", "geforcehorsesteeple" },
-            { 18, "ridedinghyloop", "", "handsupdinghyloop", "", "geforcedinghy" },
-            { 19, "ridelayfrontloop", "", "handsuplayfrontloop", "", "geforcelayfront" },
-            { 22, "ridehorsemerrygor", "", "", "", "" },
-            { 23, "ridehorsesteeple", "", "handsuphorsesteepleloop", "covereyeshorsesteepleloop", "geforcehorsesteeple" },
-            { 24, "bumbounce", "", "", "", "" },
-            { 25, "jump", "", "", "", "" },
-            { 26, "dance", "idlestandard", "", "", "" },
-            { kSlideBodySeating, "slidebodybackloop", "", "slidebodybackwave", "slidebodybackcovereyesloop", "" },
-            { kSlideRingSeating, "slideringsitloop", "", "slideringsitwave", "slideringsitcovereyesloop", "" },
-            { 33, "sitbenchloop", "", "", "", "" },
-        });
-        const auto* names = std::ranges::find(kSeatings, seating, &Names::seating);
-        if (names == kSeatings.end())
-            return std::nullopt;
-        const i32 ride = motion_number(names->ride).value_or(motion::kIdle);
-        const auto or_ride = [&](std::string_view name) { return name.empty() ? ride : motion_number(name).value_or(ride); };
-        // A loop's motions in and out are named as it is, ending in "in" and "out" for "loop".
-        const auto beside = [](std::string_view loop, std::string_view end) -> std::optional<i32> {
-            if (!loop.ends_with("loop"))
-                return std::nullopt;
-            loop.remove_suffix(4);
-            return motion_number(std::format("{}{}", loop, end));
-        };
-        return RiderMotions {
-            .ride = ride,
-            .wait = or_ride(names->wait),
-            .hands_up = or_ride(names->hands_up),
-            .cover_eyes = or_ride(names->cover_eyes),
-            .strained = or_ride(names->strained),
-            .hands_up_in = beside(names->hands_up, "in"),
-            .hands_up_out = beside(names->hands_up, "out"),
-            .cover_eyes_in = beside(names->cover_eyes, "in"),
-            .cover_eyes_out = beside(names->cover_eyes, "out"),
-        };
+        // Worked out once, by seating: riders ask for theirs each frame, and the names below never change.
+        static const std::array<std::optional<RiderMotions>, 256> kBySeating = [] {
+            // By the names of each seating's motions; empty where it has none of that kind.
+            struct Names
+            {
+                u8 seating = 0;
+                std::string_view ride, wait, hands_up, cover_eyes, strained;
+            };
+            constexpr std::array kSeatings = std::to_array<Names>({
+                { 0, "ridestand", "ridestandwait", "handsupstandloop", "covereyesstandloop", "geforcestand" },
+                { 1, "ridesit", "", "", "", "" },
+                { 2, "ridecar", "", "", "", "" },
+                { 3, "ridelay", "ridelaywait", "handsuplayloop", "covereyeslayloop", "geforcelay" },
+                { 4, "ridebike", "", "", "", "geforcebike" },
+                { 5, "ridecar", "", "", "", "" },
+                { 6, "ridehorse", "", "", "", "" },
+                { 9, "ridesitvreel", "", "handsupvreelloop", "covereyesvreelloop", "geforcevreel" },
+                { 10, "ridesitharnessloop", "ridesitharnesswait", "handsupharnessloop", "covereyesharnessloop", "geforceharness" },
+                { 11, "ridesitbarloop", "ridesitbarwait", "handsupbarloop", "covereyesbarloop", "geforcebar" },
+                { 12, "idlestandard", "", "", "", "" },
+                { 13, "ridesitharnessfeetdangleloop", "ridesitharnessfeetdanglewait", "handsupharnessfeetdangleloop", "covereyesharnessfeetdangleloop", "geforceharnessfeetdangle" },
+                { 14, "ridehorsesteeple", "", "handsuphorsesteepleloop", "covereyeshorsesteepleloop", "geforcehorsesteeple" },
+                { 18, "ridedinghyloop", "", "handsupdinghyloop", "", "geforcedinghy" },
+                { 19, "ridelayfrontloop", "", "handsuplayfrontloop", "", "geforcelayfront" },
+                { 22, "ridehorsemerrygor", "", "", "", "" },
+                { 23, "ridehorsesteeple", "", "handsuphorsesteepleloop", "covereyeshorsesteepleloop", "geforcehorsesteeple" },
+                { 24, "bumbounce", "", "", "", "" },
+                { 25, "jump", "", "", "", "" },
+                { 26, "dance", "idlestandard", "", "", "" },
+                { kSlideBodySeating, "slidebodybackloop", "", "slidebodybackwave", "slidebodybackcovereyesloop", "" },
+                { kSlideRingSeating, "slideringsitloop", "", "slideringsitwave", "slideringsitcovereyesloop", "" },
+                { 33, "sitbenchloop", "", "", "", "" },
+            });
+            std::array<std::optional<RiderMotions>, 256> by_seating { };
+            for (const Names& names : kSeatings)
+            {
+                const i32 ride = motion_number(names.ride).value_or(motion::kIdle);
+                const auto or_ride = [&](std::string_view name) { return name.empty() ? ride : motion_number(name).value_or(ride); };
+                // A loop's motions in and out are named as it is, ending in "in" and "out" for "loop".
+                const auto beside = [](std::string_view loop, std::string_view end) -> std::optional<i32> {
+                    if (!loop.ends_with("loop"))
+                        return std::nullopt;
+                    loop.remove_suffix(4);
+                    return motion_number(std::format("{}{}", loop, end));
+                };
+                by_seating[names.seating] = RiderMotions {
+                    .ride = ride,
+                    .wait = or_ride(names.wait),
+                    .hands_up = or_ride(names.hands_up),
+                    .cover_eyes = or_ride(names.cover_eyes),
+                    .strained = or_ride(names.strained),
+                    .hands_up_in = beside(names.hands_up, "in"),
+                    .hands_up_out = beside(names.hands_up, "out"),
+                    .cover_eyes_in = beside(names.cover_eyes, "in"),
+                    .cover_eyes_out = beside(names.cover_eyes, "out"),
+                };
+            }
+            return by_seating;
+        }();
+        return kBySeating[seating];
     }
 
     Clip clip_at(std::span<const Clip> clips, f32 since)

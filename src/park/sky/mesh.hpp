@@ -58,7 +58,7 @@ namespace rct3::park::sky
 
     /// The sky seen from `view`, in drawing order: the coloured dome (opaque), the dome again in the fading
     /// look while one fades out, then stars and milky way when it is night, then both cloud layers (blended).
-    /// Shapes without vertices are left out.
-    [[nodiscard]] object::ObjectMesh sky_mesh(const SkyModels* sky, const SkyView* view);
+    /// Shapes without vertices are left out. Filled into `mesh` over what it held, keeping its memory.
+    void sky_mesh(const SkyModels* sky, const SkyView* view, object::ObjectMesh* mesh);
 
 } // namespace rct3::park::sky

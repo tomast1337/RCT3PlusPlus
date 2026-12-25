@@ -545,7 +545,9 @@ namespace rct3::scene
                 if (const rct3::park::object::ObjectModel& model = scene->models.at(rct3::park::object::model_key(&alone)); model.rig && !p.preview_bones.empty())
                 {
                     const auto [motion, time] = rct3::park::flat_ride_motion(model.animation_seconds, 0, 0, false, scene->clock);
-                    const std::vector<glm::mat4> moves = rct3::park::bone_moves(&*model.rig, motion, time);
+                    rct3::park::BoneMoves bones;
+                    rct3::park::bone_moves(&*model.rig, motion, time, &bones);
+                    const std::vector<glm::mat4>& moves = bones.moves;
                     const glm::mat4 placed = rct3::park::object::placed_transform(&alone, &model, &scene->grid, &scene->fitted);
                     std::vector<glm::mat4> places(p.preview_bones.size(), placed);
                     for (usize k = 0; k < places.size(); ++k)

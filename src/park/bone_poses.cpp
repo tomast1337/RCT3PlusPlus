@@ -35,10 +35,11 @@ namespace rct3::park
         return glm::mat4_cast(key_quat(axis_angle));
     }
 
-    std::vector<glm::mat4> bone_moves(const BoneRig* rig, usize motion, f32 time)
+    void bone_moves(const BoneRig* rig, usize motion, f32 time, BoneMoves* out)
     {
         const usize count = rig->parents.size();
-        std::vector<glm::mat4> local = rig->rest_local;
+        std::vector<glm::mat4>& local = out->local;
+        local = rig->rest_local;
         if (motion < rig->motions.size())
         {
             const BoneMotion& m = rig->motions[motion];
@@ -61,9 +62,12 @@ namespace rct3::park
                 }
             }
         }
-        // Each bone where its parent carries it; a parent may come after its children.
-        std::vector<glm::mat4> world(count);
-        std::vector<char> done(count, 0);
+        // Each bone where its parent carries it; a parent may come after its children. Then each from where it
+        // stands, once every parent is solved.
+        std::vector<glm::mat4>& world = out->moves;
+        world.resize(count);
+        std::vector<char>& done = out->done;
+        done.assign(count, 0);
         const auto solve = [&](auto&& self, usize b, usize depth) -> const glm::mat4& {
             if (!done[b])
             {
@@ -74,10 +78,10 @@ namespace rct3::park
             }
             return world[b];
         };
-        std::vector<glm::mat4> out(count);
         for (usize b = 0; b < count; ++b)
-            out[b] = solve(solve, b, 0) * glm::inverse(rig->rest_world[b]);
-        return out;
+            solve(solve, b, 0);
+        for (usize b = 0; b < count; ++b)
+            world[b] = world[b] * glm::inverse(rig->rest_world[b]);
     }
 
     MotionAt flat_ride_motion(std::span<const f32> seconds, f32 cycle, f32 into, bool riding, f32 idle)

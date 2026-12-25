@@ -123,7 +123,7 @@ namespace
     /// A laser (id 1) of 8 seconds: four beams of the plane look, red-orange at half opacity, an elevation
     /// timeline (id 2) whose points are stored latest first with a leftover past its count, and one drawing (id 7)
     /// of two points, a jump and a lit line, with a third stored past its count.
-    std::vector<std::byte> invented_laser()
+    std::vector<std::byte> invented_laser(u32 beams = 4)
     {
         Bytes b = class_table(
             {
@@ -142,7 +142,7 @@ namespace
         lit.put_u32(3).put_u8(0).put_u8(1).put_u8(1);
         b.put_u32(8);
         const auto sweep_name = text("Sweep");
-        b.put_u32(0).put_u64(1).put_u64(3).put_f32(8).put_u64(2).put_u64(6).field(&sweep_name).put_u32(4).put_f32(150).put_u32(1);
+        b.put_u32(0).put_u64(1).put_u64(3).put_f32(8).put_u64(2).put_u64(6).field(&sweep_name).put_u32(beams).put_f32(150).put_u32(1);
         Bytes elevation = timeline({ { 4, 6 }, { 5, 2 }, { 4, 0 } }, 2, 8);
         b.put_u32(1).put_u64(2);
         b.v.insert(b.v.end(), elevation.v.begin(), elevation.v.end());
@@ -350,6 +350,14 @@ TEST_CASE("a laser turns by its spin summed over its run")
         CHECK(laser_turn(&laser, 4) == doctest::Approx(6));
         CHECK(laser_turn(&laser, -1) == 0);
     }
+}
+
+TEST_CASE("a laser of more beams than any shipped one keeps a few hundred")
+{
+    const auto laser = read_laser(invented_laser(2'000'000'000));
+    REQUIRE(laser.has_value());
+    CHECK(laser->beams > 0);
+    CHECK(laser->beams <= 256);
 }
 
 TEST_CASE("a laser's beams point round a cone or across a fan")

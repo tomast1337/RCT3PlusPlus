@@ -259,3 +259,12 @@ TEST_CASE("a burst's sparks glow brightest as it bursts, fading with them to not
     run_for(&run, 1.5f);
     CHECK(glow(&e, &run.particles(), sprites).colour == glm::vec3(0));
 }
+
+TEST_CASE("an emitter owing more particles than a full pool holds ends its step")
+{
+    // Past 2 to the 24th, counting one more in a float no longer moves the count on.
+    const Effect e = steady(1 << 30, 5);
+    EffectRun run(&e, seeded(), false, 16);
+    run.advance(0.5f);
+    CHECK(run.particles().count() == 16);
+}

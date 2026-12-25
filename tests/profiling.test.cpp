@@ -147,3 +147,20 @@ TEST_CASE("profiler: tsv snapshot has a header and one row per scope")
     CHECK(text.starts_with("scope\tsamples\tlastMs\taverageMs\tp50Ms\tp95Ms\tperiodMaxMs\n"));
     CHECK(text.find("[Test] A\t1\t1.500000\t1.500000\t1.500000\t1.500000\t1.500000\n") != std::string::npos);
 }
+
+TEST_CASE("profiler: a scope's total and calls cover every frame, past the history's length")
+{
+    Fresh fresh;
+    for (usize frame = 0; frame < prof::kHistoryLength * 2; ++frame)
+    {
+        prof::record("Step", frame < prof::kHistoryLength ? 3.0 : 1.0);
+        prof::capture_frame();
+    }
+    const auto all = prof::stats();
+    const auto name = std::string("[Test] Step");
+    const auto* step = find(&all, &name);
+    REQUIRE(step != nullptr);
+    CHECK(step->calls == prof::kHistoryLength * 2);
+    CHECK(step->total == doctest::Approx(4.0 * static_cast<f64>(prof::kHistoryLength)));
+    CHECK(step->p50 == doctest::Approx(1.0)); // The history holds the last frames alone
+}

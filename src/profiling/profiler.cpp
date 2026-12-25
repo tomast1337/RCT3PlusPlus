@@ -28,10 +28,14 @@ namespace rct3::profiling
             f64 average = 0;
             f64 current_max = 0;
             f64 previous_max = 0;
+            f64 total = 0;
+            usize calls = 0;
 
             void add(f64 ms)
             {
                 last = ms;
+                total += ms;
+                ++calls;
                 average = average == 0 ? ms : average * 0.95 + ms * 0.05;
                 current_max = std::max(current_max, ms);
             }
@@ -222,6 +226,8 @@ namespace rct3::profiling
                 s.last = data.last;
                 s.average = data.average;
                 s.period_max = std::max(data.current_max, data.previous_max);
+                s.total = data.total;
+                s.calls = data.calls;
                 const usize start = (data.head + kHistoryLength - data.count) % kHistoryLength;
                 s.history.reserve(data.count);
                 for (usize i = 0; i < data.count; ++i)

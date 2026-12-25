@@ -8,7 +8,7 @@
 // Brings over the save's paths, stalls, rides and guests, runs N seconds of park time (default 600) and prints
 // what each shop and ride took and how the guests are doing, with how long the run took. --threads N steps it on N
 // threads, the main one among them (1, the default, on the main thread alone). --profile adds the
-// time each phase of a step took, as the profiler's table. --hash prints a fingerprint of the world every TICKS
+// time each phase of a step took: how often it ran, in all and on average over the run. --hash prints a fingerprint of the world every TICKS
 // ticks (0: only at the end) and when the run ends, to compare runs that should go the same way. --reload-at TICK
 // (as often as wanted) writes the world to a park file at that tick and reads it back in its place, as saving and
 // loading does, so the run on from there can be held to one never reloaded. --awards (with --game) adds how many rides and stalls
@@ -188,7 +188,8 @@ int main(int argc, char** argv)
         else
             paths.push_back(argv[i]);
     }
-    if (paths.empty() || (paths.size() > 1 && !left_out_summary) || (car_places && !game))
+    constexpr std::array<std::string_view, 5> kWeathers { "", "rain", "storm", "hot", "cold" };
+    if (paths.empty() || (paths.size() > 1 && !left_out_summary) || ((car_places || awards) && !game) || !std::ranges::contains(kWeathers, weather) || threads == 0 || threads > 1024 || !(seconds > 0 && std::isfinite(seconds)))
     {
         out.error("usage: sim-run SAVE [--seconds N] [--threads N] [--seed N] [--game DIR] [--weather rain|storm|hot|cold] [--whole-day] [--patrol] [--profile] [--hash TICKS] [--reload-at TICK]... [--awards] [--car-places] [--left-out]\n       sim-run SAVE... --left-out-summary");
         return 2;
@@ -759,12 +760,16 @@ int main(int argc, char** argv)
     {
         usize dropped = 0, swept = 0, emptied = 0, mended = 0, repaired = 0, inspected = 0, sat = 0, watched = 0, sick = 0, sick_by_exit = 0;
         std::set<simulation::NodeId> exits;
+        bool counting = true; // Off while a reload clears the park and fills it again
         void linger(entt::registry& r, entt::entity e)
         {
-            ++(r.get<simulation::Linger>(e).at == simulation::PathItemKind::Bench ? sat : watched);
+            if (counting)
+                ++(r.get<simulation::Linger>(e).at == simulation::PathItemKind::Bench ? sat : watched);
         }
         void drop(entt::registry& r, entt::entity e)
         {
+            if (!counting)
+                return;
             ++dropped;
             if (const auto& piece = r.get<simulation::Litter>(e); piece.vomit)
             {
@@ -774,7 +779,7 @@ int main(int argc, char** argv)
         }
         void sweep(entt::registry&, entt::entity)
         {
-            ++swept;
+            swept += counting;
         }
     } tally;
     for (const auto [e, ride, attraction] : world.registry.view<const simulation::CycleRide, const simulation::Attraction>().each())
@@ -845,7 +850,10 @@ int main(int argc, char** argv)
             for (const std::string_view lost : simulation::untagged_components(&world.registry))
                 out.warning("reload at tick {:d}: {} is not kept", world.tick, lost);
             const auto bytes = parkfile::write_park_file(&world);
-            if (const auto read = parkfile::read_park_file(bytes, &world); !read)
+            tally.counting = false;
+            const auto read = parkfile::read_park_file(bytes, &world);
+            tally.counting = true;
+            if (!read)
             {
                 out.error("reload at tick {:d}: {}", world.tick, read.error());
                 return 1;
@@ -888,9 +896,10 @@ int main(int argc, char** argv)
         out.info("ran {:d} ticks ({:.0f} s of park time) in {:.3f} s, {:.1f} us a tick", steps, seconds, took, took * 1e6 / std::max(steps, 1u));
         if (profile)
         {
-            std::string tsv = profiling::tsv_snapshot();
-            if (tsv.ends_with('\n'))
-                tsv.pop_back(); // The log ends the line
+            // Over the whole run: the profiler's own table keeps only its last ticks.
+            std::string tsv = "scope\tcalls\ttotalMs\tmeanMs";
+            for (const profiling::ScopeStats& s : profiling::stats())
+                tsv += std::format("\n{}\t{:d}\t{:.3f}\t{:.6f}", s.name, s.calls, s.total, s.calls > 0 ? s.total / static_cast<f64>(s.calls) : 0.0);
             out.info("{}", tsv);
         }
     }

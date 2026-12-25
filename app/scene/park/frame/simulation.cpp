@@ -301,6 +301,9 @@ namespace rct3::scene::park::frame
                         continue;
                     std::vector<glm::vec3> points;
                     const auto frame = [&](entt::entity e) {
+                        // One left behind as the others went home may be in the park alone, the others removed.
+                        if (!r.valid(e) || !r.all_of<simulation::Pose>(e))
+                            return;
                         const glm::vec3 at = r.get<simulation::Pose>(e).position;
                         points.push_back(at);
                         points.push_back(at + glm::vec3(0, kPhotoPersonTall, 0));

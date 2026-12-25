@@ -1322,6 +1322,8 @@ namespace rct3::scene::park
             // Guests who came in at the gate since: dressed from the wardrobe for their age and sex, and kept
             // with the park's people like those it was saved with. Here, as no build reads the shown people.
             auto& r = scene->sim.registry;
+            // Guests gone home a while are removed; an entity is never handed out again with the same version.
+            std::erase_if(scene->known_guests, [&](entt::entity e) { return !r.valid(e); });
             for (const auto [e, visitor, mood] : r.view<const simulation::Visitor, const simulation::Mood>(entt::exclude<simulation::Left>).each())
             {
                 if (!scene->simulate || scene->wardrobe.empty() || !r.all_of<simulation::Stride>(e) || !scene->known_guests.insert(e).second)

@@ -109,7 +109,11 @@ namespace rct3::parkfile
             if (r->number<u64>() != layout_hash<T>())
                 return std::unexpected(std::format("{}: written by a build whose park model differs from this one's", tag));
             const auto count = r->number<u32>();
-            if (count > r->left() / 4)
+            // Each record is its entity, then its value.
+            usize record = 4;
+            if constexpr (!std::is_empty_v<T>)
+                record += least_size<T>();
+            if (count > r->left() / record)
                 return std::unexpected(std::format("{}: {} records cannot fit in {} bytes", tag, count, r->left()));
             auto& storage = registry->storage<T>();
             for (u32 i = 0; i < count; ++i)
@@ -128,6 +132,8 @@ namespace rct3::parkfile
                     storage.emplace(e, std::move(value));
                 }
             }
+            if (r->left() != 0)
+                return std::unexpected(std::format("{}: {} bytes after its records", tag, r->left()));
             return { };
         }
 
@@ -148,6 +154,8 @@ namespace rct3::parkfile
             // that one made every entity below the next it would make.
             // Those past the first `in_use` were destroyed, and are handed out again first.
             storage.free_list(in_use);
+            if (r->left() != 0)
+                return std::unexpected(std::format("ENTS: {} bytes after its entities", r->left()));
             return { };
         }
 

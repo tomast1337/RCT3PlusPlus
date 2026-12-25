@@ -186,10 +186,14 @@ namespace rct3::scene::park
                 box.title = std::u16string(strings.get(kLoadQuestionTitle));
             }
         }
-        // Yes opens the save window, no the load window, and cancel neither.
+        // Yes opens the save window, and the load window once it closes, saved or not; no the load window at once,
+        // and cancel neither.
         if (auto question = park->desktop->root().find_as<ui::widgets::QuestionBox>(kLoadQuestionName))
             if (const auto answer = question->take_answer(); answer && *answer < 2)
+            {
                 open_files(park, front, *answer == 0 ? ui::screens::dialogs::FileDialogMode::Save : ui::screens::dialogs::FileDialogMode::Load);
+                park->load_after_save = *answer == 0;
+            }
         if (auto picked = update_save_browser(device, &park->saves, file_dialog(park), park->file_windows_opened, &park->game, [park](const std::filesystem::path& path) {
                 // Saved again, it is offered under this name.
                 park->file = path;
@@ -209,6 +213,11 @@ namespace rct3::scene::park
                 return save_park(park);
             }))
             park->park_to_load = std::move(picked);
+        if (const auto shown = file_dialog(park); park->load_after_save && (!shown || shown->closing()))
+        {
+            park->load_after_save = false;
+            open_files(park, front, ui::screens::dialogs::FileDialogMode::Load);
+        }
         if (const auto follow = std::exchange(park->footpaths.follow_changed, std::nullopt))
         {
             front->live->options.set(config::game::GameOption::PathCameraFollow, *follow ? 1.0f : 0.0f);

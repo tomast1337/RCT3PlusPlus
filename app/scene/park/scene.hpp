@@ -1068,6 +1068,7 @@ namespace rct3::scene::park
         SaveBrowser saves;                                             ///< Behind the save and load windows over the park
         ParkGame game;                                                 ///< Where the park's games go, and the career it counts for
         usize file_windows_opened = 0;                                 ///< Counts them, so the browser tells a new one from the last
+        bool load_after_save = false;                                  ///< Saving first, as asked before loading; the load window once it closes
         std::optional<std::filesystem::path> park_to_load;             ///< Picked in the load window, until taken
         ParkMap map;                                                   ///< The map window's pictures and what they show
         ParkFootpaths footpaths;                                       ///< The path panel's styles and the paths laid with it

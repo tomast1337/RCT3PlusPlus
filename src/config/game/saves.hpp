@@ -7,8 +7,9 @@
 //
 // The folder is RCT3PP_GAME_SAVES when set. Otherwise it is looked for where the game would have made it:
 // for a game installed with Steam and played through Proton, in a Proton prefix of the same Steam library
-// (steamapps/compatdata/<id>/pfx/drive_c/users/steamuser/Documents/RCT3); on Windows, in the Documents
-// folder of the profile that holds APPDATA.
+// (steamapps/compatdata/<id>/pfx/drive_c/users/steamuser/Documents/RCT3); for a game installed in a Wine
+// prefix, in the Documents of a user of that prefix (drive_c/users/<user>/Documents/RCT3); on Windows, in the
+// user's Documents as the system names it.
 //
 // The player's own music for the park is in a folder "RCT3" in their music folder. On Linux and other free
 // systems the music folder is the one the XDG user folders name (XDG_MUSIC_DIR in user-dirs.dirs of the user's

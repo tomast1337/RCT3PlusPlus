@@ -247,7 +247,8 @@ await screenshot("leave_question");
 await escape();
 expect(ui.find(question) === undefined, "Escape to answer no");
 
-// 6. Loading asks first whether to save: yes opens the save window, no the load window, cancel neither.
+// 6. Loading asks first whether to save: yes opens the save window and then the load window, no the load window,
+// cancel neither.
 await pick("Files", "File_LoadGame");
 await until(() => ui.find("load_question") !== undefined, 120, "the question before loading");
 expect(ui.find("park_files") === undefined, "no file window before the answer");
@@ -271,8 +272,20 @@ await pick("Files", "File_LoadGame");
 await until(() => ui.find("load_question") !== undefined, 120, "the question a third time");
 await ui.click("load_question/content/answer0");
 await until(() => ui.find("park_files") !== undefined, 120, "the save window after yes");
+// The save window has a box for the file's name; the load window has none.
+const kNameBox = "park_files/content/file_name";
+expect(ui.find(kNameBox) !== undefined, "the save window's name box");
 await screenshot("save_window");
 await escape();
+// Closed, saved or not, the load window follows.
+await until(
+    () => ui.find("park_files") !== undefined && ui.find(kNameBox) === undefined,
+    120,
+    "the load window after the save window",
+);
+await screenshot("load_after_save");
+await escape();
+expect(ui.find("park_files") === undefined, "Escape to close the load window after saving");
 
 // 7. A right click deletes what is under the pointer and leaves the tool out (scripts/tests/right_click_delete.ts
 // checks what goes); here the area delete and the picking out tools stay after one.

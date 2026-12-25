@@ -3,9 +3,20 @@
 
 #include "config/text_file.hpp"
 
+#include <array>
 #include <ranges>
 #include <string>
 #include <system_error>
+
+#ifdef _WIN32
+    #define WIN32_LEAN_AND_MEAN
+    #ifndef NOMINMAX
+        #define NOMINMAX
+    #endif
+    #include <windows.h>
+    // After windows.h, which it needs.
+    #include <shlobj.h>
+#endif
 
 namespace rct3::config::game
 {
@@ -42,6 +53,26 @@ namespace rct3::config::game
             return std::nullopt;
         }
 
+        /// Through Wine (a GOG or disc install, or one Heroic runs): the install is inside a prefix's drive_c, whose
+        /// users each have a Documents folder.
+        std::optional<fs::path> in_wine_prefix(const fs::path* install)
+        {
+            for (fs::path folder = install->lexically_normal(); folder.has_relative_path(); folder = folder.parent_path())
+            {
+                if (folder.filename() != "drive_c")
+                    continue;
+                std::error_code error;
+                for (const auto& user : fs::directory_iterator(folder / "users", error))
+                {
+                    const fs::path saves = user.path() / "Documents" / kFolderName;
+                    if (is_folder(&saves))
+                        return saves;
+                }
+                return std::nullopt;
+            }
+            return std::nullopt;
+        }
+
     } // namespace
 
     std::optional<fs::path> find_game_saves(const Environment* env, const fs::path* install)
@@ -50,11 +81,14 @@ namespace rct3::config::game
             return *folder;
         if (auto proton = in_proton_prefix(install))
             return proton;
+        if (auto wine = in_wine_prefix(install))
+            return wine;
 #ifdef _WIN32
-        // APPDATA is <profile>\AppData\Roaming; Documents is beside AppData.
-        if (const auto app_data = env->path(EnvVar::AppData))
+        // Asked from the system: Documents is not always in the profile (backed up to OneDrive, moved to another drive).
+        std::array<wchar_t, MAX_PATH> documents { };
+        if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_PERSONAL, nullptr, SHGFP_TYPE_CURRENT, documents.data())))
         {
-            const fs::path saves = app_data->parent_path().parent_path() / "Documents" / kFolderName;
+            const fs::path saves = fs::path(documents.data()) / kFolderName;
             if (is_folder(&saves))
                 return saves;
         }

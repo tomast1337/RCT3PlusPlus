@@ -75,6 +75,22 @@ TEST_CASE("an install outside a Steam library has no game saves next to it")
     CHECK_FALSE(find_game_saves(&environment, &path).has_value());
 }
 
+TEST_CASE("the game's saves are found in the Wine prefix the game is installed in")
+{
+    const fs::path prefix = fs::temp_directory_path() / "rct3pp_fake_wine";
+    std::error_code error;
+    fs::remove_all(prefix, error);
+    const fs::path install = prefix / "drive_c" / "GOG Games" / "Some Game";
+    fs::create_directories(install);
+    fs::create_directories(prefix / "drive_c" / "users" / "Public" / "Documents");
+    const Environment environment;
+    CHECK_FALSE(find_game_saves(&environment, &install).has_value());
+    const fs::path saves = prefix / "drive_c" / "users" / "someone" / "Documents" / "RCT3";
+    fs::create_directories(saves);
+    CHECK(find_game_saves(&environment, &install) == saves);
+    fs::remove_all(prefix, error);
+}
+
 TEST_CASE("our folders of games match the game's")
 {
     CHECK(game_saves_folder(UserFolder::Parks) == "Parks");

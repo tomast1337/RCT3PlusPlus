@@ -1282,6 +1282,21 @@ TEST_CASE("worn out guests take a bench's free seats in turn, no more than it ha
     CHECK(most == 2);
 }
 
+TEST_CASE("a worn out guest at a passport post beside a bench has their passport stamped first")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 1, 0 });
+    const auto post = park.item(PathItemKind::PassportPost, { 0, 0 });
+    park.item(PathItemKind::Bench, { 0, 0 });
+    auto& r = park.world().registry;
+    const auto g = park.guest({ 1, 0 }, { .energy = 0.1f });
+    REQUIRE(park.run_until([&] { return r.all_of<Passport>(g); }, 120));
+    REQUIRE(r.all_of<Linger>(g));
+    CHECK(r.get<Linger>(g).at == PathItemKind::PassportPost);
+    CHECK(r.get<Linger>(g).bench == post);
+    CHECK(r.view<Linger>().size() == 1);
+}
+
 TEST_CASE("a rested guest with something to eat sits down to have it on a bench they pass, and gets up once it is gone")
 {
     Sandbox park;

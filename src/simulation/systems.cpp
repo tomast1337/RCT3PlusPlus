@@ -436,8 +436,8 @@ namespace rct3::simulation
                     }
                     // 6. A wandering guest just come to a tile may sit on a bench there when tired or eating, or stop at a
                     // sight; one following their party may sit too, the others waiting for them (simulation/parties.cpp, 5.),
-                    // but not on the way home.
-                    if ((errand.kind == ErrandKind::Wandering || errand.kind == ErrandKind::Following) && stride.fresh)
+                    // but not on the way home. Not one just stopped at a passport post (5.).
+                    if ((errand.kind == ErrandKind::Wandering || errand.kind == ErrandKind::Following) && stride.fresh && !r.all_of<Linger>(g))
                     {
                         const NodeId here = stride.from;
                         const auto sight = std::ranges::find_if(items(here), [&](entt::entity i) { return r.get<PathItem>(i).kind == PathItemKind::Sight || r.get<PathItem>(i).kind == PathItemKind::PhotoSpot; });

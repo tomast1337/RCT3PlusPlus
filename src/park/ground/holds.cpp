@@ -8,8 +8,10 @@
 #include "park/item_category.hpp"
 #include "park/object/placement.hpp"
 #include "park/path/furniture.hpp"
+#include "park/path/tunnels.hpp"
 #include "park/queue_fences.hpp"
 #include "park/support/columns.hpp"
+#include "park/track/ground.hpp"
 #include "park/water/fill.hpp"
 
 #include <algorithm>
@@ -61,6 +63,10 @@ namespace rct3::park::ground
                 raised.push_back(o);
         }
         out.raised = path::solid_tiles(raised, models, grid);
+        for (const GroundOpening& h : path::tunnel_hollows(paths, grid))
+            out.roofs[key_of(h.col, h.row)].push_back(h.high);
+        for (const GroundOpening& h : track::buried_hollows(objects, models, grid))
+            out.roofs[key_of(h.col, h.row)].push_back(h.high + track::kGroundCover);
         for (const save::model::PathTile& p : paths)
         {
             if (p.elevation && p.elevation->underground)
@@ -108,8 +114,11 @@ namespace rct3::park::ground
             return true;
         const auto deck = holds->decks.find(key);
         const auto spans = holds->raised.tiles.find(key);
+        const auto roofs = holds->roofs.find(key);
         for (usize k = 0; k < 4; ++k)
         {
+            if (roofs != holds->roofs.end() && std::ranges::any_of(roofs->second, [&](f32 roof) { return was[k] >= roof && now[k] < roof; }))
+                return true;
             if (now[k] <= was[k] + kSame)
                 continue;
             if (deck != holds->decks.end() && now[k] > deck->second - kDeckRoom)

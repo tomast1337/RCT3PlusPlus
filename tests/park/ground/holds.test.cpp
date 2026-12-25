@@ -99,6 +99,28 @@ TEST_CASE("a raised path lets the ground sink under it but not rise into it")
     CHECK_FALSE(refuses(&holds, { 1, 1 }, kLevel, { 4, 4, 4, 4 }));
 }
 
+TEST_CASE("the ground over a tunnel stops short of coming down into it")
+{
+    save::model::TerrainGrid g = flat_grid(3, 3);
+    g.at(1, 1).corners.fill(6);
+    constexpr std::array<f32, 4> kHill { 6, 6, 6, 6 };
+    const save::model::PathTile tunnel { .col = 1, .row = 1, .elevation = save::model::PathElevation { .quantised_height = 0, .underground = true } };
+    const object::ObjectModels object_models;
+    const GroundHolds path_holds = ground_holds({ }, &object_models, std::vector { tunnel }, &g);
+    CHECK(refuses(&path_holds, { 1, 1 }, kHill, { 2, 2, 2, 2 }));
+    CHECK(refuses(&path_holds, { 1, 1 }, kHill, { 6, 6, 6, 2 }));       // One corner is enough
+    CHECK_FALSE(refuses(&path_holds, { 1, 1 }, kHill, { 4, 4, 4, 4 })); // Still over its roof
+    CHECK_FALSE(refuses(&path_holds, { 1, 1 }, kHill, { 9, 9, 9, 9 }));
+    CHECK_FALSE(refuses(&path_holds, { 0, 1 }, kHill, { 2, 2, 2, 2 }));
+
+    // A track piece buried in the hill keeps a unit of ground over its riders' room.
+    auto [objects, models] = one_item(ItemCategory::TrackPiece, 0);
+    objects[0].force_absolute_height = true;
+    const GroundHolds track_holds = ground_holds(objects, &models, { }, &g);
+    CHECK(refuses(&track_holds, { 1, 1 }, kHill, { 3, 3, 3, 3 }));
+    CHECK_FALSE(refuses(&track_holds, { 1, 1 }, kHill, { 4, 4, 4, 4 }));
+}
+
 TEST_CASE("a path on the ground follows it while its tile stays near flat")
 {
     const save::model::TerrainGrid g = flat_grid(3, 3);

@@ -331,6 +331,8 @@ namespace rct3::simulation
         /// front stops there.
         units::Seconds top_wait { };
         units::Distance top_short { };
+        /// By car, front first, a bit each: the car faces back along the track, the way it has come.
+        u32 turned = 0;
         /// Run off an end of its track, or a slide's car over its trough's rim: stopped running, where it left the
         /// track and at the speed it left at
         bool crashed = false;
@@ -343,8 +345,6 @@ namespace rct3::simulation
         std::optional<CapStay> capped { };
         /// Its track's reverser pieces, from and to along it: each car turns round as its middle goes over one.
         std::vector<std::array<f32, 2>> reversers { };
-        /// By car, front first, a bit each: the car faces back along the track, the way it has come.
-        u32 turned = 0;
 
         [[nodiscard]] f32 length() const
         {

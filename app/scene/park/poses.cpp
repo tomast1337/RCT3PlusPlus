@@ -242,9 +242,9 @@ namespace rct3::scene::park
         if (simulated)
         {
             const auto& r = scene->sim.registry;
-            const simulation::Pose at = simulation::between_steps(&r.get<simulation::Pose>(shown.guest), scene->sim_time / simulation::kTickSeconds);
-            if (r.all_of<simulation::Left>(shown.guest))
+            if (!r.valid(shown.guest) || r.all_of<simulation::Left>(shown.guest))
                 return std::nullopt; // Gone home
+            const simulation::Pose at = simulation::between_steps(&r.get<simulation::Pose>(shown.guest), scene->sim_time / simulation::kTickSeconds);
             // A keeper walks about their enclosure off the paths.
             if (r.all_of<simulation::KeeperDuty>(shown.guest))
             {

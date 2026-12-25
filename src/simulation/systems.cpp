@@ -694,6 +694,12 @@ namespace rct3::simulation
 
         phase.emplace("Tidy");
         tidy(world);
+        // Guests gone home a while are let go of for good; a VIP once their visit is judged (vip.hpp).
+        std::vector<entt::entity> forgotten;
+        for (auto [e, left] : r.view<Left>(entt::exclude<Vip>).each())
+            if ((left.since.value += kTickSeconds) >= kTuning.leaving.forgotten.value)
+                forgotten.push_back(e);
+        r.destroy(forgotten.begin(), forgotten.end());
         phase.reset();
         // Levels held by hand from the developer windows (simulation/guest_edits.hpp).
         keep_held_levels(&r);

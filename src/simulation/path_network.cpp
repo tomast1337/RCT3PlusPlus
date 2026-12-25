@@ -7,11 +7,9 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
-#include <deque>
 #include <functional>
 #include <limits>
 #include <numbers>
-#include <queue>
 
 namespace rct3::simulation
 {
@@ -19,7 +17,50 @@ namespace rct3::simulation
     namespace
     {
         constexpr std::array<std::array<i32, 2>, 4> kSides { { { 1, 0 }, { 0, 1 }, { -1, 0 }, { 0, -1 } } };
-    }
+
+        /// What a route search notes by node, kept from one search to the next so that a search costs only the
+        /// nodes it reaches instead of a cleared list the size of the park. A node's entries hold only where its
+        /// stamp is the search's own.
+        struct Search
+        {
+            u32 stamp = 0;
+            std::vector<u32> reached { }; ///< Stamp under which `came`, `length` and `spent` hold
+            std::vector<u32> aimed { };   ///< Stamp under which `target` holds
+            std::vector<NodeId> came { };
+            std::vector<usize> target { }; ///< The first of the targets at the node
+            std::vector<f32> length { };
+            std::vector<i64> spent { };                   ///< Tolls paid on the way to the node
+            std::vector<std::pair<f32, NodeId>> open { }; ///< A heap, nearest on top
+            std::vector<NodeId> line { };                 ///< A breadth-first search's nodes to go, in order
+        };
+
+        // Per thread: the step's workers search at once, each in its own. Owned by the thread, never freed early.
+        thread_local Search t_search;
+
+        /// The thread's search, ready for a new one over `nodes` nodes.
+        Search* begin_search(usize nodes)
+        {
+            Search& s = t_search;
+            if (++s.stamp == 0)
+            {
+                std::ranges::fill(s.reached, 0U);
+                std::ranges::fill(s.aimed, 0U);
+                s.stamp = 1;
+            }
+            if (s.reached.size() < nodes)
+            {
+                s.reached.resize(nodes, 0);
+                s.aimed.resize(nodes, 0);
+                s.came.resize(nodes);
+                s.target.resize(nodes);
+                s.length.resize(nodes);
+                s.spent.resize(nodes);
+            }
+            s.open.clear();
+            s.line.clear();
+            return &s;
+        }
+    } // namespace
 
     u64 PathNetwork::key(i32 col, i32 row)
     {
@@ -277,22 +318,26 @@ namespace rct3::simulation
         const bool linked = purse && !links_.empty();
         if (from.value >= nodes_.size())
             return std::nullopt;
-        constexpr usize kNotTarget = std::numeric_limits<usize>::max();
-        std::vector<usize> target(nodes_.size(), kNotTarget); // The first of `targets` at each node
+        Search& s = *begin_search(nodes_.size());
+        const auto aimed = [&](u32 n) { return s.aimed[n] == s.stamp; };
+        const auto reached = [&](u32 n) { return s.reached[n] == s.stamp; };
         for (usize i = targets.size(); i-- > 0;)
             if (targets[i].value < nodes_.size())
-                target[targets[i].value] = i;
-        if (target[from.value] != kNotTarget)
-            return NearestRoute { target[from.value], std::vector<NodeId> { } };
-        std::vector<std::optional<NodeId>> came(nodes_.size());
+            {
+                s.aimed[targets[i].value] = s.stamp;
+                s.target[targets[i].value] = i;
+            }
+        if (aimed(from.value))
+            return NearestRoute { s.target[from.value], std::vector<NodeId> { } };
         const auto walk_to = [&](NodeId to) {
             std::vector<NodeId> walk;
-            for (NodeId s = to; s != from; s = *came[s.value])
-                walk.push_back(s);
+            for (NodeId at = to; at != from; at = s.came[at.value])
+                walk.push_back(at);
             std::ranges::reverse(walk);
-            return NearestRoute { target[to.value], std::move(walk) };
+            return NearestRoute { s.target[to.value], std::move(walk) };
         };
-        came[from.value] = from;
+        s.reached[from.value] = s.stamp;
+        s.came[from.value] = from;
         // One standing in a queue may walk out along their own line.
         const auto own_line = [&](NodeId n) { return nodes_[from.value].queue && nodes_[n.value].queue && nodes_[n.value].line == nodes_[from.value].line; };
         if (corners_ || linked)
@@ -300,30 +345,35 @@ namespace rct3::simulation
             // Steps across squares and links are longer, so the shortest walk is found by length; ties go to the
             // lower node, so the same network always gives the same walk.
             constexpr f32 kAcross = std::numbers::sqrt2_v<f32>;
-            std::vector<f32> length(nodes_.size(), std::numeric_limits<f32>::max());
-            std::vector<i64> spent(linked ? nodes_.size() : 0); // Tolls paid on the way to each node
-            std::priority_queue<std::pair<f32, NodeId>, std::vector<std::pair<f32, NodeId>>, std::greater<>> open;
-            length[from.value] = 0;
-            open.emplace(0.0f, from);
-            while (!open.empty())
+            const auto length = [&](u32 n) { return reached(n) ? s.length[n] : std::numeric_limits<f32>::max(); };
+            const auto reach = [&](u32 n, NodeId at, f32 so_far) {
+                s.reached[n] = s.stamp;
+                s.length[n] = so_far;
+                s.came[n] = at;
+                s.open.emplace_back(so_far, NodeId { n });
+                std::ranges::push_heap(s.open, std::greater<> { });
+            };
+            s.length[from.value] = 0;
+            s.spent[from.value] = 0;
+            s.open.emplace_back(0.0f, from);
+            while (!s.open.empty())
             {
-                const auto [so_far, at] = open.top();
-                open.pop();
-                if (target[at.value] != kNotTarget)
+                std::ranges::pop_heap(s.open, std::greater<> { });
+                const auto [so_far, at] = s.open.back();
+                s.open.pop_back();
+                if (aimed(at.value))
                     return walk_to(at);
-                if (so_far > length[at.value])
+                if (so_far > s.length[at.value])
                     continue;
                 const auto step = [&](std::optional<NodeId> to, f32 cost) {
                     if (!to)
                         return;
                     const u32 n = to->value;
-                    if ((nodes_[n].queue && target[n] == kNotTarget && !(linked && links_.contains(*to)) && !own_line(*to)) || so_far + cost >= length[n] || !may_step(at, *to, who))
+                    if ((nodes_[n].queue && !aimed(n) && !(linked && links_.contains(*to)) && !own_line(*to)) || so_far + cost >= length(n) || !may_step(at, *to, who))
                         return;
-                    length[n] = so_far + cost;
-                    came[n] = at;
-                    open.emplace(length[n], *to);
+                    reach(n, at, so_far + cost);
                     if (linked)
-                        spent[n] = spent[at.value];
+                        s.spent[n] = s.spent[at.value];
                 };
                 if (linked)
                 {
@@ -331,14 +381,12 @@ namespace rct3::simulation
                     for (auto it = first; it != last; ++it)
                     {
                         const PathLink& l = it->second;
-                        const i64 paid = spent[at.value] + l.toll.value;
+                        const i64 paid = s.spent[at.value] + l.toll.value;
                         const u32 to = l.to.value;
-                        if (paid > *purse || to >= nodes_.size() || nodes_[to].removed || so_far + l.length >= length[to] || (nodes_[to].queue && target[to] == kNotTarget))
+                        if (paid > *purse || to >= nodes_.size() || nodes_[to].removed || so_far + l.length >= length(to) || (nodes_[to].queue && !aimed(to)))
                             continue;
-                        length[to] = so_far + l.length;
-                        came[to] = at;
-                        spent[to] = paid;
-                        open.emplace(length[to], l.to);
+                        reach(to, at, so_far + l.length);
+                        s.spent[to] = paid;
                     }
                     // From a queue come to only for its link, nowhere else.
                     if (nodes_[at.value].queue && at != from && !own_line(at))
@@ -353,19 +401,19 @@ namespace rct3::simulation
         }
         // Every step costs the same, so a breadth-first search finds a shortest walk. Sides are tried in a fixed
         // order, so the same network always gives the same walk.
-        std::deque<NodeId> open { from };
-        while (!open.empty())
+        s.line.push_back(from);
+        for (usize next = 0; next < s.line.size(); ++next)
         {
-            const NodeId at = open.front();
-            open.pop_front();
+            const NodeId at = s.line[next];
             for (const std::optional<NodeId> n : nodes_[at.value].next)
             {
-                if (!n || came[n->value] || (nodes_[n->value].queue && target[n->value] == kNotTarget && !own_line(*n)) || !may_step(at, *n, who))
+                if (!n || reached(n->value) || (nodes_[n->value].queue && !aimed(n->value) && !own_line(*n)) || !may_step(at, *n, who))
                     continue;
-                came[n->value] = at;
-                if (target[n->value] != kNotTarget)
+                s.reached[n->value] = s.stamp;
+                s.came[n->value] = at;
+                if (aimed(n->value))
                     return walk_to(*n);
-                open.push_back(*n);
+                s.line.push_back(*n);
             }
         }
         return std::nullopt;
@@ -375,27 +423,28 @@ namespace rct3::simulation
     {
         if (!nodes_[from.value].queue)
             return std::vector<NodeId> { };
-        std::vector<std::optional<NodeId>> came(nodes_.size());
-        std::deque<NodeId> open { from };
-        came[from.value] = from;
-        while (!open.empty())
+        Search& s = *begin_search(nodes_.size());
+        s.reached[from.value] = s.stamp;
+        s.came[from.value] = from;
+        s.line.push_back(from);
+        for (usize next = 0; next < s.line.size(); ++next)
         {
-            const NodeId at = open.front();
-            open.pop_front();
+            const NodeId at = s.line[next];
             for (const std::optional<NodeId> n : nodes_[at.value].next)
             {
-                if (!n || came[n->value] || !may_step(at, *n, Walker::Guest) || (nodes_[n->value].queue && nodes_[n->value].line != nodes_[from.value].line))
+                if (!n || s.reached[n->value] == s.stamp || !may_step(at, *n, Walker::Guest) || (nodes_[n->value].queue && nodes_[n->value].line != nodes_[from.value].line))
                     continue;
-                came[n->value] = at;
+                s.reached[n->value] = s.stamp;
+                s.came[n->value] = at;
                 if (!nodes_[n->value].queue)
                 {
                     std::vector<NodeId> walk;
-                    for (NodeId s = *n; s != from; s = *came[s.value])
-                        walk.push_back(s);
+                    for (NodeId back = *n; back != from; back = s.came[back.value])
+                        walk.push_back(back);
                     std::ranges::reverse(walk);
                     return walk;
                 }
-                open.push_back(*n);
+                s.line.push_back(*n);
             }
         }
         return std::nullopt;

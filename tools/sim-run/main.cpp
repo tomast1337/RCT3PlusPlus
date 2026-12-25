@@ -955,8 +955,8 @@ int main(int argc, char** argv)
     for (const auto [e, a] : r.view<const simulation::Attraction>().each())
     {
         const auto* shop = r.try_get<simulation::Shop>(e);
-        constexpr std::array kProducts { "drink", "food", "toilet", "cash", "aid", "brolly", "map", "gift" };
-        static_assert(kProducts.size() == std::to_underlying(simulation::Product::Souvenir) + 1);
+        constexpr std::array kProducts { "drink", "food", "toilet", "cash", "aid", "brolly", "map", "gift", "suncream" };
+        static_assert(kProducts.size() == std::to_underlying(simulation::Product::SunCream) + 1);
         const char* sells = !shop ? "ride" : kProducts[static_cast<usize>(shop->product)];
         usize suits = 0; // Guests whose taste takes in a ride's intensity
         const auto* ride = r.try_get<simulation::CycleRide>(e);

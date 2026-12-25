@@ -1454,6 +1454,14 @@ int main(int argc, char** argv)
                             input.righting_key = window->held(rct3::ui::Key::Space) || (script && script->holding({ .key = rct3::ui::Key::Space }));
                             input.commands = play_commands;
                         }
+                        else if (!ImGui::GetIO().WantCaptureKeyboard && !binding && std::ranges::any_of(keys.presses, [](const rct3::ui::KeyPress& k) { return k.key == rct3::ui::Key::Escape; }))
+                        {
+                            // Escape still closes what is on top while a box, list, slider or drop-down has the keys
+                            // (a window typed in is left to close itself): the exit and close commands bound to it, no
+                            // other game key.
+                            const rct3::ui::KeyboardState escape { .presses = { rct3::ui::KeyPress { .key = rct3::ui::Key::Escape } } };
+                            std::ranges::copy_if(key_map.translate(&escape).play, std::back_inserter(input.commands), [](rct3::ui::PlayCommand c) { return c == rct3::ui::PlayCommand::ExitGame || c == rct3::ui::PlayCommand::CloseTopmostWindow; });
+                        }
                         const rct3::ui::KeyboardState no_keys;
                         // A script running the park on: a step of its simulation an update, each as a frame that is
                         // not drawn, with the pointer still and no keys.

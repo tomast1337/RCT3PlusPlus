@@ -501,7 +501,8 @@ TEST_CASE("a save keeps the guests and staff, and loading puts them back")
     r.emplace<Visitor>(ann, Visitor { .name = "Ann" });
     r.emplace<Pose>(ann, Pose { .position = { 1, 0, 2 }, .heading = { 0.5f } });
     r.emplace<Needs>(ann, Needs { .hunger = { 0.25f } });
-    r.emplace<Mood>(ann);
+    r.emplace<Mood>(ann, Mood { .sunburn = { 0.625f } });
+    r.emplace<SunCream>(ann, SunCream { 15 });
     r.emplace<Wallet>(ann, Wallet { .cash = { 500 }, .bank = { 4000 }, .spent = { 300 }, .spent_rides = { 300 } });
     r.emplace<Taste>(ann, 0.1f, 0.7f);
     r.emplace<Passport>(ann, Passport { .stamps = { { .post = 9, .colour = 3, .at = { 0.25f, 0.75f } } }, .gift = true });
@@ -577,6 +578,10 @@ TEST_CASE("a save keeps the guests and staff, and loading puts them back")
     CHECK(l.get<Pose>(ann2).position == glm::vec3 { 1, 0, 2 });
     CHECK(l.get<Pose>(ann2).heading.value == 0.5f);
     CHECK(l.get<Needs>(ann2).hunger.value == 0.25f);
+    // Her sunburn, and the sun cream she has on.
+    CHECK(l.get<Mood>(ann2).sunburn.value == 0.625f);
+    REQUIRE(l.all_of<SunCream>(ann2));
+    CHECK(l.get<SunCream>(ann2).spf == 15);
     CHECK(l.get<Wallet>(ann2).cash.value == 500);
     CHECK(l.get<Wallet>(ann2).bank.value == 4000);
     CHECK(l.get<Wallet>(ann2).spent_rides.value == 300);
@@ -593,6 +598,7 @@ TEST_CASE("a save keeps the guests and staff, and loading puts them back")
     CHECK_FALSE(l.all_of<Umbrella>(ann2));
     CHECK(l.all_of<Umbrella>(bob2));
     CHECK_FALSE(l.all_of<ParkMap>(bob2));
+    CHECK_FALSE(l.all_of<SunCream>(bob2));
     CHECK(l.get<Visitor>(bob2).name == "Bob");
     REQUIRE(l.all_of<Outside>(bob2));
     CHECK(l.get<Outside>(bob2).way == Outside::Way::In);

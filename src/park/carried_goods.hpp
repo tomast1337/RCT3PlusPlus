@@ -30,6 +30,7 @@ namespace rct3::park
         std::array<i64, 3> worth { }; ///< Of an item, most a guest pays for it, mild, cold and hot; in hundredths
         bool empty = false;           ///< Of an item, what is left once eaten or drunk: a wrapper, a cup
         bool map = false;             ///< Of an item, a park map
+        bool sun_cream = false;       ///< Of an item, sun cream, whose third effect is its protection factor
     };
 
     struct CarriedKinds

@@ -33,8 +33,9 @@ namespace rct3::simulation
         Bladder,
         Swim,
         Tolerance,
+        Sunburn,
     };
-    inline constexpr usize kGuestLevels = 10;
+    inline constexpr usize kGuestLevels = 11;
 
     /// The level's name as the developer windows and scripts call it: "happiness", "nausea"...
     [[nodiscard]] std::string_view level_name(GuestLevel level);

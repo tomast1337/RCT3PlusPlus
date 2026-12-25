@@ -18,9 +18,9 @@
 //   "PARK" v1  SavedProgress: the money, the calendar and the weather, with the ledger, its all-time totals and the
 //              weekly graphs
 //   "VIEW" v1  park::ParkCamera
-//   "PEOP" v11 SavedPeople: the people's looks and pages, where the guests and staff stand and how they are,
+//   "PEOP" v12 SavedPeople: the people's looks and pages, where the guests and staff stand and how they are,
 //              the staff's jobs in hand, their passports, and the park's passport gift, with each one's entity and
-//              dice. Saves made before it lack it, and v7 to v10 are skipped; their people start again from the
+//              dice. Saves made before it lack it, and v7 to v11 are skipped; their people start again from the
 //              original park.
 //   "QSGN" v1  std::vector<save::model::ObjectId>: the rides whose queues have no signs, by id. Only when there are any.
 //   "SHOW" v1  std::vector<save::model::RideShow>: the show rides' shows. Only when there are any; without it, the
@@ -168,6 +168,7 @@ namespace rct3::parkfile
         std::optional<simulation::Passport> passport { };
         bool map = false;      ///< Carrying a park map
         bool umbrella = false; ///< Holding an umbrella
+        std::optional<simulation::SunCream> sun_cream { };
     };
 
     /// A member of staff at work.

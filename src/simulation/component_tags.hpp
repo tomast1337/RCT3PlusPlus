@@ -86,6 +86,7 @@ namespace rct3::simulation
         Tagged<Shop> { &("SHOP") },
         Tagged<Party> { &("PRTY") },
         Tagged<Umbrella> { &("UMBR") },
+        Tagged<SunCream> { &("SUNC") },
         Tagged<Show> { &("SHOW") },
         Tagged<staff::Rounds> { &("RNDS") },
         Tagged<RideWalk> { &("RWLK") },

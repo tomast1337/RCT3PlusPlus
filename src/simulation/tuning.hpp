@@ -248,6 +248,14 @@ namespace rct3::simulation::tuning
         units::PerSecond cooling = units::PerSecond::over({ 90 });      ///< Heat lost in the shade, on a cooler day, or while wet
         units::PerSecond heat_gloom = units::PerSecond::over({ 1200 }); ///< Happiness lost while too hot
         units::Share splash { 1.0f };                                   ///< Wetness a splashing ride leaves its riders with: soaked through
+        // Sunburn. Saved parks show guests come in with some already, evenly spread from none to a share of the
+        // day's temperature (up to 0.11 at 17 degrees, 0.15 at 22, 0.2 at 27), and burning the faster the
+        // further the day is past 20 degrees: about 0.00018 a second at 22, 0.0006 at 27 (time in the park
+        // against sunburn, over the guests of each park).
+        units::Degrees burning { 20 };                                   ///< From which the sun burns those out in it
+        units::PerSecond burn = units::PerSecond::over({ 10000 });       ///< Out in the sun, for each degree past `burning`
+        units::PerSecond burn_easing = units::PerSecond::over({ 6000 }); ///< Out of it; not measured
+        f32 burnt_on_arrival = 1.0f / 150;                               ///< Most a guest comes in with, for each degree of the day
     };
 
     /// Day and night.

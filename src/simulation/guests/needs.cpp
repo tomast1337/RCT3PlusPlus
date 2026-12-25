@@ -71,6 +71,14 @@ namespace rct3::simulation::guests
                 mood.heat.value = clamp01(mood.heat.value + (sweat - (mood.wet.value > 0 ? kTuning.weather.cooling.value : 0)) * dt);
                 if (mood.heat.value >= kTuning.needs.want.value)
                     mood.happiness.value = clamp01(mood.happiness.value - kTuning.weather.heat_gloom.value * dt);
+                // The sun on a warm day burns those out in it, slower under sun cream; out of it the burn eases.
+                if (const f32 past = weather.temperature.value - kTuning.weather.burning.value; weather.sunny && past > 0 && !under(guests[i], Over::Shade))
+                {
+                    const auto* cream = r.try_get<SunCream>(guests[i]);
+                    mood.sunburn.value = clamp01(mood.sunburn.value + kTuning.weather.burn.value * past / (cream != nullptr ? cream->spf : 1) * dt);
+                }
+                else
+                    mood.sunburn.value = clamp01(mood.sunburn.value - kTuning.weather.burn_easing.value * dt);
                 needs.bladder.value = clamp01(needs.bladder.value + kTuning.needs.bladder.value * dt);
                 // Swimming eases the wish to swim over a stay; out of the pool it grows as they like pools.
                 if (const auto* errand = r.try_get<Errand>(guests[i]); errand != nullptr && errand->kind == ErrandKind::Swimming)

@@ -332,6 +332,7 @@ namespace rct3::scene::park::frame
                     kept.mood_now.happiness = mood->happiness.value;
                     kept.mood_now.energy = mood->energy.value;
                     kept.mood_now.nausea = mood->nausea.value;
+                    kept.mood_now.sunburn = mood->sunburn.value;
                 }
             }
             // New thoughts go into the people's saved thoughts, newest first, for their windows to show.

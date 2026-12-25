@@ -15,7 +15,7 @@ namespace rct3::simulation
     namespace
     {
 
-        constexpr std::array<std::string_view, kGuestLevels> kLevelNames { "happiness", "energy", "nausea", "wet", "heat", "hunger", "thirst", "bladder", "swim", "tolerance" };
+        constexpr std::array<std::string_view, kGuestLevels> kLevelNames { "happiness", "energy", "nausea", "wet", "heat", "hunger", "thirst", "bladder", "swim", "tolerance", "sunburn" };
 
         units::Share& level_in(Mood* mood, Needs* needs, GuestLevel level)
         {
@@ -41,6 +41,8 @@ namespace rct3::simulation
                     return needs->swim;
                 case GuestLevel::Tolerance:
                     return mood->tolerance;
+                case GuestLevel::Sunburn:
+                    return mood->sunburn;
             }
             std::unreachable();
         }
@@ -107,7 +109,7 @@ namespace rct3::simulation
 
     void make_happy_and_healthy(entt::registry* r, entt::entity guest)
     {
-        for (const auto& [level, to] : { std::pair { GuestLevel::Happiness, 1.0f }, { GuestLevel::Energy, 1.0f }, { GuestLevel::Nausea, 0.0f }, { GuestLevel::Wet, 0.0f }, { GuestLevel::Heat, 0.0f }, { GuestLevel::Hunger, 0.0f }, { GuestLevel::Thirst, 0.0f }, { GuestLevel::Bladder, 0.0f } })
+        for (const auto& [level, to] : { std::pair { GuestLevel::Happiness, 1.0f }, { GuestLevel::Energy, 1.0f }, { GuestLevel::Nausea, 0.0f }, { GuestLevel::Wet, 0.0f }, { GuestLevel::Heat, 0.0f }, { GuestLevel::Sunburn, 0.0f }, { GuestLevel::Hunger, 0.0f }, { GuestLevel::Thirst, 0.0f }, { GuestLevel::Bladder, 0.0f } })
             (void)set_level(r, guest, level, { to });
     }
 

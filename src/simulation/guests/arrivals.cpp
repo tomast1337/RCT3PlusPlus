@@ -68,6 +68,7 @@ namespace rct3::simulation::guests
             const bool umbrella = shop->product == Product::Umbrella;
             const bool meal = shop->product == Product::Food || shop->product == Product::Drink;
             const bool souvenir = shop->product == Product::Souvenir;
+            const bool cream = shop->product == Product::SunCream;
             // Where maps are sold, a party with none buys one, whatever else it came for.
             if (const auto map = std::ranges::find(shop->menu, Product::Map, &Ware::product); map != shop->menu.end() && attraction.open && !party_map(&r, guest) && wallet.cash.value >= map->price.value && pay(&r, guest, map->price, &Wallet::spent_souvenirs, park::LedgerLine::ShopSales))
             {
@@ -92,12 +93,12 @@ namespace rct3::simulation::guests
                 return false;
             }
             const bool cools = shop->serve == Serve::Cold && mood.heat.value >= kTuning.needs.want.value;
-            if (!chose && !cools && !souvenir && (umbrella ? !weather.rain || r.all_of<Umbrella>(guest) : need != nullptr ? *need < kTuning.needs.want.value : wallet.cash.value >= kTuning.facilities.low_cash.value && !wallet.needs_cash))
+            if (!chose && !cools && !souvenir && (umbrella ? !weather.rain || r.all_of<Umbrella>(guest) : cream ? mood.sunburn.value < kTuning.needs.want.value || r.all_of<SunCream>(guest) : need != nullptr ? *need < kTuning.needs.want.value : wallet.cash.value >= kTuning.facilities.low_cash.value && !wallet.needs_cash))
             {
                 // Came along without wanting anything.
                 if (meal)
                     think(&r, guest, shop->product == Product::Food ? ThoughtKind::NotHungry : ThoughtKind::NotThirsty, at, now);
-                else if (umbrella && r.all_of<Umbrella>(guest))
+                else if ((umbrella && r.all_of<Umbrella>(guest)) || (cream && r.all_of<SunCream>(guest)))
                     think(&r, guest, ThoughtKind::AlreadyGot, at, now);
                 return false;
             }
@@ -105,11 +106,11 @@ namespace rct3::simulation::guests
             // them, any of those; a stall with no menu sells one thing at its price. What a thing is worth is its
             // item's for the weather, more in the cold for a hot drink and in the heat for an ice cream; where that
             // is not known, the same for every food or drink.
-            const units::Money flat_worth = souvenir ? kSouvenirWorth : shop->product == Product::Food ? kTuning.eating.food_worth : kTuning.eating.drink_worth;
+            const units::Money flat_worth = souvenir || cream ? kSouvenirWorth : shop->product == Product::Food ? kTuning.eating.food_worth : kTuning.eating.drink_worth;
             const auto worth = [&](const Ware& w) { return worth_of(&w, flat_worth, weather.temperature.value); };
             usize ware = shop->menu.size();
             units::Money price = attraction.price;
-            if ((meal || souvenir) && !shop->menu.empty())
+            if ((meal || souvenir || cream) && !shop->menu.empty())
             {
                 usize fair = 0, affordable = 0;
                 for (const Ware& w : shop->menu)
@@ -135,7 +136,7 @@ namespace rct3::simulation::guests
                 else
                     price = std::ranges::min(shop->menu, { }, [](const Ware& w) { return w.price.value; }).price;
             }
-            else if ((meal || souvenir) && price.value > flat_worth.value && price.value <= wallet.cash.value && attraction.open)
+            else if ((meal || souvenir || cream) && price.value > flat_worth.value && price.value <= wallet.cash.value && attraction.open)
             {
                 mood.happiness.value = clamp01(mood.happiness.value - kTuning.needs.treat.value);
                 think(&r, guest, ThoughtKind::NotPaying, at, now);
@@ -148,7 +149,7 @@ namespace rct3::simulation::guests
                 think(&r, guest, ThoughtKind::NotPayingToilet, at, now);
                 return false;
             }
-            units::Money Wallet::* const on = shop->product == Product::Drink ? &Wallet::spent_drink : shop->product == Product::Food ? &Wallet::spent_food : umbrella || souvenir ? &Wallet::spent_souvenirs : nullptr;
+            units::Money Wallet::* const on = shop->product == Product::Drink ? &Wallet::spent_drink : shop->product == Product::Food ? &Wallet::spent_food : umbrella || souvenir || cream ? &Wallet::spent_souvenirs : nullptr;
             if (!attraction.open || wallet.cash.value < price.value || !pay(&r, guest, price, on, meal ? park::LedgerLine::FoodDrinkSales : park::LedgerLine::ShopSales))
             {
                 mood.happiness.value = clamp01(mood.happiness.value - kTuning.needs.treat.value);
@@ -208,6 +209,8 @@ namespace rct3::simulation::guests
                 r.emplace_or_replace<Umbrella>(guest);
             else if (souvenir)
                 ++r.get_or_emplace<Souvenirs>(guest).bought;
+            else if (cream)
+                r.emplace_or_replace<SunCream>(guest, SunCream { ware < shop->menu.size() ? shop->menu[ware].spf : 1 });
             else
             {
                 // As much as they draw, or what their bank has left.

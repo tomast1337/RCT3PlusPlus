@@ -1377,7 +1377,17 @@ declare namespace people {
 
 /** A level of a guest's feelings and needs, as the developer windows' editor names them. */
 type GuestLevel =
-    "happiness" | "energy" | "nausea" | "wet" | "heat" | "hunger" | "thirst" | "bladder" | "swim" | "tolerance";
+    | "happiness"
+    | "energy"
+    | "nausea"
+    | "wet"
+    | "heat"
+    | "hunger"
+    | "thirst"
+    | "bladder"
+    | "swim"
+    | "tolerance"
+    | "sunburn";
 
 declare namespace editor {
     /** Whether the developer windows' editor (F12) was drawn on the last frame. */

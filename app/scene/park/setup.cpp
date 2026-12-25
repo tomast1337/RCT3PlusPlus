@@ -731,6 +731,7 @@ namespace rct3::scene::park
             return;
         }
         scene->object_textures.merge(*uploaded);
+        ++scene->texture_changes;
     }
 
     void seat_flat_ride(render::Device* device, ParkScene* scene, save::model::RideIndex ride_index)

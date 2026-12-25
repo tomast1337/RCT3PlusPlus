@@ -118,7 +118,10 @@ namespace rct3::scene
             const auto painted = rct3::park::object::paint_batches(missing, &scene->pictures);
             auto uploaded = ui::upload_textures(device, &painted);
             if (uploaded)
+            {
                 scene->object_textures.merge(*uploaded);
+                ++scene->texture_changes;
+            }
         }
 
         void put_up(render::Device* device, park::ParkScene* scene, const ui::InterfaceAssets* assets)

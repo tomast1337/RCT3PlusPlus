@@ -372,6 +372,14 @@ namespace rct3::scene::park
         rct3::park::FootpathBuilder trail; ///< The paths page's: the heading, the slope and the pool paths laid along it
     };
 
+    /// By batch, its picture and relief map, looked up by name once rather than at each draw, and again when the
+    /// scene's pictures change.
+    struct BatchTextures
+    {
+        std::vector<std::array<render::TextureHandle, 2>> handles;
+        u32 of = 0; ///< ParkScene::texture_changes when looked up
+    };
+
     /// Objects' shapes in buffers for drawing, and their billboards, turned whenever the eye moves. For crossing
     /// objects, the buffers hold CrossingVertex, and `bands` each billboard corner's band and side.
     struct ShownObjects
@@ -381,6 +389,7 @@ namespace rct3::scene::park
         render::BufferHandle indices;
         rct3::park::object::Billboards billboards;
         std::vector<std::pair<glm::vec4, glm::vec2>> bands;
+        BatchTextures textures; ///< By batch
     };
 
     /// The objects standing in one chunk of the map (rct3::park::object::ChunkGrid, kGroundChunk tiles square),
@@ -464,6 +473,7 @@ namespace rct3::scene::park
         glm::vec3 low { 0.0f }; ///< Corners of the box round it
         glm::vec3 high { 0.0f };
         std::vector<rct3::park::WaterVertex> water { }; ///< Its lakes' surfaces, with the rest drawn as one
+        BatchTextures textures { };                     ///< By batch
     };
 
     /// The window that saves a tracked ride's design, in the player's folder of coaster designs.
@@ -640,6 +650,8 @@ namespace rct3::scene::park
         /// By the id of each object pipeline above, the same pipeline drawing only the front of one-sided parts.
         std::map<u32, render::PipelineHandle> front_only;
         ui::UiTextures object_textures;
+        /// Counts changes to object_textures and ground_textures: the batches look their pictures up again on one.
+        u32 texture_changes = 1;
         u32 ripple_frame = 0;                    ///< Of the still water of objects, the picture shown (rct3::park::object::water_picture)
         rct3::park::object::ObjectMesh jet_mesh; ///< The jets' water (park/water/jet.hpp), built again each frame as it runs
         /// The water running off a pool slide's open end: it sprays off the lip and falls, and where it comes down

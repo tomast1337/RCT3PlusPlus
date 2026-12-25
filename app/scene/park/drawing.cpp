@@ -40,6 +40,7 @@
 #include <map>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -98,6 +99,17 @@ namespace rct3::scene::park
                 draw.light = *light;
                 device->draw(draw);
             }
+        }
+
+        /// Brings `textures` up to the scene's pictures for `count` batches, `look_up(i)` giving batch i's.
+        void refresh_textures(const ParkScene* scene, BatchTextures* textures, usize count, auto&& look_up)
+        {
+            if (textures->of == scene->texture_changes && textures->handles.size() == count)
+                return;
+            textures->handles.resize(count);
+            for (usize i = 0; i < count; ++i)
+                textures->handles[i] = look_up(i);
+            textures->of = scene->texture_changes;
         }
 
         /// How a batch of people is drawn: their bodies solid, a shape they hold or that lies on a path (litter)
@@ -188,9 +200,7 @@ namespace rct3::scene::park
                         continue;
                     if (shaded_flow && !crossing && batch.texture == rct3::park::water::kFlowPicture)
                         continue;
-                    // Parts painted like the ground take the ground's pictures (see object/mesh.hpp).
-                    const ui::UiTextures& textures = scene->object_textures.contains(batch.texture) ? scene->object_textures : scene->ground_textures;
-                    const auto texture = textures.find(batch.texture);
+                    const auto [texture, relief] = shown.textures.handles[at.batch];
                     render::DrawCommand draw;
                     draw.pipeline = sided(pipeline_for(crossing, batch.blend, batch.texture), batch);
                     draw.vertices = { shown.vertices };
@@ -199,11 +209,11 @@ namespace rct3::scene::park
                     draw.first = batch.first;
                     draw.count = batch.count;
                     draw.transform = transform;
-                    draw.texture = texture != textures.end() ? texture->second.handle : scene->blank;
+                    draw.texture = texture;
                     draw.filter = render::Filter::Linear;
                     draw.address = render::AddressMode::Repeat;
                     draw.light = *light;
-                    draw.extra_textures[1] = relief_of(&textures, batch.texture);
+                    draw.extra_textures[1] = relief;
                     draw.v_shift = batch.texture == rct3::park::water::kFlowPicture ? rct3::park::water::flow_scroll(scene->park_clock, batch.chain) : rct3::park::chain_scroll(scene->chain_shifts, batch.chain);
                     device->draw(draw);
                 }
@@ -211,15 +221,21 @@ namespace rct3::scene::park
             // Land, cliffs and tunnels, as against the paths and queues drawn on the ground.
             const auto earth = [](const rct3::park::GroundBatch& batch) { return batch.paint == rct3::park::GroundPaint::Surface || batch.paint == rct3::park::GroundPaint::Cliff || batch.paint == rct3::park::GroundPaint::TunnelWall || batch.paint == rct3::park::GroundPaint::TunnelCeiling; };
             const auto draw_ground = [&](render::PipelineHandle pipeline, auto&& wanted) {
-                for (const GroundChunk& chunk : scene->ground_chunks)
+                for (GroundChunk& chunk : scene->ground_chunks)
                 {
                     if (!chunk.vertices || !rct3::park::box_in_view(&transform, chunk.low, chunk.high))
                         continue;
-                    for (const rct3::park::GroundBatch& batch : chunk.batches)
+                    refresh_textures(scene, &chunk.textures, chunk.batches.size(), [&](usize i) {
+                        const std::string key = rct3::park::ground::ground_key(chunk.batches[i].paint, chunk.batches[i].index);
+                        const auto texture = scene->ground_textures.find(key);
+                        return std::array { texture != scene->ground_textures.end() ? texture->second.handle : scene->blank, relief_of(&scene->ground_textures, key) };
+                    });
+                    for (usize b = 0; b < chunk.batches.size(); ++b)
                     {
+                        const rct3::park::GroundBatch& batch = chunk.batches[b];
                         if (!wanted(batch))
                             continue;
-                        const auto texture = scene->ground_textures.find(rct3::park::ground::ground_key(batch.paint, batch.index));
+                        const auto [texture, relief] = chunk.textures.handles[b];
                         render::DrawCommand draw;
                         draw.pipeline = pipeline;
                         draw.vertices = { chunk.vertices };
@@ -228,13 +244,13 @@ namespace rct3::scene::park
                         draw.first = batch.first;
                         draw.count = batch.count;
                         draw.transform = transform;
-                        draw.texture = texture != scene->ground_textures.end() ? texture->second.handle : scene->blank;
+                        draw.texture = texture;
                         draw.filter = render::Filter::Linear;
                         draw.address = render::AddressMode::Repeat;
                         draw.light = *light;
                         draw.light.cut_clear = !earth(batch); // The grass round a path's shape stays clear of its depth
                         draw.extra_textures[0] = scene->variation;
-                        draw.extra_textures[1] = relief_of(&scene->ground_textures, rct3::park::ground::ground_key(batch.paint, batch.index));
+                        draw.extra_textures[1] = relief;
                         device->draw(draw);
                     }
                 }
@@ -252,8 +268,21 @@ namespace rct3::scene::park
             scene->chunks_seen.resize(scene->object_chunks.size());
             for (usize c = 0; c < scene->object_chunks.size(); ++c)
             {
-                const rct3::park::object::ShapeBox& box = scene->object_chunks[c].box;
-                scene->chunks_seen[c] = !box.empty && rct3::park::box_in_view(&transform, box.low, box.high) ? 1 : 0;
+                ObjectChunk& chunk = scene->object_chunks[c];
+                scene->chunks_seen[c] = !chunk.box.empty && rct3::park::box_in_view(&transform, chunk.box.low, chunk.box.high) ? 1 : 0;
+                if (scene->chunks_seen[c] == 0)
+                    continue;
+                for (ShownObjects ObjectChunk::* set : kChunkSets)
+                {
+                    ShownObjects& shown = chunk.*set;
+                    refresh_textures(scene, &shown.textures, shown.batches.size(), [&](usize i) {
+                        const std::string& name = shown.batches[i].texture;
+                        // Parts painted like the ground take the ground's pictures (see object/mesh.hpp).
+                        const ui::UiTextures& textures = scene->object_textures.contains(name) ? scene->object_textures : scene->ground_textures;
+                        const auto texture = textures.find(name);
+                        return std::array { texture != textures.end() ? texture->second.handle : scene->blank, relief_of(&textures, name) };
+                    });
+                }
             }
             const auto draw_objects = [&](std::optional<rct3::park::object::PartBlend> pass) {
                 for (usize set = 0; set < kChunkSets.size(); ++set)

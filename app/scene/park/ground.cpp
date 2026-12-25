@@ -103,6 +103,7 @@ namespace rct3::scene::park
                 }
                 scene->ground_textures.emplace(key, texture);
             }
+            ++scene->texture_changes;
         }
 
     } // namespace

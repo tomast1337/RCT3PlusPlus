@@ -56,7 +56,10 @@ namespace rct3::scene
         std::erase_if(pictures, [&](const auto& entry) { return scene->object_textures.contains(entry.first); });
         auto uploaded = ui::upload_textures(device, &pictures);
         if (uploaded)
+        {
             scene->object_textures.merge(*uploaded);
+            ++scene->texture_changes;
+        }
     }
 
     render::SceneLight ghost_light(render::SceneLight light, f32 clock)

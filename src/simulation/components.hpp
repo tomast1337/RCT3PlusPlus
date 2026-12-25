@@ -65,9 +65,10 @@ namespace rct3::simulation
         std::vector<NodeId> nodes;
     };
 
-    /// A guest who has gone home. Kept, without what made them move, for whoever still shows them.
+    /// A guest who has gone home. Kept a while, without what made them move, for whoever still shows them.
     struct Left
     {
+        units::Seconds since { };
     };
 
     /// The weather the guests feel, in the registry's context; fair and mild when none is there.

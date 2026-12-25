@@ -356,6 +356,7 @@ namespace rct3::simulation::tuning
         f32 long_stay_hours = 4;                                       ///< Game hours in the park after which guests start to drift home
         units::Frequency long_stay = units::Frequency::every({ 400 }); ///< After that; twice as often after twice as long
         units::Frequency broke = units::Frequency::every({ 1 });       ///< A guest who cannot pay for anything and has no cash machine: at once
+        units::Seconds forgotten { 60 };                               ///< Chosen by eye: kept after going home, for windows and counts still showing them
     };
 
     struct Thoughts

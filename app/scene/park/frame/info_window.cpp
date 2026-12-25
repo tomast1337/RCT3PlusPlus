@@ -363,7 +363,7 @@ namespace rct3::scene::park::frame
             if (change->id == ui::screens::info::person_control(ui::screens::info::PersonControl::PickUp))
             {
                 // Only those walking in the park; riders are left be.
-                if (!pick_up_person(scene, *scene->shown_person) && (scene->shown_people[*scene->shown_person].guest == entt::null || scene->sim.registry.all_of<simulation::Left>(scene->shown_people[*scene->shown_person].guest)))
+                if (!pick_up_person(scene, *scene->shown_person) && (scene->shown_people[*scene->shown_person].guest == entt::null || !scene->sim.registry.valid(scene->shown_people[*scene->shown_person].guest) || scene->sim.registry.all_of<simulation::Left>(scene->shown_people[*scene->shown_person].guest)))
                     simulation::park::post(&scene->park.messages, { .text_key = "Pincer_NotOwned" });
             }
             else if (const ShownPerson& p = scene->shown_people[*scene->shown_person]; change->id == ui::screens::info::person_control(ui::screens::info::PersonControl::Sack) && p.staff && p.saved < scene->people.staff.size())

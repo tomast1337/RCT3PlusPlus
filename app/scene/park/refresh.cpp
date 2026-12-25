@@ -192,7 +192,7 @@ namespace rct3::scene::park
             rct3::park::object::ObjectLevels levels(scene->shown_people.size(), rct3::park::object::kNotDrawn);
             for (usize i = 0; i < levels.size(); ++i)
             {
-                if (const ShownPerson& p = scene->shown_people[i]; scene->simulate && p.guest != entt::null && scene->sim.registry.all_of<simulation::Left>(p.guest))
+                if (const ShownPerson& p = scene->shown_people[i]; scene->simulate && p.guest != entt::null && (!scene->sim.registry.valid(p.guest) || scene->sim.registry.all_of<simulation::Left>(p.guest)))
                     continue; // Gone home
                 const f32 distance = glm::distance(eye, standing_at(scene, &scene->shown_people[i]));
                 // Scaled as objects' levels are: detail for the finer ones, draw distance for the last.
@@ -694,6 +694,9 @@ namespace rct3::scene::park
 
     glm::mat4 person_place(const ParkScene* scene, const ShownPerson* shown)
     {
+        // One gone home a while is no longer simulated.
+        if (scene->simulate && shown->guest != entt::null && !scene->sim.registry.valid(shown->guest))
+            return shown->pose.world;
         if (scene->simulate && shown->guest != entt::null)
             if (const auto seat = seat_place(scene, shown->guest).or_else([&] { return bench_seat(scene, shown->guest); }))
                 return *seat;

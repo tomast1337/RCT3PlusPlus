@@ -299,7 +299,6 @@ namespace rct3::render::software
         const auto found = textures_.find(handle.id);
         if (!handle || found == textures_.end())
             return std::nullopt;
-        found->second.colour_read = true;
         return found->second;
     }
 
@@ -329,7 +328,7 @@ namespace rct3::render::software
             .depth_test = p.desc.depth_test,
             .depth_write = p.desc.depth_write,
             .colour_write = p.desc.colour_write,
-            .shade = &*pass_target_ == &screen_ || pass_target_->colour_read,
+            .shade = p.desc.colour_write,
             .fade = p.desc.fade,
             .constants = shader_constants(&command, p.desc.shader),
             .texture = texture,
@@ -390,13 +389,16 @@ namespace rct3::render::software
         if (found == textures_.end() || found->second.depth_id == 0 || found->second.extent.width != extent().width || found->second.extent.height != extent().height)
             return false;
         Texture& t = found->second;
+        // The view may reach past the screen: only the part inside is copied, the rest of the target keeps its pixels.
         const ScreenView area = screen_area();
-        for (u32 y = 0; y < t.extent.height; ++y)
+        if (area.size.width == 0 || area.size.height == 0)
+            return false;
+        for (u32 y = 0; y < area.size.height; ++y)
         {
             const usize from = usize { area.y + y } * screen_.extent.width + area.x;
             const usize to = usize { y } * t.extent.width;
-            std::copy_n(screen_.texels.begin() + static_cast<std::ptrdiff_t>(from), t.extent.width, t.texels.begin() + static_cast<std::ptrdiff_t>(to));
-            std::copy_n(screen_.depth.begin() + static_cast<std::ptrdiff_t>(from), t.extent.width, t.depth.begin() + static_cast<std::ptrdiff_t>(to));
+            std::copy_n(screen_.texels.begin() + static_cast<std::ptrdiff_t>(from), area.size.width, t.texels.begin() + static_cast<std::ptrdiff_t>(to));
+            std::copy_n(screen_.depth.begin() + static_cast<std::ptrdiff_t>(from), area.size.width, t.depth.begin() + static_cast<std::ptrdiff_t>(to));
         }
         return true;
     }
@@ -414,8 +416,7 @@ namespace rct3::render::software
         const auto found = textures_.find(from.id);
         if (found == textures_.end() || !found->second.target)
             return false;
-        Texture& t = found->second;
-        t.colour_read = true;
+        const Texture& t = found->second;
         ScreenPixels pixels { t.extent, std::vector<u8>(t.texels.size() * 4) };
         std::memcpy(pixels.rgba.data(), t.texels.data(), pixels.rgba.size());
         for (usize i = 3; i < pixels.rgba.size(); i += 4)

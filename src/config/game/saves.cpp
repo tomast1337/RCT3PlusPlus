@@ -27,6 +27,8 @@ namespace rct3::config::game
         namespace fs = std::filesystem;
 
         constexpr std::string_view kFolderName = "RCT3";
+        /// A Windows user's documents folder as Wine names it; older prefixes keep the name Windows XP gave it.
+        constexpr std::array<std::string_view, 2> kDocuments { "Documents", "My Documents" };
 
         bool is_folder(const fs::path* path)
         {
@@ -45,11 +47,12 @@ namespace rct3::config::game
             const fs::path compat = common.parent_path() / "compatdata";
             std::error_code error;
             for (const auto& prefix : fs::directory_iterator(compat, error))
-            {
-                const fs::path saves = prefix.path() / "pfx" / "drive_c" / "users" / "steamuser" / "Documents" / kFolderName;
-                if (is_folder(&saves))
-                    return saves;
-            }
+                for (const std::string_view documents : kDocuments)
+                {
+                    const fs::path saves = prefix.path() / "pfx" / "drive_c" / "users" / "steamuser" / documents / kFolderName;
+                    if (is_folder(&saves))
+                        return saves;
+                }
             return std::nullopt;
         }
 
@@ -63,11 +66,12 @@ namespace rct3::config::game
                     continue;
                 std::error_code error;
                 for (const auto& user : fs::directory_iterator(folder / "users", error))
-                {
-                    const fs::path saves = user.path() / "Documents" / kFolderName;
-                    if (is_folder(&saves))
-                        return saves;
-                }
+                    for (const std::string_view documents : kDocuments)
+                    {
+                        const fs::path saves = user.path() / documents / kFolderName;
+                        if (is_folder(&saves))
+                            return saves;
+                    }
                 return std::nullopt;
             }
             return std::nullopt;

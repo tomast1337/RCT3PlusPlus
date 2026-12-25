@@ -92,6 +92,9 @@ namespace rct3::simulation::actions
         FeedingSchedule schedule = FeedingSchedule::Normal;
     };
 
+    /// Told when the person to pick up has not come in through the park's gate.
+    inline constexpr std::string_view kOutsideParkKey = "Pincer_NotOwned";
+
     /// Picks up `who`, a person walking in the park or an animal out of its crate, which goes into it; whoever
     /// holds them carries them, without the park seeing it, until they are set down. Given back, they go to
     /// `back`, or where they were picked up.
@@ -101,8 +104,8 @@ namespace rct3::simulation::actions
         std::optional<glm::vec3> back { };
     };
 
-    /// Lets go of `who`, held, at `at`: a person falls there and walks on from the nearest path; an animal's
-    /// crate is set down there, into the enclosure of the tile under it, if any.
+    /// Lets go of `who`, held, at `at` on land the park owns: a person falls there and walks on from the nearest
+    /// path; an animal's crate is set down there, into the enclosure of the tile under it, if any.
     struct SetDown
     {
         entt::entity who = entt::null;

@@ -25,6 +25,7 @@
 #include "scene/track/building.hpp"
 #include "scene/track/trains.hpp"
 #include "scene/zoo_animals.hpp"
+#include "simulation/actions/zoo.hpp"
 #include "simulation/animals.hpp"
 #include "simulation/challenges.hpp"
 #include "simulation/components.hpp"
@@ -363,8 +364,8 @@ namespace rct3::scene::park::frame
             if (change->id == ui::screens::info::person_control(ui::screens::info::PersonControl::PickUp))
             {
                 // Only those walking in the park; riders are left be.
-                if (!pick_up_person(scene, *scene->shown_person) && (scene->shown_people[*scene->shown_person].guest == entt::null || !scene->sim.registry.valid(scene->shown_people[*scene->shown_person].guest) || scene->sim.registry.all_of<simulation::Left>(scene->shown_people[*scene->shown_person].guest)))
-                    simulation::park::post(&scene->park.messages, { .text_key = "Pincer_NotOwned" });
+                if (const entt::entity guest = scene->shown_people[*scene->shown_person].guest; !pick_up_person(scene, *scene->shown_person) && (guest == entt::null || !scene->sim.registry.valid(guest) || scene->sim.registry.any_of<simulation::Left, simulation::Outside>(guest)))
+                    simulation::park::post(&scene->park.messages, { .text_key = std::string(simulation::actions::kOutsideParkKey) });
             }
             else if (const ShownPerson& p = scene->shown_people[*scene->shown_person]; change->id == ui::screens::info::person_control(ui::screens::info::PersonControl::Sack) && p.staff && p.saved < scene->people.staff.size())
                 simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::FireStaff { .worker = scene->people.staff[p.saved].person.id });

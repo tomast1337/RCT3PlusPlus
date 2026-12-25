@@ -40,6 +40,8 @@
         "AdvertHelp": "The advert this billboard shows. Every billboard earns the park a little money now and then",
         "AdvertShown": "Advert shown:",
         "AdvertNone": "Its own picture",
+        "MyMusic": "My Music",
+        "MusicMissing": "Music not found: %NAME%",
         "LeftOutShows": "Shows and effects",
         "LeftOutRides": "Rides and their runs",
         "LeftOutStalls": "Shops and stalls",

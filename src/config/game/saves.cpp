@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "config/game/saves.hpp"
 
+#include "config/text_file.hpp"
+
+#include <ranges>
+#include <string>
 #include <system_error>
 
 namespace rct3::config::game
@@ -56,6 +60,40 @@ namespace rct3::config::game
         }
 #endif
         return std::nullopt;
+    }
+
+    std::optional<fs::path> find_my_music(const Environment* env)
+    {
+#ifdef _WIN32
+        // shortcut: a Music folder moved elsewhere in Windows' settings is not followed; ask the shell for it
+        // once players with one turn up.
+        if (const auto app_data = env->path(EnvVar::AppData))
+            return app_data->parent_path().parent_path() / "Music" / kFolderName;
+        return std::nullopt;
+#else
+        const auto home = env->path(EnvVar::Home);
+        if (!home)
+            return std::nullopt;
+        fs::path music = *home / "Music";
+        // A line `XDG_MUSIC_DIR="$HOME/Music"`: a path from the home folder, or a whole one.
+        const auto config = env->path(EnvVar::ConfigHome);
+        const fs::path dirs = (config && config->is_absolute() ? *config : *home / ".config") / "user-dirs.dirs";
+        if (const auto text = read_text_file(&dirs); text && *text)
+            for (const auto part : std::views::split(std::string_view(**text), '\n'))
+            {
+                std::string_view line(part.begin(), part.end());
+                constexpr std::string_view kKey = "XDG_MUSIC_DIR=\"";
+                if (!line.starts_with(kKey) || line.find('"', kKey.size()) == std::string_view::npos)
+                    continue;
+                line = line.substr(kKey.size(), line.find('"', kKey.size()) - kKey.size());
+                constexpr std::string_view kHome = "$HOME";
+                if (line.starts_with(kHome))
+                    music = *home / fs::path(line.substr(kHome.size())).relative_path();
+                else if (line.starts_with('/'))
+                    music = fs::path(line);
+            }
+        return music / kFolderName;
+#endif
     }
 
     std::optional<std::string_view> game_saves_folder(UserFolder folder)

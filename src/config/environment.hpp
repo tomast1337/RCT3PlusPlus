@@ -33,6 +33,7 @@ namespace rct3::config
         DataFolder,   ///< RCT3PP_DATA: the folder for the user's data, instead of the default one
         GameSaves,    ///< RCT3PP_GAME_SAVES: the original game's own folder of the player's games
         DataHome,     ///< XDG_DATA_HOME: the user's data folder
+        ConfigHome,   ///< XDG_CONFIG_HOME: the user's configuration folder, which says where their music folder is
         Home,         ///< HOME: the user's home folder
         AppData,      ///< APPDATA: the user's application data folder on Windows
         LcAll,        ///< LC_ALL: the locale for everything, before LC_MESSAGES and LANG

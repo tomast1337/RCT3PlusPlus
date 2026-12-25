@@ -2,6 +2,8 @@
 #include "audio/ride_sounds.hpp"
 
 #include <doctest/doctest.h>
+#include <filesystem>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -86,6 +88,27 @@ TEST_CASE("a ride's tune is kept as its music file and listed by its place among
     CHECK(tune_of("\\calm lake.WMA", tunes) == 1);
     CHECK(tune_of("", tunes) == 0);
     CHECK(tune_of("Marching Band.wma", tunes) == 0);
+}
+
+TEST_CASE("the player's tunes are listed by file name from their music folder, after the game's")
+{
+    const std::filesystem::path folder = std::filesystem::temp_directory_path() / "rct3pp_player_tunes";
+    std::filesystem::remove_all(folder);
+    std::filesystem::create_directories(folder / "Old.mp3");
+    for (const char* name : { "Zebra.mp3", "anthem.WAV", "Calm Lake.wma", "cover.jpg", "notes.txt" })
+        std::ofstream(folder / name) << "x";
+    std::vector<std::u16string> tunes { u"Calm Lake", u"Tea Party" };
+    const auto mine = player_tunes(&folder);
+    CHECK(mine == std::vector<std::u16string> { u"Calm Lake.wma", u"Zebra.mp3", u"anthem.WAV" });
+    tunes.insert(tunes.end(), mine.begin(), mine.end());
+    // A tune of the player's is kept by its whole file name; the game's of the same name comes first.
+    CHECK(tune_file(4, tunes) == "Zebra.mp3");
+    CHECK(tune_file(5, tunes) == "anthem.WAV");
+    CHECK(tune_of("ANTHEM.wav", tunes) == 5);
+    CHECK(tune_of("Calm Lake.wma", tunes) == 1);
+    CHECK(tune_of("Gone.mp3", tunes) == 0);
+    std::filesystem::remove_all(folder);
+    CHECK(player_tunes(&folder).empty());
 }
 
 TEST_CASE("the window lists tunes style by style, then by name, those with no style last")

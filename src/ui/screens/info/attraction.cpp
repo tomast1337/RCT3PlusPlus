@@ -1154,6 +1154,9 @@ namespace rct3::ui::screens::info
                     words.label += u", " + on;
                 }
                 page.controls.push_back(std::move(words));
+                // A tune kept that neither the game nor the player's music folder has, named so it can be found.
+                if (f->ride && f->tune == 0 && !f->ride->music.empty())
+                    page.controls.push_back({ .name = "Rct3pp_MusicMissing", .kind = InfoControlKind::Words, .label = filled(text(strings, "Rct3pp_MusicMissing"), u"%NAME%", strings::to_utf16(f->ride->music)) });
                 bool first = true;
                 const auto button = [&](AttractionControl id, std::string_view icon, std::string_view help, bool enabled = true) {
                     InfoControl c;

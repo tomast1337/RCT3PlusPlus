@@ -21,6 +21,7 @@
 #include "ui/screens/career/picker.hpp"
 #include "ui/screens/dialogs/about.hpp"
 #include "ui/screens/dialogs/files.hpp"
+#include "ui/screens/find_game.hpp"
 #include "ui/screens/front/screen.hpp"
 #include "ui/screens/info/panel.hpp"
 #include "ui/screens/management/window.hpp"
@@ -545,6 +546,22 @@ namespace rct3::ui::game_skins
         s.border = kStandardBorder;
         s.name_box = kListBox;
         s.name_box_focused = kListBoxFocused;
+        return s;
+    }
+
+    /// The first-run screen's window in the game's frame, its list and folder box framed as edit boxes, its
+    /// buttons the lozenge.
+    [[nodiscard]] inline screens::find_game::FindGameStyle find_game_style(const Palette* p)
+    {
+        screens::find_game::FindGameStyle s;
+        s.window = window_style(p);
+        s.places = list_box_style(p);
+        s.scroll = scroll_bar_style(p, widgets::Orientation::Vertical);
+        s.button = kTextButton;
+        s.button_inset = kLozengeInset;
+        s.folder_box = kListBox;
+        s.folder_box_focused = kListBoxFocused;
+        s.text_colour = p->text;
         return s;
     }
 

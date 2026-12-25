@@ -120,6 +120,7 @@
 #include "core/types.hpp"
 #include "render/device.hpp"
 #include "scripting/script_engine.hpp"
+#include "ui/desktop.hpp"
 #include "ui/key_combo.hpp"
 #include "ui/keyboard.hpp"
 #include "ui/widget.hpp"
@@ -160,6 +161,12 @@ namespace rct3::scene
         /// Moves the script on a frame, seeing `park` (none while no park is open) and the front end `front`
         /// drawn by `device`.
         void tick(render::Device* device, park::ParkScene* park, FrontEndScene* front);
+        /// The first-run screen's widgets, drawn at `scale`, for ui.find and ui.click; nullptr once it is gone.
+        void show_first_run(ui::Desktop* desktop, f32 scale)
+        {
+            first_run_ = desktop;
+            first_run_scale_ = scale;
+        }
 
         /// The pointer the script holds, in the game view's pixels, and whether its button is down; none
         /// until the script first moves it.
@@ -298,6 +305,8 @@ namespace rct3::scene
         render::Device* device_ = nullptr; ///< While a tick runs
         park::ParkScene* park_ = nullptr;
         FrontEndScene* front_ = nullptr;
+        ui::Desktop* first_run_ = nullptr;
+        f32 first_run_scale_ = 1;
     };
 
 } // namespace rct3::scene

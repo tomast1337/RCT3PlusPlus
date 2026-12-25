@@ -242,6 +242,24 @@
             "CycleMotionsHelp": "Every person plays each motion in turn, a few seconds each, in place of their own",
             "CyclePersonMotions": "Cycle",
             "CyclePersonMotionsHelp": "The person whose window is open plays each motion in turn, a few seconds each"
+        },
+        "FindGame": {
+            "Title": "Find RollerCoaster Tycoon 3",
+            "Needed": "rct3++ plays with the files of the original RollerCoaster Tycoon 3: the Complete Edition, Platinum or the first release.",
+            "NotFound": "rct3++ plays with the files of the original RollerCoaster Tycoon 3: the Complete Edition, Platinum or the first release. They were not found on this computer.",
+            "LookedIn": "Where the game was looked for:",
+            "Folder": "The game's folder, the one that holds gui and Style:",
+            "FolderHelp": "Type or paste the path of the game's folder",
+            "Choose": "Choose Folder...",
+            "Choosing": "Choosing...",
+            "ChooseHelp": "Pick the game's folder in the system's folder window",
+            "PickerTitle": "The folder RollerCoaster Tycoon 3 is installed in",
+            "Found": "The game is in this folder.",
+            "NoFolder": "This folder does not exist.",
+            "NotAFolder": "This is a file, not a folder.",
+            "MissingContent": "This folder has no {folder} folder, so it is not the game's: choose the one that holds gui and Style.",
+            "Continue": "Continue",
+            "Quit": "Quit"
         }
     }
 }

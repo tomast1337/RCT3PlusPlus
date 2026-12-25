@@ -213,10 +213,12 @@ namespace rct3::scene::park
                 return save_park(park);
             }))
             park->park_to_load = std::move(picked);
-        if (const auto shown = file_dialog(park); park->load_after_save && (!shown || shown->closing()))
+        // A load window put in the save window's place takes the load waiting with it.
+        if (const auto shown = file_dialog(park); park->load_after_save && (!shown || shown->closing() || shown->mode() != ui::screens::dialogs::FileDialogMode::Save))
         {
             park->load_after_save = false;
-            open_files(park, front, ui::screens::dialogs::FileDialogMode::Load);
+            if (!shown || shown->closing())
+                open_files(park, front, ui::screens::dialogs::FileDialogMode::Load);
         }
         if (const auto follow = std::exchange(park->footpaths.follow_changed, std::nullopt))
         {

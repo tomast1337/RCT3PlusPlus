@@ -8,9 +8,10 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <format>
+#include <filesystem>
 #include <map>
 #include <ranges>
+#include <system_error>
 #include <tuple>
 #include <utility>
 
@@ -109,7 +110,22 @@ namespace rct3::audio
 
     std::string tune_file(usize tune, std::span<const std::u16string> tunes)
     {
-        return tune == 0 || tune > tunes.size() ? std::string { } : std::format("{}{}", strings::to_utf8(tunes[tune - 1]), kTuneExtension);
+        if (tune == 0 || tune > tunes.size())
+            return { };
+        std::string name = strings::to_utf8(tunes[tune - 1]);
+        const bool player_file = std::ranges::any_of(kPlayerTuneExtensions, [&](std::string_view extension) { return name.size() > extension.size() && strings::equals_ignoring_case(std::string_view(name).substr(name.size() - extension.size()), extension); });
+        return player_file ? name : name + std::string(kTuneExtension);
+    }
+
+    std::vector<std::u16string> player_tunes(const std::filesystem::path* folder)
+    {
+        std::vector<std::u16string> tunes;
+        std::error_code missing;
+        for (const auto& file : std::filesystem::directory_iterator(*folder, missing))
+            if (file.is_regular_file(missing) && std::ranges::any_of(kPlayerTuneExtensions, [&](std::string_view extension) { return strings::equals_ignoring_case(strings::to_utf8(file.path().extension().u16string()), extension); }))
+                tunes.push_back(file.path().filename().u16string());
+        std::ranges::sort(tunes);
+        return tunes;
     }
 
     std::vector<std::u16string> order_by_style(std::vector<std::u16string>* tunes, std::string_view styles)

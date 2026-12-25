@@ -15,6 +15,8 @@
 #include <format>
 #include <span>
 #include <string>
+#include <string_view>
+#include <utility>
 
 namespace rct3::ui::screens::info
 {
@@ -211,6 +213,14 @@ namespace rct3::ui::screens::info
                 music.items.push_back(text("AttractionViewDialogNoMusic"));
                 music.items.insert(music.items.end(), setup.music.begin(), setup.music.end());
                 music.value = static_cast<i32>(setup.tune < music.items.size() ? setup.tune : 0);
+                // A tune kept that neither the game nor the player's music folder has, named so it can be found.
+                if (setup.tune == 0 && !setup.music_file.empty())
+                {
+                    std::u16string missing = text("Rct3pp_MusicMissing");
+                    if (const usize mark = missing.find(u"%NAME%"); mark != std::u16string::npos)
+                        missing.replace(mark, std::u16string_view(u"%NAME%").size(), strings::to_utf16(setup.music_file));
+                    page.controls.push_back({ .name = "Rct3pp_MusicMissing", .kind = InfoControlKind::Words, .label = std::move(missing) });
+                }
             }
         }
         else if (tab == SceneryTab::Advert && facts->advert)

@@ -42,6 +42,7 @@
 //   --version         the build's version (core/version.hpp)
 //   --help            this text, the user's data folder (config/user_data.hpp), the settings
 //                     (config/settings.hpp) and the environment variables read (config/environment.hpp)
+#include "audio/ride_sounds.hpp"
 #include "config/environment.hpp"
 #include "config/game/install.hpp"
 #include "config/game/options.hpp"
@@ -1064,6 +1065,15 @@ int main(int argc, char** argv)
         {
             log.info("park loading: {} took {:.2f} s; loaded in {:.2f} s", rct3::scene::park::park_load_name(shown), now - stage_started, now - started);
             park = std::move(*loaded);
+            // With Import My Music on, the player's own tunes follow the game's in the music lists, as a group.
+            // shortcut: looked for as the park loads, so a change of the option or the folder shows in the next park.
+            if (front->live->options.flag(config::game::GameOption::ImportMyMusic))
+                if (const auto folder = config::game::find_my_music(&env))
+                    for (std::u16string& tune : rct3::audio::player_tunes(&*folder))
+                    {
+                        park->tune_labels.push_back(std::u16string(front->assets.strings->get("Rct3pp_MyMusic")) + u" - " + tune);
+                        park->tunes.push_back(std::move(tune));
+                    }
             if (audio)
                 park_sounds = rct3::scene::park::load_park_sounds(&*install, std::random_device { }());
             park->simulate = simulate;

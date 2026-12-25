@@ -457,6 +457,7 @@ namespace rct3::scene::park
                 .loudest = simulation::kLoudestSpeaker,
                 .music = scene->tune_labels,
                 .tune = audio::tune_of(setup.music, scene->tunes),
+                .music_file = setup.music,
                 .playing = setup.playing,
             };
         }

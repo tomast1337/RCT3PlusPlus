@@ -20,6 +20,7 @@ namespace rct3::config
             { EnvVar::DataFolder, "RCT3PP_DATA", "Folder for the user's configuration, screenshots and music, instead of the default one" },
             { EnvVar::GameSaves, "RCT3PP_GAME_SAVES", "The original game's folder of the player's games (RCT3 in its Documents), when it is not found by itself" },
             { EnvVar::DataHome, "XDG_DATA_HOME", "Holds rct3pp/, the user's data folder, on Linux and other free systems (default ~/.local/share)", true },
+            { EnvVar::ConfigHome, "XDG_CONFIG_HOME", "Holds user-dirs.dirs, which names the user's music folder, on Linux and other free systems (default ~/.config)", true },
             { EnvVar::Home, "HOME", "The user's home folder, for the default data folder", true },
             { EnvVar::AppData, "APPDATA", "Holds rct3pp/, the user's data folder, on Windows", true },
             { EnvVar::LcAll, "LC_ALL", "The locale; picks the interface language when the settings do not", true },

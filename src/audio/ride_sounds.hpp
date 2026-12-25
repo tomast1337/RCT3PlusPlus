@@ -12,8 +12,10 @@
 #include "core/types.hpp"
 #include "units/units.hpp"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <span>
 #include <string>
 #include <string_view>
@@ -98,14 +100,19 @@ namespace rct3::audio
     /// `loudness` (its volume over the loudest, 0..1) of that.
     [[nodiscard]] f32 speaker_music_level(units::Distance away, f32 loudness);
 
-    /// A ride keeps its tune as a file of the game's music folder; its window lists the folder's tunes by name.
+    /// A ride keeps its tune as a file name. The music lists name the game's music folder's tunes without it.
     inline constexpr std::string_view kTuneExtension = ".wma";
+    /// The kinds of file the player's own music folder offers; its tunes are listed by their whole file name.
+    inline constexpr std::array<std::string_view, 3> kPlayerTuneExtensions { ".mp3", ".wma", ".wav" };
 
-    /// The place among `tunes` (the music folder's tunes by name) of `file`, a ride's tune as kept, from 1; 0 for
-    /// none or one not there. A folder before the name is passed over, and case does not count.
+    /// The place among `tunes` (the game's tunes by name, then the player's by file name) of `file`, a ride's tune
+    /// as kept, from 1; 0 for none or one not there. A folder before the name is passed over, and case does not count.
     [[nodiscard]] usize tune_of(std::string_view file, std::span<const std::u16string> tunes);
     /// The file a ride keeps for tune `tune` of `tunes`, from 1; empty for 0, none.
     [[nodiscard]] std::string tune_file(usize tune, std::span<const std::u16string> tunes);
+    /// The player's tunes in `folder`, their own music folder: its files of kPlayerTuneExtensions (any case), by
+    /// file name in order; none when it is not there. Folders in it are not looked in.
+    [[nodiscard]] std::vector<std::u16string> player_tunes(const std::filesystem::path* folder);
 
     /// Puts `tunes` (the music folder's tunes by name) in the order a ride's window lists them: style by style, as
     /// `styles` gives them (the music folder's list of lines `\\File.wma*Style*y`, `#` starting a comment), then by

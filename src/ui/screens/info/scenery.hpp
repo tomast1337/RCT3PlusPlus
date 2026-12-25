@@ -156,6 +156,7 @@ namespace rct3::ui::screens::info
         i32 loudest = 1;
         std::span<const std::u16string> music { }; ///< The tunes a speaker may play
         usize tune = 0;                            ///< Of `music`, from 1; 0 for none
+        std::string music_file { };                ///< Its tune as kept, shown as missing when not among `music`
         bool playing = false;                      ///< A speaker's switch
     };
 

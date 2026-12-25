@@ -3,6 +3,7 @@
 
 #include <doctest/doctest.h>
 #include <filesystem>
+#include <fstream>
 #include <system_error>
 
 using namespace rct3::config;
@@ -83,4 +84,27 @@ TEST_CASE("our folders of games match the game's")
     CHECK_FALSE(game_saves_folder(UserFolder::Photos).has_value());
     CHECK_FALSE(game_saves_folder(UserFolder::Config).has_value());
     CHECK_FALSE(game_saves_folder(UserFolder::Careers).has_value());
+}
+
+TEST_CASE("the player's music folder is RCT3 in the music folder the user's folders name")
+{
+#ifndef _WIN32
+    const fs::path config = fs::temp_directory_path() / "rct3pp_fake_config";
+    std::error_code error;
+    fs::remove_all(config, error);
+    const auto env = Environment::from_values({ { EnvVar::Home, "/users/someone" }, { EnvVar::ConfigHome, config.string() } });
+    // Without the file, ~/Music.
+    CHECK(find_my_music(&env) == fs::path("/users/someone/Music/RCT3"));
+    fs::create_directories(config);
+    std::ofstream(config / "user-dirs.dirs") << "# a comment\nXDG_DESKTOP_DIR=\"$HOME/Desk\"\nXDG_MUSIC_DIR=\"$HOME/Sound/Songs\"\n";
+    CHECK(find_my_music(&env) == fs::path("/users/someone/Sound/Songs/RCT3"));
+    std::ofstream(config / "user-dirs.dirs") << "XDG_MUSIC_DIR=\"/mnt/tunes\"\n";
+    CHECK(find_my_music(&env) == fs::path("/mnt/tunes/RCT3"));
+    fs::remove_all(config, error);
+    const Environment nobody;
+    CHECK_FALSE(find_my_music(&nobody).has_value());
+#else
+    const auto env = Environment::from_values({ { EnvVar::AppData, "C:\\Users\\someone\\AppData\\Roaming" } });
+    CHECK(find_my_music(&env) == fs::path("C:\\Users\\someone\\Music\\RCT3"));
+#endif
 }

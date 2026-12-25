@@ -381,7 +381,7 @@ namespace rct3::simulation
                         if (auto* said = r.try_get<Thoughts>(g); burning && said != nullptr && !said->recent.empty() && said->recent.front().kind == ThoughtKind::Hot && said->recent.front().time.value == now)
                             said->recent.front().variant = 4;
                         about(ThoughtKind::Thunder, weather.storm);
-                        about(ThoughtKind::GoHome, errand.kind == ErrandKind::Heading && r.valid(errand.target) && r.all_of<ParkGate>(errand.target));
+                        about(ThoughtKind::GoHome, going_home(&r, g));
                         about(ThoughtKind::Cold, weather.temperature.value < kTuning.weather.cold.value);
                         const bool swim = needs.swim.value >= kTuning.needs.want.value;
                         about(ThoughtKind::NoPools, swim && !pool_open);

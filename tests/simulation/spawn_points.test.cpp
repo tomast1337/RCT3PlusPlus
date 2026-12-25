@@ -6,6 +6,7 @@
 #include "simulation/sandbox.hpp"
 #include "simulation/systems.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <doctest/doctest.h>
 #include <functional>
@@ -93,6 +94,17 @@ TEST_CASE("guests going home walk out of the gate and on to the nearest spawn po
     REQUIRE(road.park.run_until([&] { return r.all_of<Left>(parent); }, 3600));
     CHECK(r.all_of<Left>(child));
     CHECK(road.from(parent, road.spawn) < 2.0f);
+}
+
+TEST_CASE("a guest walking out to the spawn point wants to go home")
+{
+    Road road { 0 };
+    auto& r = road.park.world().registry;
+    r.get<ParkGate>(road.gate).closed = true; // Nobody else comes
+    r.ctx().emplace<Daylight>(Daylight { 22.0f / 24 });
+    const auto guest = road.park.guest({ 0, 0 });
+    REQUIRE(road.park.run_until([&] { return r.all_of<Left>(guest); }, 3600));
+    CHECK(std::ranges::contains(r.get<Thoughts>(guest).recent, ThoughtKind::GoHome, &Thought::kind));
 }
 
 TEST_CASE("without a way from any spawn point to the gate, guests come in at the gate")

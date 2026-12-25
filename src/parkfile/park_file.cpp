@@ -44,30 +44,44 @@ namespace rct3::parkfile
         }
 
         /// Calls `f` with every entity `value` holds, in its members, lists and optionals.
-        template<typename T, typename F> void each_entity(const T* value, const F& f)
+        template<typename T, typename F> void each_entity(T* value, F f)
         {
-            if constexpr (std::same_as<T, entt::entity>)
-                f(*value);
-            else if constexpr (Scalar<T> || std::same_as<T, std::string> || IsGlm<T>::value || IsBitset<T>::value || IsQuat<T>::value || IsId<T>::value || std::same_as<T, std::monostate> || std::same_as<T, std::vector<bool>>)
+            using Plain = std::remove_const_t<T>;
+            if constexpr (std::same_as<Plain, entt::entity>)
+                f(value);
+            else if constexpr (Scalar<Plain> || std::same_as<Plain, std::string> || IsGlm<Plain>::value || IsBitset<Plain>::value || IsQuat<Plain>::value || IsId<Plain>::value || std::same_as<Plain, std::monostate> || std::same_as<Plain, std::vector<bool>>)
                 return;
-            else if constexpr (IsVector<T>::value || IsArray<T>::value)
+            else if constexpr (IsVector<Plain>::value || IsArray<Plain>::value)
             {
-                for (const auto& item : *value)
+                for (auto& item : *value)
                     each_entity(&item, f);
             }
-            else if constexpr (IsOptional<T>::value)
+            else if constexpr (IsOptional<Plain>::value)
             {
                 if (*value)
                     each_entity(&**value, f);
             }
-            else if constexpr (IsVariant<T>::value)
-                std::visit([&](const auto& held) { each_entity(&held, f); }, *value);
+            else if constexpr (IsVariant<Plain>::value)
+                std::visit([&](auto& held) { each_entity(&held, f); }, *value);
             else
             {
-                const auto& [... members] = *value;
+                auto& [... members] = *value;
                 // NOLINTNEXTLINE(clang-analyzer-core.CallAndMessage): the analyzer loses track of structured binding packs
                 (each_entity(&members, f), ...);
             }
+        }
+
+        /// `value` with none in place of each entity it names that the park no longer has. The park keeps such
+        /// links on purpose (an adopter gone home, a sold animal's young) and checks them before use; a file
+        /// keeps none, so it never names an entity it does not hold.
+        template<typename T> T without_gone(const T* value, const entt::registry* registry)
+        {
+            T copy = *value;
+            each_entity(&copy, [&](entt::entity* e) {
+                if (!registry->valid(*e))
+                    *e = entt::null;
+            });
+            return copy;
         }
 
         template<typename T> void write_component(Writer* w, const entt::registry* registry, std::string_view tag)
@@ -84,7 +98,7 @@ namespace rct3::parkfile
                 {
                     w->number(entt::to_integral(*e));
                     if constexpr (!std::is_empty_v<T>)
-                        put(w, storage->get(*e));
+                        put(w, without_gone(&storage->get(*e), registry));
                 }
             }
             end_chunk(w, at);
@@ -242,7 +256,7 @@ namespace rct3::parkfile
         std::apply([&](auto... t) { (write_component<typename decltype(t)::Type>(&w, &world->registry, name(&t.tag)), ...); }, simulation::kComponents);
         const auto park_value = [&]<typename T>(simulation::Tagged<T> t) {
             if (ctx.contains<T>())
-                put_chunk(&w, name(&t.tag), kComponentVersion, ctx.get<T>());
+                put_chunk(&w, name(&t.tag), kComponentVersion, without_gone(&ctx.get<T>(), &world->registry));
         };
         std::apply([&](auto... t) { (park_value(t), ...); }, simulation::kParkValues);
         return finish_file(&w);
@@ -260,26 +274,32 @@ namespace rct3::parkfile
         bool have_entities = false;
         if (auto read = read_chunks(bytes, [&](std::string_view tag, u32 version, Reader& body) { return read_chunk(tag, version, &body, world, &have_entities); }); !read)
             return read;
-        // Every entity a value names is none or one in the park, so the park never runs on one that is not.
+        // Every entity a value names is none or one in the park, so the park never runs on one that is not. A link
+        // to one the park made and destroyed, which files written before links were dropped on save may hold,
+        // becomes none; one to an entity the park never made means the file is damaged.
         // shortcut: not checked that it is of the kind the value means (a party's leader a guest), nor that enums
         // and places in lists are in range; add those checks per component if damaged files that pass this turn up.
-        const entt::registry& r = world->registry;
+        entt::registry& r = world->registry;
+        const auto& made = r.storage<entt::entity>();
         std::expected<void, std::string> result;
-        const auto check = [&]<typename T>(std::string_view tag, const T& value) {
-            each_entity(&value, [&](entt::entity e) {
-                if (result && e != entt::null && !r.valid(e))
-                    result = std::unexpected(std::format("{}: names entity {}, which is not in the park", tag, entt::to_integral(e)));
+        const auto repair = [&]<typename T>(std::string_view tag, T* value) {
+            each_entity(value, [&](entt::entity* e) {
+                if (*e == entt::null || r.valid(*e))
+                    return;
+                if (result && made.current(*e) == entt::to_version(entt::entity { entt::tombstone }))
+                    result = std::unexpected(std::format("{}: names entity {}, which the park never had", tag, entt::to_integral(*e)));
+                *e = entt::null;
             });
         };
         const auto component = [&]<typename T>(simulation::Tagged<T> t) {
             if constexpr (!std::is_empty_v<T>)
-                for (const auto [e, value] : r.view<const T>().each())
-                    check(name(&t.tag), value);
+                for (const auto [e, value] : r.view<T>().each())
+                    repair(name(&t.tag), &value);
         };
         std::apply([&](auto... t) { (component(t), ...); }, simulation::kComponents);
         const auto park_value = [&]<typename T>(simulation::Tagged<T> t) {
-            if (const auto* value = r.ctx().find<T>())
-                check(name(&t.tag), *value);
+            if (auto* value = r.ctx().find<T>())
+                repair(name(&t.tag), value);
         };
         std::apply([&](auto... t) { (park_value(t), ...); }, simulation::kParkValues);
         return result;

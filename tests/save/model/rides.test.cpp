@@ -990,3 +990,91 @@ TEST_CASE("a boat out on open water keeps where it is, its turn, the marks it ha
     CHECK(off.back_on == std::array { -30.0f, -2.0f, -69.0f });
     CHECK_FALSE(trains[1].off_track); // Arriving at its dock: the fields are leftovers
 }
+
+TEST_CASE("a tracked ride keeps its low friction tick, its mechanic's time on the way and the values kept for later")
+{
+    Schema schema = ride_schema();
+    auto& tracked = schema.classes["TrackedRideInstance"];
+    tracked.push_back(attr_f32("FrictionMultiplier"));
+    tracked.push_back(attr_i32("DepartureIntervalSecs"));
+    tracked.push_back(colours("CarLightFlexiColours"));
+    tracked.push_back(attr_f32("TimeSinceMechanicAssignment"));
+    tracked.push_back(attr_u32("FixableFlags"));
+    schema.classes["TrackPiece"].push_back(attr_i32("TunnelLightColours"));
+    schema.classes["ViewingGalleryInstance"] = { ref("AIDDatabaseEntry"), attr_i32("InspectionInterval") };
+    auto objs = basic_track(kStale, kStale);
+    objs[0].f("FrictionMultiplier", 0.3f).i("DepartureIntervalSecs", 5).f("TimeSinceMechanicAssignment", 42.5f).u("FixableFlags", 4);
+    objs[0].raw("CarLightFlexiColours", Bytes().put_u32(7).put_u32(18).put_u32(28));
+    objs[3].i("TunnelLightColours", -3431); // Piece kC
+    Obj gallery { "ViewingGalleryInstance", 70, { } };
+    gallery.i("InspectionInterval", 6);
+    objs.push_back(gallery);
+    const auto w = build(&schema, objs);
+    REQUIRE(w->model.rides.size() == 2);
+    const Ride& r = w->model.rides[0];
+    CHECK(r.options.low_friction);
+    CHECK(r.raw_departure_interval_secs == 5);
+    CHECK(r.car_light_colours == RideColours { 7, 18, 28 });
+    CHECK(r.base.since_mechanic_sent.value == 42.5f);
+    CHECK(r.base.raw_fixable_flags == 4);
+    REQUIRE(r.track);
+    CHECK(r.track->pieces.back().raw_tunnel_light_colours == -3431);
+    CHECK(w->model.rides[1].kind == RideKind::Gallery);
+    CHECK(w->model.rides[1].breakdown.inspection_interval == 6);
+
+    objs[0].f("FrictionMultiplier", 1);
+    CHECK_FALSE(build(&schema, objs)->model.rides[0].options.low_friction);
+}
+
+TEST_CASE("a stall's thought keeps the item on sale it is about")
+{
+    Schema schema = ride_schema();
+    schema.classes["StallInstance"].push_back({ "ThoughtsAbout", "list", 0, { ref("GuestReference"), attr_i32("Thought"), attr_f32("Time"), attr_i32("Variant"), ref("About") } });
+    schema.classes["Guest"] = { attr_i32("Unused") };
+    Obj stall { "StallInstance", 300, { } };
+    stall.refs("ShopItems", { 301 });
+    Bytes list;
+    list.put_u32(2);
+    list.put_u64(400).put_u32(26).put_f32(12).put_u32(0).put_u64(301);    // About the item
+    list.put_u64(400).put_u32(26).put_f32(13).put_u32(0).put_u64(kStale); // About nothing the file holds
+    stall.raw("ThoughtsAbout", Bytes().blob(&list));
+    Obj item { "ShopItemInstance", 301, { } };
+    item.r("Stall", 300);
+    const auto w = build(&schema, { stall, item, Obj { "Guest", 400, { } } });
+    REQUIRE(w->model.stalls.size() == 1);
+    const auto& thoughts = w->model.stalls[0].thoughts;
+    REQUIRE(thoughts.size() == 2);
+    CHECK(thoughts[0].about == 301);
+    CHECK(thoughts[1].about == 0);
+}
+
+TEST_CASE("a racing kart keeps the row it has made up its mind to park in, and a train on wide water its lane values")
+{
+    Schema schema = ride_schema();
+    schema.classes["RideTrainInstance"].push_back(structure("Racing", { flag("IsRacing"), attr_f32("TopSpeed"), flag("WantLeftOnRaceOver"), flag("DecidedWantLeftOnRaceOver"), attr_f32("SlowOnCornerTimer"), attr_f32("StationaryTimer") }));
+    schema.classes["RideTrainInstance"].push_back(structure("WideWater", { flag("Active"), attr_f32("CarRadius"), attr_f32("ExternalLanePos"), attr_f32("LaneOffset"), attr_f32("LaneVel"), attr_f32("SpinTimer"), attr_f32("SpinTorque") }));
+    auto objs = basic_track(kStale, kStale);
+    objs[0].refs("Trains", { 50, 51, 52 });
+    const auto train = [](u64 id, i32 which, bool racing, bool wants_left, bool decided) {
+        Obj t { "RideTrainInstance", id, { } };
+        t.r("TrackedRideInstance", kRide).i("WhichTrain", which);
+        t.raw("Racing", Bytes().put_u8(racing ? 1 : 0).put_f32(9).put_u8(wants_left ? 1 : 0).put_u8(decided ? 1 : 0).put_f32(0.25f).put_f32(1.5f));
+        return t;
+    };
+    objs.push_back(train(50, 0, true, false, true));
+    objs.push_back(train(51, 1, true, true, false));
+    objs.push_back(train(52, 2, false, true, true));
+    objs.back().raw("WideWater", Bytes().put_u8(1).put_f32(1).put_f32(0.5f).put_f32(0.25f).put_f32(0.125f).put_f32(-1).put_f32(2));
+    const auto w = build(&schema, objs);
+    const auto& trains = w->model.rides[0].trains;
+    REQUIRE(trains.size() == 3);
+    REQUIRE(trains[0].racing);
+    CHECK(trains[0].racing->coming_in_row == std::optional<u8>(1)); // Not wanting the left: the right row
+    CHECK(trains[0].racing->raw_slow_on_corner_timer == 0.25f);
+    CHECK(trains[0].racing->raw_stationary_timer == 1.5f);
+    REQUIRE(trains[1].racing);
+    CHECK_FALSE(trains[1].racing->coming_in_row); // Not made up its mind yet
+    CHECK_FALSE(trains[2].racing);
+    CHECK_FALSE(trains[0].raw_wide_water);
+    CHECK(trains[2].raw_wide_water == std::optional(std::array<f32, 6> { 1, 0.5f, 0.25f, 0.125f, -1, 2 }));
+}

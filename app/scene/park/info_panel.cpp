@@ -288,7 +288,7 @@ namespace rct3::scene::park
             f.seats = flat_view(scene, ref.ride(), FlatEye::Seat, 0) || flat_view(scene, ref.ride(), FlatEye::Fixed, 0);
             f.music = scene->tune_labels;
             f.tune = audio::tune_of(f.ride->music, scene->tunes);
-            f.low_friction = scene->low_friction.contains(f.ride->base.id);
+            f.low_friction = f.ride->options.low_friction;
             if (const auto series = scene->graph_series.find(f.ride->base.id); series != scene->graph_series.end())
                 f.graph_series = series->second;
             const auto show = std::ranges::find(scene->shows, f.ride->base.id, &save::model::RideShow::ride);
@@ -1060,12 +1060,7 @@ namespace rct3::scene::park
         else if (change->id == ui::screens::info::control_id(LeaveOnArrival))
             set_ride(simulation::actions::RideSetting::LeaveOnArrival, change->value);
         else if (change->id == ui::screens::info::control_id(LowFriction))
-        {
-            if (change->value != 0)
-                scene->low_friction.insert(ride->base.id);
-            else
-                scene->low_friction.erase(ride->base.id);
-        }
+            ride->options.low_friction = change->value != 0;
         else if (change->id == ui::screens::info::control_id(LaunchSpeed) || change->id == ui::screens::info::control_id(LiftSpeed))
         {
             // The page shows hundredths of the player's unit.

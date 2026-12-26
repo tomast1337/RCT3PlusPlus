@@ -139,8 +139,15 @@ namespace rct3::save::model
         std::optional<units::Seconds> time_since_inspection { }; ///< None when never inspected
         std::optional<units::Seconds> time_since_breakdown { };  ///< None when it never broke down
         std::optional<units::Seconds> time_since_crash { };      ///< None when it never crashed
-        ObjectId placement = 0;                                  ///< World placement record (stalls, flat rides, facilities), 0 if none
-        std::optional<PlacementSpot> spot { };                   ///< Where that record puts its object; absent without one
+        /// How long since a mechanic was sent to it, as the park kept it; 0 on nearly every attraction.
+        /// shortcut: kept, not used: rct3++ sends a mechanic once per call; time sending one again by it once that is
+        /// seen in game.
+        units::Seconds since_mechanic_sent { };
+        /// As the park kept it, a flag in older files and a number in newer: meaning to check in game, never acted
+        /// on. Whether it is broken down is told by `flags`.
+        i32 raw_fixable_flags = 0;
+        ObjectId placement = 0;                ///< World placement record (stalls, flat rides, facilities), 0 if none
+        std::optional<PlacementSpot> spot { }; ///< Where that record puts its object; absent without one
         /// Quarter turns, 0..3. Some saved stalls have it half a turn from their placement's, which is the one
         /// they are drawn and served by.
         u8 facing = 0;
@@ -246,6 +253,9 @@ namespace rct3::save::model
         units::Pace block_brake_off_speed { };
         std::optional<units::Pace> fixed_speed { };
         i32 circuits = 1; ///< Times round the track, or through the station and back for a shuttle
+        /// The ride window's Low friction tick, of a tracked ride.
+        /// shortcut: the trains run as without it; lower their losses once how much is seen in game.
+        bool low_friction = false;
     };
 
     struct RaceState
@@ -263,6 +273,8 @@ namespace rct3::save::model
         i32 thought = 0; ///< Index into the game's thought table (meaning not decoded here)
         f32 time = 0;
         i64 variant = 0;
+        /// What it is about: of a stall, the item on sale the guest thought of; of a ride, the ride; 0 for none.
+        ObjectId about = 0;
     };
 
     /// Thoughts an attraction keeps about itself, the newest: as many slots as a saved park's list has.
@@ -331,6 +343,9 @@ namespace rct3::save::model
         /// Of a ride whose cars face as the player sets: 0 forwards, 1 backwards, 2 spinning freely. Not read from
         /// files.
         u8 facing = 0;
+        /// Of its tunnel's lights, as the park kept it: a packed colour by its look, meaning to check in game.
+        /// shortcut: kept for later: tunnel lights are not drawn; draw them once the meaning is checked.
+        i32 raw_tunnel_light_colours = 0;
         u32 segment = 0; ///< Index of the owning segment within Track::segments
     };
 
@@ -487,8 +502,18 @@ namespace rct3::save::model
             f32 lane_changes = 0;   ///< Chance a second of changing lanes for no reason
             f32 apex = 0;           ///< Chance of taking a corner's inside line
             f32 corner_slowing = 1; ///< Share of its top speed it takes corners at
+            /// Once the race is over, the row of the station it has made up its mind to park in: 0 the left lane's,
+            /// 1 the right's (saved parks have karts parked in the row they wanted).
+            std::optional<u8> coming_in_row { };
+            /// As the park kept them, meaning to check in game; never acted on.
+            f32 raw_slow_on_corner_timer = 0;
+            f32 raw_stationary_timer = 0;
         };
         std::optional<Racing> racing { };
+        /// Of a train on wide water, while the park marks it so: as the park kept them, its car radius, outer lane
+        /// place, lane offset, lane speed, spin timer and spin torque. Meaning to check in game.
+        /// shortcut: kept for later, not used; use it once its meaning is checked in game.
+        std::optional<std::array<f32, 6>> raw_wide_water { };
     };
 
     // ---------------------------------------------------------------------------------------------------------
@@ -519,6 +544,9 @@ namespace rct3::save::model
         std::string override_fence_symbol { }, override_fence_overlay { };
         std::string platform_style { }; ///< Tracked rides
         std::string platform_type { };
+        /// Of a tracked or flat ride, as the park kept it: 5 on pool slides, 20 on some other pool rides, -2 on the
+        /// rest. Meaning to check in game, never acted on.
+        i32 raw_departure_interval_secs = 0;
 
         // Tracked rides
         ObjectId track_id = 0;
@@ -535,6 +563,9 @@ namespace rct3::save::model
         std::vector<ObjectId> block_sections { }; ///< Occupying train per block section; 0 free
         std::vector<i32> sorted_trains { };       ///< Train indices in spatial order (older files)
         std::vector<ObjectId> cable_lift_trains { }, thrill_lift_trains { }, reverse_cable_lift_trains { };
+        /// The colours of the lights on its cars, as the park kept them.
+        /// shortcut: kept for later: car lights are not drawn; draw them once each slot is checked in game.
+        RideColours car_light_colours { };
 
         /// A guest riding it as the save has them: by their seat, an index into `seats` of a tracked ride.
         struct Rider

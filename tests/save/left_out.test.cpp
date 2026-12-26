@@ -197,8 +197,10 @@ TEST_CASE("corrected entries: old copies, leftovers while unused, and the inspec
 {
     CHECK(skip_reason("TrackedRideInstance", "m_queueTimeSecs")->kind == SkipKind::NotNeeded);
     CHECK(skip_reason("AnimatedRideInstance", "Queue")->kind == SkipKind::NotNeeded);
-    CHECK(skip_reason("RideTrainInstance", "Racing.Accel")->kind == SkipKind::NotNeeded); // Read while it races
-    CHECK_FALSE(skip_reason("RideTrainInstance", "Racing.WantLeftOnRaceOver"));
+    CHECK(skip_reason("RideTrainInstance", "Racing.Accel")->kind == SkipKind::NotNeeded);      // Read while it races
+    CHECK(skip_reason("RideTrainInstance", "WideWater.LaneVel")->kind == SkipKind::NotNeeded); // Read while on wide water
+    CHECK_FALSE(skip_reason("RideTrainInstance", "Racing.TrackPiece"));
+    CHECK(skip_reason("StallInstance", "ThoughtsAbout.About")->kind == SkipKind::NotNeeded); // Read while the list holds any
     CHECK(skip_reason("RideCarInstance", "LARState")->kind == SkipKind::Rebuilt);
     CHECK(skip_reason("EnclosureManager", "Regions.RegionFI")->kind == SkipKind::Rebuilt);
     CHECK(skip_reason("VIPCondition", "VIPReference")->kind == SkipKind::NotNeeded);

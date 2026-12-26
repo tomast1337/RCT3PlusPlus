@@ -58,6 +58,9 @@ namespace rct3::simulation
         units::Distance left { };
         /// In since the race ended: where along the track it parks in the station, in the lane it moves to.
         std::optional<f32> bay { };
+        /// Coming in once the race is over, the row it parks in as the park it was loaded from had made up its mind:
+        /// Left or Right. None till then, and in a race run here, where it picks the shorter row as it comes in.
+        std::optional<Lane> row { };
         bool cornering = false; ///< On a corner, for which it has chosen its line
     };
 

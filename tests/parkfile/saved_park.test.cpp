@@ -15,8 +15,10 @@
 #include "units/units.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <doctest/doctest.h>
+#include <optional>
 #include <tuple>
 
 using namespace rct3;
@@ -516,6 +518,39 @@ TEST_CASE("a save keeps what guests thought of each ride and stall, and each sta
     CHECK(back.stations.at(0).queue_time.value == 6.25f);
     REQUIRE(read->rides.stalls.back().thoughts.size() == 1);
     CHECK(read->rides.stalls.back().thoughts[0].thought == 30);
+    // And again, the same.
+    CHECK(parkfile::write_saved_park(&*read) == parkfile::write_saved_park(&park));
+}
+
+TEST_CASE("a save keeps a ride's low friction tick, a stall thought's item, a kart's row and the values kept for later")
+{
+    parkfile::SavedPark park = small_park();
+    save::model::Ride& ride = park.rides.rides.emplace_back();
+    ride.options.low_friction = true;
+    ride.base.since_mechanic_sent = { 30.5f };
+    ride.base.raw_fixable_flags = 4;
+    ride.raw_departure_interval_secs = 20;
+    ride.car_light_colours = { 7, 18, 28 };
+    ride.track.emplace().pieces.emplace_back().raw_tunnel_light_colours = -3431;
+    save::model::Train& kart = ride.trains.emplace_back();
+    kart.racing = save::model::Train::Racing { .coming_in_row = 1, .raw_slow_on_corner_timer = 0.25f, .raw_stationary_timer = 2 };
+    kart.raw_wide_water = std::array<f32, 6> { 1, 0.5f, 0.25f, 0.125f, -1, 2 };
+    park.rides.stalls.back().thoughts = { { .guest = 6, .thought = 26, .time = 12, .variant = 0, .about = 301 } };
+
+    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(&park));
+    REQUIRE_MESSAGE(read, (read ? "" : read.error()));
+    const save::model::Ride& back = read->rides.rides.at(0);
+    CHECK(back.options.low_friction);
+    CHECK(back.base.since_mechanic_sent.value == 30.5f);
+    CHECK(back.base.raw_fixable_flags == 4);
+    CHECK(back.raw_departure_interval_secs == 20);
+    CHECK(back.car_light_colours == ride.car_light_colours);
+    CHECK(back.track->pieces.at(0).raw_tunnel_light_colours == -3431);
+    REQUIRE(back.trains.at(0).racing);
+    CHECK(back.trains[0].racing->coming_in_row == std::optional<u8>(1));
+    CHECK(back.trains[0].racing->raw_stationary_timer == 2);
+    CHECK(back.trains[0].raw_wide_water == kart.raw_wide_water);
+    CHECK(read->rides.stalls.back().thoughts.at(0).about == 301);
     // And again, the same.
     CHECK(parkfile::write_saved_park(&*read) == parkfile::write_saved_park(&park));
 }

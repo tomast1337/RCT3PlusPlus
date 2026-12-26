@@ -207,3 +207,31 @@ TEST_CASE("the first kart round its laps wins, and every kart comes in and parks
     }
     CHECK(left == 2);
 }
+
+TEST_CASE("a kart coming in to the row the park had it make up its mind to park in goes there, not to the shorter")
+{
+    std::vector karts(2, oval());
+    Race race = race_of(karts, 1);
+    grid_karts(&race, karts);
+    const f32 length = karts.front().length();
+    race.stage = RaceStage::Over;
+    race.winner = 0;
+    for (usize k = 0; k < karts.size(); ++k)
+    {
+        const f32 to_go = 30 + 6 * static_cast<f32>(k);
+        karts[k].at = length - to_go;
+        karts[k].running = true;
+        race.racers[k] = driver(5);
+        race.racers[k].left = { to_go };
+        race.racers[k].row = Lane::Left;
+    }
+    race.racers[1].lane = 1;
+    race.racers[1].move = Lane::Right;
+    rct3::random::RandomState dice = rct3::random::seeded(rct3::random::Seed { 3 });
+    for (i32 step = 0; step < 20 * 60 && !all_parked(karts); ++step)
+        for (usize k = 0; k < karts.size(); ++k)
+            race_on(&race, karts, k, 0.05f, &dice);
+    REQUIRE(all_parked(karts));
+    CHECK(race.racers[0].lane == 0);
+    CHECK(race.racers[1].lane == 0); // Not the empty right row
+}

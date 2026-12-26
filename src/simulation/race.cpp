@@ -155,6 +155,7 @@ namespace rct3::simulation
             racer.move = racer.lane < 0.5f ? Lane::Left : Lane::Right;
             racer.left = { ahead_of(length, karts[k].at, race->finish) + static_cast<f32>(race->laps - 1) * length };
             racer.bay.reset();
+            racer.row.reset();
             racer.cornering = false;
         }
     }
@@ -197,7 +198,7 @@ namespace rct3::simulation
             for (usize j = 0; j < karts.size(); ++j)
                 if (const Racer& r = race->racers[j]; j != k && (r.bay || r.left.value < racer.left.value))
                     ++rows[r.move == Lane::Left || r.move == Lane::ToLeft ? 0 : 1];
-            const bool right = rows[0] == rows[1] ? racer.lane >= 0.5f : rows[1] < rows[0];
+            const bool right = racer.row ? *racer.row == Lane::Right : rows[0] == rows[1] ? racer.lane >= 0.5f : rows[1] < rows[0];
             if (right && racer.lane < 1)
                 racer.move = Lane::ToRight;
             else if (!right && racer.lane > 0)
@@ -384,6 +385,8 @@ namespace rct3::simulation
             racer.left = { race.stage == RaceStage::Running ? to_finish + static_cast<f32>(std::max(static_cast<i32>(race.laps) - std::max(ride->trains[k].lap_count, 1), 0)) * length : to_finish };
             if (!kart.running)
                 racer.bay = kart.at;
+            else if (race.stage == RaceStage::Over && saved.coming_in_row)
+                racer.row = *saved.coming_in_row == 0 ? Lane::Left : Lane::Right;
         }
         r->emplace_or_replace<Race>(e, std::move(race));
     }

@@ -333,7 +333,7 @@ namespace rct3::simulation
             animal.empty_troughs = std::max(0, z.troughs_found_empty);
             animal.missed_house = static_cast<u8>(std::clamp<i32>(z.births_away_from_house, 0, kRates.missed_houses));
             // Its nature, on the park's scale of 0 to 20; a park that gave none leaves it to be drawn for its species.
-            AnimalCare care { .turned_away = std::max(0, z.troughs_found_taken), .out_of_reach = std::max(0, z.house_out_of_reach) };
+            AnimalCare care { .turned_away = std::max(0, z.troughs_found_taken), .out_of_reach = std::max(0, z.house_out_of_reach), .greed = z.greed };
             care.neglected = months(std::max(0.0f, z.low_health_time));
             care.warned = care.neglected >= kAnimalCareRates.warning;
             if (z.species_hunger > 0)

@@ -40,6 +40,7 @@
 #include "save/left_out.hpp"
 #include "save/model/park.hpp"
 #include "save/model/people.hpp"
+#include "save/model/raw_parts.hpp"
 #include "save/model/rides.hpp"
 #include "save/model/tutorial.hpp"
 #include "save/model/world.hpp"
@@ -233,6 +234,7 @@ int main(int argc, char** argv)
             (void)save::model::load_tutorial(&*file);
             (void)particles::read_park_displays(&*file);
             (void)particles::read_show_displays(&*file);
+            (void)save::model::read_raw_parts(&*file, &index);
             const save::LeftOut left = save::left_out(&*file, &reads);
             for (const save::LeftOutClass& c : left.classes)
             {

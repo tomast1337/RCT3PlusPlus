@@ -1451,6 +1451,13 @@ TEST_CASE("a save keeps what the original park holds of its people that rct3++ d
     guest.raw_times_looped = 2;
     guest.raw_bad_food_time = 6.5f;
     guest.default_swimsuit = save::model::DefaultSwimsuit { .body = "xm01_swimbody", .legs = "xm01_swimlegs", .raw_design = 4 };
+    save::model::GuestGroup& group = people.model.groups.emplace_back();
+    group.set_piece_pause = -1.25f;
+    group.set_piece_vista_point = { 10 };
+    group.members_aligned_for_photo = 2;
+    group.raw_desired_objects = 512;
+    group.raw_first_decision = true;
+    people.model.hand_hold_routes.push_back({ .id = 7, .left = { 10 }, .right = { 11 }, .size = 2, .raw_anims = { 191, 0, 190 }, .way_points = { { 1, 0, 2 } }, .raw_way_point_words = { 1, 2, 0xffff } });
     people.model.staff.push_back({ .kind = save::model::StaffKind::ParkInspector, .work = save::model::InspectorWork { .rides_done = 4, .queued = { 25 } } });
 
     const auto read = parkfile::read_saved_park(parkfile::write_saved_park(&park));
@@ -1472,6 +1479,18 @@ TEST_CASE("a save keeps what the original park holds of its people that rct3++ d
     REQUIRE(kept.default_swimsuit);
     CHECK(kept.default_swimsuit->legs == "xm01_swimlegs");
     CHECK(kept.default_swimsuit->raw_design == 4);
+    const save::model::GuestGroup& kept_group = read->people->model.groups.at(0);
+    CHECK(kept_group.set_piece_pause == -1.25f);
+    CHECK(kept_group.set_piece_vista_point.id == 10);
+    CHECK(kept_group.members_aligned_for_photo == 2);
+    CHECK(kept_group.raw_desired_objects == 512);
+    CHECK(kept_group.raw_first_decision);
+    const save::model::HandHoldRoute& route = read->people->model.hand_hold_routes.at(0);
+    CHECK(route.right.id == 11);
+    CHECK(route.size == 2);
+    CHECK(route.raw_anims == std::array { 191, 0, 190 });
+    CHECK(route.way_points.size() == 1);
+    CHECK(route.raw_way_point_words == std::array<u16, 3> { 1, 2, 0xffff });
     const auto* inspector = std::get_if<save::model::InspectorWork>(&read->people->model.staff.at(0).work);
     REQUIRE(inspector != nullptr);
     CHECK(inspector->rides_done == 4);

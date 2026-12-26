@@ -660,7 +660,38 @@ namespace rct3::save::model
         std::vector<PeopleVec3> set_piece_positions { };
         bool set_piece_take_photo = false;
         PeopleRef hold_hands_route { };
+        // shortcut: the rest of the set piece is kept for a re-save and not acted on; rct3++'s parties stop for photos
+        // at photo spots their own way. Take a saved set piece up once set pieces are seen in game.
+        f32 set_piece_pause = 0;
+        PeopleVec3 set_piece_photo_f { }; ///< By the save's name; a unit direction on most groups that hold one
+        PeopleRef set_piece_vista_point { };
+        std::optional<i32> members_aligned_for_photo { }; ///< None as most groups keep it
+        PeopleRef in_pool_target { };                     ///< Newer saves only
+        // Kept for a re-save and not acted on; meaning to check in game.
+        i32 raw_next_chooser = 0;    ///< 0 to 10 seen
+        i32 raw_desired_objects = 0; ///< Bits
+        i32 raw_next_actor_anim = 0;
+        bool raw_first_decision = false;
         [[nodiscard]] usize live_members() const noexcept;
+    };
+
+    /// Guests walking hand in hand, as saved: two or three, left, middle and right, side by side along one way.
+    struct HandHoldRoute
+    {
+        // shortcut: kept for a re-save and not acted on; rct3++'s parties walk in lanes of their own. Use it once
+        // walking hand in hand is wanted.
+        PeopleObjectId id = 0;
+        PeopleRef left { }, middle { }, right { }; ///< Middle none for two
+        PeopleVec3 position { };
+        units::Radians angle { };
+        f32 radius = 0; ///< 1 or 2 seen
+        i32 size = 0;   ///< 2 or 3 seen
+        f32 offset_left = 0, offset_right = 0;
+        f32 speed = 0;
+        std::array<f32, 3> speeds { };    ///< Left, middle, right
+        std::array<i32, 3> raw_anims { }; ///< Left, middle, right; meaning to check in game
+        std::vector<PeopleVec3> way_points { };
+        std::array<u16, 3> raw_way_point_words { }; ///< Stored beside the points; meaning to check in game
     };
 
     /// The items one person carries.
@@ -763,6 +794,7 @@ namespace rct3::save::model
         std::vector<Animal> animals { };
         std::vector<ZooAnimal> zoo_animals { };
         std::vector<GuestGroup> groups { };
+        std::vector<HandHoldRoute> hand_hold_routes { };
         std::vector<ItemHolder> holders { };
         std::vector<CarriedItem> carried_items { };
         std::vector<ShopItem> shop_items { };
@@ -779,6 +811,7 @@ namespace rct3::save::model
     [[nodiscard]] std::optional<Animal> make_animal(const DecodedObject* o, const ObjectIndex* index);
     [[nodiscard]] std::optional<ZooAnimal> make_zoo_animal(const DecodedObject* o, const ObjectIndex* index);
     [[nodiscard]] std::optional<GuestGroup> make_guest_group(const DecodedObject* o, const ObjectIndex* index);
+    [[nodiscard]] std::optional<HandHoldRoute> make_hand_hold_route(const DecodedObject* o, const ObjectIndex* index);
     [[nodiscard]] std::optional<ItemHolder> make_item_holder(const DecodedObject* o, const ObjectIndex* index);
     [[nodiscard]] std::optional<CarriedItem> make_carried_item(const DecodedObject* o, const ObjectIndex* index);
     [[nodiscard]] std::optional<ShopItem> make_shop_item(const DecodedObject* o, const ObjectIndex* index);

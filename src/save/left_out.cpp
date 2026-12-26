@@ -609,6 +609,7 @@ namespace rct3::save
             Skip { "Guest", "VomitStarted", "set once a bout of sickness has left its mess, which loads as litter of its own", SkipKind::NotNeeded },
             Skip { "Guest", "FlockSpeedFactorSmoother", "eases their pace into their group's, which settles again within moments" },
             Skip { "GuestGroup", "UsingPatchedIntensities", "true in every save that has it", SkipKind::NotNeeded },
+            Skip { "HoldHandsRouteController", "WayPoints.count", "how many points the way has, which its list of points tells" },
             Skip { "GuestDemographics", "Pop_", "the same mix of ages and sexes in every save seen", SkipKind::NotNeeded },
             Skip { "GuestDemographics", "Prob_", "the same chances in every save seen", SkipKind::NotNeeded },
             Skip { "ParkInspector", "IncState", "true in every save seen", SkipKind::NotNeeded },

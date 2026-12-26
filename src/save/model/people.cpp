@@ -33,6 +33,7 @@ namespace rct3::save::model
             constexpr std::string_view fish = "Fish";
             constexpr std::string_view wild_animal = "WildAnimal";
             constexpr std::string_view group = "GuestGroup";
+            constexpr std::string_view hand_hold_route = "HoldHandsRouteController";
             constexpr std::string_view holder = "GuestHolders";
             constexpr std::string_view carried = "CarriedItemInstance";
             constexpr std::string_view shop_item = "ShopItemInstance";
@@ -336,6 +337,35 @@ namespace rct3::save::model
             constexpr std::string_view g_sp_pos = "SetPiecePos";
             constexpr std::string_view g_sp_photo = "SetPieceTakePhoto";
             constexpr std::string_view g_hold_hands = "HoldHandsRouteController";
+            constexpr std::string_view g_sp_pause = "SetPiecePause";
+            constexpr std::string_view g_sp_photo_f = "SetPiecePhotoF";
+            constexpr std::string_view g_sp_vista = "SetPieceVistaPoint";
+            constexpr std::string_view g_aligned = "NumMembersAlignedForPhoto";
+            constexpr std::string_view g_in_pool = "InPoolTarget";
+            constexpr std::string_view g_next_chooser = "NextChooser";
+            constexpr std::string_view g_desired = "DesiredObjects";
+            constexpr std::string_view g_next_anim = "NextActorAnim";
+            constexpr std::string_view g_first_decision = "FirstDecision";
+            // hand hold routes
+            constexpr std::string_view hh_left = "PeepLeft";
+            constexpr std::string_view hh_middle = "PeepMiddle";
+            constexpr std::string_view hh_right = "PeepRight";
+            constexpr std::string_view hh_position = "Position";
+            constexpr std::string_view hh_angle = "Angle";
+            constexpr std::string_view hh_radius = "Radius";
+            constexpr std::string_view hh_size = "Size";
+            constexpr std::string_view hh_offset_left = "OffsetLeft";
+            constexpr std::string_view hh_offset_right = "OffsetRight";
+            constexpr std::string_view hh_speed = "Speed";
+            constexpr std::string_view hh_speed_left = "SpeedLeft";
+            constexpr std::string_view hh_speed_middle = "SpeedMiddle";
+            constexpr std::string_view hh_speed_right = "SpeedRight";
+            constexpr std::string_view hh_anim_left = "AnimLeft";
+            constexpr std::string_view hh_anim_middle = "AnimMiddle";
+            constexpr std::string_view hh_anim_right = "AnimRight";
+            constexpr std::string_view hh_way = "WayPoints";
+            constexpr std::string_view hh_way_words[3] = { "word1", "word2", "word3" };
+            constexpr std::string_view hh_way_points = "points";
             // holders
             constexpr std::string_view h_owner = "Person";
             constexpr std::string_view h_consuming = "ConsumingItem";
@@ -1224,7 +1254,45 @@ namespace rct3::save::model
         }
         g.set_piece_take_photo = flag(get(at::g_sp_photo));
         g.hold_hands_route = ref(get(at::g_hold_hands), index);
+        g.set_piece_pause = read_f32(get(at::g_sp_pause));
+        g.set_piece_photo_f = vec3(get(at::g_sp_photo_f));
+        g.set_piece_vista_point = ref(get(at::g_sp_vista), index);
+        g.members_aligned_for_photo = core::none_if_negative(read_i32(get(at::g_aligned), -1));
+        g.in_pool_target = ref(get(at::g_in_pool), index);
+        g.raw_next_chooser = read_i32(get(at::g_next_chooser));
+        g.raw_desired_objects = read_i32(get(at::g_desired));
+        g.raw_next_actor_anim = read_i32(get(at::g_next_anim));
+        g.raw_first_decision = flag(get(at::g_first_decision));
         return g;
+    }
+
+    std::optional<HandHoldRoute> make_hand_hold_route(const DecodedObject* o, const ObjectIndex* index)
+    {
+        if (o->class_name != cls::hand_hold_route)
+            return std::nullopt;
+        const auto get = [&](std::string_view n) { return o->find(n); };
+        HandHoldRoute route {
+            .id = o->id,
+            .left = ref(get(at::hh_left), index),
+            .middle = ref(get(at::hh_middle), index),
+            .right = ref(get(at::hh_right), index),
+            .position = vec3(get(at::hh_position)),
+            .angle = { read_f32(get(at::hh_angle)) },
+            .radius = read_f32(get(at::hh_radius)),
+            .size = read_i32(get(at::hh_size)),
+            .offset_left = read_f32(get(at::hh_offset_left)),
+            .offset_right = read_f32(get(at::hh_offset_right)),
+            .speed = read_f32(get(at::hh_speed)),
+            .speeds = { read_f32(get(at::hh_speed_left)), read_f32(get(at::hh_speed_middle)), read_f32(get(at::hh_speed_right)) },
+            .raw_anims = { read_i32(get(at::hh_anim_left)), read_i32(get(at::hh_anim_middle)), read_i32(get(at::hh_anim_right)) },
+        };
+        const auto way = get(at::hh_way);
+        for (usize i = 0; i < route.raw_way_point_words.size(); ++i)
+            route.raw_way_point_words[i] = static_cast<u16>(read_i32(sub(way, at::hh_way_words[i])));
+        if (const auto points = sub(way, at::hh_way_points); points && points->kind() == ValueKind::List)
+            for (usize i = 0; i < points->items().size() && i < kMaxVisited; ++i)
+                route.way_points.push_back(vec3(points->items()[i]));
+        return route;
     }
 
     std::optional<ItemHolder> make_item_holder(const DecodedObject* o, const ObjectIndex* index)
@@ -1350,6 +1418,7 @@ namespace rct3::save::model
             Animal,
             Zoo,
             Group,
+            HandHold,
             Holder,
             Carried,
             ShopItem,
@@ -1373,6 +1442,8 @@ namespace rct3::save::model
                 slot[i] = Slot::Zoo;
             else if (n == cls::group)
                 slot[i] = Slot::Group;
+            else if (n == cls::hand_hold_route)
+                slot[i] = Slot::HandHold;
             else if (n == cls::holder)
                 slot[i] = Slot::Holder;
             else if (n == cls::carried)
@@ -1450,6 +1521,10 @@ namespace rct3::save::model
                 case Slot::Group:
                     if (auto g = make_guest_group(&d, index))
                         m.groups.push_back(std::move(*g));
+                    break;
+                case Slot::HandHold:
+                    if (auto h = make_hand_hold_route(&d, index))
+                        m.hand_hold_routes.push_back(std::move(*h));
                     break;
                 case Slot::Holder:
                     if (auto h = make_item_holder(&d, index))

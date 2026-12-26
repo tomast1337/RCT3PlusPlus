@@ -801,7 +801,7 @@ namespace rct3::parkfile
             std::expected<void, std::string> result;
             if (tag == "PEOP")
             {
-                if (park.people || version < 7 || version > 13) // 2 adds the swimmers, 3 those outside the park, 4 passports, 5 the gift, 6 maps and umbrellas, 7 jobs, 8 entities and dice, 9 guests' waits, wetness and stations to get off at, 10 the zoo animals' care counters, 11 keepers' tools and the inspector's rounds, 12 guests' sunburn and sun cream, 13 people's ride visits, where they wander and the inspector's queue wait
+                if (park.people || version < 7 || version > 13) // 2 adds the swimmers, 3 those outside the park, 4 passports, 5 the gift, 6 maps and umbrellas, 7 jobs, 8 entities and dice, 9 guests' waits, wetness and stations to get off at, 10 the zoo animals' care counters, 11 keepers' tools and the inspector's rounds, 12 guests' sunburn and sun cream, 13 people's ride visits, where they wander, the inspector's queue wait, groups' set pieces and hand holding
                     return std::unexpected(std::format("{}: repeated, or a version this build does not read", tag));
                 // A park saved before is opened as one saved before people were kept.
                 if (version < 13)

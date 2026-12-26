@@ -243,6 +243,17 @@ namespace
             payload.blob(&p);
             return *this;
         }
+        /// A way of points: how many, three words, then the points.
+        Obj& way(std::string n, std::array<u16, 3> words, std::vector<PeopleVec3> pts)
+        {
+            attrs.push_back({ n, "waypointlist", 0, { } });
+            Bytes p;
+            p.put_u16(static_cast<u16>(pts.size())).put_u16(words[0]).put_u16(words[1]).put_u16(words[2]);
+            for (const auto& q : pts)
+                p.put_f32(q.x).put_f32(q.y).put_f32(q.z);
+            payload.blob(&p);
+            return *this;
+        }
         struct Stop
         {
             i32 entry = 0, exit = 0;
@@ -835,6 +846,12 @@ TEST_CASE("guest groups, holders, items and litter")
     g.put_i32("GuestGroupType", 4).put_i32("NumMembers", 3).ref("Leader", 10).refs("Members", { 10, 11, 9999, 0 });
     g.put_i32("FlockState", 16).put_f32("MinFood", 0.5f).put_f32("AvgSunBurn", 0.25f).put_i32("SetPieceType", 2);
     g.vec3s("SetPiecePos", { { 1, 2, 3 }, { 4, 5, 6 } }).boolean("SetPieceTakePhoto", true);
+    g.put_f32("SetPiecePause", -1.25f).vec3("SetPiecePhotoF", 0, 0, 1).ref("SetPieceVistaPoint", 10).put_i32("NumMembersAlignedForPhoto", 2).ref("InPoolTarget", 11);
+    g.put_i32("NextChooser", 3).put_i32("DesiredObjects", 512).put_i32("NextActorAnim", 35).boolean("FirstDecision", true);
+    Obj hands("HoldHandsRouteController", 7);
+    hands.put_f32("Angle", 1.5f).put_i32("AnimLeft", 191).put_i32("AnimMiddle", 0).put_i32("AnimRight", 190).put_f32("OffsetLeft", -0.25f).put_f32("OffsetRight", 0.25f);
+    hands.ref("PeepLeft", 10).ref("PeepMiddle", 0).ref("PeepRight", 11).vec3("Position", 3, 0, 4).put_f32("Radius", 2).put_i32("Size", 2);
+    hands.put_f32("Speed", 0.75f).put_f32("SpeedLeft", 0.5f).put_f32("SpeedMiddle", 1).put_f32("SpeedRight", 0.25f).way("WayPoints", { 1, 2, 0xffff }, { { 1, 0, 2 }, { 3, 0, 4 }, { 5, 0, 6 } });
     Obj h("GuestHolders", 2);
     h.ref("Person", 10).put_i32("ConsumingItem", -1).ref("LHandHolder", 3).ref("RHandHolder", 4040).put_i32("HiddenBits", 88);
     Obj c("CarriedItemInstance", 3);
@@ -845,7 +862,7 @@ TEST_CASE("guest groups, holders, items and litter")
     x.put_i32("Setting", 3);
     Obj t("Litter", 6);
     t.vec3("Position", 1, 0, 2).vec3("Orientation", 0, 1.5f, 0).put_u8("LitterType", 3).put_u8("LitterState", 1).put_f32("CreateTime", 9).ref("PathTile", 10);
-    const auto w = make_world({ g, h, c, s, x, t, blank("Guest", 10), blank("Guest", 11) });
+    const auto w = make_world({ g, h, c, s, x, t, hands, blank("Guest", 10), blank("Guest", 11) });
 
     const auto grp = build(&*w, 1, make_guest_group);
     REQUIRE(grp);
@@ -860,6 +877,31 @@ TEST_CASE("guest groups, holders, items and litter")
     CHECK(grp->set_piece_positions.size() == 2);
     CHECK(grp->set_piece_positions[1] == PeopleVec3 { 4, 5, 6 });
     CHECK(grp->set_piece_take_photo);
+    CHECK(grp->set_piece_pause == -1.25f);
+    CHECK(grp->set_piece_photo_f == PeopleVec3 { 0, 0, 1 });
+    CHECK(grp->set_piece_vista_point.id == 10);
+    CHECK(grp->members_aligned_for_photo == 2);
+    CHECK(grp->in_pool_target.id == 11);
+    CHECK(grp->raw_next_chooser == 3);
+    CHECK(grp->raw_desired_objects == 512);
+    CHECK(grp->raw_next_actor_anim == 35);
+    CHECK(grp->raw_first_decision);
+
+    const auto route = build(&*w, 7, make_hand_hold_route);
+    REQUIRE(route);
+    CHECK(route->left.id == 10);
+    CHECK(route->middle.is_none());
+    CHECK(route->right.id == 11);
+    CHECK(route->position == PeopleVec3 { 3, 0, 4 });
+    CHECK(route->angle.value == 1.5f);
+    CHECK(route->radius == 2.0f);
+    CHECK(route->size == 2);
+    CHECK(route->offset_left == -0.25f);
+    CHECK(route->speeds == std::array { 0.5f, 1.0f, 0.25f });
+    CHECK(route->raw_anims == std::array { 191, 0, 190 });
+    REQUIRE(route->way_points.size() == 3);
+    CHECK(route->way_points[2] == PeopleVec3 { 5, 0, 6 });
+    CHECK(route->raw_way_point_words == std::array<u16, 3> { 1, 2, 0xffff });
 
     const auto hold = build(&*w, 2, make_item_holder);
     REQUIRE(hold);

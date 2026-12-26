@@ -34,6 +34,8 @@ namespace rct3::save::model
             constexpr std::string_view wild_animal = "WildAnimal";
             constexpr std::string_view group = "GuestGroup";
             constexpr std::string_view hand_hold_route = "HoldHandsRouteController";
+            constexpr std::string_view player_family = "AvatarDatabaseEntry";
+            constexpr std::string_view objects_seen = "PersistentObjectsSeen";
             constexpr std::string_view holder = "GuestHolders";
             constexpr std::string_view carried = "CarriedItemInstance";
             constexpr std::string_view shop_item = "ShopItemInstance";
@@ -182,6 +184,15 @@ namespace rct3::save::model
             constexpr std::string_view swimsuit_body = "SwimsuitDefaultBody";
             constexpr std::string_view swimsuit_legs = "SwimsuitDefaultLegs";
             constexpr std::string_view swimsuit_design = "SwimsuitDefaultDesign";
+            constexpr std::string_view seen_list = "SeenSpeciesList";
+            constexpr std::string_view seen_objects = "ObjectsSeen";
+            constexpr std::string_view seen_object = "Object";
+            constexpr std::string_view seen_time = "Time";
+            constexpr std::string_view seen_size = "ObjectsSeenSize";
+            // player family
+            constexpr std::string_view family_name = "AvatarName";
+            constexpr std::string_view family_group = "GuestGroup";
+            constexpr std::string_view family_version = "Version";
             // staff
             constexpr std::string_view staff_type_id = "StaffTypeId";
             constexpr std::string_view wage_level = "WageLevel";
@@ -1266,6 +1277,13 @@ namespace rct3::save::model
         return g;
     }
 
+    std::optional<PlayerFamily> make_player_family(const DecodedObject* o, const ObjectIndex* index)
+    {
+        if (o->class_name != cls::player_family)
+            return std::nullopt;
+        return PlayerFamily { .id = o->id, .name = str(o->find(at::family_name)), .group = ref(o->find(at::family_group), index), .raw_version = read_i32(o->find(at::family_version)) };
+    }
+
     std::optional<HandHoldRoute> make_hand_hold_route(const DecodedObject* o, const ObjectIndex* index)
     {
         if (o->class_name != cls::hand_hold_route)
@@ -1419,6 +1437,7 @@ namespace rct3::save::model
             Zoo,
             Group,
             HandHold,
+            Family,
             Holder,
             Carried,
             ShopItem,
@@ -1444,6 +1463,8 @@ namespace rct3::save::model
                 slot[i] = Slot::Group;
             else if (n == cls::hand_hold_route)
                 slot[i] = Slot::HandHold;
+            else if (n == cls::player_family)
+                slot[i] = Slot::Family;
             else if (n == cls::holder)
                 slot[i] = Slot::Holder;
             else if (n == cls::carried)
@@ -1473,7 +1494,22 @@ namespace rct3::save::model
             {
                 case Slot::Guest:
                     if (auto g = make_guest(&d, index))
+                    {
+                        // What they have seen is kept in an object of its own.
+                        if (const auto list = resolve(ref(d.find(at::seen_list), index), index))
+                            if (const auto seen = decode_object(file, &*list); seen && seen->class_name == cls::objects_seen)
+                            {
+                                g->raw_objects_seen_size = read_i32(seen->find(at::seen_size));
+                                if (const auto items = seen->find(at::seen_objects); items && items->kind() == ValueKind::List)
+                                    for (usize i = 0; i < items->items().size() && i < kMaxVisited; ++i)
+                                        g->objects_seen.push_back({ .object = ref(sub(items->items()[i], at::seen_object), index), .time = read_f32(sub(items->items()[i], at::seen_time)) });
+                            }
                         m.guests.push_back(std::move(*g));
+                    }
+                    break;
+                case Slot::Family:
+                    if (auto f = make_player_family(&d, index))
+                        m.families.push_back(std::move(*f));
                     break;
                 case Slot::Staff:
                     if (auto s = make_staff(&d, index))

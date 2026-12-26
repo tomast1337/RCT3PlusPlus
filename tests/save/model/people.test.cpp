@@ -254,6 +254,17 @@ namespace
             payload.blob(&p);
             return *this;
         }
+        /// Things seen: what and when.
+        Obj& seen(std::string n, std::vector<std::pair<u64, f32>> xs)
+        {
+            attrs.push_back({ n, "array", 0, { { "Object", "reference", 8, { } }, { "Time", "float32", 4, { } } } });
+            Bytes p;
+            p.put_u32(static_cast<u32>(xs.size()));
+            for (const auto& [object, time] : xs)
+                p.put_u64(object).put_f32(time);
+            payload.blob(&p);
+            return *this;
+        }
         struct Stop
         {
             i32 entry = 0, exit = 0;
@@ -838,6 +849,30 @@ TEST_CASE("an animal house's care names the placed house and how often it is fed
     CHECK(model->animal_houses[0].since_fed == 90.0f);
     REQUIRE(model->animal_houses[0].food);
     CHECK(*model->animal_houses[0].food == doctest::Approx(4.0f / 6));
+}
+
+TEST_CASE("a guest keeps what they have seen, and the park its player made families")
+{
+    Obj g("Guest", 1);
+    g.ref("SeenSpeciesList", 2);
+    Obj seen("PersistentObjectsSeen", 2);
+    seen.seen("ObjectsSeen", { { 3, 120.5f }, { 0, 0 } }).put_i32("ObjectsSeenSize", 3);
+    Obj family("AvatarDatabaseEntry", 4);
+    family.str("AvatarName", u"The Smiths").ref("GuestGroup", 5).put_i32("Version", 2);
+    const auto w = make_world({ g, seen, blank("SceneryItem", 3), family, blank("GuestGroup", 5) });
+    const auto model = load_people(&w->file, &*w->index);
+    REQUIRE(model);
+    REQUIRE(model->guests.size() == 1);
+    const auto& objects = model->guests[0].objects_seen;
+    REQUIRE(objects.size() == 2);
+    CHECK(objects[0].object.id == 3);
+    CHECK(objects[0].time == 120.5f);
+    CHECK(objects[1].object.is_none());
+    CHECK(model->guests[0].raw_objects_seen_size == 3);
+    REQUIRE(model->families.size() == 1);
+    CHECK(model->families[0].name == "The Smiths");
+    CHECK(model->families[0].group.id == 5);
+    CHECK(model->families[0].raw_version == 2);
 }
 
 TEST_CASE("guest groups, holders, items and litter")

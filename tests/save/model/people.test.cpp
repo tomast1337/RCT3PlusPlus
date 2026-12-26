@@ -243,6 +243,21 @@ namespace
             payload.blob(&p);
             return *this;
         }
+        struct Stop
+        {
+            i32 entry = 0, exit = 0;
+            u64 target = 0;
+        };
+        Obj& way_points(std::string n, std::vector<Stop> stops)
+        {
+            attrs.push_back({ n, "list", 0, { { "EntryIndex", "int32", 4, { } }, { "ExitIndex", "int32", 4, { } }, { "Target", "reference", 8, { } } } });
+            Bytes p;
+            p.put_u32(static_cast<u32>(stops.size()));
+            for (const auto& stop : stops)
+                p.put_u32(static_cast<u32>(stop.entry)).put_u32(static_cast<u32>(stop.exit)).put_u64(stop.target);
+            payload.blob(&p);
+            return *this;
+        }
         /// Fixed-size struct of int32 and float32 children, written in order.
         struct Field
         {
@@ -404,6 +419,42 @@ TEST_CASE("a minimal guest decodes into typed fields")
     CHECK_FALSE(p.highlight);
 }
 
+TEST_CASE("a person keeps their ride visit, where they have been about and the flags not yet used")
+{
+    Obj g("Guest", 10);
+    g.put_f32("AvgTileCol", 12.5f).put_f32("AvgTileRow", 30).put_f32("AvgTileCounter", 7).put_u8("OnRideTime", 3).put_i32("AttractionEntryIndex", 2);
+    g.way_points("TransportWayPoints", { { .entry = 1, .exit = 3, .target = 11 } }).boolean("QueueingForceGetOn", true).boolean("PerformInterupt", true);
+    g.put_i32("NumTimesLooped", 2).put_f32("BadFoodTime", 6.5f).str("SwimsuitDefaultBody", u"xm01_swimbody").str("SwimsuitDefaultLegs", u"xm01_swimlegs").put_i32("SwimsuitDefaultDesign", 4);
+    Obj staff("Handyman", 12);
+    staff.put_f32("AvgTileCol", -1).put_f32("AvgTileRow", -1).put_f32("AvgTileCounter", 0); // Never walked
+    const auto w = make_world({ g, staff, blank("Ride", 11) });
+
+    const auto guest = build(&*w, 10, make_guest);
+    REQUIRE(guest);
+    const Person& p = guest->person;
+    REQUIRE(p.average_tile);
+    CHECK(p.average_tile->col == 12.5f);
+    CHECK(p.average_tile->row == 30.0f);
+    CHECK(p.average_tile->steps == 7.0f);
+    CHECK(p.raw_on_ride_time == 3);
+    CHECK(p.raw_attraction_entry_index == 2);
+    REQUIRE(p.transport_way_points.size() == 1);
+    CHECK(p.transport_way_points[0].target.id == 11);
+    CHECK(p.transport_way_points[0].entry_index == 1);
+    CHECK(p.transport_way_points[0].exit_index == 3);
+    CHECK(p.raw_queueing_force_get_on);
+    CHECK(p.raw_perform_interrupt);
+    CHECK(guest->raw_times_looped == 2);
+    CHECK(guest->raw_bad_food_time == 6.5f);
+    REQUIRE(guest->default_swimsuit);
+    CHECK(guest->default_swimsuit->body == "xm01_swimbody");
+    CHECK(guest->default_swimsuit->legs == "xm01_swimlegs");
+    CHECK(guest->default_swimsuit->raw_design == 4);
+    const auto handyman = build(&*w, 12, make_staff);
+    REQUIRE(handyman);
+    CHECK_FALSE(handyman->person.average_tile);
+}
+
 TEST_CASE("missing attributes take defaults")
 {
     Obj g("Guest", 1);
@@ -531,7 +582,7 @@ TEST_CASE("staff roles carry their own data")
     Obj l("LifeGuard", 5);
     l.ref("LifeGuardChair", 1).boolean("ChairBeenSet", true);
     Obj i("ParkInspector", 6);
-    i.put_i32("PersonType", 3).put_i32("StaffTypeId", -1).put_i32("CurrentTask", 3).put_f32("TaskGapTime", 1.5f);
+    i.put_i32("PersonType", 3).put_i32("StaffTypeId", -1).put_i32("CurrentTask", 3).put_f32("TaskGapTime", 1.5f).put_i32("NumRidesDone", 3).put_f32("QueueingTime", 12.5f);
     // Looked at lately is the second flag; the first alone is a report held back.
     i.jobs("EvaluationHandler", { { 2, 2 }, { 3, 1 }, { 1, 3 } }, "EvaluatedRecentlyFlags");
     Obj e("Entertainer", 7);
@@ -603,6 +654,8 @@ TEST_CASE("staff roles carry their own data")
     REQUIRE(iw != nullptr);
     CHECK(iw->task == 3);
     CHECK(iw->task_gap.value == 1.5f);
+    CHECK(iw->rides_done == 3);
+    CHECK(iw->queued.value == 12.5f);
     REQUIRE(iw->evaluated.size() == 2);
     CHECK(iw->evaluated[0].id == 2);
     CHECK(iw->evaluated[1].id == 1);

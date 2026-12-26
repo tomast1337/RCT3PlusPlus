@@ -1436,3 +1436,44 @@ TEST_CASE("a save keeps where the run has got: its tick, its rolls, and each one
     CHECK(l.get<Dice>(stall2).state == r.get<Dice>(stall).state);
     CHECK(l.get<Dice>(gate2).state == r.get<Dice>(gate).state);
 }
+
+TEST_CASE("a save keeps what the original park holds of its people that rct3++ does not use yet")
+{
+    parkfile::SavedPark park = small_park();
+    parkfile::SavedPeople& people = park.people.emplace();
+    save::model::Guest& guest = people.model.guests.emplace_back();
+    guest.person.average_tile = save::model::AverageTile { .col = 12.5f, .row = 30, .steps = 7 };
+    guest.person.raw_on_ride_time = 3;
+    guest.person.raw_attraction_entry_index = 2;
+    guest.person.transport_way_points = { { .target = { 11 }, .entry_index = 1, .exit_index = 3 } };
+    guest.person.raw_queueing_force_get_on = true;
+    guest.person.raw_perform_interrupt = true;
+    guest.raw_times_looped = 2;
+    guest.raw_bad_food_time = 6.5f;
+    guest.default_swimsuit = save::model::DefaultSwimsuit { .body = "xm01_swimbody", .legs = "xm01_swimlegs", .raw_design = 4 };
+    people.model.staff.push_back({ .kind = save::model::StaffKind::ParkInspector, .work = save::model::InspectorWork { .rides_done = 4, .queued = { 25 } } });
+
+    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(&park));
+    REQUIRE_MESSAGE(read, (read ? "" : read.error()));
+    REQUIRE(read->people);
+    const save::model::Guest& kept = read->people->model.guests.at(0);
+    REQUIRE(kept.person.average_tile);
+    CHECK(kept.person.average_tile->col == 12.5f);
+    CHECK(kept.person.average_tile->steps == 7.0f);
+    CHECK(kept.person.raw_on_ride_time == 3);
+    CHECK(kept.person.raw_attraction_entry_index == 2);
+    REQUIRE(kept.person.transport_way_points.size() == 1);
+    CHECK(kept.person.transport_way_points[0].target.id == 11);
+    CHECK(kept.person.transport_way_points[0].exit_index == 3);
+    CHECK(kept.person.raw_queueing_force_get_on);
+    CHECK(kept.person.raw_perform_interrupt);
+    CHECK(kept.raw_times_looped == 2);
+    CHECK(kept.raw_bad_food_time == 6.5f);
+    REQUIRE(kept.default_swimsuit);
+    CHECK(kept.default_swimsuit->legs == "xm01_swimlegs");
+    CHECK(kept.default_swimsuit->raw_design == 4);
+    const auto* inspector = std::get_if<save::model::InspectorWork>(&read->people->model.staff.at(0).work);
+    REQUIRE(inspector != nullptr);
+    CHECK(inspector->rides_done == 4);
+    CHECK(inspector->queued.value == 25.0f);
+}

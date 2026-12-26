@@ -599,6 +599,15 @@ namespace rct3::save::model
         std::string gallery_fence { }; ///< The kind of enclosure fence its panels match, as EnclosureMap::fences names it
     };
 
+    /// A clothing item's stock for guests of one sex, as the file keeps it.
+    // shortcut: not acted on, meaning to check in game (sixteen flags each in every save seen: perhaps which looks
+    // or sizes are stocked); act on it once the shop window's stock is seen.
+    struct StockForSex
+    {
+        i32 sex = 0;
+        std::vector<bool> available { };
+    };
+
     struct StallItem
     {
         ObjectId id = 0;
@@ -610,7 +619,8 @@ namespace rct3::save::model
         ObjectId stall = 0;     ///< Back reference as stored
         ObjectId sale_item = 0; ///< Sale prototype object, 0 if none
         RideColours colours { };
-        u32 extras = 0; ///< Bit i: the i'th extra its kind can take goes on it
+        u32 extras = 0;                            ///< Bit i: the i'th extra its kind can take goes on it
+        std::vector<StockForSex> stock_by_sex { }; ///< Clothing only; empty for the rest and in older files
     };
 
     struct StallExtra

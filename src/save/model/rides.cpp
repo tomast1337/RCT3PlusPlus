@@ -344,6 +344,9 @@ namespace rct3::save::model
             constexpr std::string_view kExtraSetting = "Setting";
             constexpr std::string_view kItemExtras = "Extras";
             constexpr std::string_view kSyncStalls = "SyncStallsOfSameType";
+            constexpr std::string_view kStockBySex = "PeepSpecificInventory";
+            constexpr std::string_view kStockSex = "Sex";
+            constexpr std::string_view kStockList = "Inventory"; // Of bools, each a one-field record the file flattens
             constexpr std::string_view kSellsAs = "ApparentStallAIDEntry";
         } // namespace id
 
@@ -1378,6 +1381,13 @@ namespace rct3::save::model
                         .colours = { static_cast<u8>(v[id::kItemColours[0]].integer()), static_cast<u8>(v[id::kItemColours[1]].integer()), static_cast<u8>(v[id::kItemColours[2]].integer()) },
                         .extras = static_cast<u32>(v[id::kItemExtras].integer()),
                     };
+                    for (const auto& stock : v[id::kStockBySex].items())
+                    {
+                        const View sv(stock);
+                        StockForSex& by_sex = si.stock_by_sex.emplace_back(StockForSex { .sex = sv[id::kStockSex].read_i32() });
+                        for (const auto& flag : sv[id::kStockList].items())
+                            by_sex.available.push_back(View(flag).boolean());
+                    }
                     if (std::optional<const Object&> kind = si.item_asset != 0 ? index_.find(si.item_asset) : std::nullopt)
                         if (auto k = decode(&*kind))
                             si.kind_symbol = View(k->fields)[id::kItemKindSymbol].text();

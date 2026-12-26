@@ -842,6 +842,42 @@ TEST_CASE("stalls load items and extras with prices in hundredths")
     CHECK(w->model.diagnostics.unresolved_items == 1);
 }
 
+TEST_CASE("a clothing item keeps its stock for each sex as the file has it")
+{
+    Schema schema;
+    schema.classes["StallInstance"] = { str("StallSymbolName"), attr_i32("State"), ref_list("ShopItems") };
+    const Attr stock { "PeepSpecificInventory", "array", 0, { { "Inventory", "array", 0, { flag("Available") } }, attr_i32("Sex") } };
+    schema.classes["ShopItemInstance"] = { attr_i32("Price"), ref("Stall"), stock };
+    // Two sexes: the first stocks the first of three, the second none of one.
+    const auto for_sex = [](Bytes* out, std::vector<bool> available, i32 sex) {
+        Bytes list;
+        list.put_u32(static_cast<u32>(available.size()));
+        for (const bool a : available)
+            list.put_u8(a ? 1 : 0);
+        out->blob(&list).put_u32(static_cast<u32>(sex));
+    };
+    Bytes both;
+    both.put_u32(2);
+    for_sex(&both, { true, false, false }, 0);
+    for_sex(&both, { false }, 1);
+    Obj stall { "StallInstance", 500, { } };
+    stall.s("StallSymbolName", u"MadeUpTees:sta").i("State", 2).refs("ShopItems", { 501, 502 });
+    Obj shirt { "ShopItemInstance", 501, { } };
+    shirt.i("Price", 900).r("Stall", 500).raw("PeepSpecificInventory", Bytes().blob(&both));
+    Obj snack { "ShopItemInstance", 502, { } };
+    snack.i("Price", 100).r("Stall", 500);
+    const auto w = build(&schema, { stall, shirt, snack });
+    REQUIRE(w->model.stalls.size() == 1);
+    const auto& items = w->model.stalls[0].items;
+    REQUIRE(items.size() == 2);
+    REQUIRE(items[0].stock_by_sex.size() == 2);
+    CHECK(items[0].stock_by_sex[0].sex == 0);
+    CHECK(items[0].stock_by_sex[0].available == std::vector<bool> { true, false, false });
+    CHECK(items[0].stock_by_sex[1].sex == 1);
+    CHECK(items[0].stock_by_sex[1].available == std::vector<bool> { false });
+    CHECK(items[1].stock_by_sex.empty());
+}
+
 TEST_CASE("a custom stall keeps the kind it sells as; an unset one has none and nothing on sale")
 {
     Schema schema;

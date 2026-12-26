@@ -351,6 +351,14 @@ namespace rct3::save::model
         i32 raw_design = 0; ///< The swimsuit's palette on most guests; -1 on some
     };
 
+    /// Something a guest has seen and keeps in mind, by the save's names: what (in the zoo parks, mostly the
+    /// animals' species entries), and when. Newer saves only.
+    struct SeenObject
+    {
+        PeopleRef object { };
+        f32 time = 0; ///< Game clock
+    };
+
     struct Guest
     {
         Person person { };
@@ -393,6 +401,10 @@ namespace rct3::save::model
         i32 raw_times_looped = 0;  ///< By the save's name, rides looped; 0 to 4 seen, newer saves only
         f32 raw_bad_food_time = 0; ///< 0 on all but a handful of guests
         std::optional<DefaultSwimsuit> default_swimsuit { };
+        // shortcut: kept for a re-save and not acted on; let it shape what they think of animals seen again once
+        // that is seen in game.
+        std::vector<SeenObject> objects_seen { };
+        i32 raw_objects_seen_size = 0; ///< As saved beside the list; not always its length
     };
 
     // ----- staff -----
@@ -769,6 +781,17 @@ namespace rct3::save::model
         u8 type = 0; ///< Same numbers as PersonType
     };
 
+    /// A family the player made in the peep designer, as the park names it: the family's name and its group.
+    struct PlayerFamily
+    {
+        // shortcut: kept for a re-save; the families page lists them by leader without the name. Show it there
+        // once wanted.
+        PeopleObjectId id = 0;
+        std::string name { };
+        PeopleRef group { };
+        i32 raw_version = 0; ///< -1 to 5 seen; meaning to check in game
+    };
+
     /// What the park gives a guest whose passport has enough stamps.
     struct PassportRules
     {
@@ -795,6 +818,7 @@ namespace rct3::save::model
         std::vector<ZooAnimal> zoo_animals { };
         std::vector<GuestGroup> groups { };
         std::vector<HandHoldRoute> hand_hold_routes { };
+        std::vector<PlayerFamily> families { };
         std::vector<ItemHolder> holders { };
         std::vector<CarriedItem> carried_items { };
         std::vector<ShopItem> shop_items { };
@@ -812,6 +836,7 @@ namespace rct3::save::model
     [[nodiscard]] std::optional<ZooAnimal> make_zoo_animal(const DecodedObject* o, const ObjectIndex* index);
     [[nodiscard]] std::optional<GuestGroup> make_guest_group(const DecodedObject* o, const ObjectIndex* index);
     [[nodiscard]] std::optional<HandHoldRoute> make_hand_hold_route(const DecodedObject* o, const ObjectIndex* index);
+    [[nodiscard]] std::optional<PlayerFamily> make_player_family(const DecodedObject* o, const ObjectIndex* index);
     [[nodiscard]] std::optional<ItemHolder> make_item_holder(const DecodedObject* o, const ObjectIndex* index);
     [[nodiscard]] std::optional<CarriedItem> make_carried_item(const DecodedObject* o, const ObjectIndex* index);
     [[nodiscard]] std::optional<ShopItem> make_shop_item(const DecodedObject* o, const ObjectIndex* index);

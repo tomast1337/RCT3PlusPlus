@@ -1451,6 +1451,8 @@ TEST_CASE("a save keeps what the original park holds of its people that rct3++ d
     guest.raw_times_looped = 2;
     guest.raw_bad_food_time = 6.5f;
     guest.default_swimsuit = save::model::DefaultSwimsuit { .body = "xm01_swimbody", .legs = "xm01_swimlegs", .raw_design = 4 };
+    guest.objects_seen = { { .object = { 3 }, .time = 120.5f } };
+    people.model.families.push_back({ .id = 4, .name = "The Smiths", .group = { 5 }, .raw_version = 2 });
     save::model::GuestGroup& group = people.model.groups.emplace_back();
     group.set_piece_pause = -1.25f;
     group.set_piece_vista_point = { 10 };
@@ -1479,6 +1481,10 @@ TEST_CASE("a save keeps what the original park holds of its people that rct3++ d
     REQUIRE(kept.default_swimsuit);
     CHECK(kept.default_swimsuit->legs == "xm01_swimlegs");
     CHECK(kept.default_swimsuit->raw_design == 4);
+    REQUIRE(kept.objects_seen.size() == 1);
+    CHECK(kept.objects_seen[0].time == 120.5f);
+    CHECK(read->people->model.families.at(0).name == "The Smiths");
+    CHECK(read->people->model.families.at(0).raw_version == 2);
     const save::model::GuestGroup& kept_group = read->people->model.groups.at(0);
     CHECK(kept_group.set_piece_pause == -1.25f);
     CHECK(kept_group.set_piece_vista_point.id == 10);

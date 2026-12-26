@@ -969,10 +969,6 @@ namespace rct3::scene::park
         std::vector<std::u16string> tune_labels; ///< Each of tunes as its window lists it, with its style
         rct3::park::CarriedKinds carried;        ///< What stalls sell and its extras, read with the park's people
         bool carried_read = false;               ///< Whether their pictures are read, once a stall's window first opens
-        /// The tracked rides, by id, whose track is greased.
-        /// shortcut: kept only while the park is open and the trains run as before; save it and lower the
-        /// trains' losses once friction is part of the train model.
-        std::unordered_set<u32> low_friction;
         /// Which series each ride's graph shows, by ride id, as ui::screens::info::AttractionFacts::graph_series; speed alone
         /// for those not listed. shortcut: not saved with the park; keep it with the ride once saves carry it.
         std::unordered_map<u32, u8> graph_series;

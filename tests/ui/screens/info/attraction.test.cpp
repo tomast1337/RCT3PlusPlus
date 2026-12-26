@@ -492,6 +492,22 @@ TEST_CASE("the thoughts page shows the latest thoughts about the attraction firs
     CHECK(page.lines[0].value.empty());
 }
 
+TEST_CASE("a stall's thought about an item it sells names the item; one about nothing it sells names the stall")
+{
+    StringTable s = table();
+    s.add("Thought_ImLost1", u"Lost at %NAME%");
+    save::model::Stall stall;
+    stall.base.name = "Corner Shop";
+    stall.items = { { .id = 301, .name = "Cola" } };
+    stall.thoughts = { { .guest = 4, .thought = 1, .time = 10, .variant = 0, .about = 301 }, { .guest = 4, .thought = 1, .time = 5, .variant = 0, .about = 999 } };
+    const AttractionFacts f { &stall.base, nullptr, &stall };
+    const InfoUnits info_units;
+    const InfoPage page = attraction_page(AttractionTab::Thoughts, &f, &s, &info_units);
+    REQUIRE(page.lines.size() == 2);
+    CHECK(page.lines[0].label == u"Lost at Cola");
+    CHECK(page.lines[1].label == u"Lost at Corner Shop");
+}
+
 TEST_CASE("values the save does not hold are shown as missing, and what it holds can be changed")
 {
     StringTable s = table();

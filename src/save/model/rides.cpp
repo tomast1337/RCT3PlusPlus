@@ -5,6 +5,7 @@
 #include "core/types.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <limits>
@@ -62,6 +63,8 @@ namespace rct3::save::model
             constexpr std::string_view kSinceInspection = "TimeSinceLastInspection";
             constexpr std::string_view kSinceBreakdown = "TimeSinceLastBreakdown";
             constexpr std::string_view kSinceCrash = "TimeSinceLastCrash";
+            constexpr std::string_view kSinceMechanicSent = "TimeSinceMechanicAssignment";
+            constexpr std::string_view kFixableFlags = "FixableFlags";
             constexpr std::string_view kPlacement = "Scenery";
             constexpr std::string_view kDirection = "Direction";
             constexpr std::string_view kIntervals = "IntervalData";
@@ -73,6 +76,7 @@ namespace rct3::save::model
             constexpr std::string_view kThoughtId = "Thought";
             constexpr std::string_view kThoughtTime = "Time";
             constexpr std::string_view kThoughtVariant = "Variant";
+            constexpr std::string_view kThoughtAbout = "About";
             constexpr std::string_view kColour0 = "COL0";
             constexpr std::string_view kColour1 = "COL1";
             constexpr std::string_view kColour2 = "COL2";
@@ -90,6 +94,7 @@ namespace rct3::save::model
             constexpr std::string_view kGalleryPanels = "Gallery";
             constexpr std::string_view kGalleryFence = "EnclosureTypeDatabaseEntry";
             constexpr std::string_view kGalleryFenceName = "SystemName";
+            constexpr std::string_view kGalleryInspectEvery = "InspectionInterval";
 
             // Ride
             constexpr std::string_view kOpMode = "OpMode";
@@ -157,6 +162,9 @@ namespace rct3::save::model
             constexpr std::string_view kBlockBrakeOff = "BlockBrakeOffSpeed";
             constexpr std::string_view kFixedSpeed = "FixedSpeed";
             constexpr std::string_view kCircuitsRun = "NumCircuits";
+            constexpr std::string_view kFriction = "FrictionMultiplier";
+            constexpr std::string_view kDepartureInterval = "DepartureIntervalSecs";
+            constexpr std::string_view kCarLights = "CarLightFlexiColours";
             constexpr std::string_view kRaceInProgress = "RaceInProgress";
             constexpr std::string_view kRaceOver = "RaceOver";
             constexpr std::string_view kRaceWinner = "RaceWinnerIndex";
@@ -243,6 +251,7 @@ namespace rct3::save::model
             constexpr std::string_view kPieceBrake = "BrakeSpeed";
             constexpr std::string_view kPieceHolding = "HoldingTime";
             constexpr std::string_view kPieceCarTurn = "UserAngleDegrees";
+            constexpr std::string_view kPieceTunnelLights = "TunnelLightColours";
             constexpr std::string_view kArmAngles = "RobotArmAngles";
             constexpr std::string_view kArmAnglesList = "Angles";
             constexpr std::string_view kArmAnglesSet = "Set";
@@ -314,6 +323,13 @@ namespace rct3::save::model
             constexpr std::string_view kLaneChange = "LaneChangeProbability";
             constexpr std::string_view kApex = "ApexProbability";
             constexpr std::string_view kSlowOnCorner = "SlowOnCornerFactor";
+            constexpr std::string_view kRowDecided = "DecidedWantLeftOnRaceOver";
+            constexpr std::string_view kWantsLeftRow = "WantLeftOnRaceOver";
+            constexpr std::string_view kSlowOnCornerTimer = "SlowOnCornerTimer";
+            constexpr std::string_view kStationaryTimer = "StationaryTimer";
+            constexpr std::string_view kWideWater = "WideWater";
+            constexpr std::string_view kWideWaterOn = "Active";
+            constexpr std::array<std::string_view, 6> kWideWaterParts { "CarRadius", "ExternalLanePos", "LaneOffset", "LaneVel", "SpinTimer", "SpinTorque" };
 
             // Stalls
             constexpr std::string_view kShopItems = "ShopItems";
@@ -627,6 +643,7 @@ namespace rct3::save::model
                                 .holding_time = f[id::kPieceHolding].read_i32(0),
                                 .speed_class = core::none_if_negative(f[id::kPieceSpeed].read_i32(-1)),
                                 .car_turn = static_cast<f32>(f[id::kPieceCarTurn].read_i32(0)),
+                                .raw_tunnel_light_colours = f[id::kPieceTunnelLights].read_i32(),
                             },
                             .next = f[id::kNext].ref(),
                             .prev = f[id::kPrev].ref(),
@@ -728,6 +745,8 @@ namespace rct3::save::model
                     .time_since_inspection = core::none_if_negative(units::Seconds { f[id::kSinceInspection].number(-1) }),
                     .time_since_breakdown = core::none_if_negative(units::Seconds { f[id::kSinceBreakdown].number(-1) }),
                     .time_since_crash = core::none_if_negative(units::Seconds { f[id::kSinceCrash].number(-1) }),
+                    .since_mechanic_sent = { f[id::kSinceMechanicSent].number() },
+                    .raw_fixable_flags = f[id::kFixableFlags].read_i32(),
                     .placement = placement,
                     .spot = spot_of(placement),
                     .facing = static_cast<u8>(f[id::kDirection].integer()),
@@ -754,7 +773,7 @@ namespace rct3::save::model
                     const ObjectId guest = live(v[id::kThoughtGuest]);
                     if (guest == 0)
                         continue; // empty or stale slot
-                    out.push_back({ guest, v[id::kThoughtId].read_i32(), v[id::kThoughtTime].number(), v[id::kThoughtVariant].integer() });
+                    out.push_back({ guest, v[id::kThoughtId].read_i32(), v[id::kThoughtTime].number(), v[id::kThoughtVariant].integer(), live(v[id::kThoughtAbout]) });
                 }
                 return out;
             }
@@ -929,6 +948,7 @@ namespace rct3::save::model
                     .block_brake_off_speed = { f[id::kBlockBrakeOff].number() },
                     .fixed_speed = core::none_if_negative(units::Pace { f[id::kFixedSpeed].number(-1) }),
                     .circuits = f[id::kCircuitsRun].read_i32(1),
+                    .low_friction = f[id::kFriction].number(1) < 1, // Ticked, the ride window sets 0.3
                 };
 
                 ride->race = RaceState {
@@ -947,6 +967,7 @@ namespace rct3::save::model
                 std::tie(ride->override_fence_symbol, ride->override_fence_overlay) = asset_of(ride->override_fence);
                 ride->platform_style = f[id::kPlatformStyle].text();
                 ride->platform_type = f[id::kPlatformType].text();
+                ride->raw_departure_interval_secs = f[id::kDepartureInterval].read_i32();
                 read_stations(ride, f);
             }
 
@@ -1009,6 +1030,7 @@ namespace rct3::save::model
                     ride.cable_lift_trains = live_list(f[id::kCableLift]);
                     ride.thrill_lift_trains = live_list(f[id::kThrillLift]);
                     ride.reverse_cable_lift_trains = live_list(f[id::kReverseCableLift]);
+                    ride.car_light_colours = colours_of(f[id::kCarLights]);
 
                     ride.track_id = live(f[id::kTrack_]);
                     if (auto t = fetch(ride.track_id, Role::Track))
@@ -1032,6 +1054,8 @@ namespace rct3::save::model
                 }
                 else
                 {
+                    if (role == Role::Gallery)
+                        ride.breakdown.inspection_interval = f[id::kGalleryInspectEvery].read_i32();
                     ride.total_withdrawn = units::Money { f[id::kTotalWithdrawn].integer() };
                     ride.average_withdrawn = units::Money { f[id::kAverageWithdrawn].integer() };
                 }
@@ -1221,7 +1245,17 @@ namespace rct3::save::model
                             .lane_changes = racing[id::kLaneChange].number(),
                             .apex = racing[id::kApex].number(),
                             .corner_slowing = racing[id::kSlowOnCorner].number(1),
+                            .coming_in_row = racing[id::kRowDecided].boolean() ? std::optional<u8>(racing[id::kWantsLeftRow].boolean() ? 0 : 1) : std::nullopt,
+                            .raw_slow_on_corner_timer = racing[id::kSlowOnCornerTimer].number(),
+                            .raw_stationary_timer = racing[id::kStationaryTimer].number(),
                         };
+                    if (const View wide = tf[id::kWideWater]; wide[id::kWideWaterOn].boolean())
+                    {
+                        std::array<f32, 6> kept { };
+                        for (usize i = 0; i < kept.size(); ++i)
+                            kept[i] = wide[id::kWideWaterParts[i]].number();
+                        t.raw_wide_water = kept;
+                    }
                     if (t.ride != ride->base.id)
                         ++model_.diagnostics.train_back_link_mismatch;
                     if (t.index != at)

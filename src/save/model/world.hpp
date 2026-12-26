@@ -19,6 +19,7 @@
 
 #include "core/id.hpp"
 #include "core/types.hpp"
+#include "save/model/rides.hpp"
 #include "save/save_file.hpp"
 #include "save/value.hpp"
 #include "units/units.hpp"
@@ -412,6 +413,7 @@ namespace rct3::save::model
     /// A changing room: the placed object it is, the pool square it opens on, and its settings.
     struct ChangingRoomState
     {
+        u64 id = 0; ///< Its own id in the game's park, which a mechanic's job list names; 0 for one built here
         u64 object_ref = 0;
         u64 segment = 0; ///< A PoolSegmentState's id
         bool open = false;
@@ -423,6 +425,12 @@ namespace rct3::save::model
         i32 inspect_every = 2;                              ///< The maintenance list's row, as a ride stores it; the third, every 30 minutes, by default
         std::optional<units::Seconds> since_inspection { }; ///< None when never inspected
         units::Share fluid_left { 1 };                      ///< Cleaning fluid left in its tank
+        units::Seconds build_time { };                      ///< Game clock when built, as a ride's
+        f32 popularity = 0;                                 ///< As a ride's, a percent
+        f32 satisfaction = 0;                               ///< As a ride's, a percent
+        // shortcut: kept, not shown, as a ride's; turn them into guests an hour once a slot's length and the ring's
+        // head are known.
+        std::vector<IntervalStats> intervals { };
     };
 
     /// A waterfall: water pouring from a higher lake over a cliff edge into a lower one.

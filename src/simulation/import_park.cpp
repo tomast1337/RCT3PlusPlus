@@ -988,6 +988,7 @@ namespace rct3::simulation
             if (was == rooms.end())
             {
                 const save::model::ChangingRoomState& saved = room.saved;
+                attraction.saved = saved.id;
                 attraction.customers = static_cast<u32>(std::clamp<i64>(saved.guests, 0, std::numeric_limits<u32>::max()));
                 attraction.income = saved.takings;
                 r.get<PoolTank>(e).left = saved.fluid_left;

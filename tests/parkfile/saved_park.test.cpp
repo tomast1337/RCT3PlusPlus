@@ -556,6 +556,20 @@ TEST_CASE("a save keeps a ride's low friction tick, a stall thought's item, a ka
     CHECK(parkfile::write_saved_park(&*read) == parkfile::write_saved_park(&park));
 }
 
+TEST_CASE("a save keeps a clothing item's stock for each sex")
+{
+    parkfile::SavedPark park = small_park();
+    park.rides.stalls.back().items.push_back({ .price = { 900 }, .stock_by_sex = { { .sex = 0, .available = { true, false } }, { .sex = 1, .available = { false, true, true } } } });
+
+    const auto read = parkfile::read_saved_park(parkfile::write_saved_park(&park));
+    REQUIRE_MESSAGE(read, (read ? "" : read.error()));
+    const auto& stock = read->rides.stalls.back().items.at(0).stock_by_sex;
+    REQUIRE(stock.size() == 2);
+    CHECK(stock[1].sex == 1);
+    CHECK(stock[1].available == std::vector<bool> { false, true, true });
+    CHECK(parkfile::write_saved_park(&*read) == parkfile::write_saved_park(&park));
+}
+
 TEST_CASE("a save keeps the guests and staff, and loading puts them back")
 {
     using namespace simulation;

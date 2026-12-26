@@ -610,6 +610,8 @@ namespace rct3::save
             Skip { "Guest", "FlockSpeedFactorSmoother", "eases their pace into their group's, which settles again within moments" },
             Skip { "GuestGroup", "UsingPatchedIntensities", "true in every save that has it", SkipKind::NotNeeded },
             Skip { "HoldHandsRouteController", "WayPoints.count", "how many points the way has, which its list of points tells" },
+            Skip { "PersistentObjectsSeen", "ObjectsSeen.Object", "only on lists no guest names any more, left behind by guests who have gone; a guest's own list is read", SkipKind::NotNeeded },
+            Skip { "PersistentObjectsSeen", "ObjectsSeen.Time", "only on lists no guest names any more, left behind by guests who have gone; a guest's own list is read", SkipKind::NotNeeded },
             Skip { "GuestDemographics", "Pop_", "the same mix of ages and sexes in every save seen", SkipKind::NotNeeded },
             Skip { "GuestDemographics", "Prob_", "the same chances in every save seen", SkipKind::NotNeeded },
             Skip { "ParkInspector", "IncState", "true in every save seen", SkipKind::NotNeeded },

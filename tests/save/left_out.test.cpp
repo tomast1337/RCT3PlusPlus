@@ -181,6 +181,7 @@ TEST_CASE("a person's fields are left alike for guests and staff, staff ones onl
     CHECK_FALSE(skip_reason("Vendor", "OnRideTime"));                                          // Read for everyone
     CHECK_FALSE(skip_reason("TestLitter", "Flags"));
     CHECK(skip_reason("HoldHandsRouteController", "WayPoints.count")->kind == SkipKind::Rebuilt);
+    CHECK(skip_reason("PersistentObjectsSeen", "ObjectsSeen.Time")->kind == SkipKind::NotNeeded);
     CHECK(skip_reason("GuestDemographics", "Pop_AdultMale"));
     CHECK_FALSE(skip_reason("GuestDemographics", "Pop"));
 }

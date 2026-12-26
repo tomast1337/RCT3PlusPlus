@@ -355,14 +355,15 @@ namespace rct3::ui::screens::info
             }
             else if (tab == SceneryTab::RoomCustomers)
             {
-                // shortcut: rooms are not measured an hour at a time, nor rated, nor dated, so the rate, popularity
-                // and satisfaction are nothing and the room was built this year; fill them in as pools gain them.
+                // shortcut: rooms are not measured an hour at a time nor rated by rct3++, so the rate is nothing and
+                // the popularity and satisfaction stay as the park was saved with; reckon them as pools gain them.
+                const auto percent = [](f32 value) { return ascii(std::format("{}%", std::lround(value))); };
                 line("AttractionCustomersDialogLabel_Customers", numbered(strings->get(kPerHour), 0));
-                line("AttractionCustomersDialogLabel_Popularity", u"0%");
-                line("AttractionCustomersDialogLabel_Satisfaction", u"0%");
+                line("AttractionCustomersDialogLabel_Popularity", percent(pool.popularity));
+                line("AttractionCustomersDialogLabel_Satisfaction", percent(pool.satisfaction));
                 page.lines.push_back({ });
                 line("AttractionCustomersDialogLabel_TotalCustomers", ascii(std::to_string(pool.customers)));
-                line("AttractionCustomersDialogLabel_AgeYears", text("ZeroYearsAgo"));
+                line("AttractionCustomersDialogLabel_AgeYears", pool.now ? age_text(*pool.now, pool.built, strings) : text("ZeroYearsAgo"));
             }
             else if (tab == SceneryTab::RoomMaintenance)
             {

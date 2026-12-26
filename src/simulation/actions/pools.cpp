@@ -166,7 +166,7 @@ namespace rct3::simulation::actions
         const auto [col, row] = action->at;
         if (item.kind == rct3::park::BuildKind::PoolRoom)
         {
-            world->pools.rooms.push_back({ .symbol = item.symbol, .overlay = item.overlay, .col = col, .row = row, .side = action->side });
+            world->pools.rooms.push_back({ .symbol = item.symbol, .overlay = item.overlay, .col = col, .row = row, .side = action->side, .saved = { .build_time = units::Seconds { world->park.time } } });
             world->changed.pools.push_back({ .by = PoolsChanged::By::Room, .from = action->at, .to = action->at });
             return;
         }

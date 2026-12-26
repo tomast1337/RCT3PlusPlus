@@ -340,13 +340,7 @@ namespace rct3::ui::screens::info
             add_half(page, strings, "AttractionCustomersDialogLabel_Popularity", percent(a.popularity));
             add_half(page, strings, "AttractionCustomersDialogLabel_Satisfaction", percent(a.satisfaction));
             add_half(page, strings, "AttractionCustomersDialogLabel_TotalCustomers", count(a.total_guests + (f->takings ? f->takings->customers : 0)));
-            std::u16string age = missing();
-            if (f->now)
-            {
-                const auto years = static_cast<i64>(std::max(0.0f, std::floor((*f->now - a.build_time.value) / save::model::GameClock::kUnitsPerYear)));
-                age = years == 0 ? text(strings, kZeroYears) : filled(text(strings, years == 1 ? kOneYear : kManyYears), u"#", count(years));
-            }
-            add_half(page, strings, "AttractionCustomersDialogLabel_AgeYears", std::move(age));
+            add_half(page, strings, "AttractionCustomersDialogLabel_AgeYears", f->now ? age_text(*f->now, a.build_time, strings) : missing());
             // A gallery is as exciting as the enclosure it looks into.
             if (f->ride && f->ride->kind == save::model::RideKind::Gallery)
                 add(page, strings, "AttractionResultsDialogLabel_Excitement", f->ride->assessment.valid ? rating(f->ride->assessment.excitement, strings) : missing());
@@ -983,6 +977,12 @@ namespace rct3::ui::screens::info
                 break;
         }
         return AttractionKind::Flat;
+    }
+
+    std::u16string age_text(f32 now, units::Seconds built, const StringTable* strings)
+    {
+        const auto years = static_cast<i64>(std::max(0.0f, std::floor((now - built.value) / save::model::GameClock::kUnitsPerYear)));
+        return years == 0 ? text(strings, kZeroYears) : filled(text(strings, years == 1 ? kOneYear : kManyYears), u"#", count(years));
     }
 
     std::u16string attraction_status(const save::model::AttractionCommon* attraction, const StringTable* strings)

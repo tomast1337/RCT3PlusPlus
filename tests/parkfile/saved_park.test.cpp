@@ -1034,7 +1034,7 @@ TEST_CASE("a save keeps the pools, their extras and changing rooms")
     parkfile::SavedPark park = small_park();
     park.pools = park::pools::PoolMap { { { .col = 3, .row = 4, .kind = park::pools::PoolKind::Jacuzzi, .surface = 6, .depth = 3 } },
                                         { { .symbol = "Lamp", .overlay = "Pools/Own", .col = 3, .row = 4, .side = rct3::park::Side { 2 }, .refund = units::Money { -5 }, .fit = { .side = true, .step = 1 } } },
-                                        { { .symbol = "Hut", .overlay = "Style/Own", .col = 2, .row = 4, .side = rct3::park::Side { 1 }, .ticket = 250, .open = true, .saved = { .guests = 40, .takings = { 8000 }, .broken = true, .inspect_every = 0, .since_inspection = units::Seconds { 75 }, .fluid_left = { 0.25f } } } } };
+                                        { { .symbol = "Hut", .overlay = "Style/Own", .col = 2, .row = 4, .side = rct3::park::Side { 1 }, .ticket = 250, .open = true, .saved = { .id = 77, .guests = 40, .takings = { 8000 }, .broken = true, .inspect_every = 0, .since_inspection = units::Seconds { 75 }, .fluid_left = { 0.25f }, .build_time = units::Seconds { 1234.5f }, .popularity = 61, .satisfaction = 48, .intervals = { { .guests = 7, .income = { 700 } } } } } } };
     const auto read = parkfile::read_saved_park(parkfile::write_saved_park(&park));
     REQUIRE_MESSAGE(read, (read ? "" : read.error()));
     REQUIRE(read->pools);
@@ -1055,6 +1055,12 @@ TEST_CASE("a save keeps the pools, their extras and changing rooms")
     REQUIRE(r.saved.since_inspection.has_value());
     CHECK(r.saved.since_inspection->value == doctest::Approx(75));
     CHECK(r.saved.fluid_left.value == doctest::Approx(0.25f));
+    CHECK(r.saved.id == 77);
+    CHECK(r.saved.build_time.value == doctest::Approx(1234.5f));
+    CHECK(r.saved.popularity == doctest::Approx(61));
+    CHECK(r.saved.satisfaction == doctest::Approx(48));
+    REQUIRE(r.saved.intervals.size() == 1);
+    CHECK((r.saved.intervals[0].guests == 7 && r.saved.intervals[0].income.value == 700));
     // A room never inspected comes back never inspected.
     park.pools->rooms[0].saved.since_inspection.reset();
     const auto never = parkfile::read_saved_park(parkfile::write_saved_park(&park));

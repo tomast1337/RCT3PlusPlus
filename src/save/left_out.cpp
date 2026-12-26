@@ -425,7 +425,6 @@ namespace rct3::save
             Skip { "ChangingRoomInstance", "TimeSinceLastBreakdownHandle", "how long since the last breakdown message; a new breakdown starts it again", SkipKind::NotNeeded },
             Skip { "ChangingRoomInstance", "TimeSinceLastBreakdownRemind", "how long since the last breakdown message; a new breakdown starts it again", SkipKind::NotNeeded },
             Skip { "ChangingRoomInstance", "TimeSinceMechanicAssignment", "how long the mechanic has been on the way; starts again when one is sent", SkipKind::NotNeeded },
-            Skip { "ChangingRoomInstance", "BuildTime", "when it was built, which nothing shows for a room", SkipKind::NotNeeded },
             Skip { "ChangingRoomInstance", "SavedWithExeVersion", "which game version wrote it", SkipKind::NotNeeded },
         };
 

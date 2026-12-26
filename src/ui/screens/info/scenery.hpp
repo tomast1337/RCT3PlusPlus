@@ -112,6 +112,10 @@ namespace rct3::ui::screens::info
         bool machines = false; ///< It has wave machines; without, their times cannot be set
         Currency currency { };
         i64 customers = 0;                                   ///< The room's, so far
+        f32 popularity = 0;                                  ///< A percent
+        f32 satisfaction = 0;                                ///< A percent
+        units::Seconds built { };                            ///< As GameClock::time
+        std::optional<f32> now { };                          ///< The park's calendar now, as GameClock::time
         units::Money income { };                             ///< Its takings so far
         units::Money refill { };                             ///< A full tank of its fluid, which a mechanic's inspection tops up
         f32 reliability = 1;                                 ///< 0 to 1

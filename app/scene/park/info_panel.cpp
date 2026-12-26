@@ -514,6 +514,10 @@ namespace rct3::scene::park
                 f.pool->customers = attraction->customers;
                 f.pool->income = attraction->income;
             }
+            f.pool->popularity = at.saved.popularity;
+            f.pool->satisfaction = at.saved.satisfaction;
+            f.pool->built = at.saved.build_time;
+            f.pool->now = scene->park.time;
             if (const auto* upkeep = e != entt::null ? r.try_get<simulation::Upkeep>(e) : nullptr)
             {
                 f.pool->reliability = upkeep->reliability.value;

@@ -47,6 +47,7 @@
 #include "save/left_out.hpp"
 #include "save/model/park.hpp"
 #include "save/model/people.hpp"
+#include "save/model/raw_parts.hpp"
 #include "save/model/rides.hpp"
 #include "save/model/tutorial.hpp"
 #include "save/model/world.hpp"
@@ -1315,6 +1316,8 @@ namespace rct3::scene::park
                         return model == scene->models.end() ? std::nullopt : simulation::sight_of(model->second.category, model->second.feature);
                     });
                     simulation::import_item_setups(&scene->sim, world->item_setups);
+                    if (auto raw = save::model::read_raw_parts(file, index); !raw.objects.empty())
+                        scene->sim.registry.ctx().insert_or_assign(std::move(raw));
                     simulation::import_scenery(&scene->sim, scene->objects, [&](const save::model::PlacedObject& o) {
                         const auto model = scene->models.find(rct3::park::object::model_ref(&o));
                         return model == scene->models.end() ? 0.0f : simulation::scenery_weight(model->second.category, model->second.feature);

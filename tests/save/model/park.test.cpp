@@ -768,6 +768,27 @@ TEST_CASE("park: required content, overlay stems and particle skipping")
     CHECK(l->model.particle_objects == 3);
 }
 
+TEST_CASE("park: carried items keep their research flags, by the item's symbol")
+{
+    const auto l = load(
+        {
+            { "CIDDatabaseEntry", 1, { fbool("IsAvailable", true), fbool("IsHidden", true), fbool("IsInvented", false), fstr("SymbolName", "MadeUpLargeSnack:cid") } },
+            { "CIDDatabaseEntry", 2, { fbool("IsAvailable", true), fbool("IsHidden", false), fbool("IsInvented", true), fstr("SymbolName", "MadeUpSnack:cid") } },
+        });
+    const auto& c = l->model.content;
+    REQUIRE(c.entries.size() == 2);
+    CHECK(c.entries_without_overlay == 0);
+    CHECK(c.entries[0].kind == AssetKind::CarriedItem);
+    CHECK(c.entries[0].symbol == "MadeUpLargeSnack:cid");
+    CHECK(c.entries[0].overlay_stem.empty());
+    CHECK(c.entries[0].available);
+    CHECK(c.entries[0].hidden);
+    CHECK_FALSE(c.entries[0].invented);
+    CHECK(c.entries[0].id == 1);
+    CHECK(c.entries[1].invented);
+    CHECK_FALSE(c.entries[1].hidden);
+}
+
 TEST_CASE("park: overlay stem normalisation")
 {
     CHECK(normalise_overlay_stem("a/b/c") == "a/b/c");

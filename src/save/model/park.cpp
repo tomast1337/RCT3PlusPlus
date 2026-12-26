@@ -46,6 +46,7 @@ namespace rct3::save::model
             constexpr std::string_view kAnimalSpeciesEntryClass = "WASDatabaseEntry";
             constexpr std::string_view kPathTypeEntryClass = "PathTypeDatabaseEntry";
             constexpr std::string_view kQueueTypeEntryClass = "QueueTypeDatabaseEntry";
+            constexpr std::string_view kCarriedItemEntryClass = "CIDDatabaseEntry";
             // Condition classes are found by owning the slot attribute; these classes give the family.
             constexpr std::array kConditionKinds = {
                 std::pair { std::string_view { "ParkValueCondition" }, ConditionKind::ParkValue },
@@ -291,6 +292,7 @@ namespace rct3::save::model
             constexpr std::string_view kTrickSeconds = "Duration";
             constexpr std::string_view kEntryUnlocked = "ISUNLOCKED";
             constexpr std::string_view kEntryStyleName = "SystemName"; ///< Path and queue styles' entries
+            constexpr std::string_view kEntryItemName = "SymbolName";  ///< Carried items' entries
 
             // Graph storage layout (the value decoder's names for the parts of a graphedValue)
             constexpr std::string_view kGraphCapacity = "capacity";
@@ -887,6 +889,8 @@ namespace rct3::save::model
                 return AssetKind::PathType;
             if (cls == names::kQueueTypeEntryClass)
                 return AssetKind::QueueType;
+            if (cls == names::kCarriedItemEntryClass)
+                return AssetKind::CarriedItem;
             return AssetKind::Other;
         }
 
@@ -956,7 +960,7 @@ namespace rct3::save::model
                 stem = normalise_overlay_stem(overlay->text());
             const AssetKind kind = kind_of_entry(o->class_name);
             const bool style = kind == AssetKind::PathType || kind == AssetKind::QueueType;
-            if (style)
+            if (style || kind == AssetKind::CarriedItem)
                 stem = std::string { };
             if (!stem)
             {
@@ -968,7 +972,10 @@ namespace rct3::save::model
                     .kind = kind,
                     .class_name = std::string(o->class_name),
                     .overlay_stem = std::move(*stem),
-                    .symbol = string_of(o->find(style ? kEntryStyleName : kSymbolName)),
+                    .symbol = string_of(o->find(
+                        style                                ? kEntryStyleName
+                            : kind == AssetKind::CarriedItem ? kEntryItemName
+                                                             : kSymbolName)),
                     .available = bool_of(o->find(kEntryAvailable), false),
                     .hidden = bool_of(o->find(kEntryHidden), false),
                     .invented = bool_of(o->find(kEntryInvented), false),

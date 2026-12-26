@@ -192,3 +192,18 @@ TEST_CASE("scenery, effects and pools: fields made again on loading told apart f
     CHECK_FALSE(skip_reason("ChangingRoomInstance", "Popularity")); // A gap: rooms hold no opinion yet
     CHECK_FALSE(skip_reason("SceneryItem", "ADSPEND"));             // A gap: no billboard adverts yet
 }
+
+TEST_CASE("corrected entries: old copies, leftovers while unused, and the inspector's rides")
+{
+    CHECK(skip_reason("TrackedRideInstance", "m_queueTimeSecs")->kind == SkipKind::NotNeeded);
+    CHECK(skip_reason("AnimatedRideInstance", "Queue")->kind == SkipKind::NotNeeded);
+    CHECK(skip_reason("RideTrainInstance", "Racing.Accel")->kind == SkipKind::NotNeeded); // Read while it races
+    CHECK_FALSE(skip_reason("RideTrainInstance", "Racing.WantLeftOnRaceOver"));
+    CHECK(skip_reason("RideCarInstance", "LARState")->kind == SkipKind::Rebuilt);
+    CHECK(skip_reason("EnclosureManager", "Regions.RegionFI")->kind == SkipKind::Rebuilt);
+    CHECK(skip_reason("VIPCondition", "VIPReference")->kind == SkipKind::NotNeeded);
+    CHECK_FALSE(skip_reason("ParkInspector", "QueueingTime")); // The inspector rides and queues
+    CHECK_FALSE(skip_reason("ParkInspector", "OnRideTime"));
+    CHECK(skip_reason("Mechanic", "QueueingTime")->kind == SkipKind::NotNeeded);
+    CHECK(skip_reason("ParkInspector", "StationToGetOffAt")->kind == SkipKind::NotNeeded);
+}

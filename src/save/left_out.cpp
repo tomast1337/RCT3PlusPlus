@@ -134,16 +134,16 @@ namespace rct3::save
             Skip { "AnimatedRideInstance", "Entrance", "a copy of the first station's, read from the station list", SkipKind::Rebuilt },
             Skip { "TrackedRideInstance", "Exit", "a copy of the first station's, read from the station list", SkipKind::Rebuilt },
             Skip { "AnimatedRideInstance", "Exit", "a copy of the first station's, read from the station list", SkipKind::Rebuilt },
-            Skip { "TrackedRideInstance", "Queue", "a copy of the first station's, read from the station list", SkipKind::Rebuilt },
-            Skip { "AnimatedRideInstance", "Queue", "a copy of the first station's, read from the station list", SkipKind::Rebuilt },
+            Skip { "TrackedRideInstance", "Queue", "an older layout's, 0 or empty on nearly every ride; the stations' own are read", SkipKind::NotNeeded },
+            Skip { "AnimatedRideInstance", "Queue", "an older layout's, 0 or empty on nearly every ride; the stations' own are read", SkipKind::NotNeeded },
             Skip { "TrackedRideInstance", "QueueLine", "a copy of the first station's, read from the station list", SkipKind::Rebuilt },
             Skip { "AnimatedRideInstance", "QueueLine", "a copy of the first station's, read from the station list", SkipKind::Rebuilt },
-            Skip { "TrackedRideInstance", "EntranceTimeRemaining", "a copy of the first station's, read from the station list", SkipKind::Rebuilt },
-            Skip { "AnimatedRideInstance", "EntranceTimeRemaining", "a copy of the first station's, read from the station list", SkipKind::Rebuilt },
-            Skip { "TrackedRideInstance", "ExitTimeRemaining", "a copy of the first station's, read from the station list", SkipKind::Rebuilt },
-            Skip { "AnimatedRideInstance", "ExitTimeRemaining", "a copy of the first station's, read from the station list", SkipKind::Rebuilt },
-            Skip { "TrackedRideInstance", "m_queueTimeSecs", "a copy of the first station's, read from the station list", SkipKind::Rebuilt },
-            Skip { "AnimatedRideInstance", "m_queueTimeSecs", "a copy of the first station's, read from the station list", SkipKind::Rebuilt },
+            Skip { "TrackedRideInstance", "EntranceTimeRemaining", "an older layout's, 0 or empty on nearly every ride; the stations' own are read", SkipKind::NotNeeded },
+            Skip { "AnimatedRideInstance", "EntranceTimeRemaining", "an older layout's, 0 or empty on nearly every ride; the stations' own are read", SkipKind::NotNeeded },
+            Skip { "TrackedRideInstance", "ExitTimeRemaining", "an older layout's, 0 or empty on nearly every ride; the stations' own are read", SkipKind::NotNeeded },
+            Skip { "AnimatedRideInstance", "ExitTimeRemaining", "an older layout's, 0 or empty on nearly every ride; the stations' own are read", SkipKind::NotNeeded },
+            Skip { "TrackedRideInstance", "m_queueTimeSecs", "an older layout's, 0 or empty on nearly every ride; the stations' own are read", SkipKind::NotNeeded },
+            Skip { "AnimatedRideInstance", "m_queueTimeSecs", "an older layout's, 0 or empty on nearly every ride; the stations' own are read", SkipKind::NotNeeded },
             Skip { "TrackedRideInstance", "RideStations.Entrance", "read whenever the list holds any; newer parks keep their stations in an object of their own and leave this list empty", SkipKind::NotNeeded },
             Skip { "AnimatedRideInstance", "RideStations.Entrance", "read whenever the list holds any; newer parks keep their stations in an object of their own and leave this list empty", SkipKind::NotNeeded },
             Skip { "TrackedRideInstance", "RideStations.Exit", "read whenever the list holds any; newer parks keep their stations in an object of their own and leave this list empty", SkipKind::NotNeeded },
@@ -218,6 +218,14 @@ namespace rct3::save
             Skip { "RideTrainInstance", "OffTrackWayPointTime", "leftovers on a train not out on open water; read for a boat that is", SkipKind::NotNeeded },
             Skip { "RideTrainInstance", "OffTrackDestinationBackOnTrack", "leftovers on a train not out on open water; read for a boat that is", SkipKind::NotNeeded },
             Skip { "RideTrainInstance", "OffTrackFirstWayPoint", "whether a boat's first mark out of the dock is still to be picked; a boat loaded out on the water has its marks", SkipKind::NotNeeded },
+            Skip { "RideTrainInstance", "Racing.TopSpeed", "leftovers on a train not racing; read for a kart that races", SkipKind::NotNeeded },
+            Skip { "RideTrainInstance", "Racing.Accel", "leftovers on a train not racing; read for a kart that races", SkipKind::NotNeeded },
+            Skip { "RideTrainInstance", "Racing.Decel", "leftovers on a train not racing; read for a kart that races", SkipKind::NotNeeded },
+            Skip { "RideTrainInstance", "Racing.LanePosition", "leftovers on a train not racing; read for a kart that races", SkipKind::NotNeeded },
+            Skip { "RideTrainInstance", "Racing.LaneState", "leftovers on a train not racing; read for a kart that races", SkipKind::NotNeeded },
+            Skip { "RideTrainInstance", "Racing.LaneChangeProbability", "leftovers on a train not racing; read for a kart that races", SkipKind::NotNeeded },
+            Skip { "RideTrainInstance", "Racing.ApexProbability", "leftovers on a train not racing; read for a kart that races", SkipKind::NotNeeded },
+            Skip { "RideTrainInstance", "Racing.SlowOnCornerFactor", "leftovers on a train not racing; read for a kart that races", SkipKind::NotNeeded },
             Skip { "RideTrainInstance", "OffTrackNotOnWaterTime", "0 in every save seen", SkipKind::NotNeeded },
             Skip { "RideTrainInstance", "AccelThrill", "0 in every save seen", SkipKind::NotNeeded },
             Skip { "RideTrainInstance", "SpeedThrill", "0 in every save seen", SkipKind::NotNeeded },
@@ -225,6 +233,7 @@ namespace rct3::save
             Skip { "RideTrainInstance", "NegGThrill", "the run under way's sums of what its riders felt, 0 in nearly every save; the riders' moods carry the rest", SkipKind::NotNeeded },
             Skip { "RideTrainInstance", "NegGVomitism", "the run under way's sums of what its riders felt, 0 in nearly every save; the riders' moods carry the rest", SkipKind::NotNeeded },
             Skip { "RideCarInstance", "Or", "a thrown car is turned as the track turned it where it left it", SkipKind::Rebuilt },
+            Skip { "RideCarInstance", "LARState", "how far the car leans into its turn, set again every step from how fast it turns", SkipKind::Rebuilt },
             Skip { "RideCarInstance", "SceneryCollisionCount", "0 in every save seen", SkipKind::NotNeeded },
             Skip { "RideCarInstance", "ActiveRideCamPoint", "the on-ride camera's scratch, set again when the camera rides along", SkipKind::NotNeeded },
             Skip { "RideCarInstance", "GotRideCamPos", "the on-ride camera's scratch, set again when the camera rides along", SkipKind::NotNeeded },
@@ -486,6 +495,7 @@ namespace rct3::save
             Skip { "EnclosureManager", "Regions.NumFences", "counted again from the wear of each fence tile" },
             Skip { "EnclosureManager", "Regions.NumberBrokenFences", "counted again from the wear of each fence tile" },
             Skip { "EnclosureManager", "Regions.NumberDamagedFences", "counted again from the wear of each fence tile" },
+            Skip { "EnclosureManager", "Regions.RegionFI", "points at the enclosure's fence record, which names its enclosure itself" },
             Skip { "EnclosureManager", "Regions.Valid", "read for each enclosure; left only where the park has none", SkipKind::NotNeeded },
             Skip { "EnclosureManager", "Regions.Entry", "read for each enclosure in use; one no longer in use keeps a stale gate", SkipKind::NotNeeded },
             Skip { "WildAnimal", "AdoptionList", "read wherever an animal has adopters; left only where every list is empty", SkipKind::NotNeeded },
@@ -524,7 +534,8 @@ namespace rct3::save
             Skip { "VIPCondition", "SpecifyFlags", "the same in every save seen", SkipKind::NotNeeded },
             Skip { "VIPCondition", "VIPFlags", "no flags in any save seen: nought, or leftover memory with no pattern", SkipKind::NotNeeded },
             Skip { "VIPCondition", "CheckTime", "when the goal is next checked, which the simulation's own schedule sets" },
-            Skip { "VIPCondition", "VIPRoute", "points at the VIP's route, empty in every save seen", SkipKind::NotNeeded },
+            Skip { "VIPCondition", "VIPRoute", "points at the VIP's route, which is no object of the file while no VIP has come", SkipKind::NotNeeded },
+            Skip { "VIPCondition", "VIPReference", "points at the VIP once one has come; no object of the file while the goal has not started, as in every save seen", SkipKind::NotNeeded },
             Skip { "VIPRoute", { }, "the VIP's route through the park, empty in every save seen", SkipKind::NotNeeded },
             Skip { "Money", "CumulativeExpendature.OtherAnimalSpending.SystemName", "the animal lines' label, the same in every save seen", SkipKind::NotNeeded },
             Skip { "Money", "MonthlyExpendature.OtherAnimalSpending.SystemName", "the animal lines' label, the same in every save seen", SkipKind::NotNeeded },
@@ -549,6 +560,7 @@ namespace rct3::save
         {
             Everyone,
             Staff,
+            StaffButInspector, ///< The inspector rides and queues like a guest
         };
 
         /// Fields every person has, guests and staff alike, left from everyone or from staff only.
@@ -577,13 +589,13 @@ namespace rct3::save
             PersonSkip { Whose::Everyone, "TemporaryAlternateWalkingAnimTimer", "time left on a passing walking style, picked again as they walk" },
             PersonSkip { Whose::Everyone, "ParticleSource", "a particle effect on the person, a splash or the like, started again by what they do" },
             PersonSkip { Whose::Everyone, "FallVel", "how fast a person dropped by the player falls, started afresh as each fall begins; no one is falling in any save seen", SkipKind::NotNeeded },
-            PersonSkip { Whose::Staff, "NumRidesDone", "0 for every staff member seen: staff do not ride", SkipKind::NotNeeded },
-            PersonSkip { Whose::Staff, "QueueingTime", "0 for every staff member seen: staff do not queue", SkipKind::NotNeeded },
-            PersonSkip { Whose::Staff, "PerceivedQueueingTime", "0 for every staff member seen: staff do not queue", SkipKind::NotNeeded },
+            PersonSkip { Whose::StaffButInspector, "NumRidesDone", "0 for every staff member seen: staff do not ride", SkipKind::NotNeeded },
+            PersonSkip { Whose::StaffButInspector, "QueueingTime", "0 for every staff member seen: staff do not queue", SkipKind::NotNeeded },
+            PersonSkip { Whose::StaffButInspector, "PerceivedQueueingTime", "0 for every staff member seen: staff do not queue", SkipKind::NotNeeded },
             PersonSkip { Whose::Staff, "QueueingForceGetOn", "the same for every staff member seen: staff do not queue", SkipKind::NotNeeded },
-            PersonSkip { Whose::Staff, "OnRideTime", "0 for every staff member seen: staff do not ride", SkipKind::NotNeeded },
+            PersonSkip { Whose::StaffButInspector, "OnRideTime", "0 for every staff member seen: staff do not ride", SkipKind::NotNeeded },
             PersonSkip { Whose::Staff, "StationToGetOffAt", "the same for every staff member seen: staff do not ride", SkipKind::NotNeeded },
-            PersonSkip { Whose::Staff, "AttractionEntryIndex", "the same for every staff member seen: staff do not queue", SkipKind::NotNeeded },
+            PersonSkip { Whose::StaffButInspector, "AttractionEntryIndex", "the same for every staff member seen: staff do not queue", SkipKind::NotNeeded },
             PersonSkip { Whose::Staff, "VomitStarted", "false for every staff member seen: staff do not ride", SkipKind::NotNeeded },
             PersonSkip { Whose::Staff, "TransportWayPoints", "empty for every staff member seen: staff do not ride", SkipKind::NotNeeded },
             PersonSkip { Whose::Staff, "PerformInterupt", "false for every staff member seen", SkipKind::NotNeeded },
@@ -755,7 +767,7 @@ namespace rct3::save
         const bool staff = std::ranges::contains(kStaffClasses, class_name);
         if (staff || class_name == "Guest")
             for (const PersonSkip& s : kPersonSkips)
-                if ((staff || s.whose == Whose::Everyone) && names(s.field))
+                if ((s.whose == Whose::Everyone || (staff && !(s.whose == Whose::StaffButInspector && class_name == "ParkInspector"))) && names(s.field))
                     return SkipReason { .kind = s.kind, .why = s.reason };
         return std::nullopt;
     }

@@ -245,44 +245,62 @@ namespace rct3::particles
         return display;
     }
 
+    namespace
+    {
+        /// The park's own displays of `file`, or its show rides' when `shows`.
+        std::expected<std::vector<Display>, DisplayError> park_displays(const save::SaveFile* file, bool shows)
+        {
+            std::vector<Display> displays;
+            const save::ObjectIndex index(file);
+            for (const save::Object& root : file->objects)
+            {
+                if (!of_class(file, &root, kParkDisplayClass))
+                    continue;
+                const auto o = save::decode_object(file, &root);
+                if (!o)
+                    return std::unexpected(DisplayError::BadObject);
+                // A show ride keeps its show's timeline as a display too; the ride puts it on, not the calendar. A park's
+                // own display may name a show controller too, one no longer in the park.
+                u64 show = 0;
+                if (const auto controller_ref = o->fields.field("ShowController"); controller_ref && controller_ref->kind() == save::ValueKind::Reference)
+                    if (const auto controller = index.find(controller_ref->as_reference()); controller && of_class(file, &*controller, "ShowController"))
+                        show = controller->id;
+                if ((show != 0) != shows)
+                    continue;
+                Display display = display_of(&o->fields);
+                display.object = root.id;
+                display.show = show;
+                for (const save::Value& entry : list(&o->fields, "Entries"))
+                {
+                    const auto item = entry.field("SceneryItemRef");
+                    if (!item || item->kind() != save::ValueKind::Reference)
+                        continue;
+                    const u64 id = item->as_reference();
+                    auto launcher = std::ranges::find(display.launchers, std::optional(id), &Launcher::placed);
+                    if (launcher == display.launchers.end())
+                        launcher = display.launchers.insert(launcher, Launcher { .placed = id });
+                    Shot& shot = display.shots.emplace_back(shot_of(&entry, static_cast<usize>(launcher - display.launchers.begin())));
+                    if (const auto jet = shot.kind == ShotKind::WaterJet ? described(file, &index, &entry, "WaterJetBaseDesc") : std::nullopt)
+                        shot.jet = water_jet_in(file, &index, *jet);
+                    if (const auto laser = shot.kind == ShotKind::Laser ? described(file, &index, &entry, "LaserBaseDesc") : std::nullopt)
+                        shot.laser = laser_in(file, &index, *laser);
+                }
+                std::ranges::stable_sort(display.shots, { }, &Shot::seconds);
+                read_aims(file, &index, &o->fields, &display);
+                displays.push_back(std::move(display));
+            }
+            return displays;
+        }
+    } // namespace
+
     std::expected<std::vector<Display>, DisplayError> read_park_displays(const save::SaveFile* file)
     {
-        std::vector<Display> displays;
-        const save::ObjectIndex index(file);
-        for (const save::Object& root : file->objects)
-        {
-            if (!of_class(file, &root, kParkDisplayClass))
-                continue;
-            const auto o = save::decode_object(file, &root);
-            if (!o)
-                return std::unexpected(DisplayError::BadObject);
-            // A show ride keeps its show's timeline as a display too; the ride puts it on, not the calendar. A park's
-            // own display may name a show controller too, one no longer in the park.
-            if (const auto show = o->fields.field("ShowController"); show && show->kind() == save::ValueKind::Reference)
-                if (const auto controller = index.find(show->as_reference()); controller && of_class(file, &*controller, "ShowController"))
-                    continue;
-            Display display = display_of(&o->fields);
-            display.object = root.id;
-            for (const save::Value& entry : list(&o->fields, "Entries"))
-            {
-                const auto item = entry.field("SceneryItemRef");
-                if (!item || item->kind() != save::ValueKind::Reference)
-                    continue;
-                const u64 id = item->as_reference();
-                auto launcher = std::ranges::find(display.launchers, std::optional(id), &Launcher::placed);
-                if (launcher == display.launchers.end())
-                    launcher = display.launchers.insert(launcher, Launcher { .placed = id });
-                Shot& shot = display.shots.emplace_back(shot_of(&entry, static_cast<usize>(launcher - display.launchers.begin())));
-                if (const auto jet = shot.kind == ShotKind::WaterJet ? described(file, &index, &entry, "WaterJetBaseDesc") : std::nullopt)
-                    shot.jet = water_jet_in(file, &index, *jet);
-                if (const auto laser = shot.kind == ShotKind::Laser ? described(file, &index, &entry, "LaserBaseDesc") : std::nullopt)
-                    shot.laser = laser_in(file, &index, *laser);
-            }
-            std::ranges::stable_sort(display.shots, { }, &Shot::seconds);
-            read_aims(file, &index, &o->fields, &display);
-            displays.push_back(std::move(display));
-        }
-        return displays;
+        return park_displays(file, false);
+    }
+
+    std::expected<std::vector<Display>, DisplayError> read_show_displays(const save::SaveFile* file)
+    {
+        return park_displays(file, true);
     }
 
     ShotKind main_kind(const Display* display)

@@ -149,9 +149,17 @@ namespace rct3::scene::park
         else
             logging::logger("fireworks").warning("laser beams: {}", made.error());
         if (saved)
-            fireworks.displays.assign(saved->begin(), saved->end());
+        {
+            // Saved with the park's, after them.
+            for (const particles::Display& d : *saved)
+                (d.show != 0 ? fireworks.show_displays : fireworks.displays).push_back(d);
+        }
         else if (auto displays = particles::read_park_displays(file))
+        {
             fireworks.displays = std::move(*displays);
+            if (auto shows = particles::read_show_displays(file))
+                fireworks.show_displays = std::move(*shows);
+        }
         else
         {
             logging::logger("fireworks").warning("the park's firework displays: {}", particles::to_string(displays.error()));
@@ -177,6 +185,7 @@ namespace rct3::scene::park
             const auto p = std::ranges::find(fireworks->playing, i, &ParkFireworks::Playing::display);
             displays[i].state = { .played_today = fireworks->played_today[i] != 0, .posted_message = fireworks->posted_message[i] != 0, .playing_at = p != fireworks->playing.end() ? std::optional(p->run.seconds) : std::nullopt };
         }
+        displays.insert(displays.end(), fireworks->show_displays.begin(), fireworks->show_displays.end());
         return displays;
     }
 

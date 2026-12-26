@@ -366,6 +366,7 @@ namespace rct3::save
             Skip { "WaterCannonBehaviour", "CannonState", "whether a guest is at it now; guests come to it again", SkipKind::NotNeeded },
             Skip { "WaterCannonBehaviour", "OffsetX", "where it is aimed now; a guest at it aims it again", SkipKind::NotNeeded },
             Skip { "WaterCannonBehaviour", "OffsetY", "where it is aimed now; a guest at it aims it again", SkipKind::NotNeeded },
+            Skip { "ShowController", "Display", "points at the show's own display, which names the show back and is read with the displays", SkipKind::Rebuilt },
             Skip { "ShowController", "AttractionReference", "points at its show ride, which its Ride field names too", SkipKind::NotNeeded },
             Skip { "ShowController", "IconName", "the same icon in every save seen", SkipKind::NotNeeded },
             Skip { "ShowController", "Time", "how far into the show it is; the show starts again from the top", SkipKind::NotNeeded },

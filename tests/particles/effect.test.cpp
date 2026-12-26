@@ -415,6 +415,19 @@ TEST_CASE("files without an effect, or with a reference to the wrong kind, are r
     CHECK(read_effect(invented_effect(1)).error() == EffectError::Unreferable); // The effect itself as a particle
 }
 
+TEST_CASE("a show ride's own display is read apart, marked with its show controller")
+{
+    const std::vector<std::byte> park = invented_park();
+    const auto file = rct3::save::read_save(park, { .verify_checksum = false });
+    REQUIRE(file.has_value());
+    const auto shows = read_show_displays(&*file);
+    REQUIRE(shows.has_value());
+    REQUIRE(shows->size() == 1);
+    CHECK(shows->front().name == "Whale Show");
+    CHECK(shows->front().show == 9u);
+    CHECK(shows->front().object == 2u);
+}
+
 TEST_CASE("a park's display fires from the launchers placed in the park; a show ride's own is not one")
 {
     const std::vector<std::byte> park = invented_park(); // The file reads in place

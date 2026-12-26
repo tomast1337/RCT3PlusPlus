@@ -302,7 +302,7 @@ TEST_CASE("a saved park keeps its firework displays, with those the player made,
     made.shots.push_back({ .kind = particles::ShotKind::Firework, .effect = "Peony", .seconds = 2.5f, .lane = 1 });
     made.shots.push_back({ .kind = particles::ShotKind::Laser, .effect = "Fan", .seconds = 4.0f, .lane = 2, .laser = particles::Laser { .name = "Fan", .seconds = 3.0f, .beams = 5 } });
     made.state = { .played_today = true, .playing_at = 12.5f };
-    park.displays = std::vector<particles::Display> { made, { .state = { .played_today = true, .posted_message = true } }, { } };
+    park.displays = std::vector<particles::Display> { made, { .state = { .played_today = true, .posted_message = true } }, { .show = 9 } };
     const auto kept = parkfile::read_saved_park(parkfile::write_saved_park(&park));
     REQUIRE(kept);
     REQUIRE(kept->displays.has_value());
@@ -325,6 +325,7 @@ TEST_CASE("a saved park keeps its firework displays, with those the player made,
     CHECK((*kept->displays)[1].state.posted_message);
     CHECK_FALSE((*kept->displays)[1].state.playing_at.has_value());
     CHECK_FALSE((*kept->displays)[2].state.played_today);
+    CHECK((*kept->displays)[2].show == 9u); // A show ride's own
 }
 
 TEST_CASE("a cut or changed saved park is refused")

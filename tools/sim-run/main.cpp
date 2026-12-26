@@ -232,6 +232,7 @@ int main(int argc, char** argv)
             (void)save::model::load_shows(&*file, &index);
             (void)save::model::load_tutorial(&*file);
             (void)particles::read_park_displays(&*file);
+            (void)particles::read_show_displays(&*file);
             const save::LeftOut left = save::left_out(&*file, &reads);
             for (const save::LeftOutClass& c : left.classes)
             {

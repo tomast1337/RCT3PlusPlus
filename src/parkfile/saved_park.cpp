@@ -789,7 +789,7 @@ namespace rct3::parkfile
             end_chunk(&w, at);
         }
         if (park->displays)
-            put_chunk(&w, "FWKS", 3, *park->displays);
+            put_chunk(&w, "FWKS", 4, *park->displays);
         return finish_file(&w);
     }
 
@@ -945,9 +945,9 @@ namespace rct3::parkfile
             }
             if (tag == "FWKS")
             {
-                if (park.displays || version < 1 || version > 3) // 3 keeps the displays whole, not only their day
+                if (park.displays || version < 1 || version > 4) // 3 keeps the displays whole, not only their day; 4 the show rides' too
                     return std::unexpected(std::format("{}: repeated, or a version this build does not read", tag));
-                if (version < 3)
+                if (version < 4)
                     return { };
                 return get_chunk(tag, &body, park.displays.emplace());
             }

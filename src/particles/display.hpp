@@ -130,6 +130,7 @@ namespace rct3::particles
         std::vector<Shot> shots { }; ///< Earliest first
         DisplayState state { };      ///< In a park: as it was saved
         u64 object = 0;              ///< In a park: its object's id in the save, which its watchers name
+        u64 show = 0;                ///< A show ride's own: its show controller's id in the save; 0 for the park's
     };
 
     enum class DisplayError : u8
@@ -148,6 +149,9 @@ namespace rct3::particles
     /// The displays `file`, a park, schedules, leaving out show rides' own; their launchers are the placed items their
     /// shots name.
     [[nodiscard]] std::expected<std::vector<Display>, DisplayError> read_park_displays(const save::SaveFile* file);
+
+    /// The displays of `file`, a park, that its show rides put on, each with `show` set.
+    [[nodiscard]] std::expected<std::vector<Display>, DisplayError> read_show_displays(const save::SaveFile* file);
 
     /// What most of `display`'s shots are; fireworks when it has none.
     [[nodiscard]] ShotKind main_kind(const Display* display);

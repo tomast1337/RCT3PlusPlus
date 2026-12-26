@@ -78,8 +78,11 @@ namespace rct3::scene::park
         };
 
         std::vector<particles::Display> displays;
-        std::vector<u8> played_today;   ///< By display: started today, so a day starts it once
-        std::vector<u8> posted_message; ///< By display: told the player it is about to begin, and not started since
+        // shortcut: kept for a re-save, never played; play each with its show once what it does there is checked in
+        // game.
+        std::vector<particles::Display> show_displays; ///< The show rides' own
+        std::vector<u8> played_today;                  ///< By display: started today, so a day starts it once
+        std::vector<u8> posted_message;                ///< By display: told the player it is about to begin, and not started since
         std::vector<Playing> playing;
         std::vector<Shining> lasers;
         std::vector<Spot> spots;

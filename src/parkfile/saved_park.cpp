@@ -746,7 +746,7 @@ namespace rct3::parkfile
                 + (park->standing ? 1 : 0) + (park->simulation ? 1 : 0) + (park->world.empty() ? 0 : 1) + (park->displays ? 1 : 0));
         each_chunk(*park, [&](std::string_view tag, const auto& value) { put_chunk(&w, tag, 1, value); });
         if (park->people)
-            put_chunk(&w, "PEOP", 12, *park->people);
+            put_chunk(&w, "PEOP", 13, *park->people);
         if (!park->no_queue_signs.empty())
             put_chunk(&w, "QSGN", 1, park->no_queue_signs);
         if (shows)
@@ -801,10 +801,10 @@ namespace rct3::parkfile
             std::expected<void, std::string> result;
             if (tag == "PEOP")
             {
-                if (park.people || version < 7 || version > 12) // 2 adds the swimmers, 3 those outside the park, 4 passports, 5 the gift, 6 maps and umbrellas, 7 jobs, 8 entities and dice, 9 guests' waits, wetness and stations to get off at, 10 the zoo animals' care counters, 11 keepers' tools and the inspector's rounds, 12 guests' sunburn and sun cream
+                if (park.people || version < 7 || version > 13) // 2 adds the swimmers, 3 those outside the park, 4 passports, 5 the gift, 6 maps and umbrellas, 7 jobs, 8 entities and dice, 9 guests' waits, wetness and stations to get off at, 10 the zoo animals' care counters, 11 keepers' tools and the inspector's rounds, 12 guests' sunburn and sun cream, 13 people's ride visits, where they wander and the inspector's queue wait
                     return std::unexpected(std::format("{}: repeated, or a version this build does not read", tag));
                 // A park saved before is opened as one saved before people were kept.
-                if (version < 12)
+                if (version < 13)
                     return { };
                 return get_chunk(tag, &body, park.people.emplace());
             }

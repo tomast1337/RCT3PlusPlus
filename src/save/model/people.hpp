@@ -224,6 +224,24 @@ namespace rct3::save::model
         u32 extra_bits = 0;
     };
 
+    /// Where on the map a person has been about lately, as saved: the column and row of the path tiles they walked,
+    /// averaged over `steps` tiles.
+    struct AverageTile
+    {
+        f32 col = 0;
+        f32 row = 0;
+        f32 steps = 0;
+    };
+
+    /// A stop of a guest's trip on a transport ride, as saved, under the save's own names: the ride, and by their
+    /// names the places they got on and get off at. Meaning to check in game.
+    struct TransportWayPoint
+    {
+        PeopleRef target { };
+        i32 entry_index = 0;
+        i32 exit_index = 0;
+    };
+
     /// Everything every person has, whatever its role.
     struct Person
     {
@@ -254,6 +272,15 @@ namespace rct3::save::model
         // The player's switches on their window.
         bool thoughts_to_console = false; ///< Their new thoughts are posted as messages
         bool highlight = false;           ///< Their name and what they are doing float above them, while the park shows highlights
+        // shortcut: kept for a re-save, not acted on; let it pull where they wander once that is seen in game.
+        std::optional<AverageTile> average_tile { }; ///< None until they have walked a tile
+        // Their visit to a ride, kept for a re-save and not acted on; meaning to check in game.
+        u8 raw_on_ride_time = 0;            ///< Small whole numbers on some riders; unit not known
+        i32 raw_attraction_entry_index = 0; ///< -1 to 3 seen
+        std::vector<TransportWayPoint> transport_way_points { };
+        // Flags kept for a re-save and not acted on; meaning to check in game.
+        bool raw_queueing_force_get_on = false;
+        bool raw_perform_interrupt = false;
         [[nodiscard]] std::optional<GuestState> guest_state() const noexcept;
     };
 
@@ -315,6 +342,15 @@ namespace rct3::save::model
         f32 y = 0;          ///< And 0..1 down
     };
 
+    /// The swimsuit a guest is saved with as their default, by its body and legs part groups' symbols (lower case)
+    /// and a colour; it is the one they wear on nearly every guest seen, not on all. Newer saves only.
+    struct DefaultSwimsuit
+    {
+        std::string body { };
+        std::string legs { };
+        i32 raw_design = 0; ///< The swimsuit's palette on most guests; -1 on some
+    };
+
     struct Guest
     {
         Person person { };
@@ -353,6 +389,10 @@ namespace rct3::save::model
         units::Seconds queued { };
         f32 wetness = 0;                  ///< 0 dry .. 1 soaked; newer saves only
         std::optional<u8> get_off_at { }; ///< On a ride, the station they leave it at, by its place among the ride's stations
+        // Kept for a re-save and not acted on; meaning to check in game.
+        i32 raw_times_looped = 0;  ///< By the save's name, rides looped; 0 to 4 seen, newer saves only
+        f32 raw_bad_food_time = 0; ///< 0 on all but a handful of guests
+        std::optional<DefaultSwimsuit> default_swimsuit { };
     };
 
     // ----- staff -----
@@ -467,6 +507,11 @@ namespace rct3::save::model
         i32 task = 0;
         units::Seconds task_gap { };
         std::vector<PeopleRef> evaluated { };
+        // On a visit they queue and ride as guests do.
+        i32 rides_done = 0;
+        // shortcut: kept for a re-save; a loaded inspector walks on from where they stand rather than taking their
+        // place in the queue again. Give it to their errand once they do.
+        units::Seconds queued { }; ///< In the queue they are in, so far
     };
 
     struct Staff

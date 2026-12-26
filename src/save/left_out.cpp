@@ -594,20 +594,15 @@ namespace rct3::save
             PersonSkip { Whose::Everyone, "TemporaryAlternateWalkingAnimTimer", "time left on a passing walking style, picked again as they walk" },
             PersonSkip { Whose::Everyone, "ParticleSource", "a particle effect on the person, a splash or the like, started again by what they do" },
             PersonSkip { Whose::Everyone, "FallVel", "how fast a person dropped by the player falls, started afresh as each fall begins; no one is falling in any save seen", SkipKind::NotNeeded },
+            PersonSkip { Whose::Everyone, "PerceivedQueueingTime", "the wait as felt, shorter than the real one only where a queue entertains; the real wait is kept", SkipKind::NotNeeded },
+            // The inspector rides and queues on a visit; theirs are read.
             PersonSkip { Whose::StaffButInspector, "NumRidesDone", "0 for every staff member seen: staff do not ride", SkipKind::NotNeeded },
             PersonSkip { Whose::StaffButInspector, "QueueingTime", "0 for every staff member seen: staff do not queue", SkipKind::NotNeeded },
-            PersonSkip { Whose::StaffButInspector, "PerceivedQueueingTime", "0 for every staff member seen: staff do not queue", SkipKind::NotNeeded },
-            PersonSkip { Whose::Staff, "QueueingForceGetOn", "the same for every staff member seen: staff do not queue", SkipKind::NotNeeded },
-            PersonSkip { Whose::StaffButInspector, "OnRideTime", "0 for every staff member seen: staff do not ride", SkipKind::NotNeeded },
             PersonSkip { Whose::Staff, "StationToGetOffAt", "the same for every staff member seen: staff do not ride", SkipKind::NotNeeded },
-            PersonSkip { Whose::StaffButInspector, "AttractionEntryIndex", "the same for every staff member seen: staff do not queue", SkipKind::NotNeeded },
             PersonSkip { Whose::Staff, "VomitStarted", "false for every staff member seen: staff do not ride", SkipKind::NotNeeded },
-            PersonSkip { Whose::Staff, "TransportWayPoints", "empty for every staff member seen: staff do not ride", SkipKind::NotNeeded },
-            PersonSkip { Whose::Staff, "PerformInterupt", "false for every staff member seen", SkipKind::NotNeeded },
         };
 
         constexpr std::array kPeopleSkips {
-            Skip { "Guest", "PerceivedQueueingTime", "the wait as felt, shorter than the real one only where a queue entertains; the real wait is kept", SkipKind::NotNeeded },
             Skip { "Guest", "AngryFace", "0 in every save seen", SkipKind::NotNeeded },
             Skip { "Guest", "StatsTimer", "0 in every save seen", SkipKind::NotNeeded },
             Skip { "Guest", "LastThoughtAboutKillingAnimalTime", "never, in every save seen", SkipKind::NotNeeded },

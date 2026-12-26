@@ -101,6 +101,17 @@ namespace rct3::save::model
             constexpr std::string_view thinks_to_big = "ThinksToNextBigThink";
             constexpr std::string_view thoughts_to_console = "ThoughtsToConsole";
             constexpr std::string_view highlight = "DoAvatarStyleHighlight";
+            constexpr std::string_view avg_tile_col = "AvgTileCol";
+            constexpr std::string_view avg_tile_row = "AvgTileRow";
+            constexpr std::string_view avg_tile_steps = "AvgTileCounter";
+            constexpr std::string_view on_ride_time = "OnRideTime";
+            constexpr std::string_view attraction_entry_index = "AttractionEntryIndex";
+            constexpr std::string_view transport_way_points = "TransportWayPoints";
+            constexpr std::string_view way_point_target = "Target";
+            constexpr std::string_view way_point_entry = "EntryIndex";
+            constexpr std::string_view way_point_exit = "ExitIndex";
+            constexpr std::string_view queueing_force_get_on = "QueueingForceGetOn";
+            constexpr std::string_view perform_interrupt = "PerformInterupt";
             // guest
             constexpr std::string_view cash = "CashInfo";
             constexpr std::string_view atm_cash = "ATMCash";
@@ -165,6 +176,11 @@ namespace rct3::save::model
             constexpr std::string_view queueing_time = "QueueingTime";
             constexpr std::string_view wetness = "Wetness";
             constexpr std::string_view get_off_at = "StationToGetOffAt";
+            constexpr std::string_view times_looped = "NumTimesLooped";
+            constexpr std::string_view bad_food_time = "BadFoodTime";
+            constexpr std::string_view swimsuit_body = "SwimsuitDefaultBody";
+            constexpr std::string_view swimsuit_legs = "SwimsuitDefaultLegs";
+            constexpr std::string_view swimsuit_design = "SwimsuitDefaultDesign";
             // staff
             constexpr std::string_view staff_type_id = "StaffTypeId";
             constexpr std::string_view wage_level = "WageLevel";
@@ -601,7 +617,20 @@ namespace rct3::save::model
                 .thinks_to_big_think = read_i32(get(at::thinks_to_big)),
                 .thoughts_to_console = flag(get(at::thoughts_to_console)),
                 .highlight = flag(get(at::highlight)),
+                .raw_on_ride_time = read_u8(get(at::on_ride_time)),
+                .raw_attraction_entry_index = read_i32(get(at::attraction_entry_index)),
+                .raw_queueing_force_get_on = flag(get(at::queueing_force_get_on)),
+                .raw_perform_interrupt = flag(get(at::perform_interrupt)),
             };
+            // Unset is column and row -1 over no tiles.
+            if (const AverageTile tile { .col = read_f32(get(at::avg_tile_col)), .row = read_f32(get(at::avg_tile_row)), .steps = read_f32(get(at::avg_tile_steps)) }; tile.steps > 0)
+                p.average_tile = tile;
+            if (const auto stops = get(at::transport_way_points); stops && stops->kind() == ValueKind::List)
+                for (usize i = 0; i < stops->items().size() && i < kMaxVisited; ++i)
+                {
+                    std::optional<const Value&> stop = stops->items()[i];
+                    p.transport_way_points.push_back({ .target = ref(sub(stop, at::way_point_target), index), .entry_index = read_i32(sub(stop, at::way_point_entry)), .exit_index = read_i32(sub(stop, at::way_point_exit)) });
+                }
             if (std::optional<const Value&> world = get(at::world_matrix))
             {
                 if (const auto f = world->floats(); f.size() == p.world.size())
@@ -916,6 +945,9 @@ namespace rct3::save::model
             .queued = units::Seconds { std::fmax(read_f32(get(at::queueing_time)), 0.0f) },
             .wetness = std::fmin(std::fmax(read_f32(get(at::wetness)), 0.0f), 1.0f),
             .get_off_at = core::none_if_negative(read_i32(get(at::get_off_at), -1)).and_then([](i32 s) { return s <= 255 ? std::optional(static_cast<u8>(s)) : std::nullopt; }),
+            .raw_times_looped = read_i32(get(at::times_looped)),
+            .raw_bad_food_time = read_f32(get(at::bad_food_time)),
+            .default_swimsuit = get(at::swimsuit_body) ? std::optional(DefaultSwimsuit { .body = str(get(at::swimsuit_body)), .legs = str(get(at::swimsuit_legs)), .raw_design = read_i32(get(at::swimsuit_design)) }) : std::nullopt,
         };
     }
 
@@ -1022,7 +1054,7 @@ namespace rct3::save::model
                 // One bit for each thing they report, in the order the game numbers its reports; the second is the
                 // attraction itself looked at.
                 constexpr i32 kLookedAt = 1 << 1;
-                InspectorWork work { .task = read_i32(get(at::current_task)), .task_gap = units::Seconds { std::fmax(read_f32(get(at::task_gap)), 0.0f) } };
+                InspectorWork work { .task = read_i32(get(at::current_task)), .task_gap = units::Seconds { std::fmax(read_f32(get(at::task_gap)), 0.0f) }, .rides_done = read_i32(get(at::rides_done)), .queued = units::Seconds { std::fmax(read_f32(get(at::queueing_time)), 0.0f) } };
                 if (const auto records = get(at::evaluations); records && records->kind() == ValueKind::List)
                     for (usize j = 0; j < records->items().size() && j < kMaxVisited; ++j)
                         if (const PeopleRef attraction = ref(sub(records->items()[j], at::evaluated_attraction), index); (read_i32(sub(records->items()[j], at::evaluated_flags)) & kLookedAt) != 0)

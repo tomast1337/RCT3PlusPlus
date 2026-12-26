@@ -284,6 +284,7 @@ namespace rct3::save::model
             constexpr std::string_view wa_thoughts = "ThoughtsAbout";
             constexpr std::string_view wa_low_health = "LowHealthTimer";
             constexpr std::string_view wa_colon = "ColonFullness";
+            constexpr std::string_view wa_greed = "Greed";
             constexpr std::string_view wa_troughs_empty = "FoodTroughsEmptyCounter";
             constexpr std::string_view wa_troughs_taken = "AllFoodTroughsOccupiedCounter";
             constexpr std::string_view wa_house_unreached = "FailedToReachShelterCounter";
@@ -1141,6 +1142,7 @@ namespace rct3::save::model
             .troughs_found_taken = read_i32(get(at::wa_troughs_taken)),
             .house_out_of_reach = read_i32(get(at::wa_house_unreached)),
             .births_away_from_house = read_i32(get(at::wa_birth_away)),
+            .greed = read_f32(get(at::wa_greed), 0.5f),
             .thoughts = thoughts(get(at::wa_thoughts), index),
         };
     }

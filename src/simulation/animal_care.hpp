@@ -55,6 +55,8 @@ namespace rct3::simulation
         std::optional<units::Seconds> lifted { }; ///< Confiscated: so far its crate has risen under the helicopter, which takes it as long as a delivery
         i32 turned_away = 0;                      ///< Times in a row it found every trough of its house taken
         i32 out_of_reach = 0;                     ///< Times in a row it found no way up to its house
+        // shortcut: kept from its park, never acted on; give it a use once what it does is checked in game.
+        f32 greed = 0.5f; ///< Raw, as the park kept it. Meaning to check in game
     };
 
     /// An animal house's care, beside its AnimalHouse.

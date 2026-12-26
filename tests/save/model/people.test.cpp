@@ -665,7 +665,7 @@ TEST_CASE("zoo animal")
     z.put_f32("Health", 0.5f).put_i32("AdoptionFee", 100).put_i32("SSHunger", 12).put_f32("PregnancyTimer", -1);
     z.ref("Entry", 2).ref("FamilyMembership", 31337).thoughts("ThoughtsAbout", { { 0, 0, 250, 3, 9 } });
     z.put_f32("LowHealthTimer", 200).put_f32("ColonFullness", 0.25f).put_i32("FoodTroughsEmptyCounter", 2).put_i32("AllFoodTroughsOccupiedCounter", 3);
-    z.put_i32("FailedToReachShelterCounter", 4).put_i32("FailedToGiveBirthAtShelterCounter", 1);
+    z.put_i32("FailedToReachShelterCounter", 4).put_i32("FailedToGiveBirthAtShelterCounter", 1).put_f32("Greed", 0.55f);
     // One adopter still in the park, one long gone.
     z.adopters("AdoptionList", { { 3, u"Ann B", 125 }, { 31337, u"Cy D", 100 } });
     const auto w = make_world({ z, blank("Entry", 2), blank("Guest", 3) });
@@ -682,6 +682,7 @@ TEST_CASE("zoo animal")
     CHECK(a->colon_fullness == 0.25f);
     CHECK(a->troughs_found_empty == 2);
     CHECK(a->troughs_found_taken == 3);
+    CHECK(a->greed == doctest::Approx(0.55f));
     CHECK(a->house_out_of_reach == 4);
     CHECK(a->births_away_from_house == 1);
     CHECK_FALSE(a->pregnancy_timer);

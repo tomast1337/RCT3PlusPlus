@@ -1232,7 +1232,7 @@ TEST_CASE("animals: a park's saved animals come in with their care: neglect, the
     SimWorld world;
     const AnimalGround ground = two_pens();
     // Past the park's warning, its troughs found empty twice, taken three times and out of reach once.
-    save::model::ZooAnimal sick { .first_names = "Sid", .is_adult = true, .species_hunger = 15, .species_peep_enjoyment = 4, .species_social = 18, .species = "zebu", .low_health_time = 360 * 1.5f, .colon_fullness = 0.5f, .troughs_found_empty = 2, .troughs_found_taken = 3, .house_out_of_reach = 1, .births_away_from_house = 2 };
+    save::model::ZooAnimal sick { .first_names = "Sid", .is_adult = true, .species_hunger = 15, .species_peep_enjoyment = 4, .species_social = 18, .species = "zebu", .low_health_time = 360 * 1.5f, .colon_fullness = 0.5f, .troughs_found_empty = 2, .troughs_found_taken = 3, .house_out_of_reach = 1, .births_away_from_house = 2, .greed = 0.6f };
     sick.world = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 0, 3, 1 };
     // A park that gave no nature.
     save::model::ZooAnimal well { .first_names = "Wes", .is_adult = true, .species = "zebu" };
@@ -1253,6 +1253,7 @@ TEST_CASE("animals: a park's saved animals come in with their care: neglect, the
             CHECK(care.appetite == 15);
             CHECK(care.sociability == 18);
             CHECK(care.appeal == 4);
+            CHECK(care.greed == doctest::Approx(0.6f)); // Kept raw
         }
         else
         {

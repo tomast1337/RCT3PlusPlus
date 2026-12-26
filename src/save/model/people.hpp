@@ -579,6 +579,7 @@ namespace rct3::save::model
         i32 troughs_found_taken = 0;    ///< Times in a row it found every trough of its house taken
         i32 house_out_of_reach = 0;     ///< Times in a row it found no way to its house
         i32 births_away_from_house = 0; ///< Tries in a row, while due, that found no house to give birth at
+        f32 greed = 0.5f;               ///< Raw: 0.5 on most, up to 0.65 on a few. Meaning to check in game
         /// Guests' latest thoughts about it, in a ring: `other` is the guest, `about` the animal itself.
         std::array<Thought, kThoughtSlots> thoughts { };
     };

@@ -5,6 +5,7 @@
 #include "park/enclosures.hpp"
 #include "simulation/animals.hpp"
 #include "simulation/components.hpp"
+#include "simulation/import_zoo.hpp"
 #include "simulation/sandbox.hpp"
 #include "simulation/sim_world.hpp"
 #include "simulation/staff/patrol.hpp"
@@ -299,4 +300,33 @@ TEST_CASE("fence wear: a park loaded with a broken fence is not told of it as ne
     p.run_until([] { return false; }, 2);
     CHECK(p.messages.list.empty());
     CHECK(fence_gap(&p.map, 0) == save::model::Tile { 3, 2 });
+}
+
+TEST_CASE("fence wear: a fence saved broken, waiting for a mechanic, keeps its repair and is reminded of when the park would")
+{
+    MendingPark p;
+    const save::model::PeopleModel people;
+    const save::model::TerrainGrid grid;
+    const std::array upkeep { save::model::FenceUpkeepState {
+        .region = 0,
+        .since_reminder = units::Seconds { kFenceWearRates.reminder.value - 20 },
+        .repair = { .status = save::model::RepairStatus::MechanicCalled, .flags = 3, .since_mechanic_sent = units::Seconds { 90 }, .recheck = units::Seconds { 4 } },
+    } };
+    const SavedZoo zoo { .people = &people, .grid = &grid, .enclosures = &p.map, .fence_upkeep = upkeep };
+    import_saved_zoo(&p.park.world(), &zoo);
+    const FenceCare* care = fence_care(&p.park.world(), 0);
+    CHECK(care->kept.status == save::model::RepairStatus::MechanicCalled);
+    CHECK(care->kept.flags == 3);
+    REQUIRE(care->kept.since_mechanic_sent);
+    CHECK(care->kept.since_mechanic_sent->value == doctest::Approx(90));
+    // Not told of as new, and not reminded before the park's own reminder was due.
+    p.run_until([] { return false; }, 15);
+    CHECK(p.messages.list.empty());
+    p.run_until([] { return false; }, 10);
+    REQUIRE(p.messages.list.size() == 1);
+    CHECK(p.messages.list.back().text_key == kFenceStillBroken);
+    // Mended, the repair the park left is over.
+    p.park.staff(StaffRole::Mechanic, { 9, 0 });
+    CHECK(p.run_until([&] { return p.map.wear_at(3, 2) == FenceWear::Sound; }, 120));
+    CHECK(fence_care(&p.park.world(), 0)->kept.status == save::model::RepairStatus::Fine);
 }

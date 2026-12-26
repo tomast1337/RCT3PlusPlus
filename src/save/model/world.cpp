@@ -191,6 +191,13 @@ namespace rct3::save::model
             constexpr std::string_view kFenceReliability = "LastReliabilityEvaluation";
             constexpr std::string_view kFenceSinceInspection = "TimeSinceLastInspection";
             constexpr std::string_view kFenceSinceBreakdown = "SecondsSinceLastBreakdown";
+            constexpr std::string_view kFenceRepair = "FixableStatus";
+            constexpr std::string_view kFenceRepairFlags = "FixableFlags";
+            constexpr std::string_view kFenceSinceSent = "TimeSinceMechanicAssignment";
+            constexpr std::string_view kFenceSinceAlert = "TimeSinceLastBreakdown";
+            constexpr std::string_view kFenceSinceHandled = "TimeSinceLastBreakdownHandle";
+            constexpr std::string_view kFenceSinceReminder = "TimeSinceLastBreakdownRemind";
+            constexpr std::string_view kFenceRecheck = "RecheckCountdown";
             // Billboards: which advert each shows, and the park's list of adverts.
             constexpr std::string_view kSceneryAdvert = "MADINDEX";
             constexpr std::string_view kSceneryAdvertTime = "ADSPEND";
@@ -1302,6 +1309,13 @@ namespace rct3::save::model
                     case Kind::FenceUpkeep:
                     {
                         const auto since_breakdown = get_float(o.find(names::kFenceSinceBreakdown));
+                        // The clocks of a fence never broken, or with no mechanic sent, stand at nought.
+                        const auto clock = [&](std::string_view name) {
+                            const f32 t = float_or(o.find(name));
+                            return t > 0 ? std::optional(units::Seconds { t }) : std::nullopt;
+                        };
+                        const auto status = static_cast<RepairStatus>(int_or(o.find(names::kFenceRepair)));
+                        const f32 since_reminder = std::max(float_or(o.find(names::kFenceSinceReminder)), 0.0f);
                         m.fence_upkeep.push_back(
                             {
                                 .region = int_or(o.find(names::kFenceRegion), -1),
@@ -1309,6 +1323,15 @@ namespace rct3::save::model
                                 .reliability = std::clamp(get_float(o.find(names::kFenceReliability)).value_or(1), 0.0f, 1.0f),
                                 .since_inspection = std::max(get_float(o.find(names::kFenceSinceInspection)).value_or(0), 0.0f),
                                 .since_breakdown = since_breakdown >= 0.0f ? since_breakdown : std::nullopt, // Below nought: never broken
+                                .since_reminder = status != RepairStatus::Fine ? std::optional(units::Seconds { since_reminder }) : std::nullopt, // A whole fence's is a leftover
+                                .repair = {
+                                    .status = status,
+                                    .flags = int_or(o.find(names::kFenceRepairFlags)),
+                                    .since_mechanic_sent = clock(names::kFenceSinceSent),
+                                    .since_breakdown_alert = clock(names::kFenceSinceAlert),
+                                    .since_handled = { std::max(float_or(o.find(names::kFenceSinceHandled)), 0.0f) },
+                                    .recheck = { std::max(float_or(o.find(names::kFenceRecheck)), 0.0f) },
+                                },
                             });
                         break;
                     }

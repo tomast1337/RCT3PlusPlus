@@ -108,6 +108,7 @@ namespace rct3::simulation
                     care->reliability = units::Share { 1 };
                     care->since_inspection = { };
                     care->called = false;
+                    care->kept = { };
                 }
                 changed = true;
             }

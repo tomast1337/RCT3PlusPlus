@@ -482,14 +482,30 @@ namespace rct3::save::model
         }
     };
 
+    /// What the game's park kept of an enclosure fence's repair that rct3++ does not act on yet: its fences are
+    /// mended from the wear of their tiles, by any free mechanic.
+    // shortcut: kept for a re-save only; act on them once fences are repaired as rides are, after their meanings are
+    // checked in game.
+    struct FenceRepairState
+    {
+        RepairStatus status = RepairStatus::Fine;                ///< As a ride's: how far its repair has got
+        i32 flags = 0;                                           ///< Raw; 3 on the one fence seen waiting for a mechanic. Meaning to check in game
+        std::optional<units::Seconds> since_mechanic_sent { };   ///< How long the mechanic sent has been on the way; none when none is
+        std::optional<units::Seconds> since_breakdown_alert { }; ///< Raw clock beside SecondsSinceLastBreakdown, behind it in every save seen. Meaning to check in game
+        units::Seconds since_handled { };                        ///< Raw, a few seconds in every save seen. Meaning to check in game
+        units::Seconds recheck { };                              ///< Raw countdown, under 6 s in every save seen. Meaning to check in game
+    };
+
     /// The upkeep of one enclosure's fence, kept as a ride's is.
     struct FenceUpkeepState
     {
-        i32 region = 0;                         ///< The enclosure's place in EnclosureMap::fences
-        i32 inspection_interval = 0;            ///< As a ride's: its place in the list of intervals
-        f32 reliability = 1;                    ///< 0 to 1
-        f32 since_inspection = 0;               ///< Seconds
-        std::optional<f32> since_breakdown { }; ///< Seconds; none while it has never broken
+        i32 region = 0;                                   ///< The enclosure's place in EnclosureMap::fences
+        i32 inspection_interval = 0;                      ///< As a ride's: its place in the list of intervals
+        f32 reliability = 1;                              ///< 0 to 1
+        f32 since_inspection = 0;                         ///< Seconds
+        std::optional<f32> since_breakdown { };           ///< Seconds; none while it has never broken
+        std::optional<units::Seconds> since_reminder { }; ///< Since the player was last reminded it is broken; none while it is whole
+        FenceRepairState repair { };
     };
 
     /// What a sign placed in the park says.

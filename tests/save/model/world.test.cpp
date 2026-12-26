@@ -211,6 +211,7 @@ namespace
         kEnclosures,
         kFlowerBed,
         kChangingRoom,
+        kFenceUpkeep,
         kPhotoSpot,
         kSpeaker,
     };
@@ -280,6 +281,7 @@ namespace
             { "EnclosureManager", { i32a("Cols"), { "Regions", "list", 0, { refa("Entry"), { "Valid", "bool", 1, { } } } }, i32a("Rows"), { "Tiles", "list", 0, { i32a("BrokenState"), i32a("Region") } } } },
             { "WaterableBehaviour", { refa("\"SceneryItem\""), f32a("Capacity"), f32a("CurrentWater") } },
             { "ChangingRoomInstance", { f32a("CleaningFluidLeft"), i32a("CleaningFluidSelected"), i32a("Flags"), i32a("InspectionInterval"), refa("PoolSegment"), { "Prototype", "bool", 1, { } }, refa("Scenery"), i32a("State"), f32a("TimeSinceLastInspection"), i32a("TotalGuests"), i32a("TotalProfit"), f32a("BuildTime"), f32a("Popularity"), f32a("Satisfaction"), { "IntervalData", "list", 0, { i32a("GuestsPerInterval"), i32a("IncomePerInterval"), i32a("LossesPerInterval") } } } },
+            { "RegionFI", { i32a("RegionID"), i32a("InspectionInterval"), f32a("LastReliabilityEvaluation"), f32a("TimeSinceLastInspection"), f32a("SecondsSinceLastBreakdown"), i32a("FixableStatus"), i32a("FixableFlags"), f32a("TimeSinceMechanicAssignment"), f32a("TimeSinceLastBreakdown"), f32a("TimeSinceLastBreakdownHandle"), f32a("TimeSinceLastBreakdownRemind"), f32a("RecheckCountdown") } },
             { "VistaPointBehaviour", { refa("\"SceneryItem\""), { "Name", "string", 0, { } } } },
             { "LoudSpeakerBehaviour", { refa("\"SceneryItem\""), { "MusicName", "string", 0, { } }, { "SceneryName", "string", 0, { } }, i32a("ShellSetting"), i32a("State") } },
         };
@@ -1064,6 +1066,29 @@ TEST_CASE("load_world: changing rooms, with how each has run")
     // The broken-down bit of its flags; never inspected.
     CHECK(l->world->changing_rooms[1].broken);
     CHECK_FALSE(l->world->changing_rooms[1].since_inspection.has_value());
+}
+
+TEST_CASE("load_world: an enclosure fence's upkeep, with the repair it was waiting for")
+{
+    const auto fence = [](u64 id, i32 region, i32 status, f32 remind) { return Obj { kFenceUpkeep, id, Bytes().put_i32(region).put_i32(6).put_f32(0.89f).put_f32(5594.9f).put_f32(237).put_i32(status).put_i32(3).put_f32(0).put_f32(225).put_f32(7.8f).put_f32(remind).put_f32(5.8f) }; };
+    const auto bytes = make_terrain_3x2();
+    const auto l = load(schema(), { terrain_obj(1, &bytes), fence(800, 0, 2, 20.5f), fence(801, 1, 0, 180) });
+    REQUIRE(l->world);
+    REQUIRE(l->world->fence_upkeep.size() == 2);
+    const FenceUpkeepState& waiting = l->world->fence_upkeep[0];
+    CHECK(waiting.region == 0);
+    CHECK(waiting.inspection_interval == 6);
+    REQUIRE(waiting.since_reminder);
+    CHECK(waiting.since_reminder->value == doctest::Approx(20.5f));
+    CHECK(waiting.repair.status == RepairStatus::MechanicCalled);
+    CHECK(waiting.repair.flags == 3);
+    CHECK_FALSE(waiting.repair.since_mechanic_sent); // Nought: none sent yet
+    REQUIRE(waiting.repair.since_breakdown_alert);
+    CHECK(waiting.repair.since_breakdown_alert->value == doctest::Approx(225));
+    CHECK(waiting.repair.since_handled.value == doctest::Approx(7.8f));
+    CHECK(waiting.repair.recheck.value == doctest::Approx(5.8f));
+    // A whole fence's reminder clock is left from one mended before.
+    CHECK_FALSE(l->world->fence_upkeep[1].since_reminder);
 }
 
 TEST_CASE("load_world: waterfalls, from their lip down to where they land, with the ground their spillway was cut from")

@@ -60,6 +60,7 @@ namespace rct3::simulation
         units::Seconds since_inspection { };
         std::optional<units::Seconds> since_breakdown { }; ///< None while it has never broken
         bool called = false;                               ///< The player called a mechanic to it
+        save::model::FenceRepairState kept { };            ///< As the game's park left its repair; cleared once mended
     };
 
     /// The park's fences as they wear, kept in the registry's context.

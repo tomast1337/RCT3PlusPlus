@@ -88,15 +88,24 @@ namespace rct3::simulation
         }
         import_animals(world, zoo->people->zoo_animals, enclosure_at, [&](const save::model::ZooAnimal& z) { return zoo->name(&z); }, zoo->now, zoo->people->guests, zoo->guests);
         import_dung(world, zoo->people->litter, enclosure_at);
-        // Each fence's upkeep as the park left it.
+        // Each fence's upkeep as the park left it. A fence still broken is not reminded of sooner than the park would
+        // have, by the reminder last given to any.
+        std::optional<units::Seconds> since_reminder;
         for (const save::model::FenceUpkeepState& f : zoo->fence_upkeep)
             if (f.region >= 0 && static_cast<usize>(f.region) < zoo->enclosures->fences.size())
+            {
                 *fence_care(world, f.region) = {
                     .reliability = units::Share { f.reliability },
                     .inspect_every = f.inspection_interval >= 0 && static_cast<usize>(f.inspection_interval) < kInspectionSeconds.size() ? static_cast<usize>(f.inspection_interval) : kRoomInspection,
                     .since_inspection = units::Seconds { f.since_inspection },
                     .since_breakdown = f.since_breakdown.transform([](f32 s) { return units::Seconds { s }; }),
+                    .kept = f.repair,
                 };
+                if (f.since_reminder && fence_gap(zoo->enclosures, f.region) && (!since_reminder || f.since_reminder->value < since_reminder->value))
+                    since_reminder = f.since_reminder;
+            }
+        if (since_reminder)
+            world->registry.ctx().get<FenceUpkeep>().since_told = *since_reminder;
     }
 
 } // namespace rct3::simulation

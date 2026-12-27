@@ -22,6 +22,7 @@
         "BrokenItems": "Broken Path Items:",
         "CheatsUsed": "Cheats Used:",
         "Borrow": "Borrow",
+        "GameSavesNotFound": "The original game's parks were not found. Set RCT3PP_GAME_SAVES to its RCT3 folder in Documents to list them here.",
         "BorrowHelp": "Borrow more, a step at a time, up to the maximum loan",
         "Repay": "Repay",
         "RepayHelp": "Pay back a step of the loan from the cash in hand",

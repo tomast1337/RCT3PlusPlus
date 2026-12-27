@@ -40,6 +40,7 @@
 #include <cstddef>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -112,6 +113,14 @@ namespace rct3::ui::screens::dialogs
         void set_save_extension(std::u16string extension)
         {
             save_extension_ = std::move(extension);
+        }
+        /// The string of `key` shows under the list in place of saying there are no files, and stays once they are
+        /// read, in place of the count fading: what the owner wants the player to know about the folder, such as
+        /// another's files not being found. An empty key shows none.
+        void set_note(std::string_view key)
+        {
+            note_key_ = key;
+            show_status();
         }
         /// Whether saving can happen; when not, the save button is greyed and nothing is saved.
         void set_can_save(bool can);
@@ -223,6 +232,7 @@ namespace rct3::ui::screens::dialogs
         std::vector<bool> kept_;
         bool can_save_ = true;
         std::u16string save_extension_;
+        std::string note_key_;
         std::optional<usize> selected_;
         widgets::ScrollArea* list_ = nullptr;
         widgets::Label* status_ = nullptr;

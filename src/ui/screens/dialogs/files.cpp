@@ -313,7 +313,7 @@ namespace rct3::ui::screens::dialogs
     {
         if (files_.empty())
         {
-            status_->text = text(kNoFiles);
+            status_->text = text(note_key_.empty() ? kNoFiles : note_key_);
             status_->style.colour = style_.text_colour;
             return;
         }
@@ -328,7 +328,8 @@ namespace rct3::ui::screens::dialogs
         }
         if (*since_complete_ >= style_.complete_time)
         {
-            status_->text.clear();
+            status_->text = note_key_.empty() ? std::u16string { } : text(note_key_);
+            status_->style.colour = style_.text_colour;
             return;
         }
         status_->text = text(kScanComplete);

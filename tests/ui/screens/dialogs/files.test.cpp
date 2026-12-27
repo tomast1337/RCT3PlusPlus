@@ -114,6 +114,22 @@ TEST_CASE("rows fill in as the files are read, the line under the list counting 
     CHECK(f.dialog->status().text == u"Empty");
 }
 
+TEST_CASE("a note stands in for saying there are no files, and stays once they are read")
+{
+    Fixture f;
+    f.strings.add("Rct3pp_GameSavesNotFound", u"Others not found");
+    f.dialog->set_note("Rct3pp_GameSavesNotFound");
+    f.dialog->set_files({ });
+    CHECK(f.dialog->status().text == u"Others not found");
+    f.dialog->set_files({ u"First.dat" });
+    f.dialog->set_summary(0, std::nullopt, 0);
+    CHECK(f.dialog->status().text == u"All read");
+    f.tick(4);
+    CHECK(f.dialog->status().text == u"Others not found");
+    f.dialog->set_note("");
+    CHECK(f.dialog->status().text.empty());
+}
+
 TEST_CASE("a row clicked twice soon opens its file and closes the window")
 {
     Fixture f;

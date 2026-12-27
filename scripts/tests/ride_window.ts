@@ -43,10 +43,11 @@ const flat = must(
     list.find((r) => r.kind === "flat" && !r.demolished),
     "a flat ride",
 );
-// A stall the park runs: one joined to the path in front of it, which has sold to guests by now.
+// A stall the park runs: one joined to the path in front of it, which has sold to guests by now. Guests come in
+// fed and get hungry only over hours, so the food stalls may not have sold yet; a drink or souvenir stall will.
 const stall = must(
-    stalls.list().find((s) => !s.demolished && s.joined),
-    "a stall on the paths",
+    stalls.list().find((s) => !s.demolished && s.joined && s.customers > 0),
+    "a stall on the paths that has sold",
 );
 log(`stalls joined: ${stalls.list().filter((s) => s.joined).length} of ${stalls.list().length}`);
 // A facility, which the park runs with no trains or goes: measured as it takes customers, as a stall is.

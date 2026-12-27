@@ -884,7 +884,7 @@ declare namespace build {
               { ghost: string; ghostAt: { col: Tiles; row: Tiles; height: number } } | { ghost: null }
           ))
         | undefined;
-    /** The install's saved designs, by file, with the symbol and overlay that build.pick() takes for their kind
+    /** The install's saved designs, and the earlier games' (".td4", ".td6") in any folder read, by file, with the symbol and overlay that build.pick() takes for their kind
      * (overlay null when the install has no ride of that kind) and the lap time (seconds) and length (metres) the
      * file was saved with (null when never measured); undefined while the lists are still being read. */
     function designs():

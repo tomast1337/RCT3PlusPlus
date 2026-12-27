@@ -7,6 +7,7 @@
 #include "park/boundary_fence.hpp"
 #include "park/camera.hpp"
 #include "park/ride/placement.hpp"
+#include "park/track/old_designs.hpp"
 #include "park/water/fill.hpp"
 #include "park/waterfall_mesh.hpp"
 #include "physics/body.hpp"
@@ -1307,8 +1308,9 @@ namespace rct3::scene
             Json designs = Json::array();
             for (const DesignFile& d : park.build.designs.get())
             {
-                // The install's only: the player's own are read from folders of other names.
-                if (!strings::equals_ignoring_case(d.path.parent_path().filename().string(), "Coaster Designs"))
+                // The install's, and the earlier games' designs wherever they are: the player's own are read from
+                // folders of other names.
+                if (!strings::equals_ignoring_case(d.path.parent_path().filename().string(), "Coaster Designs") && !rct3::park::track::old_design_file(&d.path))
                     continue;
                 const std::string_view kind = std::string_view(d.summary.ride_symbol).substr(0, d.summary.ride_symbol.find(':'));
                 const auto item = std::ranges::find_if(*items, [&](const rct3::park::BuildItem& i) { return i.kind == rct3::park::BuildKind::TrackedRide && strings::equals_ignoring_case(i.symbol, kind); });

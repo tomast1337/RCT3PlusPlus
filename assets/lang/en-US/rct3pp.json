@@ -43,6 +43,8 @@
         "AdvertNone": "Its own picture",
         "MyMusic": "My Music",
         "MusicMissing": "Music not found: %NAME%",
+        "OldDesignPiecesLeftOut": "Some pieces of this design have nothing like them in %NAME%'s track: it is laid up to the first of them, for you to finish.",
+        "OldDesignSceneryLeftOut": "The scenery placed with this design is left out: only its track comes over.",
         "LeftOutShows": "Shows and effects",
         "LeftOutRides": "Rides and their runs",
         "LeftOutStalls": "Shops and stalls",

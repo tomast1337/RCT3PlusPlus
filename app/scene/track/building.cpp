@@ -10,8 +10,10 @@
 #include "park/build_arrows.hpp"
 #include "park/track/edit.hpp"
 #include "park/track/ground.hpp"
+#include "park/track/old_designs.hpp"
 #include "physics/ground.hpp"
 #include "physics/world.hpp"
+#include "save/old_design.hpp"
 #include "scene/ghosts.hpp"
 #include "scene/park/attraction_state.hpp"
 #include "scene/park/footpaths.hpp"
@@ -1467,8 +1469,33 @@ namespace rct3::scene::track
             browser->close();
             // A design is laid whole by the next click, with the train picked for it; a custom track is built
             // piece by piece.
-            const auto design = *build > 0 ? design_ride(&b.designs.at(*build - 1).path) : std::nullopt;
+            const std::optional<const std::filesystem::path&> file = *build > 0 ? core::maybe(&b.designs.at(*build - 1).path) : std::nullopt;
+            const bool earlier_game = file && rct3::park::track::old_design_file(&*file);
+            const auto design = file && !earlier_game ? design_ride(&*file) : std::nullopt;
             b.design = design ? design->ride.track->pieces : std::vector<save::model::TrackPiece> { };
+            // An earlier game's design: its track matched piece by piece to this ride's, with nothing else of it
+            // kept. Pieces with no match leave the track open before the first of them, for the player to finish
+            // by hand, rather than refusing the whole design for a piece or two.
+            if (const auto* pieces = catalogue(&b); earlier_game && pieces != nullptr)
+            {
+                std::ifstream in(*file, std::ios::binary);
+                const std::vector<char> raw((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+                const auto old = save::read_old_design(std::as_bytes(std::span(raw)));
+                const rct3::park::track::TrackRules any_piece { };
+                const auto* rules = b.ride->value < scene->track_rules.size() ? &scene->track_rules[b.ride->value] : &any_piece;
+                auto track = old ? rct3::park::track::import_old_track(old->pieces, pieces, rules, &scene->grid) : rct3::park::track::ImportedTrack { };
+                b.design = std::move(track.pieces);
+                const auto name = file->filename().string();
+                if (!old)
+                    logging::logger("park").warning("design {}: {}", name, save::to_string(old.error()));
+                for (const rct3::park::track::OldPieceMiss& miss : track.missed)
+                    logging::logger("park").warning("design {}: piece {} ({}) left out: {}", name, miss.index, rct3::park::track::old_shape(miss.type).name, rct3::park::track::to_string(miss.why));
+                const auto tell = [&](std::string key) { simulation::park::post(&scene->park.messages, { .text_key = std::move(key), .subject = scene->rides.rides[b.ride->value].base.id }); };
+                if (!old || !track.missed.empty())
+                    tell("Rct3pp_OldDesignPiecesLeftOut");
+                if (old && old->scenery > 0)
+                    tell("Rct3pp_OldDesignSceneryLeftOut");
+            }
             b.design_ride = design ? std::optional(design->ride) : std::nullopt;
             // Named as its window names it, with no tune, and refused where its ground needs cutting until asked.
             b.design_title = *build > 0 ? design_title(&*assets->strings, &b.designs.at(*build - 1).path) : std::u16string { };

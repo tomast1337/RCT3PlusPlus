@@ -2,7 +2,8 @@
 //
 // Chequered Flag's go-karts in race mode: the karts race side by side in the track's two lanes, changing lanes
 // on the way, till one is first round the ride's laps and wins. Then every kart comes in and parks in the station
-// two by two, their riders get off together, guests board, and the next race sets off with all the karts at once.
+// two by two, their riders get off together, a driver boards every kart, and only then does the next race set off,
+// all the karts at once.
 // Saved mid-race and loaded again, the race goes on where it was. Pictured racing, parked, and setting off again.
 //
 //   ./nob script scripts/tests/kart_race.ts -- --no-audio --seed 1
@@ -114,12 +115,15 @@ expect(
 expect(Math.abs(lanes.filter((l) => l === 0).length - lanes.filter((l) => l === 1).length) <= 1, "two even rows");
 await look_at_karts("kart_race_parked");
 
-// 4. Their riders off, guests board and the next race sets off, every kart at once.
+// 4. Their riders off, a driver boards every kart and the next race sets off, every kart at once.
 await until_stage("running", "set off again");
 const set_off = ride().trainsAt!;
 const riders = set_off.reduce((s, t) => s + t.riders, 0);
 log("next race riders", riders, "doors", set_off.map((t) => t.doors).join(","));
-expect(riders > 0, "guests aboard the next race");
+expect(
+    set_off.every((t) => t.riders === 1),
+    "a driver in every kart of the next race",
+);
 expect(
     set_off.every((t) => t.doors === "closing" || t.doors === "shut"),
     "every kart setting off together",

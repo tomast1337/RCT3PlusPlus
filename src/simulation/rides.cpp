@@ -1011,7 +1011,11 @@ namespace rct3::simulation
                 auto* riders = !ready ? nullptr : fleet != nullptr ? &fleet->riders[*standing[station]] : &ride.riders;
                 // 1. Board: each pays, or rides free, and walks to their seat where the ride has ways on. Riders walking
                 // on to a train one by one stop coming once it would leave, so that it goes once they sit.
-                const auto* departure = r.try_get<Departure>(e);
+                const auto* settings = r.try_get<Departure>(e);
+                // The karts of a race set off only with a driver in every kart, however long they have waited, as
+                // every race in the game's own saves does: the load and longest wait set for the ride do not count.
+                const Departure race_rules { .wait_for = LoadWait::Full, .min_wait = settings != nullptr ? settings->min_wait : std::nullopt };
+                const Departure* departure = race != nullptr ? &race_rules : settings;
                 const bool leaving_soon = walk_on && fleet != nullptr && riders != nullptr && !attraction.testing && departure != nullptr && departs(departure, riders->size(), ride.capacity, timer.value);
                 if (riders != nullptr && at_front && riders->size() < ride.capacity && !(walk_on && std::ranges::any_of(*riders, at_ticket)) && !leaving_soon)
                 {
@@ -1110,7 +1114,7 @@ namespace rct3::simulation
                     // shortcut: only the stations right beside count, not those beside them in turn; upgrade if a row of
                     // three or more synced stations turns up in a park.
                     const auto* beside = r.try_get<StationNeighbours>(e);
-                    if (go && station == 0 && fleet != nullptr && !attraction.testing && departure != nullptr && departure->sync && beside != nullptr)
+                    if (go && station == 0 && fleet != nullptr && !attraction.testing && settings != nullptr && settings->sync && beside != nullptr)
                     {
                         const auto told = [&](entt::entity b) {
                             const auto* d = r.valid(b) ? r.try_get<Departure>(b) : nullptr;

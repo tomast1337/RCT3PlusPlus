@@ -8,6 +8,7 @@
 #include "simulation/animal_release.hpp"
 #include "simulation/components.hpp"
 #include "simulation/guests.hpp"
+#include "simulation/show_off.hpp"
 #include "simulation/staff/care.hpp"
 #include "simulation/staff/patrol.hpp"
 #include "simulation/systems.hpp"
@@ -327,7 +328,8 @@ namespace rct3::simulation
         {
             entt::entity best = entt::null;
             f32 nearest = 0;
-            for (const auto [o, other, pose] : r->view<const Animal, const Pose>().each())
+            // One showing off at a gallery stands about too, but is busy there.
+            for (const auto [o, other, pose] : r->view<const Animal, const Pose>(entt::exclude<ShowingOff>).each())
             {
                 const glm::vec3 off = pose.position - at;
                 if (o == e || other.job != AnimalJob::Idle || other.escaped || other.enclosure != animal->enclosure || (other.due && other.due->value <= 0))
@@ -1072,9 +1074,16 @@ namespace rct3::simulation
                     const f32 room = half_width(a) + half_width(b);
                     if (far >= room)
                         continue;
-                    const glm::vec2 shift = (far > 0 ? apart / far : glm::vec2 { 1, 0 }) * ((room - far) / 2);
-                    step_aside(&one, &at, -shift);
-                    step_aside(&other, &there, shift);
+                    // One showing off at a gallery holds its spot, and the other steps the whole way; two there stand
+                    // where the gallery put them.
+                    const bool one_holds = r.all_of<ShowingOff>(a);
+                    const bool other_holds = r.all_of<ShowingOff>(b);
+                    if (one_holds && other_holds)
+                        continue;
+                    const f32 ones_share = one_holds ? 0.0f : other_holds ? 1.0f : 0.5f;
+                    const glm::vec2 shift = (far > 0 ? apart / far : glm::vec2 { 1, 0 }) * (room - far);
+                    step_aside(&one, &at, -shift * ones_share);
+                    step_aside(&other, &there, shift * (1 - ones_share));
                 }
         }
 

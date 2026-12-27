@@ -123,20 +123,22 @@ namespace rct3::scene::park
 
         namespace skins = ui::game_skins;
 
-        constexpr std::array<render::VertexAttribute, 4> kGroundAttributes = { {
+        constexpr std::array<render::VertexAttribute, 5> kGroundAttributes = { {
             { 0, render::VertexFormat::Float3, offsetof(rct3::park::GroundVertex, position) },
             { 1, render::VertexFormat::Float4, offsetof(rct3::park::GroundVertex, colour) },
             { 2, render::VertexFormat::Float2, offsetof(rct3::park::GroundVertex, uv) },
             { 3, render::VertexFormat::Float3, offsetof(rct3::park::GroundVertex, normal) },
+            { 6, render::VertexFormat::Float2, offsetof(rct3::park::GroundVertex, sway) },
         } };
 
-        constexpr std::array<render::VertexAttribute, 6> kCrossingAttributes = { {
+        constexpr std::array<render::VertexAttribute, 7> kCrossingAttributes = { {
             { 0, render::VertexFormat::Float3, offsetof(CrossingVertex, ground) + offsetof(rct3::park::GroundVertex, position) },
             { 1, render::VertexFormat::Float4, offsetof(CrossingVertex, ground) + offsetof(rct3::park::GroundVertex, colour) },
             { 2, render::VertexFormat::Float2, offsetof(CrossingVertex, ground) + offsetof(rct3::park::GroundVertex, uv) },
             { 3, render::VertexFormat::Float3, offsetof(CrossingVertex, ground) + offsetof(rct3::park::GroundVertex, normal) },
             { 4, render::VertexFormat::Float4, offsetof(CrossingVertex, band) },
             { 5, render::VertexFormat::Float2, offsetof(CrossingVertex, side) },
+            { 6, render::VertexFormat::Float2, offsetof(CrossingVertex, ground) + offsetof(rct3::park::GroundVertex, sway) },
         } };
 
         /// The top folders of the install that the park's objects come from, as they are spelled on disk.

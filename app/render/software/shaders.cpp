@@ -137,13 +137,36 @@ namespace rct3::render::software
         constexpr usize kLitVaryings = 12;
         constexpr usize kLitCrossingVaryings = 14;
 
+        // How plants sway (common.slang).
+        constexpr f32 kSwingCycles = 17.0f;
+        constexpr f32 kQuickCycles = 41.0f;
+        constexpr f32 kGustCycles = 4.0f;
+        constexpr f32 kAcrossCycles = 29.0f;
+        constexpr f32 kSwing = 0.25f;
+        constexpr f32 kLean = 0.2f;
+        constexpr f32 kCalmWind = 0.35f;
+
+        vec3 swayed(vec3 position, vec2 sway, vec4 wind)
+        {
+            if (sway.x <= 0.0f)
+                return position;
+            const f32 turn = wind.w * 6.2831853f;
+            const f32 strength = glm::mix(kCalmWind, 1.0f, saturate(wind.z));
+            const f32 swing = 0.7f * std::sin(turn * kSwingCycles + sway.y) + 0.3f * std::sin(turn * kQuickCycles + 2.3f * sway.y);
+            const f32 gust = 0.5f + 0.5f * std::sin(turn * kGustCycles + 0.3f * sway.y);
+            const f32 push = sway.x * strength * (kSwing * swing + kLean * gust * strength);
+            const f32 across = sway.x * strength * kSwing * 0.3f * std::sin(turn * kAcrossCycles + 1.7f * sway.y);
+            return position + vec3(wind.x * push - wind.y * across, 0.0f, wind.y * push + wind.x * across);
+        }
+
         void lit_vertex(const DrawState* d, std::span<const vec4> a, vec4* clip, std::span<f32> v)
         {
-            *clip = d->constants.transform * vec4(vec3(a[0]), 1.0f);
+            const vec3 world = (static_cast<u32>(d->constants.c.w) & kSwayFlag) != 0u ? swayed(vec3(a[0]), vec2(a[6]), load(&extra(d, 1), 0, 2)) : vec3(a[0]);
+            *clip = d->constants.transform * vec4(world, 1.0f);
             put(v, 0, a[1]);
             put(v, 4, vec2(a[2]) + vec2(0.0f, frac(d->constants.c.w)));
             put(v, 6, vec3(a[3]));
-            put(v, 9, vec3(a[0]));
+            put(v, 9, world);
         }
 
         void lit_crossing_vertex(const DrawState* d, std::span<const vec4> a, vec4* clip, std::span<f32> v)

@@ -461,3 +461,26 @@ TEST_CASE("a lamp that takes a slot's colour takes it from the object's light co
     CHECK(lamps[1].colour == rgb(5));
     CHECK(lamps[1].radius == 3);
 }
+
+TEST_CASE("a plant's points sway by its sway times their height over its foot, each plant in its own phase")
+{
+    ObjectModels models;
+    ObjectModel plant;
+    plant.sway = 0.2f;
+    plant.levels = { { 100, { triangle("leaves", PartBlend::Cutout) }, { } } };
+    ObjectModel bench;
+    bench.levels = { { 100, { triangle("wood", PartBlend::Opaque) }, { } } };
+    models.emplace("Things/Things|Plant", plant);
+    models.emplace("Things/Things|Bench", bench);
+    const std::vector<save::model::PlacedObject> objects { placed_object("Plant", 0), placed_object("Plant", 1), placed_object("Bench", 0) };
+    const auto terrain_grid = flat();
+    const ObjectMesh m = object_mesh(objects, &models, &terrain_grid);
+    REQUIRE(m.vertices.size() == 9);
+    // Batched by picture: the bench's wood first, then both plants' leaves.
+    for (usize i = 0; i < 3; ++i)
+        CHECK(m.vertices[i].sway.x == 0.0f);
+    CHECK(m.vertices[3].sway.x == 0.0f); // At the foot
+    CHECK(m.vertices[4].sway.x == doctest::Approx(0.2f));
+    CHECK(m.vertices[3].sway.y == m.vertices[4].sway.y);
+    CHECK(m.vertices[3].sway.y != doctest::Approx(m.vertices[6].sway.y));
+}

@@ -274,6 +274,28 @@ TEST_CASE("a tracked ride begins with no track, past every id, and is built on s
     CHECK(check(&p.world, NewTrackStretch { .ride = kTree }).error() == Refusal::Missing);
 }
 
+TEST_CASE("a click on the end of another open stretch carries building on there")
+{
+    Park p;
+    save::model::Ride& ride = p.rides.rides.emplace_back();
+    ride.kind = save::model::RideKind::Tracked;
+    ride.base.id = 60;
+    save::model::Track& track = ride.track.emplace();
+    for (const u64 id : { 70, 71, 72, 73, 74 })
+        track.pieces.push_back({ .id = id });
+    track.segments = { { .first_piece = 0, .piece_count = 2 }, { .first_piece = 2, .piece_count = 3 } };
+
+    // Only the far end of a stretch before the last: not its first piece, nor the last stretch's end.
+    for (const u64 id : { 70, 74 })
+        CHECK(check(&p.world, BuildOnTrackEnd { .ride = 60, .piece = id }).error() == Refusal::NothingToDo);
+    CHECK(check(&p.world, BuildOnTrackEnd { .ride = kTree, .piece = 71 }).error() == Refusal::Missing);
+    const Action build_on { BuildOnTrackEnd { .ride = 60, .piece = 71 } };
+    REQUIRE(simulation::actions::apply(&p.world, &build_on));
+    CHECK(track.pieces.back().id == 71);
+    CHECK(track.segments.back().piece_count == 2);
+    CHECK(p.changed.track_changed == std::vector<save::model::ObjectId> { 60 });
+}
+
 TEST_CASE("a tracked ride's stations take platforms of its type, each a new object, hidden where its type has none")
 {
     Park p;

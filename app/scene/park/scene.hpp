@@ -306,6 +306,15 @@ namespace rct3::scene::park
         const rct3::park::object::ObjectMesh* mesh = nullptr;
         render::BufferSlice vertices { };
         render::BufferSlice indices { };
+        std::optional<usize> first_texture { }; ///< Where its batches' pictures start in FrameUploads::textures, once looked up
+    };
+
+    /// The meshes copied for the frame so far, and their batches' pictures, looked up once a frame however many
+    /// passes draw them.
+    struct FrameUploads
+    {
+        std::vector<FrameUpload> meshes { };
+        std::vector<render::TextureHandle> textures { };
     };
 
     /// The enclosure list's fence tool out (scene/enclosure_tools.hpp): a drag marks tiles into an enclosure, or
@@ -1066,7 +1075,7 @@ namespace rct3::scene::park
         std::optional<ui::Point> right_press;                                            ///< Likewise the right button
         render::SceneLight light;                                                        ///< What the day clock shows, for this frame
         std::vector<CrossingVertex> crossing_scratch;                                    ///< Crossing billboards' vertices, written into for each upload
-        std::vector<FrameUpload> frame_uploads;                                          ///< Meshes copied for this frame so far, cleared as it starts
+        FrameUploads frame_uploads;                                                      ///< Meshes copied for this frame so far, cleared as it starts
         i32 shadows = 0;                                                                 ///< The Shadows option: none, static (drawn now and then), dynamic
         /// The shadow drawn at the sun's last kept direction, and the one before it, which fades out as the sun
         /// goes on towards its next step (rct3::park::sun_step_share).

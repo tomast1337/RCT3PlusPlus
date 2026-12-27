@@ -57,10 +57,10 @@ namespace rct3::scene::park
         /// `mesh` in the frame's memory, with its vertices as `vertex_bytes` when given, for pipelines of another
         /// layout. Copied there the first time the frame asks and kept in `uploads` for the passes after; copied each
         /// time without them.
-        std::optional<FrameUpload> upload_once(render::Device* device, std::optional<std::vector<FrameUpload>&> uploads, const rct3::park::object::ObjectMesh* mesh, std::span<const std::byte> vertex_bytes = { })
+        std::optional<FrameUpload> upload_once(render::Device* device, std::optional<FrameUploads&> uploads, const rct3::park::object::ObjectMesh* mesh, std::span<const std::byte> vertex_bytes = { })
         {
             if (uploads)
-                if (const auto kept = std::ranges::find(*uploads, mesh, &FrameUpload::mesh); kept != uploads->end())
+                if (const auto kept = std::ranges::find(uploads->meshes, mesh, &FrameUpload::mesh); kept != uploads->meshes.end())
                     return *kept;
             const auto vertices = device->allocate_transient(vertex_bytes.empty() ? std::as_bytes(std::span(mesh->vertices)) : vertex_bytes);
             const auto indices = device->allocate_transient(std::as_bytes(std::span(mesh->indices)));
@@ -68,21 +68,38 @@ namespace rct3::scene::park
                 return std::nullopt;
             const FrameUpload made { .mesh = mesh, .vertices = *vertices, .indices = *indices };
             if (uploads)
-                uploads->push_back(made);
+                uploads->meshes.push_back(made);
             return made;
         }
 
         /// Draws `mesh` from the frame's memory (upload_once), each batch with `pipeline_of(batch)`, none leaving it out.
-        void draw_transient(render::Device* device, render::TextureHandle blank, std::optional<std::vector<FrameUpload>&> uploads, const rct3::park::object::ObjectMesh* mesh, const ui::UiTextures* textures, glm::mat4 transform, const render::SceneLight* light, auto&& pipeline_of, auto&& address_of)
+        void draw_transient(render::Device* device, render::TextureHandle blank, std::optional<FrameUploads&> uploads, const rct3::park::object::ObjectMesh* mesh, const ui::UiTextures* textures, glm::mat4 transform, const render::SceneLight* light, auto&& pipeline_of, auto&& address_of)
         {
             if (mesh->indices.empty())
                 return;
             const std::optional<FrameUpload> uploaded = upload_once(device, uploads, mesh);
             if (!uploaded)
                 return;
-            for (const rct3::park::object::ObjectBatch& batch : mesh->batches)
-            {
+            const auto look_up = [&](const rct3::park::object::ObjectBatch& batch) {
                 const auto texture = textures->find(batch.texture);
+                return texture != textures->end() ? texture->second.handle : blank;
+            };
+            // The pictures, looked up by the frame's first pass to draw the mesh and kept for the others.
+            std::span<const render::TextureHandle> kept;
+            if (uploads)
+            {
+                FrameUpload& upload = *std::ranges::find(uploads->meshes, mesh, &FrameUpload::mesh);
+                if (!upload.first_texture)
+                {
+                    upload.first_texture = uploads->textures.size();
+                    for (const rct3::park::object::ObjectBatch& batch : mesh->batches)
+                        uploads->textures.push_back(look_up(batch));
+                }
+                kept = std::span(uploads->textures).subspan(*upload.first_texture, mesh->batches.size());
+            }
+            for (usize b = 0; b < mesh->batches.size(); ++b)
+            {
+                const rct3::park::object::ObjectBatch& batch = mesh->batches[b];
                 render::DrawCommand draw;
                 draw.pipeline = pipeline_of(batch);
                 if (!draw.pipeline)
@@ -93,7 +110,7 @@ namespace rct3::scene::park
                 draw.first = batch.first;
                 draw.count = batch.count;
                 draw.transform = transform;
-                draw.texture = texture != textures->end() ? texture->second.handle : blank;
+                draw.texture = uploads ? kept[b] : look_up(batch);
                 draw.filter = render::Filter::Linear;
                 draw.address = address_of(batch);
                 draw.light = *light;
@@ -305,7 +322,7 @@ namespace rct3::scene::park
                             const bool crossing = shown != &chunk.steady;
                             // shortcut: crossing billboards are built with their bands each frame; fine for the
                             // few in bands, upgrade to a second vertex stream if many trees cross at once.
-                            if (!shown->billboards.mesh.indices.empty() && !std::ranges::contains(scene->frame_uploads, &shown->billboards.mesh, &FrameUpload::mesh))
+                            if (!shown->billboards.mesh.indices.empty() && !std::ranges::contains(scene->frame_uploads.meshes, &shown->billboards.mesh, &FrameUpload::mesh))
                             {
                                 crossing_vertices(&scene->crossing_scratch, shown->billboards.mesh.vertices, shown->bands);
                                 upload_once(device, scene->frame_uploads, &shown->billboards.mesh, std::as_bytes(std::span(scene->crossing_scratch)));
@@ -689,7 +706,8 @@ namespace rct3::scene::park
 
     void draw_park_scene(render::Device* device, ParkScene* scene, const ui::InterfaceAssets* assets, bool interface, f32 world_scale)
     {
-        scene->frame_uploads.clear();
+        scene->frame_uploads.meshes.clear();
+        scene->frame_uploads.textures.clear();
         // The ripples on the still water of objects (fountain basins, rct3::park::kWaterPicture) move on to now.
         if (const auto texture = scene->object_textures.find(rct3::park::object::kWaterPicture); texture != scene->object_textures.end())
         {

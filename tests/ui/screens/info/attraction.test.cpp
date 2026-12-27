@@ -450,23 +450,36 @@ TEST_CASE("a tracked ride's mode list holds the modes its kind allows, lowest fi
     CHECK(list().help == u"Not while Zoom is open");
 }
 
-TEST_CASE("a flat ride's operating mode page sets how many times round it runs, and has no waits")
+TEST_CASE("a flat ride's operating mode page sets what a go waits for, then how many times round it runs")
 {
     StringTable s = table();
     s.add("RideOpModeDialog_NumCircuits", u"Circuits");
     save::model::Ride ride;
     ride.kind = save::model::RideKind::Flat;
     ride.loop_count = 0; // Never set: runs once
+    ride.options.wait_for_load = 4;
+    ride.options.min_wait = 10;
     const AttractionFacts f { &ride.base, &ride, nullptr };
     const InfoUnits info_units;
     const InfoPage page = attraction_page(AttractionTab::Mode, &f, &s, &info_units);
     CHECK(page.sections.empty());
-    REQUIRE(page.controls.size() == 1);
-    CHECK(page.controls[0].id == control_id(AttractionControl::Circuits));
-    CHECK(page.controls[0].label == u"Circuits");
-    CHECK(page.controls[0].value == 1);
-    CHECK(page.controls[0].minimum == 1);
-    CHECK(page.controls[0].maximum == kMostCircuits);
+    CHECK(page.heading.empty()); // No mode to name: a go is a go
+    // The load, each wait's tick and seconds, then the circuits, all down one column.
+    REQUIRE(page.controls.size() == 6);
+    CHECK(page.controls[0].id == control_id(AttractionControl::WaitFor));
+    CHECK(page.controls[0].value == 4);
+    CHECK(page.controls[1].id == control_id(AttractionControl::MinWaitOn));
+    CHECK(page.controls[1].value == 1);
+    CHECK(page.controls[2].value == 10);
+    CHECK(page.controls[3].id == control_id(AttractionControl::MaxWaitOn));
+    CHECK(page.controls[3].value == 0); // Never set: no longest wait
+    CHECK(std::ranges::all_of(page.controls, [](const InfoControl& c) { return c.column == 0; }));
+    const InfoControl& circuits = page.controls[5];
+    CHECK(circuits.id == control_id(AttractionControl::Circuits));
+    CHECK(circuits.label == u"Circuits");
+    CHECK(circuits.value == 1);
+    CHECK(circuits.minimum == 1);
+    CHECK(circuits.maximum == kMostCircuits);
 }
 
 TEST_CASE("a show ride's operating mode page sets its show trick by trick")

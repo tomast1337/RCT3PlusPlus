@@ -534,10 +534,10 @@ namespace rct3::ui::screens::info
         }
 
         /// A waiting time: its tick, and its seconds beside it while ticked.
-        void wait_controls(InfoPage* page, AttractionControl on, AttractionControl seconds, std::string_view key, const StringTable* strings, std::optional<i32> value)
+        void wait_controls(InfoPage* page, AttractionControl on, AttractionControl seconds, std::string_view key, const StringTable* strings, std::optional<i32> value, i32 column)
         {
             InfoControl t = tick(on, key, text(strings, key), value.has_value());
-            t.column = 1;
+            t.column = column;
             page->controls.push_back(std::move(t));
             InfoControl c;
             c.id = control_id(seconds);
@@ -547,7 +547,7 @@ namespace rct3::ui::screens::info
             c.maximum = kMostWait;
             c.step = kWaitStep;
             c.enabled = value >= 0;
-            c.column = 1;
+            c.column = column;
             c.beside = true;
             c.width = kSpeedWidth;
             const std::u16string seconds_words = text(strings, "ManySeconds");
@@ -589,16 +589,32 @@ namespace rct3::ui::screens::info
             page->controls.push_back(std::move(del));
         }
 
+        /// What a go or a train waits for before it leaves: a share of its seats filled, at least and at most so long.
+        void load_controls(InfoPage* page, const save::model::OperatingOptions* o, const StringTable* strings, i32 column)
+        {
+            InfoControl wait;
+            wait.id = control_id(AttractionControl::WaitFor);
+            wait.name = "RideOpModeDialog_WaitFor";
+            wait.kind = InfoControlKind::Choice;
+            wait.label = text(strings, "RideOpModeDialog_WaitFor");
+            for (const std::string_view key : kLoads)
+                wait.items.push_back(text(strings, key));
+            wait.value = o->wait_for_load >= 0 && std::cmp_less(o->wait_for_load, kLoads.size()) ? o->wait_for_load : -1;
+            wait.column = column;
+            page->controls.push_back(std::move(wait));
+            wait_controls(page, AttractionControl::MinWaitOn, AttractionControl::MinWait, "RideOpModeDialog_MinWaitTime", strings, o->min_wait, column);
+            wait_controls(page, AttractionControl::MaxWaitOn, AttractionControl::MaxWait, "RideOpModeDialog_MaxWaitTime", strings, o->max_wait, column);
+        }
+
         void mode(InfoPage* page, const save::model::Ride* ride, const AttractionFacts* f, const StringTable* strings, const InfoUnits* units)
         {
             const auto m = static_cast<usize>(ride->mode);
             if (ride->kind != save::model::RideKind::Tracked)
             {
-                if (m < kModeNames.size())
-                    page->heading = text(strings, kModeNames[m]);
-                // A flat ride is set by how many times round it runs each go; the waits are for trains.
+                // A flat ride, as the game lays it out: what a go waits for, then how many times round it runs.
                 if (ride->kind == save::model::RideKind::Flat)
                 {
+                    load_controls(page, &ride->options, strings, 0);
                     InfoControl c;
                     c.id = control_id(AttractionControl::Circuits);
                     c.name = "RideOpModeDialog_NumCircuits";
@@ -608,6 +624,8 @@ namespace rct3::ui::screens::info
                     c.maximum = kMostCircuits;
                     page->controls.push_back(std::move(c));
                 }
+                else if (m < kModeNames.size())
+                    page->heading = text(strings, kModeNames[m]);
                 return;
             }
             // Two columns, as the game lays them out: how it runs on the left, when its trains leave on the right.
@@ -664,22 +682,11 @@ namespace rct3::ui::screens::info
             page->controls.push_back(std::move(laps));
             left_tick(AttractionControl::SyncStations, "RideOpModeDialog_SyncStations", o.sync_trains, "RideOpModeDialog_SyncStations_Tooltip");
 
-            InfoControl wait;
-            wait.id = control_id(AttractionControl::WaitFor);
-            wait.name = "RideOpModeDialog_WaitFor";
-            wait.kind = InfoControlKind::Choice;
-            wait.label = text(strings, "RideOpModeDialog_WaitFor");
-            for (const std::string_view key : kLoads)
-                wait.items.push_back(text(strings, key));
-            wait.value = o.wait_for_load >= 0 && std::cmp_less(o.wait_for_load, kLoads.size()) ? o.wait_for_load : -1;
-            wait.column = 1;
-            page->controls.push_back(std::move(wait));
-            wait_controls(page, AttractionControl::MinWaitOn, AttractionControl::MinWait, "RideOpModeDialog_MinWaitTime", strings, o.min_wait);
-            wait_controls(page, AttractionControl::MaxWaitOn, AttractionControl::MaxWait, "RideOpModeDialog_MaxWaitTime", strings, o.max_wait);
+            load_controls(page, &o, strings, 1);
             // shortcut: offered on pool rides, which parks keep it set on, and on any ride a park set it on; offer it on
             // every kind the game does once that list is known.
             if (f->pool_ride || o.departure_interval)
-                wait_controls(page, AttractionControl::DepartureIntervalOn, AttractionControl::DepartureInterval, "RideOpModeDialog_DepartureInterval", strings, o.departure_interval);
+                wait_controls(page, AttractionControl::DepartureIntervalOn, AttractionControl::DepartureInterval, "RideOpModeDialog_DepartureInterval", strings, o.departure_interval, 1);
             for (const auto& [id, key, on, help] : { std::tuple { AttractionControl::LeaveOnArrival, "RideOpModeDialog_LeaveIfAnotherArrives", o.leave_if_other_train_enters_station, "RideOpModeDialog_LeaveIfAnotherArrives_Tooltip" }, std::tuple { AttractionControl::LowFriction, "RideOpModeDialog_LowFriction", f->low_friction, "RideOpModeDialog_LowFriction_TT" } })
             {
                 InfoControl c = tick(id, key, text(strings, key), on);

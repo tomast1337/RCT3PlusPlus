@@ -5,6 +5,7 @@
 #include "simulation/coaster.hpp"
 #include "simulation/holding.hpp"
 #include "simulation/parties.hpp"
+#include "simulation/race.hpp"
 #include "simulation/rides.hpp"
 #include "simulation/sandbox.hpp"
 #include "simulation/systems.hpp"
@@ -1414,6 +1415,51 @@ TEST_CASE("a ride waiting for a full load sends a full train when the queue is l
         CHECK(fleet.riders[0].size() == 2);
         CHECK(park.run_until([&] { return fleet.trains[0].running; }, 10));
         CHECK(fleet.riders[0].size() == 2);
+    }
+}
+
+TEST_CASE("a kart race sets off only once every kart has its driver, however long its longest wait")
+{
+    const auto kart_ride = [](Sandbox& park, i32 guests) {
+        park.path({ 0, 0 }, { 4, 0 });
+        const auto ride = park.flat_ride("Karts", { 4, 0 }, 100, { .capacity = 1, .cycle_seconds = 1000 });
+        auto& r = park.world().registry;
+        // Two karts on a 100 m loop, its first 10 m the station.
+        Coaster kart;
+        for (f32 d = 0; d <= 100; d += 5)
+        {
+            kart.distance.push_back(d);
+            kart.height.push_back(0);
+            kart.kinds.push_back(d < 10 ? Stretch::Station : Stretch::Plain);
+        }
+        kart.train_length = 1.6f;
+        kart.start = 10;
+        kart.at = 10;
+        std::vector<Coaster> karts(2, kart);
+        Race race = race_of(karts, 1);
+        grid_karts(&race, karts);
+        r.emplace<Trains>(ride, Trains { std::move(karts), { { }, { } } });
+        r.emplace<Race>(ride, std::move(race));
+        r.emplace<Departure>(ride, Departure { .wait_for = LoadWait::Any, .max_wait = units::Seconds { 5 } });
+        for (i32 i = 0; i < guests; ++i)
+            r.get<Errand>(park.guest({ 4, 0 }, { .cash = { 1000 } })) = { ErrandKind::Heading, ride, 0 };
+        return ride;
+    };
+    {
+        Sandbox park;
+        const auto ride = kart_ride(park, 1);
+        const auto& fleet = park.world().registry.get<Trains>(ride);
+        park.run_seconds(40);
+        CHECK(fleet.riders[0].size() + fleet.riders[1].size() == 1);
+        CHECK(park.world().registry.get<Race>(ride).stage == RaceStage::Grid);
+    }
+    {
+        Sandbox park;
+        const auto ride = kart_ride(park, 2);
+        const auto& r = park.world().registry;
+        CHECK(park.run_until([&] { return r.get<Race>(ride).stage == RaceStage::Running; }, 40));
+        CHECK(r.get<Trains>(ride).riders[0].size() == 1);
+        CHECK(r.get<Trains>(ride).riders[1].size() == 1);
     }
 }
 

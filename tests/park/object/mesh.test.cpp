@@ -3,6 +3,7 @@
 
 #include "core/empty.hpp"
 #include "core/types.hpp"
+#include "park/flexi_colours.hpp"
 #include "park/ground/textures.hpp"
 #include "park/item_category.hpp"
 
@@ -437,4 +438,26 @@ TEST_CASE("a shell leaves its tube of the launcher as placed, flying the way the
     const auto bare = rct3::park::object::launch_point(&placed, &object_model, 5);
     CHECK(bare.position.x == doctest::Approx(10));
     CHECK(bare.axes[1].y == doctest::Approx(1));
+}
+
+TEST_CASE("a lamp that takes a slot's colour takes it from the object's light colours where it has them")
+{
+    ObjectModels models;
+    ObjectModel car;
+    car.lights = { { .position = { 0, 1, 0 }, .colour_slot = 1, .radius = 3 } };
+    models.emplace("Things/Things|Car", car);
+    save::model::PlacedObject plain = placed_object("Car", 0);
+    plain.colours = { 0, 2, 0 };
+    save::model::PlacedObject lit = plain;
+    lit.light_colours = std::array<i32, 3> { 0, 5, 0 };
+    const auto terrain_grid = flat();
+    const std::vector<Lamp> lamps = object_lamps(std::vector { plain, lit }, &models, &terrain_grid);
+    REQUIRE(lamps.size() == 2);
+    const auto rgb = [](usize slot) {
+        const Rgb c = flexi_colour(slot);
+        return glm::vec3(c.r, c.g, c.b) / 255.0f;
+    };
+    CHECK(lamps[0].colour == rgb(2));
+    CHECK(lamps[1].colour == rgb(5));
+    CHECK(lamps[1].radius == 3);
 }

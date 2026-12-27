@@ -1041,7 +1041,7 @@ TEST_CASE("a tracked ride keeps its low friction tick, its mechanic's time on th
     auto objs = basic_track(kStale, kStale);
     objs[0].f("FrictionMultiplier", 0.3f).i("DepartureIntervalSecs", 5).f("TimeSinceMechanicAssignment", 42.5f).u("FixableFlags", 4);
     objs[0].raw("CarLightFlexiColours", Bytes().put_u32(7).put_u32(18).put_u32(28));
-    objs[3].i("TunnelLightColours", -3431); // Piece kC
+    objs[3].i("TunnelLightColours", -63744); // Piece kC, painted red
     Obj gallery { "ViewingGalleryInstance", 70, { } };
     gallery.i("InspectionInterval", 6);
     objs.push_back(gallery);
@@ -1054,7 +1054,7 @@ TEST_CASE("a tracked ride keeps its low friction tick, its mechanic's time on th
     CHECK(r.base.since_mechanic_sent.value == 42.5f);
     CHECK(r.base.raw_fixable_flags == 4);
     REQUIRE(r.track);
-    CHECK(r.track->pieces.back().raw_tunnel_light_colours == -3431);
+    CHECK(r.track->pieces.back().tunnel_light_colour == -63744);
     CHECK(w->model.rides[1].kind == RideKind::Gallery);
     CHECK(w->model.rides[1].breakdown.inspection_interval == 6);
 

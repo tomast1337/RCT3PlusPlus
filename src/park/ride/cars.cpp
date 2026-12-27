@@ -48,6 +48,8 @@ namespace rct3::park::ride
                     o.overlay = train.overlay_path;
                     o.symbol = std::format("{}#{}", name, car.design_slot);
                     o.colours = { ride.car_colours[0], ride.car_colours[1], ride.car_colours[2] };
+                    if (const auto& lights = ride.car_light_colours)
+                        o.light_colours = std::array<i32, 3> { (*lights)[0], (*lights)[1], (*lights)[2] };
                     out.designs.push_back({ name, static_cast<usize>(car.design_slot) });
                     out.spots.push_back({ save::model::RideIndex { r }, t, car.front_wheel_distance, car.rear_wheel_distance });
                     glm::mat4 placed = glm::translate(glm::mat4(1.0f), { car.position[0], car.position[1], car.position[2] });

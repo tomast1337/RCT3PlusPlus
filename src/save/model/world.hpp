@@ -305,6 +305,9 @@ namespace rct3::save::model
         std::optional<f32> height_adjust { }; ///< Only in newer layouts
         u64 owner_ref = 0;                    ///< Own id when free-standing, else the parent piece
         std::array<i32, 3> colours { };
+        /// The colours its lamps take by slot in place of `colours`: a ride car's, its ride's car light colours; not
+        /// stored.
+        std::optional<std::array<i32, 3>> light_colours { };
         i32 height_offset = 0; ///< Unit not confirmed
         i32 frame_offset = 0;
         bool force_absolute_height = false;

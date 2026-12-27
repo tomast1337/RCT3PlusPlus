@@ -531,8 +531,8 @@ TEST_CASE("a save keeps a ride's low friction tick, a stall thought's item, a ka
     ride.base.since_mechanic_sent = { 30.5f };
     ride.base.raw_fixable_flags = 4;
     ride.options.departure_interval = 20;
-    ride.car_light_colours = { 7, 18, 28 };
-    ride.track.emplace().pieces.emplace_back().raw_tunnel_light_colours = -3431;
+    ride.car_light_colours = save::model::RideColours { 7, 18, 28 };
+    ride.track.emplace().pieces.emplace_back().tunnel_light_colour = -63744; // Red
     save::model::Train& kart = ride.trains.emplace_back();
     kart.racing = save::model::Train::Racing { .coming_in_row = 1, .raw_slow_on_corner_timer = 0.25f, .raw_stationary_timer = 2 };
     kart.raw_wide_water = std::array<f32, 6> { 1, 0.5f, 0.25f, 0.125f, -1, 2 };
@@ -546,7 +546,7 @@ TEST_CASE("a save keeps a ride's low friction tick, a stall thought's item, a ka
     CHECK(back.base.raw_fixable_flags == 4);
     CHECK(back.options.departure_interval == 20);
     CHECK(back.car_light_colours == ride.car_light_colours);
-    CHECK(back.track->pieces.at(0).raw_tunnel_light_colours == -3431);
+    CHECK(back.track->pieces.at(0).tunnel_light_colour == -63744);
     REQUIRE(back.trains.at(0).racing);
     CHECK(back.trains[0].racing->coming_in_row == std::optional<u8>(1));
     CHECK(back.trains[0].racing->raw_stationary_timer == 2);

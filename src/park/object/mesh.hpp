@@ -131,7 +131,7 @@ namespace rct3::park::object
     [[nodiscard]] std::vector<glm::vec3> object_anchors(std::span<const save::model::PlacedObject> objects, const ObjectModels* models, const save::model::TerrainGrid* grid, const Fitted* fitted = &core::kEmpty<Fitted>);
 
     /// The lamps the objects' models carry, placed in the park, in the colour each names or each object's slot
-    /// gives, at full strength. Each object stands at `places` by index when given (moving ride cars), else
+    /// gives (of its light colours where it has them), at full strength. Each object stands at `places` by index when given (moving ride cars), else
     /// where it was placed, and has the model `found` gives by index when given, else the one `models` has.
     /// Hidden objects are left out.
     /// shortcut: lamps on bones stand where the bone rests, so a turning ride's or an arm's lamps stay put;

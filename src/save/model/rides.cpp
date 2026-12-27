@@ -646,7 +646,7 @@ namespace rct3::save::model
                                 .holding_time = f[id::kPieceHolding].read_i32(0),
                                 .speed_class = core::none_if_negative(f[id::kPieceSpeed].read_i32(-1)),
                                 .car_turn = static_cast<f32>(f[id::kPieceCarTurn].read_i32(0)),
-                                .raw_tunnel_light_colours = f[id::kPieceTunnelLights].read_i32(),
+                                .tunnel_light_colour = f[id::kPieceTunnelLights].read_i32(kPaleTunnelLight),
                             },
                             .next = f[id::kNext].ref(),
                             .prev = f[id::kPrev].ref(),
@@ -1033,7 +1033,8 @@ namespace rct3::save::model
                     ride.cable_lift_trains = live_list(f[id::kCableLift]);
                     ride.thrill_lift_trains = live_list(f[id::kThrillLift]);
                     ride.reverse_cable_lift_trains = live_list(f[id::kReverseCableLift]);
-                    ride.car_light_colours = colours_of(f[id::kCarLights]);
+                    if (f[id::kCarLights].present())
+                        ride.car_light_colours = colours_of(f[id::kCarLights]);
 
                     ride.track_id = live(f[id::kTrack_]);
                     if (auto t = fetch(ride.track_id, Role::Track))

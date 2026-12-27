@@ -195,7 +195,8 @@ namespace rct3::park::object
                 glm::vec3 colour = light.colour;
                 if (light.colour_slot)
                 {
-                    const Rgb c = flexi_colour(static_cast<usize>(std::max(object.colours[static_cast<usize>(*light.colour_slot)], 0)));
+                    const std::array<i32, 3>& slots = object.light_colours ? *object.light_colours : object.colours;
+                    const Rgb c = flexi_colour(static_cast<usize>(std::max(slots[static_cast<usize>(*light.colour_slot)], 0)));
                     colour = glm::vec3(c.r, c.g, c.b) / 255.0f;
                 }
                 lamps.push_back({ .position = glm::vec3(placed * glm::vec4(light.position, 1.0f)), .radius = light.radius, .colour = colour });

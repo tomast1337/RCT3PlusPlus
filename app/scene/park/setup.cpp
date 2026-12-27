@@ -839,6 +839,8 @@ namespace rct3::scene::park
                 o.overlay = path;
                 o.symbol = std::format("{}#0", lift->train);
                 o.colours = { ride.car_colours[0], ride.car_colours[1], ride.car_colours[2] };
+                if (const auto& lights = ride.car_light_colours)
+                    o.light_colours = std::array<i32, 3> { (*lights)[0], (*lights)[1], (*lights)[2] };
                 cars.designs.push_back({ lift->train, 0 });
                 cars.spots.push_back({ .ride = save::model::RideIndex { r }, .train = ride.trains.size() + l, .front_wheels = 0, .rear_wheels = 0, .lift = l });
                 cars.fitted.emplace(o.id, glm::mat4(1.0f));

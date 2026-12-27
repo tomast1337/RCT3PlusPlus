@@ -317,6 +317,9 @@ namespace rct3::save::model
         RideColours colours { };
     };
 
+    /// The colour a track piece's tunnel lights have till the player paints them, packed as TrackPiece keeps it.
+    inline constexpr i32 kPaleTunnelLight = static_cast<i32>(255u << 24 | 255u << 16 | 242u << 8 | 153u);
+
     struct TrackPiece
     {
         ObjectId id = 0;
@@ -347,9 +350,10 @@ namespace rct3::save::model
         /// Of a ride whose cars face as the player sets: 0 forwards, 1 backwards, 2 spinning freely. Not read from
         /// files.
         u8 facing = 0;
-        /// Of its tunnel's lights, as the park kept it: a packed colour by its look, meaning to check in game.
-        /// shortcut: kept for later: tunnel lights are not drawn; draw them once the meaning is checked.
-        i32 raw_tunnel_light_colours = 0;
+        /// The colour of the lights in its tunnel, packed as the park keeps it: alpha, red, green and blue, a byte each
+        /// from the highest down. Pale yellow, as parks keep it, till the player paints them.
+        /// shortcut: tunnel lights are not drawn; light tunnels in it once they are.
+        i32 tunnel_light_colour = kPaleTunnelLight;
         u32 segment = 0; ///< Index of the owning segment within Track::segments
     };
 
@@ -564,9 +568,9 @@ namespace rct3::save::model
         std::vector<ObjectId> block_sections { }; ///< Occupying train per block section; 0 free
         std::vector<i32> sorted_trains { };       ///< Train indices in spatial order (older files)
         std::vector<ObjectId> cable_lift_trains { }, thrill_lift_trains { }, reverse_cable_lift_trains { };
-        /// The colours of the lights on its cars, as the park kept them.
-        /// shortcut: kept for later: car lights are not drawn; draw them once each slot is checked in game.
-        RideColours car_light_colours { };
+        /// The colours of the lamps on its cars, by the slot each lamp names; none for a ride whose park kept none,
+        /// whose lamps take its cars' colours.
+        std::optional<RideColours> car_light_colours { };
 
         /// A guest riding it as the save has them: by their seat, an index into `seats` of a tracked ride.
         struct Rider

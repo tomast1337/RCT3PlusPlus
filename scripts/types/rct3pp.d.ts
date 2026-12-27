@@ -387,6 +387,9 @@ declare namespace park {
     function tireGuests(share: number): number;
     /** Sets the cash of every guest to `hundredths`, as a day of spending would; how many guests. */
     function setGuestCash(hundredths: Money): number;
+    /** Sets the hunger and thirst of every guest (0 full to 1 starving), as hours without a stall would; how many
+     *  guests. */
+    function hungerGuests(hunger: number, thirst: number): number;
     /** Drops `pieces` pieces of litter (1 to 50) on the path nearest tile `col`, `row`; whether there was a path. */
     function dropLitter(col: Tiles, row: Tiles, pieces: number): boolean;
     /** Empties every flower bed of its water; how many there are. */

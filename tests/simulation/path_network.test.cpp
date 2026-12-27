@@ -7,6 +7,7 @@
 #include <array>
 #include <cstdint>
 #include <doctest/doctest.h>
+#include <optional>
 
 using namespace rct3::simulation;
 
@@ -49,6 +50,27 @@ TEST_CASE("a route is a shortest walk, and enters a queue only at its end")
     const NodeId beyond = p.add({ 5, 0, 0 });
     CHECK(p.route(from, queue));
     CHECK_FALSE(p.route(from, beyond));
+}
+
+TEST_CASE("a route's first step and whether there is one are found as the route itself finds them")
+{
+    PathNetwork p;
+    for (i32 c = 0; c <= 3; ++c)
+    {
+        p.add({ c, 0, 0 });
+        p.add({ c, 2, 0 });
+    }
+    p.add({ 0, 1, 0 });
+    p.add({ 3, 1, 0 });
+    const NodeId lone = p.add({ 6, 6, 0 });
+    for (const NodeId from : { *p.find({ 0, 0, 0 }), *p.find({ 3, 2, 0 }) })
+        for (u32 to = 0; to < p.nodes().size(); ++to)
+        {
+            const auto walk = p.route(from, NodeId { to });
+            CHECK(p.reaches(from, NodeId { to }) == walk.has_value());
+            CHECK(p.first_step(from, NodeId { to }) == (walk && !walk->empty() ? std::optional(walk->front()) : std::nullopt));
+        }
+    CHECK_FALSE(p.reaches(*p.find({ 0, 0, 0 }), lone));
 }
 
 TEST_CASE("one search finds the nearest of several places, the first where several share a tile")

@@ -206,12 +206,19 @@ namespace rct3::simulation
         };
         /// Like route, to whichever of `targets` is nearest. One search, however many targets.
         [[nodiscard]] std::optional<NearestRoute> route_nearest(NodeId from, std::span<const NodeId> targets, Walker who = Walker::Guest, std::optional<i64> purse = std::nullopt) const;
+        /// The first node of route's walk, found without building the rest; none where route gives no walk or an
+        /// empty one.
+        [[nodiscard]] std::optional<NodeId> first_step(NodeId from, NodeId to, Walker who = Walker::Guest) const;
+        /// Whether route finds a walk, found without building it.
+        [[nodiscard]] bool reaches(NodeId from, NodeId to, Walker who = Walker::Guest) const;
         /// From a queue tile, the walk along its line to the nearest tile off the queue a guest may step onto, as
         /// route gives it; empty when `from` is no queue, none when the line leads nowhere.
         [[nodiscard]] std::optional<std::vector<NodeId>> way_out(NodeId from) const;
 
     private:
         static u64 key(i32 col, i32 row);
+        /// The search behind route_nearest: the target node it reaches, the way there left in the thread's search.
+        [[nodiscard]] std::optional<NodeId> search_nearest(NodeId from, std::span<const NodeId> targets, Walker who, std::optional<i64> purse) const;
         /// Joins a node to the tiles beside it that nothing keeps apart.
         void join_sides(NodeId id);
         void join_corners(NodeId id);

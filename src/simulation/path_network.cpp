@@ -327,6 +327,30 @@ namespace rct3::simulation
 
     std::optional<PathNetwork::NearestRoute> PathNetwork::route_nearest(NodeId from, std::span<const NodeId> targets, Walker who, std::optional<i64> purse) const
     {
+        const std::optional<NodeId> found = search_nearest(from, targets, who, purse);
+        if (!found)
+            return std::nullopt;
+        return NearestRoute { t_search.target[found->value], walk_back(&t_search, from, *found) };
+    }
+
+    std::optional<NodeId> PathNetwork::first_step(NodeId from, NodeId to, Walker who) const
+    {
+        const std::optional<NodeId> found = search_nearest(from, std::span(&to, 1), who, std::nullopt);
+        if (!found || *found == from)
+            return std::nullopt;
+        NodeId at = *found;
+        while (t_search.came[at.value] != from)
+            at = t_search.came[at.value];
+        return at;
+    }
+
+    bool PathNetwork::reaches(NodeId from, NodeId to, Walker who) const
+    {
+        return search_nearest(from, std::span(&to, 1), who, std::nullopt).has_value();
+    }
+
+    std::optional<NodeId> PathNetwork::search_nearest(NodeId from, std::span<const NodeId> targets, Walker who, std::optional<i64> purse) const
+    {
         const bool linked = purse && !links_.empty();
         if (from.value >= nodes_.size())
             return std::nullopt;
@@ -340,8 +364,7 @@ namespace rct3::simulation
                 s.target[targets[i].value] = i;
             }
         if (aimed(from.value))
-            return NearestRoute { s.target[from.value], std::vector<NodeId> { } };
-        const auto walk_to = [&](NodeId to) { return NearestRoute { s.target[to.value], walk_back(&s, from, to) }; };
+            return from;
         s.reached[from.value] = s.stamp;
         s.came[from.value] = from;
         // One standing in a queue may walk out along their own line.
@@ -368,7 +391,7 @@ namespace rct3::simulation
                 const auto [so_far, at] = s.open.back();
                 s.open.pop_back();
                 if (aimed(at.value))
-                    return walk_to(at);
+                    return at;
                 if (so_far > s.length[at.value])
                     continue;
                 const auto step = [&](std::optional<NodeId> to, f32 cost) {
@@ -418,7 +441,7 @@ namespace rct3::simulation
                 s.reached[n->value] = s.stamp;
                 s.came[n->value] = at;
                 if (aimed(n->value))
-                    return walk_to(*n);
+                    return *n;
                 s.line.push_back(*n);
             }
         }

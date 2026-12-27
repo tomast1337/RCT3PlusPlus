@@ -1021,7 +1021,8 @@ TEST_CASE("animals: a due mother walks to her house, announced, and gives birth 
         if (now > 0)
         {
             last_birth = t;
-            CHECK(glm::distance(world.registry.get<Pose>(mother).position, glm::vec3 { 3.5f, 0, 3.5f }) < 0.01f);
+            // At the house, give or take stepping aside from the young born beside her.
+            CHECK(glm::distance(world.registry.get<Pose>(mother).position, glm::vec3 { 3.5f, 0, 3.5f }) < 1.5f);
         }
         born += now;
     }
@@ -1455,4 +1456,135 @@ TEST_CASE("animals: people on open ground run from a dangerous animal where they
         if (c.runs)
             CHECK(r.get<Dropped>(guest).fled == glm::vec2 { r.get<Pose>(animal).position.x, r.get<Pose>(animal).position.z });
     }
+}
+
+namespace
+{
+    /// Flat ground, one unit to a tile: enclosure 0 the square from (0, 0) to (10, 10), with a rock wall across
+    /// x = 5 from z = 0 to 8 that animals keep off.
+    AnimalGround walled_pen()
+    {
+        return {
+            .height = [](glm::vec2) { return 0.0f; },
+            .enclosure = [](glm::vec2 p) -> std::optional<i32> {
+                if (p.x >= 0 && p.x < 10 && p.y >= 0 && p.y < 10)
+                    return 0;
+                return std::nullopt;
+            },
+            .walkable = [](glm::vec2 p) { return !(p.x >= 5 && p.x < 6 && p.y < 8); },
+            .grid = { .origin = { 0, 0 }, .size = { 1, 1 }, .cols = 10, .rows = 10 },
+        };
+    }
+} // namespace
+
+TEST_CASE("animals: an animal finds its way round what stands between it and its goal")
+{
+    SimWorld world;
+    const AnimalGround ground = walled_pen();
+    auto& r = world.registry;
+    const Animal zebu { .species = "zebu", .enclosure = std::optional { 0 } };
+    const entt::entity e = add_animal(&world, &zebu, { 2, 0, 2 });
+    REQUIRE(open_crate(&world, e));
+    r.get<Animal>(e).job = AnimalJob::Strolling;
+    r.get<Animal>(e).goal = { 8, 0, 2 };
+    ParkMessages messages;
+    f32 farthest = 0;
+    for (i32 i = 0; i < 400 && r.get<Animal>(e).job == AnimalJob::Strolling; ++i)
+    {
+        step_animals(&world, &ground, { 0.25f }, &messages);
+        const glm::vec3 at = r.get<Pose>(e).position;
+        REQUIRE(ground.walkable({ at.x, at.z }));
+        farthest = std::max(farthest, at.z);
+    }
+    CHECK(r.get<Animal>(e).job == AnimalJob::Idle);
+    CHECK(glm::distance(r.get<Pose>(e).position, glm::vec3 { 8, 0, 2 }) < 0.01f);
+    CHECK(farthest >= 8); // Round the end of the wall
+}
+
+TEST_CASE("animals: an animal goes into its house and out again by the door")
+{
+    SimWorld world;
+    const AnimalGround ground = walled_pen();
+    auto& r = world.registry;
+    // The house fills (7, 1) to (9, 3), its door in the middle of its wall facing +z.
+    const AnimalHouse animal_house { .enclosure = std::optional { 0 }, .troughs = { 8, 0, 2 }, .low = { 7, 1 }, .high = { 9, 3 }, .door = glm::vec3 { 8, 0, 3 } };
+    (void)add_animal_house(&world, &animal_house, { 9.5f, 0, 9.5f });
+    const Animal zebu { .species = "zebu", .enclosure = std::optional { 0 }, .hunger = { 1 } };
+    const entt::entity e = add_animal(&world, &zebu, { 8, 0, 0.5f });
+    REQUIRE(open_crate(&world, e));
+    ParkMessages messages;
+    bool by_door = false;
+    const auto in_house = [](glm::vec3 at) { return at.x > 7 && at.x < 9 && at.z > 1 && at.z < 3; };
+    glm::vec3 was = r.get<Pose>(e).position;
+    for (i32 i = 0; i < 400 && !(r.get<Animal>(e).job == AnimalJob::Feeding && r.get<Pose>(e).position == r.get<Animal>(e).goal); ++i)
+    {
+        step_animals(&world, &ground, { 0.25f }, &messages);
+        const glm::vec3 at = r.get<Pose>(e).position;
+        if (in_house(at) && !in_house(was))
+            by_door = was.z >= 3; // Came in across the door's wall
+        was = at;
+    }
+    CHECK(r.get<Animal>(e).job == AnimalJob::Feeding);
+    CHECK(in_house(r.get<Pose>(e).position));
+    CHECK(by_door);
+
+    // Out again, by the door, to a spot behind the house.
+    r.get<Animal>(e).job = AnimalJob::Strolling;
+    r.get<Animal>(e).goal = { 8, 0, 0.5f };
+    bool out_by_door = false;
+    for (i32 i = 0; i < 400 && r.get<Animal>(e).job == AnimalJob::Strolling; ++i)
+    {
+        step_animals(&world, &ground, { 0.25f }, &messages);
+        const glm::vec3 at = r.get<Pose>(e).position;
+        if (!in_house(at) && in_house(was))
+            out_by_door = at.z >= 3;
+        was = at;
+    }
+    CHECK(out_by_door);
+    CHECK(glm::distance(r.get<Pose>(e).position, glm::vec3 { 8, 0, 0.5f }) < 0.01f);
+}
+
+TEST_CASE("animals: two animals standing on one spot step apart till side by side")
+{
+    SimWorld world;
+    const AnimalGround ground = walled_pen();
+    auto& r = world.registry;
+    const Animal zebu { .species = "zebu", .enclosure = std::optional { 0 } };
+    const entt::entity a = add_animal(&world, &zebu, { 2, 0, 2 });
+    const entt::entity b = add_animal(&world, &zebu, { 2, 0, 2 });
+    for (const entt::entity e : { a, b })
+    {
+        REQUIRE(open_crate(&world, e));
+        r.get<Animal>(e).busy = units::Seconds { 100 }; // Standing about
+        r.emplace<AnimalBuild>(e, AnimalBuild { .half_width = { 0.6f } });
+    }
+    ParkMessages messages;
+    step_animals(&world, &ground, { 0.25f }, &messages);
+    CHECK(glm::distance(r.get<Pose>(a).position, r.get<Pose>(b).position) == doctest::Approx(1.2f));
+    step_animals(&world, &ground, { 0.25f }, &messages);
+    CHECK(glm::distance(r.get<Pose>(a).position, r.get<Pose>(b).position) == doctest::Approx(1.2f));
+}
+
+TEST_CASE("animals: an animal turns on the spot as fast as the turn motion it began with")
+{
+    SimWorld world;
+    const AnimalGround ground = two_pens();
+    auto& r = world.registry;
+    const Animal zebu { .species = "zebu", .enclosure = std::optional { 0 } };
+    const entt::entity e = add_animal(&world, &zebu, { 1, 0, 1 });
+    REQUIRE(open_crate(&world, e));
+    r.emplace<AnimalBuild>(e, AnimalBuild { .turning = { units::TurnRate { 1 }, units::TurnRate { 2 }, units::TurnRate { 0.5f } } });
+    r.get<Animal>(e).job = AnimalJob::Strolling;
+    r.get<Animal>(e).goal = { 1, 0, 3 };
+    r.get<Pose>(e).heading.value = std::numbers::pi_v<f32>; // Facing away: the largest turn
+    ParkMessages messages;
+    step_animals(&world, &ground, { 0.25f }, &messages);
+    CHECK(std::abs(r.get<Pose>(e).heading.value) == doctest::Approx(std::numbers::pi_v<f32> - 0.125f));
+    // Well under 90 degrees left, it keeps the rate it began with.
+    r.get<Pose>(e).heading.value = 0.5f;
+    step_animals(&world, &ground, { 0.25f }, &messages);
+    CHECK(r.get<Pose>(e).heading.value == doctest::Approx(0.375f));
+    CHECK(turn_step({ 0.3f }) == 0);
+    CHECK(turn_step({ -1.0f }) == 1);
+    CHECK(turn_step({ 2.0f }) == 2);
 }

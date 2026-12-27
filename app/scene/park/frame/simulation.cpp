@@ -479,6 +479,7 @@ namespace rct3::scene::park::frame
                         return ui::son_name(&*assets->strings, father->name, father->generation);
                     return ui::new_animal_name(&*assets->strings, young.species, young.male ? ovl::animal::AnimalAge::YoungMale : ovl::animal::AnimalAge::YoungFemale, &scene->looks);
                 },
+            .grid = { .origin = { g.origin_x, g.origin_z }, .size = { g.tile_size_x, g.tile_size_z }, .cols = scene->enclosures.cols, .rows = scene->enclosures.rows },
         };
         const simulation::BirdGround birds = bird_ground(scene);
         bool fences_worn = false;

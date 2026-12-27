@@ -1363,6 +1363,12 @@ namespace rct3::scene::park
                                 const auto model = scene->models.find(rct3::park::object::model_key(o));
                                 return model != scene->models.end() ? std::optional(model->second.squares) : std::nullopt;
                             },
+                            .door_of = [&](const save::model::PlacedObject* o) -> std::optional<glm::vec3> {
+                                const auto model = scene->models.find(rct3::park::object::model_key(o));
+                                if (model == scene->models.end() || !model->second.door_place)
+                                    return std::nullopt;
+                                return glm::vec3(rct3::park::object::placed_transform(o, &model->second, &scene->grid) * glm::vec4(*model->second.door_place, 1));
+                            },
                             .name = [&](const save::model::ZooAnimal* z) { return ui::saved_animal_name(strings, z); },
                             .now = *park_model ? (*park_model)->clock.time : 0.0f,
                         };

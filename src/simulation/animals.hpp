@@ -7,7 +7,9 @@
 // An animal bought into an enclosure comes in a crate, which opens after a while. Out of it, the animal grows
 // hungry, thirsty and tired, lonely without others of its kind in the enclosure, and now and then leaves dung.
 // It eats and drinks at the troughs of a house in its enclosure, sleeps beside them, and otherwise strolls
-// about. Empty troughs, a long thirst or hunger, and dung piling up wear its health down; it mends otherwise.
+// about. It walks round trees, rocks and whatever else keeps it off on its way, goes in and out of a house by the
+// door the house's model marks, and steps aside from another animal standing where it stands. Empty troughs, a long
+// thirst or hunger, and dung piling up wear its health down; it mends otherwise.
 // The keepers of an enclosure fill its houses' troughs again after a while, or sooner once they run low, and clear
 // its dung, each as their tasks allow; one with a patrol fills only the houses it takes in. Each keeper's window
 // counts the troughs they filled and the dung they cleared. The park's inspector, if it has one, tells the player
@@ -50,6 +52,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <numbers>
 #include <optional>
 #include <span>
 #include <string>
@@ -96,6 +99,14 @@ namespace rct3::simulation
         std::function<i32(i32 which)> tiles; ///< Of enclosure `which`
         /// A name for the newborn `young`, after its father when `father` is given.
         std::function<std::string(const Animal& young, std::optional<const Animal&> father)> name;
+        /// The tiles `enclosure` and `walkable` go by. With no columns, animals walk straight at their goals.
+        struct Tiles
+        {
+            glm::vec2 origin { 0.0f }; ///< Across the park, the corner of tile (0, 0)
+            glm::vec2 size { 1.0f };   ///< Of a tile, along x and z
+            i32 cols = 0, rows = 0;
+        };
+        Tiles grid { };
     };
 
     /// An animal house, standing in an enclosure.
@@ -117,6 +128,9 @@ namespace rct3::simulation
         /// The ground the house stands on, across the park from its least corner to its greatest; nobody
         /// strolls to a spot on it.
         glm::vec2 low { 0.0f }, high { 0.0f };
+        /// The middle of its door, on its wall, as its model marks it: its animals go in and out there. None for a
+        /// model that marks none, walked into from any side.
+        std::optional<glm::vec3> door { };
         units::Share food { 1 };      ///< Left in its food trough
         units::Share water { 1 };     ///< Left in its water trough
         units::Seconds since_fed { }; ///< Since its keeper last filled the troughs
@@ -202,6 +216,29 @@ namespace rct3::simulation
         entt::entity partner = entt::null;          ///< While playing: the animal it plays with
     };
 
+    /// An animal's build, from its model, beside its Animal: how much room it takes and how fast its turn motions turn it.
+    struct AnimalBuild
+    {
+        units::Distance half_width { 0.5f }; ///< Two animals standing nearer than their half widths together step apart
+        /// By turn_step: how fast it turns on the spot, its turn motion's angle over the motion's length.
+        std::array<units::TurnRate, 3> turning { units::TurnRate { 2 }, units::TurnRate { 2 }, units::TurnRate { 2 } };
+        std::optional<usize> turn_step { }; ///< While turning on the spot, the step it began with; its motion plays on
+    };
+
+    /// The angles of an animal's three turn motions, smallest first.
+    inline constexpr std::array<units::Radians, 3> kTurnSteps { units::Radians { 20 * std::numbers::pi_v<f32> / 180 }, units::Radians { 45 * std::numbers::pi_v<f32> / 180 }, units::Radians { 90 * std::numbers::pi_v<f32> / 180 } };
+
+    /// Of kTurnSteps, the turn an animal with `left` still to turn on the spot plays, as the original picks it: the
+    /// smallest under 45 degrees, the middle under 90 and the largest beyond.
+    [[nodiscard]] usize turn_step(units::Radians left);
+
+    /// The way an animal takes round what stands in its enclosure to its goal, beside its Animal.
+    struct AnimalRoute
+    {
+        std::optional<glm::vec3> goal { }; ///< The goal it was found for; none before any
+        std::vector<glm::vec2> turns { };  ///< Points to walk through before the goal, the next last; none when straight
+    };
+
     /// A meat-eater's hunting, beside its Animal.
     struct Hunter
     {
@@ -283,16 +320,13 @@ namespace rct3::simulation
         units::Share birth_toll { 0.3f };                      ///< Health a mother loses for each young born away from a house
         units::Seconds getting_up { 2 };                       ///< Standing still after eating, drinking or sleeping, while it gets up
         units::Radians facing_slack { 0.08f };                 ///< Setting off on a stroll facing further from its way, it first turns on the spot
-        // shortcut: one rate for every kind and step, where each turn motion has its own length; take the turn's rate
-        // from the motion once the simulation knows the animals' motions.
-        units::TurnRate turning { 2 };     ///< How fast it turns on the spot
-        units::Share play_chance { 0.3f }; ///< Of a standing animal's choices, that it seeks another to play with
-        units::Distance play_reach { 35 }; ///< Farthest across, either way, an animal it plays with stands
-        units::Distance play_height { 1 }; ///< And farthest up or down
-        units::Distance play_apart { 2 };  ///< The pair stand this far apart as they play
-        units::Seconds playing { 4 };      ///< Together, once both stand
-        units::Seconds dozing { 3 };       ///< A darted animal falling asleep before its crate comes
-        units::Seconds crate_fade { 1 };   ///< The crate coming round a darted animal fades in over
+        units::Share play_chance { 0.3f };                     ///< Of a standing animal's choices, that it seeks another to play with
+        units::Distance play_reach { 35 };                     ///< Farthest across, either way, an animal it plays with stands
+        units::Distance play_height { 1 };                     ///< And farthest up or down
+        units::Distance play_apart { 2 };                      ///< The pair stand this far apart as they play
+        units::Seconds playing { 4 };                          ///< Together, once both stand
+        units::Seconds dozing { 3 };                           ///< A darted animal falling asleep before its crate comes
+        units::Seconds crate_fade { 1 };                       ///< The crate coming round a darted animal fades in over
         /// By its danger, how near an animal people on open ground where it stands run from it, as in the original
         /// game; nobody runs from one of danger 1 or less.
         std::array<units::Distance, 4> scare_reach { units::Distance { 0 }, units::Distance { 0 }, units::Distance { 20 }, units::Distance { 30 } };

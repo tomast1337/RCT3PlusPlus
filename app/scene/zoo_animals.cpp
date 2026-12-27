@@ -81,9 +81,10 @@ namespace rct3::scene
             // Turning on the spot to set off: the step by what is left to turn, as the game picks it.
             if (animal->job == AnimalJob::Strolling && pose->heading.value != pose->was_heading.value)
             {
-                const f32 left = std::remainder(math::atan2(animal->goal.x - pose->position.x, animal->goal.z - pose->position.z) - pose->heading.value, 2 * std::numbers::pi_v<f32>);
-                const i32 step = std::abs(left) < std::numbers::pi_v<f32> / 4 ? 0 : std::abs(left) < std::numbers::pi_v<f32> / 2 ? 1 : 2;
-                return static_cast<rct3::park::AnimalActivity>(std::to_underlying(left > 0 ? TurningLeft20 : TurningRight20) + step);
+                const auto* route = r->try_get<simulation::AnimalRoute>(e);
+                const glm::vec2 toward = route != nullptr && !route->turns.empty() ? route->turns.back() : glm::vec2 { animal->goal.x, animal->goal.z };
+                const f32 left = std::remainder(math::atan2(toward.x - pose->position.x, toward.y - pose->position.z) - pose->heading.value, 2 * std::numbers::pi_v<f32>);
+                return static_cast<rct3::park::AnimalActivity>(std::to_underlying(left > 0 ? TurningLeft20 : TurningRight20) + simulation::turn_step({ left }));
             }
             if (animal->job == AnimalJob::Feeding)
                 return animal->hunger.value >= animal->thirst.value ? Eating : Drinking;
@@ -147,8 +148,16 @@ namespace rct3::scene
                 park::add_textures(device, scene, rct3::park::moving_meshes(std::span(&shape, 1), &scene->models, &scene->grid).mesh.batches);
         if (drawn.library)
         {
+            // Each animal's room and turning, from its body: its width, and its turn motions' angles over their lengths.
             for (const auto [e, animal] : scene->sim.registry.view<const simulation::Animal>().each())
-                (void)drawn.library->body(animal.species, age_of(&animal));
+                if (const auto body = drawn.library->body(animal.species, age_of(&animal)))
+                {
+                    simulation::AnimalBuild& build = scene->sim.registry.get_or_emplace<simulation::AnimalBuild>(e);
+                    build.half_width = { (body->high.x - body->low.x) / 2 };
+                    for (usize step = 0; step < build.turning.size(); ++step)
+                        if (const f32 seconds = rct3::park::motion_seconds(&*body, static_cast<ovl::animal::AnimalMotion>(std::to_underlying(ovl::animal::AnimalMotion::TurnLeft20) + step)); seconds > 0)
+                            build.turning[step] = { simulation::kTurnSteps[step].value / seconds };
+                }
             drawn.library->close_files();
             upload_new_pictures(device, scene);
         }

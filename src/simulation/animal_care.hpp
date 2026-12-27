@@ -89,6 +89,7 @@ namespace rct3::simulation
     struct AnimalCareRates
     {
         i32 places = 4;                        ///< Animals a house feeds at once
+        units::Distance at_troughs { 3 };      ///< Feeding this near a house's troughs, stepped aside for another, is at them
         i32 tries = 3;                         ///< Times in a row an animal goes without its house before the inspector tells
         f32 steepest = 1.5f;                   ///< Rise over run an animal climbs on the way to its house
         units::Distance stride { 0.5f };       ///< Between the heights looked at on that way

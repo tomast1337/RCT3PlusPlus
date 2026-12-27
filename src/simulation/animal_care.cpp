@@ -106,7 +106,7 @@ namespace rct3::simulation
             return false;
         };
         const auto animals = r->view<const Animal>();
-        const auto feeding = std::ranges::count_if(animals, [&](entt::entity o) { return o != animal && animals.get<const Animal>(o).job == AnimalJob::Feeding && animals.get<const Animal>(o).goal == troughs; });
+        const auto feeding = std::ranges::count_if(animals, [&](entt::entity o) { return o != animal && animals.get<const Animal>(o).job == AnimalJob::Feeding && glm::distance(animals.get<const Animal>(o).goal, troughs) < kCare.at_troughs.value; });
         if (feeding >= kCare.places)
             return turned(care.turned_away, Finding::HouseFull);
         care.turned_away = 0;

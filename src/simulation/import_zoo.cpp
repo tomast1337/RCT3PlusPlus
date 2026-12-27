@@ -49,7 +49,7 @@ namespace rct3::simulation
                 std::swap(span[0], span[1]);
             const glm::vec3 middle = tile_point(o.col, o.row);
             const glm::vec2 half { static_cast<f32>(span[0]) * g.tile_size_x / 2, static_cast<f32>(span[1]) * g.tile_size_z / 2 };
-            AnimalHouse house { .object = o.id, .enclosure = enclosure_at({ middle.x, middle.z }), .troughs = middle, .low = glm::vec2 { middle.x, middle.z } - half, .high = glm::vec2 { middle.x, middle.z } + half };
+            AnimalHouse house { .object = o.id, .enclosure = enclosure_at({ middle.x, middle.z }), .troughs = middle, .low = glm::vec2 { middle.x, middle.z } - half, .high = glm::vec2 { middle.x, middle.z } + half, .door = zoo->door_of ? zoo->door_of(&o) : std::nullopt };
             const auto hut = std::ranges::min_element(zoo->objects, { }, [&](const save::model::PlacedObject& h) { return h.symbol == kHut ? std::abs(h.col - o.col) + std::abs(h.row - o.row) : std::numeric_limits<i32>::max(); });
             if (hut != zoo->objects.end() && hut->symbol == kHut && std::abs(hut->col - o.col) + std::abs(hut->row - o.row) <= span[0] + span[1])
                 house.hut = hut->id;

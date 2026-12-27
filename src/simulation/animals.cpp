@@ -36,24 +36,248 @@ namespace rct3::simulation
             Walkable,
         };
 
-        /// Takes `pose` towards `goal` at `pace` for `dt`, over the ground; true once there, or, on `Footing::Walkable`,
-        /// once the next step would leave walkable ground for ground that is not.
-        // shortcut: walks straight and stops at whatever keeps it off, a tree or rock between it and its goal included;
-        // find a way round once animals get stuck in sight of the player.
-        bool walk_towards(Pose* pose, glm::vec3 goal, units::Pace pace, units::Seconds dt, const AnimalGround* ground, Footing footing = Footing::Anywhere)
+        glm::vec2 flat(glm::vec3 p)
         {
-            const glm::vec2 from { pose->position.x, pose->position.z };
-            const glm::vec2 to { goal.x, goal.z };
+            return { p.x, p.z };
+        }
+
+        /// The house with a door whose ground `p` is on, which animals go into only by that door; none off every such
+        /// house.
+        std::optional<const AnimalHouse&> door_house_at(const entt::registry* r, glm::vec2 p)
+        {
+            for (const auto [h, house] : r->view<const AnimalHouse>().each())
+                if (house.door && glm::all(glm::greaterThanEqual(p, house.low)) && glm::all(glm::lessThan(p, house.high)))
+                    return house;
+            return std::nullopt;
+        }
+
+        /// Takes `pose` towards `goal` at `pace` for `dt`, over the ground; true once there, or, on `Footing::Walkable`,
+        /// once the next step would leave walkable ground for ground that is not, a house's ground with a door aside.
+        bool walk_towards(const entt::registry* r, Pose* pose, glm::vec3 goal, units::Pace pace, units::Seconds dt, const AnimalGround* ground, Footing footing = Footing::Anywhere)
+        {
+            const glm::vec2 from = flat(pose->position);
+            const glm::vec2 to = flat(goal);
             const f32 left = glm::distance(from, to);
             const f32 step = pace.value * dt.value;
             const glm::vec2 at = left <= step ? to : from + (to - from) * (step / left);
-            if (footing == Footing::Walkable && ground->walkable && ground->walkable(from) && !ground->walkable(at))
+            if (footing == Footing::Walkable && ground->walkable && ground->walkable(from) && !ground->walkable(at) && !door_house_at(r, at))
                 return true;
             if (left > 0)
                 pose->heading.value = math::atan2(to.x - from.x, to.y - from.y);
             pose->position = { at.x, ground->height ? ground->height(at) : pose->position.y, at.y };
             pose->walked.value += glm::distance(from, at);
             return left <= step;
+        }
+
+        /// Steps along a straight line at which animals check their way is open, in a tile.
+        constexpr f32 kLineChecks = 5;
+
+        /// The search every animal finding its way shares, so a search allocates only as the park's map grows. Kept
+        /// in the registry's context, as step_animals's callers pass no buffers.
+        struct RouteSearch
+        {
+            enum class Seen : u8
+            {
+                Unknown,
+                Open,
+                KeptOff,
+                Done, ///< Open, and its cheapest way found
+            };
+            struct Next
+            {
+                f32 guess = 0; ///< Its way so far, and the straight line on from it
+                i32 tile = 0;
+            };
+            u32 search = 0;                 ///< Counts the searches, so the tiles' marks need no clearing
+            std::vector<u32> stamp { };     ///< By tile: the search that last reached it; its marks below are that search's
+            std::vector<Seen> seen { };     ///< By tile
+            std::vector<f32> cost { };      ///< By tile: the cheapest way found to it
+            std::vector<i32> came { };      ///< By tile: the tile that way came from
+            std::vector<Next> next { };     ///< Tiles reached, to go on from, as a heap
+            std::vector<glm::vec2> way { }; ///< The way found, first point first
+        };
+
+        /// Where an animal of `enclosure` may stand on its way: in its enclosure, on walkable ground, off the houses
+        /// with a door.
+        bool open_at(const entt::registry* r, const AnimalGround* ground, std::optional<i32> enclosure, glm::vec2 p)
+        {
+            return (!ground->enclosure || ground->enclosure(p) == enclosure) && (!ground->walkable || ground->walkable(p)) && !door_house_at(r, p);
+        }
+
+        /// Whether the straight line from `a` to `b` is open, `b` included, checked in fifths of a tile.
+        bool open_line(const entt::registry* r, const AnimalGround* ground, std::optional<i32> enclosure, glm::vec2 a, glm::vec2 b)
+        {
+            const f32 stride = std::min(ground->grid.size.x, ground->grid.size.y) / kLineChecks;
+            const i32 steps = std::max(1, static_cast<i32>(std::ceil(glm::distance(a, b) / stride)));
+            for (i32 i = 1; i <= steps; ++i)
+                if (!open_at(r, ground, enclosure, glm::mix(a, b, static_cast<f32>(i) / static_cast<f32>(steps))))
+                    return false;
+            return true;
+        }
+
+        /// Just outside `house`'s door, half a tile from its wall: where its animals step in and out.
+        glm::vec2 before_door(const AnimalHouse* house, const AnimalGround* ground)
+        {
+            const glm::vec2 door = flat(*house->door);
+            const glm::vec2 out = door - (house->low + house->high) * 0.5f;
+            return door + (glm::length(out) > 0 ? glm::normalize(out) : glm::vec2 { 0, 1 }) * std::min(ground->grid.size.x, ground->grid.size.y) * 0.5f;
+        }
+
+        /// Finds a way from `from` to `to` over the tiles open to an animal of `enclosure`, going from a tile to any of
+        /// the eight round it but never across a corner kept off, and leaves in `search->way` the points it walks
+        /// through, `to` last, cutting each corner the straight line past it leaves open. False, with no way, when
+        /// there is none.
+        bool find_way(RouteSearch* search, const entt::registry* r, const AnimalGround* ground, std::optional<i32> enclosure, glm::vec2 from, glm::vec2 to)
+        {
+            using Seen = RouteSearch::Seen;
+            const AnimalGround::Tiles& g = ground->grid;
+            const auto tile_of = [&](glm::vec2 p) { return glm::ivec2(glm::floor((p - g.origin) / g.size)); };
+            const auto inside = [&](glm::ivec2 t) { return t.x >= 0 && t.y >= 0 && t.x < g.cols && t.y < g.rows; };
+            const auto middle = [&](i32 tile) { return g.origin + (glm::vec2(static_cast<f32>(tile % g.cols), static_cast<f32>(tile / g.cols)) + 0.5f) * g.size; };
+            const glm::ivec2 first = tile_of(from);
+            const glm::ivec2 last = tile_of(to);
+            search->way.clear();
+            if (!inside(first) || !inside(last))
+                return false;
+            const auto tiles = static_cast<usize>(g.cols) * static_cast<usize>(g.rows);
+            if (search->stamp.size() < tiles)
+            {
+                search->stamp.resize(tiles, 0);
+                search->seen.resize(tiles);
+                search->cost.resize(tiles);
+                search->came.resize(tiles);
+            }
+            ++search->search;
+            const i32 start = first.y * g.cols + first.x;
+            const i32 goal = last.y * g.cols + last.x;
+            // Its marks, met for the first time this search; the start and the goal are open wherever they lie.
+            const auto mark = [&](i32 tile) -> Seen& {
+                const auto i = static_cast<usize>(tile);
+                if (search->stamp[i] != search->search)
+                {
+                    search->stamp[i] = search->search;
+                    search->seen[i] = tile == start || tile == goal ? Seen::Open : Seen::Unknown;
+                    search->cost[i] = std::numeric_limits<f32>::max();
+                }
+                if (search->seen[i] == Seen::Unknown)
+                    search->seen[i] = open_at(r, ground, enclosure, middle(tile)) ? Seen::Open : Seen::KeptOff;
+                return search->seen[i];
+            };
+            const auto later = [](const RouteSearch::Next& a, const RouteSearch::Next& b) { return a.guess > b.guess; };
+            search->next.clear();
+            (void)mark(start);
+            search->cost[static_cast<usize>(start)] = 0;
+            search->next.push_back({ .guess = glm::distance(from, to), .tile = start });
+            bool found = false;
+            while (!search->next.empty() && !found)
+            {
+                std::ranges::pop_heap(search->next, later);
+                const i32 at = search->next.back().tile;
+                search->next.pop_back();
+                if (search->seen[static_cast<usize>(at)] == Seen::Done)
+                    continue;
+                search->seen[static_cast<usize>(at)] = Seen::Done;
+                found = at == goal;
+                const glm::ivec2 here { at % g.cols, at / g.cols };
+                for (i32 dz = -1; dz <= 1 && !found; ++dz)
+                    for (i32 dx = -1; dx <= 1; ++dx)
+                    {
+                        const glm::ivec2 there = here + glm::ivec2 { dx, dz };
+                        if ((dx == 0 && dz == 0) || !inside(there))
+                            continue;
+                        const i32 tile = there.y * g.cols + there.x;
+                        const bool corner_open = dx == 0 || dz == 0 || (mark(here.y * g.cols + there.x) != Seen::KeptOff && mark(there.y * g.cols + here.x) != Seen::KeptOff);
+                        if (mark(tile) != Seen::Open || !corner_open)
+                            continue;
+                        const f32 cost = search->cost[static_cast<usize>(at)] + glm::length(glm::vec2(dx, dz) * g.size);
+                        if (cost >= search->cost[static_cast<usize>(tile)])
+                            continue;
+                        search->cost[static_cast<usize>(tile)] = cost;
+                        search->came[static_cast<usize>(tile)] = at;
+                        search->next.push_back({ .guess = cost + glm::distance(middle(tile), to), .tile = tile });
+                        std::ranges::push_heap(search->next, later);
+                    }
+            }
+            if (!found)
+                return false;
+            // The tiles' middles back from the goal, then turned round, ending at `to` itself.
+            search->way.push_back(to);
+            for (i32 tile = goal; tile != start; tile = search->came[static_cast<usize>(tile)])
+                if (tile != goal)
+                    search->way.push_back(middle(tile));
+            std::ranges::reverse(search->way);
+            // Each point on to the farthest the straight line still reaches.
+            usize kept = 0;
+            for (usize i = 0; i < search->way.size(); ++kept)
+            {
+                const glm::vec2 here = kept == 0 ? from : search->way[kept - 1];
+                usize j = i;
+                while (j + 1 < search->way.size() && open_line(r, ground, enclosure, here, search->way[j + 1]))
+                    ++j;
+                search->way[kept] = search->way[j];
+                i = j + 1;
+            }
+            search->way.resize(kept);
+            return true;
+        }
+
+        /// The point animal `e`, standing at `pose`, heads for next on its way to `goal`, round what stands in
+        /// `enclosure`: the goal itself when the way is straight. Its way is found again when the goal is new or has
+        /// moved more than a tile; one with none walks straight at its goal.
+        glm::vec3 next_point(entt::registry* r, entt::entity e, const Pose* pose, glm::vec3 goal, const AnimalGround* ground, std::optional<i32> enclosure)
+        {
+            AnimalRoute& route = r->get_or_emplace<AnimalRoute>(e);
+            const glm::vec2 here = flat(pose->position);
+            const glm::vec2 there = flat(goal);
+            if (!route.goal || glm::distance(flat(*route.goal), there) > std::min(ground->grid.size.x, ground->grid.size.y))
+            {
+                route.goal = goal;
+                route.turns.clear();
+                if (ground->grid.cols > 0 && enclosure)
+                {
+                    // 1. Out of a house and into one by its door, unless both ends are in the same house.
+                    const auto out_of = door_house_at(r, here);
+                    const auto into = door_house_at(r, there);
+                    const bool same = out_of && into && &*out_of == &*into;
+                    const glm::vec2 start = out_of && !same ? before_door(&*out_of, ground) : here;
+                    const glm::vec2 end = into && !same ? before_door(&*into, ground) : there;
+                    // 2. Round what stands between, when the line straight there is not open.
+                    RouteSearch& search = r->ctx().emplace<RouteSearch>();
+                    search.way.clear();
+                    if (!same && !open_line(r, ground, enclosure, start, end) && !find_way(&search, r, ground, enclosure, start, end))
+                        search.way.clear();
+                    else if (!same && search.way.empty())
+                        search.way.push_back(end);
+                    if (!search.way.empty())
+                    {
+                        if (out_of && !same)
+                            search.way.insert(search.way.begin(), start);
+                        if (!into || same)
+                            search.way.pop_back(); // The goal itself
+                        route.turns.assign(search.way.rbegin(), search.way.rend());
+                    }
+                }
+            }
+            return route.turns.empty() ? goal : glm::vec3 { route.turns.back().x, goal.y, route.turns.back().y };
+        }
+
+        /// Takes animal `e`'s `pose` towards `goal` at `pace` for `dt`, round what stands in `enclosure` and into a
+        /// house by its door (next_point); true once there, or once kept off with no way on.
+        bool walk_round(entt::registry* r, entt::entity e, Pose* pose, glm::vec3 goal, units::Pace pace, units::Seconds dt, const AnimalGround* ground, std::optional<i32> enclosure)
+        {
+            const glm::vec3 next = next_point(r, e, pose, goal, ground, enclosure);
+            AnimalRoute& route = r->get<AnimalRoute>(e);
+            if (!walk_towards(r, pose, next, pace, dt, ground, Footing::Walkable))
+                return false;
+            if (!route.turns.empty() && flat(pose->position) == route.turns.back())
+            {
+                route.turns.pop_back();
+                return false;
+            }
+            // There, or kept off on the way: it finds its way afresh for whatever goal comes next.
+            route.goal.reset();
+            route.turns.clear();
+            return true;
         }
 
         /// The nearest animal that `animal` (`e`, standing at `at`) can play with: standing about in its enclosure,
@@ -137,6 +361,12 @@ namespace rct3::simulation
     {
         u64 mix = world->seed.value ^ (u64 { entt::to_integral(e) } << 32);
         return { random::seeded(random::Seed { random::split_mix(&mix) }) };
+    }
+
+    usize turn_step(units::Radians left)
+    {
+        const f32 angle = std::abs(left.value);
+        return angle < std::numbers::pi_v<f32> / 4 ? 0 : angle < std::numbers::pi_v<f32> / 2 ? 1 : 2;
     }
 
     entt::entity add_animal_house(SimWorld* world, const AnimalHouse* house, glm::vec3 at)
@@ -556,7 +786,7 @@ namespace rct3::simulation
                 const auto chaser = std::ranges::find_if(hunters, [&](entt::entity h) { return hunters.get<Hunter>(h).quarry == e; });
                 if (chaser != hunters.end())
                 {
-                    const bool arrived = animal.job == AnimalJob::Strolling && walk_towards(&pose, animal.goal, kRates.flee_pace, dt, ground, Footing::Walkable);
+                    const bool arrived = animal.job == AnimalJob::Strolling && walk_round(&r, e, &pose, animal.goal, kRates.flee_pace, dt, ground, animal.enclosure);
                     if (animal.job != AnimalJob::Strolling || arrived)
                     {
                         const glm::vec3 from = r.get<Pose>(*chaser).position;
@@ -596,7 +826,7 @@ namespace rct3::simulation
                     {
                         animal.job = AnimalJob::Strolling;
                         animal.goal = r.get<Pose>(hunter->quarry).position;
-                        walk_towards(&pose, animal.goal, kRates.chase_pace, dt, ground, Footing::Walkable);
+                        walk_round(&r, e, &pose, animal.goal, kRates.chase_pace, dt, ground, animal.enclosure);
                         if (glm::distance(pose.position, animal.goal) <= kRates.pounce.value)
                         {
                             killed.push_back(hunter->quarry);
@@ -685,17 +915,28 @@ namespace rct3::simulation
                             animal.busy = kRates.idle;
                         break;
                     case AnimalJob::Strolling:
-                        if (const f32 off = std::remainder(math::atan2(animal.goal.x - pose.position.x, animal.goal.z - pose.position.z) - pose.heading.value, 2 * std::numbers::pi_v<f32>); std::abs(off) > kRates.facing_slack.value && glm::vec2(animal.goal.x, animal.goal.z) != glm::vec2(pose.position.x, pose.position.z))
-                            pose.heading.value += std::copysign(std::min(std::abs(off), kRates.turning.value * dt.value), off);
-                        else if (walk_towards(&pose, animal.goal, kRates.animal_pace, dt, ground, Footing::Walkable))
+                    {
+                        // Facing well away from its way, it first turns on the spot, as fast as the turn it began with turns it.
+                        const glm::vec3 next = next_point(&r, e, &pose, animal.goal, ground, animal.enclosure);
+                        AnimalBuild& build = r.get_or_emplace<AnimalBuild>(e);
+                        if (const f32 off = std::remainder(math::atan2(next.x - pose.position.x, next.z - pose.position.z) - pose.heading.value, 2 * std::numbers::pi_v<f32>); std::abs(off) > kRates.facing_slack.value && flat(next) != flat(pose.position))
+                        {
+                            const usize step = build.turn_step.value_or(turn_step({ off }));
+                            build.turn_step = step;
+                            pose.heading.value += std::copysign(std::min(std::abs(off), build.turning[step].value * dt.value), off);
+                            break;
+                        }
+                        build.turn_step.reset();
+                        if (walk_round(&r, e, &pose, animal.goal, kRates.animal_pace, dt, ground, animal.enclosure))
                         {
                             animal.job = AnimalJob::Idle;
                             animal.busy.value = idle_seconds(&dice.state);
                         }
                         break;
+                    }
                     case AnimalJob::Feeding:
                     case AnimalJob::Sleeping:
-                        if (!walk_towards(&pose, animal.goal, kRates.animal_pace, dt, ground, Footing::Walkable))
+                        if (!walk_round(&r, e, &pose, animal.goal, kRates.animal_pace, dt, ground, animal.enclosure))
                             break;
                         animal.busy.value -= dt.value;
                         if (animal.busy.value > 0)
@@ -721,7 +962,7 @@ namespace rct3::simulation
                         break;
                     case AnimalJob::Playing:
                     {
-                        if (!walk_towards(&pose, animal.goal, kRates.animal_pace, dt, ground))
+                        if (!walk_round(&r, e, &pose, animal.goal, kRates.animal_pace, dt, ground, animal.enclosure))
                             break;
                         const Animal* them = r.valid(animal.partner) ? r.try_get<Animal>(animal.partner) : nullptr;
                         if (them == nullptr || them->job != AnimalJob::Playing || them->partner != e)
@@ -752,10 +993,10 @@ namespace rct3::simulation
                             animal.busy = { };
                         }
                         else if (glm::distance(glm::vec2(pose.position.x, pose.position.z), glm::vec2(animal.goal.x, animal.goal.z)) > kToyRates.touch.value)
-                            walk_towards(&pose, animal.goal, kRates.animal_pace, dt, ground, Footing::Walkable);
+                            walk_round(&r, e, &pose, animal.goal, kRates.animal_pace, dt, ground, animal.enclosure);
                         break;
                     case AnimalJob::Birthing:
-                        if (!walk_towards(&pose, animal.goal, kRates.animal_pace, dt, ground))
+                        if (!walk_round(&r, e, &pose, animal.goal, kRates.animal_pace, dt, ground, animal.enclosure))
                             break;
                         animal.busy.value -= dt.value;
                         if (animal.busy.value > 0)
@@ -767,7 +1008,37 @@ namespace rct3::simulation
             }
         }
 
-        // 4. The dung dropped and the prey killed this step.
+        // 4. Two animals standing still in their enclosure nearer than their builds allow step apart, half the overlap
+        // each, where the ground lets them; one at something there keeps its goal beside it.
+        {
+            const auto standing = [&](const Animal& a, const Pose& at) { return a.enclosure && !a.escaped && a.job != AnimalJob::Crated && at.position == at.was; };
+            const auto half_width = [&](entt::entity a) { return r.all_of<AnimalBuild>(a) ? r.get<const AnimalBuild>(a).half_width.value : AnimalBuild { }.half_width.value; };
+            const auto step_aside = [&](Animal* a, Pose* at, glm::vec2 shift) {
+                const glm::vec2 p = flat(at->position) + shift;
+                if ((ground->enclosure && ground->enclosure(p) != a->enclosure) || (ground->walkable && !ground->walkable(p) && !door_house_at(&r, p)))
+                    return;
+                at->position = { p.x, ground->height ? ground->height(p) : at->position.y, p.y };
+                if (a->job != AnimalJob::Idle && a->job != AnimalJob::Strolling)
+                    a->goal += glm::vec3 { shift.x, 0, shift.y };
+            };
+            const auto animals = r.view<Animal, Pose>(entt::exclude<Held>);
+            for (auto [a, one, at] : animals.each())
+                for (auto [b, other, there] : animals.each())
+                {
+                    if (entt::to_integral(b) <= entt::to_integral(a) || other.enclosure != one.enclosure || !standing(one, at) || !standing(other, there))
+                        continue;
+                    const glm::vec2 apart = flat(there.position) - flat(at.position);
+                    const f32 far = glm::length(apart);
+                    const f32 room = half_width(a) + half_width(b);
+                    if (far >= room)
+                        continue;
+                    const glm::vec2 shift = (far > 0 ? apart / far : glm::vec2 { 1, 0 }) * ((room - far) / 2);
+                    step_aside(&one, &at, -shift);
+                    step_aside(&other, &there, shift);
+                }
+        }
+
+        // 5. The dung dropped and the prey killed this step.
         for (const auto& [at, enclosure] : dropped)
         {
             const entt::entity d = r.create();
@@ -788,7 +1059,7 @@ namespace rct3::simulation
             r.emplace<Pose>(body, Pose { .position = fell.position, .heading = fell.heading, .was = fell.position, .was_heading = fell.heading });
             r.destroy(prey);
         }
-        // 5. Bodies sink slowly into the ground, step by step, and are gone once under it.
+        // 6. Bodies sink slowly into the ground, step by step, and are gone once under it.
         {
             std::vector<entt::entity> cleared;
             for (auto [c, carcass] : r.view<Carcass>().each())
@@ -802,7 +1073,7 @@ namespace rct3::simulation
             r.destroy(cleared.begin(), cleared.end());
         }
 
-        // 6. Growing up, and breeding. Now and then an adult male out of his crate tries for a mate in his enclosure.
+        // 7. Growing up, and breeding. Now and then an adult male out of his crate tries for a mate in his enclosure.
         // With the breeding cheat on he tries far more often, and neither contentment, rest nor room holds a pair back.
         usize changed = 0; // Animals grown up or born, this step
         {
@@ -854,7 +1125,7 @@ namespace rct3::simulation
             }
         }
 
-        // 7. The young born this step, one to each mother.
+        // 8. The young born this step, one to each mother.
         for (const entt::entity m : mothers)
         {
             const Animal mother = r.get<Animal>(m);
@@ -901,7 +1172,7 @@ namespace rct3::simulation
             her.rest = ground->breeding ? ground->breeding(her.species).value_or(AnimalBreeding { }).rest : units::Seconds { };
         }
 
-        // 8. The keepers. Each keeps to the enclosure of their house and fills the troughs of any house in it, as
+        // 9. The keepers. Each keeps to the enclosure of their house and fills the troughs of any house in it, as
         // their tasks and patrol allow.
         const auto due = [&](const AnimalHouse& h) { return h.since_fed.value >= kRates.feeding.at(std::to_underlying(h.schedule)).value || h.food.value <= kRates.refill.value || h.water.value <= kRates.refill.value; };
         const auto tasked = [&](entt::entity k, i32 task) {
@@ -969,14 +1240,14 @@ namespace rct3::simulation
                     break;
                 }
                 case KeeperJob::Strolling:
-                    if (walk_towards(&pose, duty.goal, kRates.keeper_pace, dt, ground))
+                    if (walk_towards(&r, &pose, duty.goal, kRates.keeper_pace, dt, ground))
                     {
                         duty.job = KeeperJob::Idle;
                         duty.busy.value = idle_seconds(&dice.state);
                     }
                     break;
                 case KeeperJob::Swapping:
-                    if (!walk_towards(&pose, duty.goal, kRates.keeper_pace, dt, ground))
+                    if (!walk_towards(&r, &pose, duty.goal, kRates.keeper_pace, dt, ground))
                         break;
                     duty.busy.value -= dt.value;
                     if (duty.busy.value <= 0)
@@ -993,7 +1264,7 @@ namespace rct3::simulation
                         duty.target = entt::null;
                         break;
                     }
-                    if (!walk_towards(&pose, duty.goal, kRates.keeper_pace, dt, ground))
+                    if (!walk_towards(&r, &pose, duty.goal, kRates.keeper_pace, dt, ground))
                         break;
                     duty.busy.value -= dt.value;
                     if (duty.busy.value > 0)
@@ -1021,7 +1292,7 @@ namespace rct3::simulation
             }
         }
 
-        // 9. What the inspector finds: a house due a filling that no keeper of its enclosure is set to fill, or whose
+        // 10. What the inspector finds: a house due a filling that no keeper of its enclosure is set to fill, or whose
         // keepers' patrols all leave it out. Too much dung they find at a viewing gallery (galleries.hpp).
         if (inspector == entt::null)
             return changed;

@@ -34,6 +34,8 @@ namespace rct3::simulation
         const save::model::EnclosureMap* enclosures = nullptr;
         std::span<const save::model::FenceUpkeepState> fence_upkeep { };
         std::function<std::optional<std::array<i32, 2>>(const save::model::PlacedObject*)> squares_of { };
+        /// A placed animal house's door, across the park (AnimalHouse::door); none when its model marks none.
+        std::function<std::optional<glm::vec3>(const save::model::PlacedObject*)> door_of { };
         std::function<std::string(const save::model::ZooAnimal*)> name { };
         f32 now = 0;
     };

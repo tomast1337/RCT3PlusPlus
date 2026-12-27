@@ -358,6 +358,9 @@ namespace rct3::park::object
         /// Of a stall or a ride's entrance, where its seller stands, model space, facing +Z: its point or bone
         /// named "vendor".
         std::optional<glm::mat4> vendor_place;
+        /// Of an animal house, the middle of its door, model space: of its points whose names start with "door", one
+        /// for each leaf, at the finest level with any.
+        std::optional<glm::vec3> door_place;
     };
 
     /// How many pieces of `model` are drawn apart from it, each moved on its own: its arm's joints, or its car's

@@ -237,13 +237,14 @@ namespace rct3::simulation::guests
         const std::vector<entt::entity>& movers = walked->movers;
         const std::vector<entt::entity>& arrived = walked->arrived;
         std::vector<std::vector<NodeId>>& crossing = walked->crossing;
+        std::vector<entt::entity> followers; // Of each arrival in turn, its memory kept from one to the next
         for (usize i = 0; i < movers.size(); ++i)
         {
             // 1. Who arrived, and the followers who arrive with them.
             if (arrived[i] == entt::null || !r.valid(arrived[i]))
                 continue;
             const entt::entity guest = movers[i];
-            std::vector<entt::entity> followers;
+            followers.clear();
             if (const auto* member = r.try_get<Member>(guest))
             {
                 for (const entt::entity m : r.get<Party>(member->party).members)

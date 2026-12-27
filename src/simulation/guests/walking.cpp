@@ -53,10 +53,15 @@ namespace rct3::simulation::guests
             bool no_children = false;
         };
 
-        std::vector<Offer> offers(const entt::registry* r)
+        /// Fills `offered` with what is on offer.
+        void offers(const entt::registry* r, std::vector<Offer>* offered)
         {
-            std::vector<Offer> out;
-            for (const entt::entity e : sorted(r->view<const Attraction>()))
+            // Kept on the thread, like the offers themselves.
+            thread_local std::vector<entt::entity> attractions;
+            sorted(r->view<const Attraction>(), &attractions);
+            std::vector<Offer>& out = *offered;
+            out.clear();
+            for (const entt::entity e : attractions)
             {
                 const Attraction& a = r->get<Attraction>(e);
                 if (!a.open || !a.entrance)
@@ -91,14 +96,16 @@ namespace rct3::simulation::guests
                     out.push_back({ .entity = e, .kind = AttractionKind::Gallery, .product = Product::Drink, .entrance = *a.entrance, .price = ride_price(r, &a), .intensity = 0, .cover = 1, .serve = Serve::Any, .splash = false, .excitement = gallery->excitement.value, .nausea = 0, .worth = gallery_worth(&*gallery), .untested = false, .queued = in });
                 }
             }
-            return out;
         }
 
         /// The nearest offer the guest can pay for that `wanted` picks, with the walk there.
         template<typename Pick> std::optional<Destination> nearest_offer(const PathNetwork* paths, NodeId at, const std::vector<Offer>* offers, const Wallet* wallet, const Pick& pick)
         {
-            std::vector<entt::entity> wanted;
-            std::vector<NodeId> entrances;
+            // Per thread: the step's workers choose at once. Kept, so a guest choosing allocates nothing.
+            thread_local std::vector<entt::entity> wanted;
+            thread_local std::vector<NodeId> entrances;
+            wanted.clear();
+            entrances.clear();
             units::Money dearest { };
             for (const Offer& o : *offers)
             {
@@ -159,7 +166,11 @@ namespace rct3::simulation::guests
                 { mood->nausea.value, Product::FirstAid },
                 { (wallet->cash.value < kTuning.facilities.low_cash.value || wallet->needs_cash) && wallet->bank.value > 0 ? 1.0f : 0.0f, Product::CashMachine },
             } };
-            std::ranges::stable_sort(wants, std::greater { }, &Want::need);
+            // Most pressing first, ties kept in order: an insertion sort, as stable as std::stable_sort without
+            // the scratch list it allocates.
+            for (usize i = 1; i < wants.size(); ++i)
+                for (usize j = i; j > 0 && wants[j - 1].need < wants[j].need; --j)
+                    std::swap(wants[j - 1], wants[j]);
             const Serve suits = hot >= kTuning.needs.want.value || guest->temperature.value >= kTuning.weather.hot.value ? Serve::Cold : guest->temperature.value < kTuning.weather.cold.value ? Serve::Hot : Serve::Any;
             const Serve wrong = suits == Serve::Cold ? Serve::Hot : suits == Serve::Hot ? Serve::Cold : Serve::Any;
             // What suits the weather, else anything but what does not.
@@ -216,7 +227,9 @@ namespace rct3::simulation::guests
                 Any,
             };
             const auto ride = [&](Rides rides) -> std::optional<Destination> {
-                std::vector<std::pair<const Offer*, f32>> weighed;
+                // Per thread and kept, like nearest_offer's lists.
+                thread_local std::vector<std::pair<const Offer*, f32>> weighed;
+                weighed.clear();
                 f32 total = 0;
                 for (const Offer& o : *offers)
                 {
@@ -411,10 +424,18 @@ namespace rct3::simulation::guests
         const auto movers_view = r.view<Errand, Stride, Pose, Dice, const Needs, const Mood, const Wallet>();
         std::vector<entt::entity>& movers = world->buffers.movers;
         sorted(movers_view, &movers);
-        std::vector<entt::entity> arrived(movers.size(), entt::null);
+        std::vector<entt::entity>& arrived = world->buffers.arrived;
+        arrived.assign(movers.size(), entt::null);
         // Of those come to a station to ride on across the park: the rest of their way, from its exit.
-        std::vector<std::vector<NodeId>> crossing(movers.size());
-        const std::vector<Offer> on_offer = offers(&r);
+        std::vector<std::vector<NodeId>>& crossing = world->buffers.crossing;
+        crossing.resize(movers.size());
+        for (std::vector<NodeId>& rest : crossing)
+            rest.clear();
+        // Kept on the step's thread, so its memory is reused from tick to tick; the workers reach it through the
+        // reference, not their own thread's.
+        thread_local std::vector<Offer> kept_offers;
+        std::vector<Offer>& on_offer = kept_offers;
+        offers(&r, &on_offer);
         // Footpath tiles under cover and in the shade, where guests go out of the rain or the sun.
         std::vector<NodeId>& covers = world->buffers.covers;
         std::vector<NodeId>& shades = world->buffers.shades;

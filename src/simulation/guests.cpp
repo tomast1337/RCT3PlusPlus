@@ -162,12 +162,19 @@ namespace rct3::simulation
 
     bool pay(entt::registry* r, entt::entity guest, units::Money price, units::Money Wallet::* on, park::LedgerLine line)
     {
-        std::vector<entt::entity> payers { guest };
+        // Kept on the thread, so a purchase allocates nothing; pay calls nothing that pays again.
+        thread_local std::vector<entt::entity> payers;
+        payers.assign(1, guest);
         if (const auto* member = r->try_get<Member>(guest); member != nullptr && r->valid(member->party))
             for (const entt::entity m : r->get<Party>(member->party).members)
                 if (m != guest && r->all_of<Wallet>(m))
                     payers.push_back(m);
-        std::ranges::stable_sort(payers.begin() + 1, payers.end(), std::greater { }, [&](entt::entity m) { return r->get<Wallet>(m).cash.value; });
+        // The others richest first, ties kept in order: an insertion sort, as stable as std::stable_sort without the
+        // scratch list it allocates.
+        const auto cash = [&](entt::entity m) { return r->get<Wallet>(m).cash.value; };
+        for (usize i = 2; i < payers.size(); ++i)
+            for (usize j = i; j > 1 && cash(payers[j - 1]) < cash(payers[j]); --j)
+                std::swap(payers[j - 1], payers[j]);
         if (std::ranges::fold_left(payers, i64 { 0 }, [&](i64 sum, entt::entity m) { return sum + r->get<Wallet>(m).cash.value; }) < price.value)
             return false;
         i64 owed = price.value;
@@ -416,6 +423,10 @@ namespace rct3::simulation
         phase->emplace("Arrivals");
         // 11. Arrivals, in entity order. A leader's followers arrive with them.
         guests::arrive(world, &walked, weather, now);
+        // The lists go back to the step's buffers, so the next tick's walking fills them again in place.
+        world->buffers.movers = std::move(walked.movers);
+        world->buffers.arrived = std::move(walked.arrived);
+        world->buffers.crossing = std::move(walked.crossing);
     }
 
     void step_gates(SimWorld* world, Weather weather)

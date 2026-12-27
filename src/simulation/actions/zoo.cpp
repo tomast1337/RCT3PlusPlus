@@ -4,6 +4,7 @@
 #include "park/boundary_fence.hpp"
 #include "park/enclosures.hpp"
 #include "park/item_category.hpp"
+#include "park/object/mesh.hpp"
 #include "park/ride/placement.hpp"
 #include "park/support/columns.hpp"
 #include "random/generator.hpp"
@@ -240,7 +241,8 @@ namespace rct3::simulation::actions
         const save::model::Tile middle { o.col + span[0] / 2, o.row + span[1] / 2 };
         const glm::vec2 low { g.world_x(o.col), g.world_z(o.row) };
         const glm::vec2 high = low + glm::vec2 { static_cast<f32>(span[0]) * g.tile_size_x, static_cast<f32>(span[1]) * g.tile_size_z };
-        AnimalHouse home { .object = o.id, .enclosure = enclosure, .troughs = tile_point(&g, middle), .low = low, .high = high };
+        const std::optional<glm::vec3> door = model->second.door_place ? std::optional(glm::vec3(rct3::park::object::placed_transform(&o, &model->second, &g) * glm::vec4(*model->second.door_place, 1))) : std::nullopt;
+        AnimalHouse home { .object = o.id, .enclosure = enclosure, .troughs = tile_point(&g, middle), .low = low, .high = high, .door = door };
         // The hut's model is read before the house is placed (scene/ride_placing.cpp); a house without one has no hut.
         save::model::PlacedObject hut { .symbol = item->scenery, .overlay = item->overlay };
         if (const auto hut_model = world->models.find(rct3::park::object::model_key(&hut)); spot && !item->scenery.empty() && hut_model != world->models.end())

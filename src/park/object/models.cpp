@@ -206,6 +206,7 @@ namespace rct3::park::object
         constexpr std::string_view kSeat = "peep";     ///< A bone so named and numbered is where a rider sits
         constexpr std::string_view kView = "camera";   ///< And so a fixed camera on a ride
         constexpr std::string_view kVendor = "vendor"; ///< A point or bone so named is where a seller stands
+        constexpr std::string_view kDoor = "door";     ///< Points whose names start so mark the leaves of an animal house's door
 
         /// Whether `name` is `kind` and a number.
         bool is_numbered(std::string_view name, std::string_view kind)
@@ -702,6 +703,19 @@ namespace rct3::park::object
                     continue;
                 if (const auto vendor = std::ranges::find_if(shape->effects, [](const ovl::ShapeEffect& e) { return strings::equals_ignoring_case(e.name, kVendor); }); !model->vendor_place && vendor != shape->effects.end())
                     model->vendor_place = column_matrix(&vendor->transform);
+                if (!model->door_place)
+                {
+                    glm::vec3 sum { 0.0f };
+                    usize leaves = 0;
+                    for (const ovl::ShapeEffect& e : shape->effects)
+                        if (e.name.size() >= kDoor.size() && strings::equals_ignoring_case(e.name.substr(0, kDoor.size()), kDoor))
+                        {
+                            sum += glm::vec3(column_matrix(&e.transform)[3]);
+                            ++leaves;
+                        }
+                    if (leaves > 0)
+                        model->door_place = sum / static_cast<f32>(leaves);
+                }
                 // A bench's seats, and a track piece's cameras that photograph its riders, as points named and
                 // numbered as a ride's seat and camera bones are, in number order.
                 for (const auto& [kind, places] : { std::pair { kSeat, &model->seat_places }, std::pair { kView, &model->view_places } })

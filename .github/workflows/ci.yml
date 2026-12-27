@@ -119,7 +119,9 @@ jobs:
           key: ccache-${{ matrix.cache }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   # ccache as on Linux: copies of ccache.exe named clang++.exe and clang.exe come first on the path (a copy, as
-  # MSYS2 symlinks are not real ones for Windows programs), and ccache then runs the next ones, Clang's.
+  # MSYS2 symlinks are not real ones for Windows programs). CCACHE_PATH names the folder of the real Clang: left to
+  # search the path, ccache does not know a copy of itself under another name, takes it for the compiler and puts
+  # the copy's time, new in every run, into every key, so nothing was ever found in the cache.
   windows:
     name: build and test (Windows)
     needs: format
@@ -180,7 +182,7 @@ jobs:
       - name: Test
         run: |
           # The tests and the viewer together need about 360 MB of cache; 1G as on Linux, for the reasons given there.
-          export PATH="/opt/ccache:$PATH" CCACHE_DIR="$PWD/.ccache" CCACHE_MAXSIZE=1G CCACHE_SLOPPINESS=pch_defines,time_macros RCT3PP_FINGERPRINTS=fingerprints.txt
+          export PATH="/opt/ccache:$PATH" CCACHE_PATH="$(cygpath -w /clang64/bin)" CCACHE_DIR="$PWD/.ccache" CCACHE_MAXSIZE=1G CCACHE_SLOPPINESS=pch_defines,time_macros RCT3PP_FINGERPRINTS=fingerprints.txt
           ccache --zero-stats
           ./nob test
 
@@ -194,7 +196,7 @@ jobs:
 
       - name: Build the viewer
         run: |
-          export PATH="/opt/ccache:/opt/slang/bin:$PATH" CCACHE_DIR="$PWD/.ccache" CCACHE_MAXSIZE=1G
+          export PATH="/opt/ccache:/opt/slang/bin:$PATH" CCACHE_PATH="$(cygpath -w /clang64/bin)" CCACHE_DIR="$PWD/.ccache" CCACHE_MAXSIZE=1G
           ./nob app
           ccache --show-stats
 

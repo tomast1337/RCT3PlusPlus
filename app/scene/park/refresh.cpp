@@ -287,10 +287,12 @@ namespace rct3::scene::park
 
         /// Starts posing the riders seated in the ride cars away from the frame, each car's in the car's own
         /// space; place_cars moves them with their cars. Riders drawn at no level of detail are left out.
-        std::future<RidersBuild> pose_riders(ParkScene* scene)
+        std::future<RidersBuild> pose_riders(ParkScene* scene, rct3::park::MovingMeshes spare)
         {
-            std::map<std::optional<usize>, std::vector<rct3::park::person::PlacedPerson>> by_car;
-            std::map<entt::entity, ParkScene::RiderTurn> turns;
+            std::vector<ParkScene::SeatedRider>& seated = scene->seated_riders;
+            std::vector<ParkScene::RiderTurn>& turns = scene->next_rider_turns;
+            seated.clear();
+            turns.clear();
             for (usize i = 0; i < scene->shown_people.size() && i < scene->people_levels.size(); ++i)
             {
                 const ShownPerson& shown = scene->shown_people[i];
@@ -319,10 +321,10 @@ namespace rct3::scene::park
                     const auto* thrill = scene->sim.registry.try_get<simulation::Thrill>(shown.guest);
                     const RideReaction now = thrill != nullptr ? thrill->reaction : RideReaction::Calm;
                     // Riders not posed last time show no change.
-                    const auto last = scene->rider_turns.find(shown.guest);
-                    auto& turn = turns[shown.guest] = last != scene->rider_turns.end() ? last->second : ParkScene::RiderTurn { now, now, scene->park_clock };
+                    const auto last = std::ranges::lower_bound(scene->rider_turns, shown.guest, { }, &ParkScene::RiderTurn::guest);
+                    auto& turn = turns.emplace_back(last != scene->rider_turns.end() && last->guest == shown.guest ? *last : ParkScene::RiderTurn { shown.guest, now, now, scene->park_clock });
                     if (turn.now != now)
-                        turn = { turn.now, now, scene->park_clock };
+                        turn = { shown.guest, turn.now, now, scene->park_clock };
                     // Bringing down their hands or their arms from their eyes, then raising them, then the loop.
                     std::array<rct3::park::person::Clip, 3> clips;
                     usize count = 0;
@@ -346,19 +348,30 @@ namespace rct3::scene::park
                         pose.time = at.seconds;
                     }
                 }
-                by_car[seat->carrier].push_back(pose);
+                seated.push_back({ .car = seat->carrier, .pose = pose });
             }
-            scene->rider_turns = std::move(turns);
-            return std::async(std::launch::async, [&library = *scene->person_models, &runs = scene->rider_runs, &gathered = scene->rider_gathered, by_car = std::move(by_car)] {
-                std::vector<std::span<const rct3::park::person::PlacedPerson>> groups;
-                RidersBuild built;
-                for (const auto& [car, riders] : by_car)
+            std::ranges::sort(turns, { }, &ParkScene::RiderTurn::guest);
+            std::swap(scene->rider_turns, turns);
+            // By car, those not in one first, each car's riders in the order met.
+            std::ranges::stable_sort(seated, { }, &ParkScene::SeatedRider::car);
+            scene->rider_poses.clear();
+            scene->rider_groups.clear();
+            RidersBuild built;
+            for (usize i = 0; i < seated.size(); ++i)
+            {
+                if (i == 0 || seated[i].car != seated[i - 1].car)
+                    built.cars.push_back(seated[i].car);
+                scene->rider_poses.push_back(seated[i].pose);
+            }
+            for (usize i = 0, first = 0; i < seated.size(); ++i)
+                if (i + 1 == seated.size() || seated[i + 1].car != seated[i].car)
                 {
-                    groups.emplace_back(riders);
-                    built.cars.push_back(car);
+                    scene->rider_groups.emplace_back(std::span(scene->rider_poses).subspan(first, i + 1 - first));
+                    first = i + 1;
                 }
-                built.riders = rct3::park::person::carried_people_meshes(&library, groups, &runs, &gathered);
-                return built;
+            return scene->rider_jobs->run([&library = *scene->person_models, &runs = scene->rider_runs, &gathered = scene->rider_gathered, &groups = scene->rider_groups, built = std::move(built), spare = std::move(spare)] mutable {
+                built.riders = rct3::park::person::carried_people_meshes(&library, groups, &runs, &gathered, std::move(spare));
+                return std::move(built);
             });
         }
 
@@ -1613,17 +1626,19 @@ namespace rct3::scene::park
             place_people(&scene->moving_placed, scene, &scene->people_levels, scene->people_clock, true, view, scene->simulate);
             scene->moving_build = scene->moving_jobs->run([&library = *scene->person_models, &runs = scene->moving_runs, &placed = scene->moving_placed, spare = std::move(spare)] mutable { return rct3::park::person::person_mesh(&library, placed, &runs, std::move(spare)); });
         }
+        // Likewise the riders' mesh it replaces.
+        rct3::park::MovingMeshes spare_riders;
         if (ready(&scene->riders_build))
         {
             RidersBuild built = scene->riders_build.get();
-            scene->riders = std::move(built.riders);
+            spare_riders = std::exchange(scene->riders, std::move(built.riders));
             scene->rider_cars = std::move(built.cars);
         }
         scene->since_riders += elapsed;
         if (scene->simulate && scene->since_riders >= kRidersRebuildInterval && !scene->riders_build.valid())
         {
             scene->since_riders = { };
-            scene->riders_build = profiling::section("Riders", [&] { return pose_riders(scene); });
+            scene->riders_build = profiling::section("Riders", [&] { return pose_riders(scene, std::move(spare_riders)); });
         }
     }
 

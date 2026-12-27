@@ -271,13 +271,42 @@ namespace rct3::scene
             // An entrance shows the park's name, or that the park is closed. A placed sign shows what the player
             // wrote, or that there is no entry; other kinds show nothing. A ride's sign, open, shows the ride's name;
             // else what it is doing.
-            std::u16string words;
+            // 1. What the words are made from, compared with what they were made from last.
+            bool no_entry = false;
+            i64 state = 0;
+            std::string_view text;
+            std::string_view more;
             if (sign.placed)
             {
                 const save::model::SignState& placed = scene->signs[*sign.placed];
                 // A sign that cannot forbid entry shows its words whatever its kind says.
                 const auto model = scene->models.find(rct3::park::object::model_ref(&sign.object));
-                const bool no_entry = placed.kind == 1 && model != scene->models.end() && model->second.no_entry;
+                no_entry = placed.kind == 1 && model != scene->models.end() && model->second.no_entry;
+                state = (static_cast<i64>(no_entry) << 32) | static_cast<u32>(placed.kind);
+                text = placed.text;
+            }
+            else if (!sign.ride)
+            {
+                state = park.flags.has(save::model::ParkFlag::Open) ? 1 : 0;
+                text = park.name;
+                more = park.scenario_name;
+            }
+            else
+            {
+                const save::model::AttractionCommon& ride = scene->rides.rides[sign.ride->value].base;
+                state = (static_cast<i64>(ride.state) << 32) | static_cast<i64>(ride.repair_status);
+                text = ride.name;
+                more = ride.symbol;
+            }
+            LedSign::Source& from = sign.made_from;
+            if (from.strings == &*assets->strings && from.state == state && from.text == text && from.more == more)
+                continue;
+            from = { .strings = &*assets->strings, .state = state, .text = std::string(text), .more = std::string(more) };
+            // 2. The words.
+            std::u16string words;
+            if (sign.placed)
+            {
+                const save::model::SignState& placed = scene->signs[*sign.placed];
                 words = no_entry ? std::u16string(assets->strings->get("Sign_NoEntry")) : placed.kind == 0 || placed.kind == 1 ? strings::to_utf16(placed.text) : std::u16string { };
             }
             else if (!sign.ride)
@@ -307,7 +336,8 @@ namespace rct3::scene
             sign.shift = shift;
             if (std::exchange(in_pass, false))
                 device->end_pass();
-            const ovl::texture::RgbaImage window = rct3::park::sign_window(&sign.loop, shift, sign.width, sign.colour);
+            ovl::texture::RgbaImage& window = scene->led_signs.window;
+            window = rct3::park::sign_window(&sign.loop, shift, sign.width, sign.colour, std::move(window));
             device->update_texture(texture->second.handle, std::as_bytes(std::span(window.pixels)));
         }
         if (!in_pass)

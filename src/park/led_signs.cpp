@@ -73,12 +73,10 @@ namespace rct3::park
         return { };
     }
 
-    ovl::texture::RgbaImage sign_window(const ovl::texture::RgbaImage* loop, u32 shift, u32 width, LampColour colour)
+    ovl::texture::RgbaImage sign_window(const ovl::texture::RgbaImage* loop, u32 shift, u32 width, LampColour colour, ovl::texture::RgbaImage reused)
     {
-        ovl::texture::RgbaImage out;
-        out.width = width;
-        out.height = loop->height;
-        out.pixels.resize(static_cast<usize>(width) * loop->height * kChannels);
+        ovl::texture::RgbaImage out { .width = width, .height = loop->height, .pixels = std::move(reused.pixels) };
+        out.pixels.assign(static_cast<usize>(width) * loop->height * kChannels, 0);
         if (loop->width == 0)
             return out;
         const f32 middle = static_cast<f32>(kSignLamp) / 2;

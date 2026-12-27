@@ -289,6 +289,11 @@ namespace rct3::particles
                 read_aims(file, &index, &o->fields, &display);
                 displays.push_back(std::move(display));
             }
+            // A show whose display is gone gets an empty one of its own, as the game makes it one, so it is not lost.
+            if (shows)
+                for (const save::Object& root : file->objects)
+                    if (of_class(file, &root, "ShowController") && !std::ranges::contains(displays, root.id, &Display::show))
+                        displays.push_back({ .show = root.id });
             return displays;
         }
     } // namespace

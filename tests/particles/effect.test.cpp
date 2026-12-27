@@ -195,8 +195,8 @@ namespace
 
     /// A park (no other objects) scheduling one display at 21:00 in the third and fourth months, whose three shots
     /// name two placed launchers, ids 40 and 41, the first twice, saved a second and a half into its show; and a show
-    /// ride's own display, without shots.
-    std::vector<std::byte> invented_park()
+    /// ride's own display, without shots. With `lost_display`, a second show ride's controller whose display is gone.
+    std::vector<std::byte> invented_park(bool lost_display = false)
     {
         const Attr shot { "EntriesElement", "struct", 0, { { "Name", "string", 0 }, { "SceneryItemRef", "reference", 8 }, { "SlotIndex", "int32", 4 }, { "Time", "float32", 4 } } };
         const std::vector<std::pair<std::string, std::vector<Attr>>> classes {
@@ -224,7 +224,7 @@ namespace
         put_shot(shots, "Fireworks\\Willow.frw", 40, 1, 1.0f);
         Bytes none;
         none.put_u32(0);
-        b.put_u32(3);
+        b.put_u32(lost_display ? 4 : 3);
         // The park's own names a show controller the park no longer has.
         const auto tune_name = text("Tune.wma");
         const auto show_name = text("Evening Show");
@@ -233,6 +233,8 @@ namespace
         const auto whale_name = text("Whale Show");
         b.put_u32(0).put_u64(2).field(&whale_name).field(&no_tune).put_u32(0xffff).put_u32(22 * 60).field(&none).put_u64(9).put_u8(0).put_u8(0).put_u8(0).put_f32(0);
         b.put_u32(1).put_u64(9).put_u64(2);
+        if (lost_display)
+            b.put_u32(1).put_u64(10).put_u64(0);
         return b.v;
     }
 
@@ -426,6 +428,24 @@ TEST_CASE("a show ride's own display is read apart, marked with its show control
     CHECK(shows->front().name == "Whale Show");
     CHECK(shows->front().show == 9u);
     CHECK(shows->front().object == 2u);
+}
+
+TEST_CASE("a show ride whose display is gone gets an empty one of its own")
+{
+    const std::vector<std::byte> park = invented_park(true);
+    const auto file = rct3::save::read_save(park, { .verify_checksum = false });
+    REQUIRE(file.has_value());
+    const auto shows = read_show_displays(&*file);
+    REQUIRE(shows.has_value());
+    REQUIRE(shows->size() == 2);
+    CHECK(shows->at(0).show == 9u);
+    const Display& made = shows->at(1);
+    CHECK(made.show == 10u);
+    CHECK(made.object == 0u); // Not in the file
+    CHECK(made.shots.empty());
+    CHECK(made.launchers.empty());
+    // Not one of the park's own.
+    CHECK(read_park_displays(&*file)->size() == 1);
 }
 
 TEST_CASE("a park's display fires from the launchers placed in the park; a show ride's own is not one")

@@ -150,7 +150,8 @@ namespace rct3::particles
     /// shots name.
     [[nodiscard]] std::expected<std::vector<Display>, DisplayError> read_park_displays(const save::SaveFile* file);
 
-    /// The displays of `file`, a park, that its show rides put on, each with `show` set.
+    /// The displays of `file`, a park, that its show rides put on, each with `show` set; an empty one, not in the file
+    /// (`object` 0), for each show that has none.
     [[nodiscard]] std::expected<std::vector<Display>, DisplayError> read_show_displays(const save::SaveFile* file);
 
     /// What most of `display`'s shots are; fireworks when it has none.

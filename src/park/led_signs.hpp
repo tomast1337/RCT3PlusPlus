@@ -55,8 +55,8 @@ namespace rct3::park
     using LampColour = std::array<u8, 3>;
 
     /// The board showing the `width` columns of `loop` from column `shift` on, wrapping round, in lamps of
-    /// `colour`.
-    [[nodiscard]] ovl::texture::RgbaImage sign_window(const ovl::texture::RgbaImage* loop, u32 shift, u32 width, LampColour colour);
+    /// `colour`. A caller drawing board after board hands back the last as `reused`, whose memory it takes.
+    [[nodiscard]] ovl::texture::RgbaImage sign_window(const ovl::texture::RgbaImage* loop, u32 shift, u32 width, LampColour colour, ovl::texture::RgbaImage reused = { });
 
     /// How far the text has moved after `seconds`, in pixels of a loop `length` wide: whole lamps.
     [[nodiscard]] u32 sign_shift(f32 seconds, u32 length);

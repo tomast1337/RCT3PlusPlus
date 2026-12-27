@@ -51,6 +51,14 @@ namespace rct3::scene
         u32 width = 0;                                          ///< Of the board's picture, whole lamps
         rct3::park::LampColour colour = rct3::park::kSignWhite; ///< Of its lamps
         std::u16string shown;
+        /// What `shown` was made from: the strings, a number for the state of what it shows, and its texts. The words
+        /// are made again only when one of these changes, as making them allocates.
+        struct Source
+        {
+            const ui::StringTable* strings = nullptr;
+            i64 state = -1;
+            std::string text { }, more { };
+        } made_from;
         ovl::texture::RgbaImage loop;
         u32 shift = UINT32_MAX; ///< Of the loop the board shows; UINT32_MAX before it shows any
     };
@@ -65,7 +73,8 @@ namespace rct3::scene
         std::vector<ovl::texture::RgbaImage> font_pages; ///< Of `font`, by its glyphs' page index
         bool font_tried = false;
         ui::UiTextures board_textures;
-        bool stale = true; ///< Put the signs up again at the next update
+        ovl::texture::RgbaImage window; ///< The last board drawn, kept so the next one reuses its memory
+        bool stale = true;              ///< Put the signs up again at the next update
         /// The counts of paths, rides and objects the signs were put up for.
         /// shortcut: a path raised or changed in place keeps the counts, so its sign stays; upgrade to a change
         /// counter on the paths if signs float.

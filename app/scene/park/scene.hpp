@@ -884,12 +884,13 @@ namespace rct3::scene::park
         /// A rider's last change of reaction as their pose shows it: from what to what, and scene.park_clock then.
         struct RiderTurn
         {
+            entt::entity guest = entt::null;
             simulation::RideReaction was = simulation::RideReaction::Waiting;
             simulation::RideReaction now = simulation::RideReaction::Waiting;
             f32 since = 0;
         };
-        /// Of the riders posed last, by guest.
-        std::map<entt::entity, RiderTurn> rider_turns;
+        /// Of the riders posed last, sorted by guest; and the list the next posing fills, kept for its memory.
+        std::vector<RiderTurn> rider_turns, next_rider_turns;
         /// A flat ride its bones move, or scenery its bones move on its own (animatronics): drawn apart from the
         /// other objects, a piece per bone.
         struct BonedRide
@@ -955,7 +956,16 @@ namespace rct3::scene::park
         std::future<rct3::park::object::ObjectMesh> moving_build; ///< The people in motion, posed away from the frame
         rct3::park::person::PersonRuns rider_runs { };            ///< Kept for riders_build, like moving_runs
         rct3::park::person::PersonRuns rider_gathered { };        ///< Kept for riders_build, like moving_runs
-        std::future<RidersBuild> riders_build;                    ///< The riders, posed away from the frame
+        /// A seated rider posed, with what carries them (as rider_cars), for sorting by it.
+        struct SeatedRider
+        {
+            std::optional<usize> car { };
+            rct3::park::person::PlacedPerson pose { };
+        };
+        std::vector<SeatedRider> seated_riders;                                      ///< Kept for pose_riders, like moving_placed
+        std::vector<rct3::park::person::PlacedPerson> rider_poses;                   ///< Whom riders_build poses, by car; kept like moving_placed
+        std::vector<std::span<const rct3::park::person::PlacedPerson>> rider_groups; ///< Each car's riders in rider_poses; kept likewise
+        std::future<RidersBuild> riders_build;                                       ///< The riders, posed away from the frame
         /// Riders seated in the ride cars, each car's posed in the car's own space so they move with it.
         rct3::park::MovingMeshes riders;
         /// By piece of `riders`: what carries them, a car in `cars` or past those a seat in `seat_carriers`, or none
@@ -1154,9 +1164,10 @@ namespace rct3::scene::park
         StructureTools structures;                                     ///< The scenery menu's tools that pick out and place structures
         DesignFiles designs;                                           ///< The window that saves a ride's design
         LedSigns led_signs;                                            ///< The scrolling boards over queues and on park entrances
-        /// The thread moving_build runs on, kept so each build starts none. Last, so it finishes its build before
-        /// what the build reads goes; on the heap, as the scene moves.
+        /// The threads moving_build and riders_build run on, kept so each build starts none. Last, so they finish
+        /// their builds before what the builds read goes; on the heap, as the scene moves.
         std::unique_ptr<core::JobThread> moving_jobs = std::make_unique<core::JobThread>();
+        std::unique_ptr<core::JobThread> rider_jobs = std::make_unique<core::JobThread>();
     };
 
     /// The stages of loading a park, in the order they run.

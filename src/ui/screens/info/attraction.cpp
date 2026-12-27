@@ -676,6 +676,10 @@ namespace rct3::ui::screens::info
             page->controls.push_back(std::move(wait));
             wait_controls(page, AttractionControl::MinWaitOn, AttractionControl::MinWait, "RideOpModeDialog_MinWaitTime", strings, o.min_wait);
             wait_controls(page, AttractionControl::MaxWaitOn, AttractionControl::MaxWait, "RideOpModeDialog_MaxWaitTime", strings, o.max_wait);
+            // shortcut: offered on pool rides, which parks keep it set on, and on any ride a park set it on; offer it on
+            // every kind the game does once that list is known.
+            if (f->pool_ride || o.departure_interval)
+                wait_controls(page, AttractionControl::DepartureIntervalOn, AttractionControl::DepartureInterval, "RideOpModeDialog_DepartureInterval", strings, o.departure_interval);
             for (const auto& [id, key, on, help] : { std::tuple { AttractionControl::LeaveOnArrival, "RideOpModeDialog_LeaveIfAnotherArrives", o.leave_if_other_train_enters_station, "RideOpModeDialog_LeaveIfAnotherArrives_Tooltip" }, std::tuple { AttractionControl::LowFriction, "RideOpModeDialog_LowFriction", f->low_friction, "RideOpModeDialog_LowFriction_TT" } })
             {
                 InfoControl c = tick(id, key, text(strings, key), on);

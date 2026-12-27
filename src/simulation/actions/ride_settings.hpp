@@ -25,6 +25,8 @@ namespace rct3::simulation::actions
         SyncStations,   ///< Nought or one
         LeaveOnArrival, ///< Nought or one: a train leaves when another comes into the station
         Mode,           ///< A tracked ride's operating mode, numbered as the save's; only while it is not open
+        /// Whole seconds; none turns it off
+        DepartureInterval,
     };
 
     /// Sets one of a ride's settings.
@@ -32,7 +34,7 @@ namespace rct3::simulation::actions
     {
         save::model::ObjectId ride = 0;
         RideSetting setting = RideSetting::TicketPrice;
-        std::optional<i32> value { }; ///< None only for a wait turned off
+        std::optional<i32> value { }; ///< None only for a wait or departure interval turned off
     };
 
     /// Calls a mechanic to the ride, to inspect it or mend it.

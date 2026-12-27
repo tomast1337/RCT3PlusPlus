@@ -1049,7 +1049,7 @@ TEST_CASE("a tracked ride keeps its low friction tick, its mechanic's time on th
     REQUIRE(w->model.rides.size() == 2);
     const Ride& r = w->model.rides[0];
     CHECK(r.options.low_friction);
-    CHECK(r.raw_departure_interval_secs == 5);
+    CHECK(r.options.departure_interval == 5); // A pool slide's
     CHECK(r.car_light_colours == RideColours { 7, 18, 28 });
     CHECK(r.base.since_mechanic_sent.value == 42.5f);
     CHECK(r.base.raw_fixable_flags == 4);
@@ -1058,8 +1058,10 @@ TEST_CASE("a tracked ride keeps its low friction tick, its mechanic's time on th
     CHECK(w->model.rides[1].kind == RideKind::Gallery);
     CHECK(w->model.rides[1].breakdown.inspection_interval == 6);
 
-    objs[0].f("FrictionMultiplier", 1);
-    CHECK_FALSE(build(&schema, objs)->model.rides[0].options.low_friction);
+    objs[0].f("FrictionMultiplier", 1).i("DepartureIntervalSecs", -2);
+    const auto unticked = build(&schema, objs);
+    CHECK_FALSE(unticked->model.rides[0].options.low_friction);
+    CHECK_FALSE(unticked->model.rides[0].options.departure_interval); // Off, as most rides keep it
 }
 
 TEST_CASE("a stall's thought keeps the item on sale it is about")

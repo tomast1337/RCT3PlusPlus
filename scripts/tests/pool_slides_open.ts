@@ -35,6 +35,30 @@ for (const i of saved) {
     expect(why == null, `${r.name} (${r.symbol}) open again, not ${why}`);
 }
 
+// The first slide's operating page shows its departure interval beside the waits, as the park kept it (parks keep 5
+// seconds on slides).
+{
+    const slide = must(
+        saved.find((i) => !/LazyRiver/i.test(rides.list()[i].symbol)),
+        "a slide",
+    );
+    rides.show(slide);
+    await until(() => ui.find("info/Attraction_OpMode") !== undefined, 120, "the slide's window");
+    await ui.click("info/Attraction_OpMode");
+    await frames(10);
+    const tick = must(ui.find("info/body/RideOpModeDialog_DepartureInterval"), "the departure interval tick");
+    const seconds = must(
+        ui.find("info/body/RideOpModeDialog_DepartureInterval_seconds"),
+        "the departure interval's seconds",
+    );
+    log("departure interval:", tick.on, seconds.text, "disabled:", seconds.disabled ?? false);
+    expect(tick.on === (seconds.disabled !== true), "its seconds greyed only while it is off");
+    await screenshot("pool_slides_open_departure_interval");
+    await ui.click("info/Guest_Rides"); // Back to the first page, which the window opens on next
+    await ui.click("info/close");
+    await frames(5);
+}
+
 // 2. Swimmers ride each slide again, but one broken down, which stays shut till mended.
 for (const slide of saved.filter((i) => !/LazyRiver/i.test(rides.list()[i].symbol))) {
     const info = () => rides.list()[slide];

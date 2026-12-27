@@ -1017,8 +1017,12 @@ namespace rct3::scene::park
             wait_on(simulation::actions::RideSetting::MinWait, MinWait);
         else if (change->id == ui::screens::info::control_id(MaxWaitOn))
             wait_on(simulation::actions::RideSetting::MaxWait, MaxWait);
+        else if (change->id == ui::screens::info::control_id(DepartureIntervalOn))
+            wait_on(simulation::actions::RideSetting::DepartureInterval, DepartureInterval);
         else if (change->id == ui::screens::info::control_id(MinWait))
             set_ride(simulation::actions::RideSetting::MinWait, change->value);
+        else if (change->id == ui::screens::info::control_id(DepartureInterval))
+            set_ride(simulation::actions::RideSetting::DepartureInterval, change->value);
         else if (change->id == ui::screens::info::control_id(MaxWait))
             set_ride(simulation::actions::RideSetting::MaxWait, change->value);
         else if (change->id == ui::screens::info::control_id(WaitFor))

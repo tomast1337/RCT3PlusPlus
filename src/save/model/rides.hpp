@@ -256,6 +256,10 @@ namespace rct3::save::model
         /// The ride window's Low friction tick, of a tracked ride.
         /// shortcut: the trains run as without it; lower their losses once how much is seen in game.
         bool low_friction = false;
+        /// The operating window's departure interval, whole seconds; none when its tick is off. Pool slides keep 5,
+        /// some other pool rides 20, the rest none.
+        /// shortcut: the trains and riders leave as without it; send them by it once a pool slide is watched in game.
+        std::optional<i32> departure_interval { };
     };
 
     struct RaceState
@@ -544,9 +548,6 @@ namespace rct3::save::model
         std::string override_fence_symbol { }, override_fence_overlay { };
         std::string platform_style { }; ///< Tracked rides
         std::string platform_type { };
-        /// Of a tracked or flat ride, as the park kept it: 5 on pool slides, 20 on some other pool rides, -2 on the
-        /// rest. Meaning to check in game, never acted on.
-        i32 raw_departure_interval_secs = 0;
 
         // Tracked rides
         ObjectId track_id = 0;

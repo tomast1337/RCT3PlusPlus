@@ -530,7 +530,7 @@ TEST_CASE("a save keeps a ride's low friction tick, a stall thought's item, a ka
     ride.options.low_friction = true;
     ride.base.since_mechanic_sent = { 30.5f };
     ride.base.raw_fixable_flags = 4;
-    ride.raw_departure_interval_secs = 20;
+    ride.options.departure_interval = 20;
     ride.car_light_colours = { 7, 18, 28 };
     ride.track.emplace().pieces.emplace_back().raw_tunnel_light_colours = -3431;
     save::model::Train& kart = ride.trains.emplace_back();
@@ -544,7 +544,7 @@ TEST_CASE("a save keeps a ride's low friction tick, a stall thought's item, a ka
     CHECK(back.options.low_friction);
     CHECK(back.base.since_mechanic_sent.value == 30.5f);
     CHECK(back.base.raw_fixable_flags == 4);
-    CHECK(back.raw_departure_interval_secs == 20);
+    CHECK(back.options.departure_interval == 20);
     CHECK(back.car_light_colours == ride.car_light_colours);
     CHECK(back.track->pieces.at(0).raw_tunnel_light_colours == -3431);
     REQUIRE(back.trains.at(0).racing);

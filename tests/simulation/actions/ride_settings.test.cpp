@@ -137,6 +137,17 @@ TEST_CASE("a ride's waits turn off and on again")
     CHECK_FALSE(p.rides.rides.front().options.min_wait);
 }
 
+TEST_CASE("a ride's departure interval turns on with its seconds and off again")
+{
+    Park p;
+    const Action every { ChangeRide { .ride = kRideId, .setting = RideSetting::DepartureInterval, .value = 15 } };
+    REQUIRE(simulation::actions::apply(&p.world, &every));
+    CHECK(p.rides.rides.front().options.departure_interval == 15);
+    const Action off { ChangeRide { .ride = kRideId, .setting = RideSetting::DepartureInterval, .value = std::nullopt } };
+    REQUIRE(simulation::actions::apply(&p.world, &off));
+    CHECK_FALSE(p.rides.rides.front().options.departure_interval);
+}
+
 TEST_CASE("a tracked ride's operating mode changes to one its kind allows, and only while it is not open")
 {
     using enum save::model::OperatingMode;

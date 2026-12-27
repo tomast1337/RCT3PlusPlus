@@ -362,9 +362,10 @@ namespace rct3::ui::screens::info
 
     [[nodiscard]] InfoPage attraction_page(AttractionTab tab, const AttractionFacts* facts, const StringTable* strings, const InfoUnits* units, usize section = 0);
 
-    /// The latest of the thoughts `all` on `page`, newest first, as many as it has room for, each with its mood's face.
+    /// The latest of the thoughts `all` on `page`, newest first, as many as it has room for, each with its mood's face
+    /// and, when it is one of `guests`', the name of the guest who had it.
     /// Of `stall`'s, one about an item it sells names the item, named as among `kinds`; the rest name the page.
-    void add_thoughts(InfoPage* page, std::span<const save::model::ThoughtEntry> all, const StringTable* strings, const save::model::Stall* stall = nullptr, std::span<const park::CarriedKind> kinds = { });
+    void add_thoughts(InfoPage* page, std::span<const save::model::ThoughtEntry> all, std::span<const save::model::Guest> guests, const StringTable* strings, const save::model::Stall* stall = nullptr, std::span<const park::CarriedKind> kinds = { });
 
     /// What a saved design's browser says of it, worded as a ride's results are: the ground it covers, its
     /// price, its ratings when it was rated and its test results when it was tested.

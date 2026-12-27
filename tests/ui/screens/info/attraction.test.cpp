@@ -513,6 +513,22 @@ TEST_CASE("the thoughts page shows the latest thoughts about the attraction firs
     CHECK(page.lines[0].value.empty());
 }
 
+TEST_CASE("a thought one of the park's guests had is put in quotes after their name")
+{
+    StringTable s = table();
+    s.add("Thought_ImTired1", u"Tired");
+    save::model::Ride ride;
+    ride.thoughts = { { .guest = 7, .thought = 2, .time = 20 }, { .guest = 8, .thought = 2, .time = 10 } };
+    std::vector<save::model::Guest> guests(1);
+    guests[0].person = { .id = 7, .name = "Anna B" };
+    const AttractionFacts f { .common = &ride.base, .ride = &ride, .guests = guests };
+    const InfoUnits info_units;
+    const InfoPage page = attraction_page(AttractionTab::Thoughts, &f, &s, &info_units);
+    REQUIRE(page.lines.size() == 2);
+    CHECK(page.lines[0].label == u"Anna B:\"Tired\"");
+    CHECK(page.lines[1].label == u"Tired"); // A guest no longer in the park
+}
+
 TEST_CASE("a stall's thought about an item it sells names the item; one about nothing it sells names the stall")
 {
     StringTable s = table();

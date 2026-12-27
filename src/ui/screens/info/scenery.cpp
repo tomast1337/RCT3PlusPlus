@@ -328,7 +328,7 @@ namespace rct3::ui::screens::info
             else if (tab == SceneryTab::RoomThoughts)
             {
                 // With none yet, an empty line keeps the paper the thoughts go on.
-                add_thoughts(&page, pool.thoughts, strings);
+                add_thoughts(&page, pool.thoughts, { }, strings); // (a room's thoughts keep no guest)
                 if (page.lines.empty())
                     page.lines.push_back({ });
             }

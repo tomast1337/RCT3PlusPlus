@@ -19,6 +19,9 @@
 namespace rct3::scene::park
 {
 
+    /// The way the wind blows across the park, along x and z: rain leans and plants sway along it.
+    inline constexpr glm::vec2 kWindWay { 0.94386f, 0.33035f }; // (1, 0.35) made one long
+
     /// A corner of a streak's quad, as drawn.
     struct RainCorner
     {

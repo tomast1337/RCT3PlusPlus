@@ -314,9 +314,10 @@ namespace rct3::render
         glm::vec3 sun { 0.0f };    ///< On a surface facing the sun
         glm::vec3 sky { 1.0f };    ///< From above, on a surface facing up
         glm::vec3 ground { 0.0f }; ///< From below, on a surface facing down
-        /// The sun's shadow: the depth of a target drawn from the sun, and a 5 by 2 Rgba32Float texture of how it
+        /// The sun's shadow: the depth of a target drawn from the sun, and a 5 by 3 Rgba32Float texture of how it
         /// was drawn, in its first row: the world-to-map transform's four columns, then texel size in world units
-        /// and depth bias in map depth. Without both, nothing is in shadow.
+        /// and depth bias in map depth. Without both, nothing is in shadow. The texture's third row is the wind
+        /// (see `sway`).
         TextureHandle shadow_map;
         TextureHandle shadow_view;
         /// The Lit shaders only: an older shadow, drawn as the second row of `shadow_view` says, mixed in with
@@ -351,6 +352,10 @@ namespace rct3::render
         /// The Lit shaders only: only depth is wanted, as in a shadow map. The picture is read only for the pixels a
         /// cut-out or `cut_clear` leaves out, and nothing is lit.
         bool depth_only = false;
+        /// The Lit shaders only: plants sway (park::GroundVertex::sway) in the wind the first texel of
+        /// `shadow_view`'s third row holds: the way it blows across x and z, its strength (0 to 1), and how far
+        /// through its loop it is (0 to 1). Needs `shadow_view`, but not `shadow_map`.
+        bool sway = false;
     };
 
     /// What the Water shader needs besides its light and pictures.

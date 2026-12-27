@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdint>
 #include <format>
+#include <numbers>
 #include <optional>
 #include <tuple>
 #include <utility>
@@ -31,6 +32,11 @@ namespace rct3::park::object
         };
 
         using Key = std::tuple<PartBlend, std::string, bool, i32>; // Blend, painted picture, one-sided, chain run
+
+        /// Radians a plant's swing is put out of step per world unit along x and along z, so plants a tile apart
+        /// swing apart. Chosen by eye.
+        constexpr f32 kSwayPhaseAlongX = 1.3f;
+        constexpr f32 kSwayPhaseAlongZ = 0.7f;
 
         FlexiColours colours_of(const save::model::PlacedObject* object, const ColourOverrides* overrides)
         {
@@ -332,6 +338,7 @@ namespace rct3::park::object
             const bool fit = model->second.fits_ground && !stretched && on_ground(&object);
             const auto chain = chains->find(object.id);
             const auto fade = fades->find(object.id);
+            const f32 phase = std::fmod(anchor.x * kSwayPhaseAlongX + anchor.y * kSwayPhaseAlongZ, 2 * std::numbers::pi_v<f32>);
             for (const ModelPart& part : shown.parts)
             {
                 const auto paint = ground_paint_of(part.texture);
@@ -344,6 +351,8 @@ namespace rct3::park::object
                 {
                     const ModelVertex& v = part.vertices[k];
                     glm::vec3 at { transform * glm::vec4(v.position, 1.0f) };
+                    // A plant sways more the higher the point is over its foot, as a stem bends.
+                    const glm::vec2 sway { m.sway * std::max(at.y - transform[3].y, 0.0f), phase };
                     at.y += glm::dot(glm::vec2(at.x, at.z) - anchor, rise);
                     if (fit)
                     {
@@ -351,7 +360,7 @@ namespace rct3::park::object
                             at.y += *ground - transform[3].y;
                     }
                     const glm::vec3 normal = stretched ? glm::normalize(turn * v.normal) : turn * v.normal;
-                    run.vertices.push_back({ at, glm::vec4(1.0f, 1.0f, 1.0f, faded ? water::flow_alpha(fade->second, part.flow[k], part.flow_last) : 1.0f), paint ? ground_uv(at, normal) : v.uv, normal });
+                    run.vertices.push_back({ at, glm::vec4(1.0f, 1.0f, 1.0f, faded ? water::flow_alpha(fade->second, part.flow[k], part.flow_last) : 1.0f), paint ? ground_uv(at, normal) : v.uv, normal, sway });
                 }
                 run.owners.resize(run.vertices.size(), static_cast<u32>(index));
                 for (const u32 i : part.indices)

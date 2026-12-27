@@ -497,7 +497,6 @@ namespace rct3::scene::park
         void draw_shadow_map(render::Device* device, ParkScene* scene)
         {
             scene->light.shadow_map = { };
-            scene->light.shadow_view = { };
             scene->light.shadow_map_before = { };
             scene->light.shadow_before = 0;
             if (!scene->shadows || scene->light.sun_direction.y <= kShadowSunHeight)
@@ -506,17 +505,6 @@ namespace rct3::scene::park
             {
                 scene->shadows = 0;
                 return;
-            }
-            if (!scene->shadow_views)
-            {
-                const std::vector<std::byte> blank(5 * 2 * 16);
-                auto made = device->create_texture({ .width = 5, .height = 2, .format = render::TextureFormat::Rgba32Float, .pixels = blank, .label = "shadow views" });
-                if (!made)
-                {
-                    scene->shadows = 0;
-                    return;
-                }
-                scene->shadow_views = *made;
             }
             const f32 step = glm::radians(0.5f);
             const glm::vec3 to_sun = glm::normalize(scene->light.sun_direction);
@@ -545,7 +533,6 @@ namespace rct3::scene::park
             // Static shadows draw what moves only with the still drawing under it, dynamic ones every frame.
             const bool moving_now = scene->shadows > 1 || still_now;
             scene->light.shadow_map = device->depth_texture(scene->shadow_map);
-            scene->light.shadow_view = scene->shadow_views;
             // What moves is in both maps: in the latest alone, its shadow would vanish at each step of the sun
             // and fade back in as the step's share grows, a blink every second or so.
             const bool moving_before = blend && (moving_now || still_before);
@@ -575,11 +562,6 @@ namespace rct3::scene::park
                 profiling::section("Moving", [&] { draw_shadow(device, scene, { .target = scene->shadow_map, .depth_from = now->still }, sun.view_projection, Casters::Moving); });
             if (moving_before)
                 profiling::section("MovingBefore", [&] { draw_shadow(device, scene, { .target = scene->shadow_map_before, .depth_from = before.still }, sun_before.view_projection, Casters::Moving); });
-            // A step swaps which drawing is the latest, and it is always drawn then, so the rows follow here.
-            std::array<f32, 40> views { };
-            std::ranges::copy(now->view, views.begin());
-            std::ranges::copy(before.view, views.begin() + 20);
-            device->update_texture(scene->shadow_views, std::as_bytes(std::span(views)));
             render::PassDesc back;
             back.clear = false;
             device->begin_pass(back);
@@ -810,6 +792,37 @@ namespace rct3::scene::park
         const glm::mat4 view_projection = rct3::park::view_projection(&scene->camera, aspect(device), scene->seat, scene->seat_across);
         const glm::vec3 eye = rct3::park::eye(&scene->camera, scene->seat);
         profiling::section("Shadows", [&] { draw_shadow_map(device, scene); });
+        profiling::section("Wind", [&] {
+            // The shadow drawings' views (draw_shadow_map), the latest first, then the wind plants sway in
+            // (render::SceneLight::sway), written each frame as the wind moves on.
+            // shortcut: the wind always blows one way and only its strength follows the weather; shadows and far
+            // billboards stand still. Turn it with the weather, and sway the casters, when a park needs it.
+            constexpr units::Seconds kWindLoop { 60 }; ///< The sway repeats after this long; common.slang counts its cycles in it
+            std::array<f32, 60> views { };
+            std::ranges::copy(scene->shadow_drawings[scene->shadow_now].view, views.begin());
+            std::ranges::copy(scene->shadow_drawings[1 - scene->shadow_now].view, views.begin() + 20);
+            const std::array wind { kWindWay.x, kWindWay.y, std::clamp(scene->park.wind, 0.0f, 1.0f), std::fmod(scene->park_clock, kWindLoop.value) / kWindLoop.value };
+            std::ranges::copy(wind, views.begin() + 40);
+            const auto bytes = std::as_bytes(std::span(views));
+            scene->light.sway = false;
+            if (!scene->shadow_views)
+            {
+                auto made = device->create_texture({ .width = 5, .height = 3, .format = render::TextureFormat::Rgba32Float, .pixels = bytes, .label = "shadow views" });
+                if (!made)
+                    return;
+                scene->shadow_views = *made;
+            }
+            else
+            {
+                device->end_pass();
+                device->update_texture(scene->shadow_views, bytes);
+                render::PassDesc back;
+                back.clear = false;
+                device->begin_pass(back);
+            }
+            scene->light.shadow_view = scene->shadow_views;
+            scene->light.sway = true;
+        });
         profiling::section("Lamps", [&] {
             // Lamps come on as the sky darkens, packed again when the strength has moved enough to see.
             scene->light.lamps = { };

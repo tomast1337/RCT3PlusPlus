@@ -1094,7 +1094,7 @@ namespace rct3::scene::park
         usize shadow_now = 0;                    ///< Which of them is the latest
         render::TextureHandle shadow_map;        ///< The latest still drawing with what moves drawn over it
         render::TextureHandle shadow_map_before; ///< The same over the drawing before, while the two blend
-        render::TextureHandle shadow_views;      ///< Both drawings' views, the latest first (render::SceneLight::shadow_view)
+        render::TextureHandle shadow_views;      ///< Both drawings' views, the latest first, then the wind (render::SceneLight::shadow_view)
         f32 shadow_drawn_at = 0;                 ///< `clock` when the latest still drawing was last drawn
         /// Counts changes to what stands still in the park as the shadows draw it (Casters::Still in
         /// drawing.cpp): the ground, the objects shown and Scenery being switched. The kept shadows draw again on one.

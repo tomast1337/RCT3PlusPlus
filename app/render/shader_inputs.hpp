@@ -27,6 +27,8 @@ namespace rct3::render
 
     /// Added to the Lit shaders' flags (`c.w`) for a pass that writes depth alone, as app/shaders/lit.slang reads it.
     inline constexpr u32 kDepthOnlyFlag = 128;
+    /// Added to the Lit shaders' flags (`c.w`) when plants sway (SceneLight::sway), as app/shaders/common.slang reads it.
+    inline constexpr u32 kSwayFlag = 256;
 
     [[nodiscard]] ShaderConstants shader_constants(const DrawCommand* command, Shader shader);
 

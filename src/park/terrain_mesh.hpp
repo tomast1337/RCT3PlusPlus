@@ -40,6 +40,10 @@ namespace rct3::park
         glm::vec4 colour { 1.0f };
         glm::vec2 uv { 0.0f };
         glm::vec3 normal { 0.0f };
+        /// How far the point sways in the wind (render::Shader::Lit): its plant's sway times its height over the
+        /// plant's foot, 0 for all that stands still; and the plant's own phase, in radians, so plants side by side
+        /// do not swing together.
+        glm::vec2 sway { 0.0f };
     };
 
     /// Position and colour, for an untextured draw, and how deep the water stands over the ground there.

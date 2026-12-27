@@ -32,7 +32,6 @@ namespace rct3::scene::park
         constexpr f32 kWidening = 0.12f;             ///< Share of its distance a streak widens by, so far ones still show
         constexpr units::Distance kNearest { 2.5f }; ///< From the eye inside which drops are not drawn
         constexpr f32 kOpacity = 0.5f;               ///< Of the nearest streaks; farther ones fade out
-        const glm::vec3 kWindWay = glm::normalize(glm::vec3(1.0f, 0.0f, 0.35f));
 
         using Corner = RainCorner;
 
@@ -78,7 +77,7 @@ namespace rct3::scene::park
         const auto count = static_cast<usize>(std::clamp(view.amount, 0.0f, 1.0f) * static_cast<f32>(kMostDrops));
         if (!rain->streak || !rain->pipeline || count == 0)
             return;
-        const glm::vec3 velocity = kWindWay * (view.wind * kLean.value) + glm::vec3(0.0f, -kFall.value, 0.0f);
+        const glm::vec3 velocity = glm::vec3(kWindWay.x, 0.0f, kWindWay.y) * (view.wind * kLean.value) + glm::vec3(0.0f, -kFall.value, 0.0f);
         const glm::vec3 along = glm::normalize(velocity);
         const glm::vec3 moved = velocity * view.seconds;
         const glm::vec3 corner = view.eye - glm::vec3(kAcross.value, kHigh.value, kAcross.value) / 2.0f;

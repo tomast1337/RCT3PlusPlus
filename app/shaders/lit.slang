@@ -25,7 +25,7 @@ import common;
 // render::SceneLight, packed. sun_direction.w is 0 without a shadow, else 1 plus the older shadow's weight; sky.w
 // is 1 when the variation is given, plus 2 when the relief map is, plus 4 times the surface detail (0 to 2),
 // plus 16 when the lamps are, plus 32 for a ghost (render::SceneLight::ghost), plus 64 to leave nearly clear pixels out (cut_clear), plus 128 for
-// depth only (depth_only), plus as its fraction how far the texture is moved along v (a lift's chain); sun.w is the haze rate and ground.w the haze colour, 8 bits a channel, red highest.
+// depth only (depth_only), plus 256 when plants sway (common.slang's kSwayFlag), plus as its fraction how far the texture is moved along v (a lift's chain); sun.w is the haze rate and ground.w the haze colour, 8 bits a channel, red highest.
 struct Draw
 {
     float4x4 transform;
@@ -37,10 +37,11 @@ struct Draw
 [[vk::push_constant]] ConstantBuffer<Draw> u_draw;
 
 [shader("vertex")]
-LitVaryings vertex_main([[vk::location(0)]] float3 position, [[vk::location(1)]] float4 color, [[vk::location(2)]] float2 uv, [[vk::location(3)]] float3 normal)
+LitVaryings vertex_main([[vk::location(0)]] float3 position, [[vk::location(1)]] float4 color, [[vk::location(2)]] float2 uv, [[vk::location(3)]] float3 normal, [[vk::location(6)]] float2 sway)
 {
+    const float3 world = (uint(u_draw.sky.w) & kSwayFlag) != 0u ? swayed(position, sway, u_sun_view.Load(int3(0, 2, 0))) : position;
     // Not crossing levels (lit_crossing.slang).
-    return { mul(u_draw.transform, float4(position, 1.0)), color, uv + float2(0.0, frac(u_draw.sky.w)), normal, position, float2(0.0), eye_of(u_draw.transform) };
+    return { mul(u_draw.transform, float4(world, 1.0)), color, uv + float2(0.0, frac(u_draw.sky.w)), normal, world, float2(0.0), eye_of(u_draw.transform) };
 }
 
 // How much of the 2 by 2 texels round `at` (in texels, from the map's corner) lies nearer the sun than `depth`,

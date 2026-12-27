@@ -15,12 +15,23 @@
 namespace rct3::simulation::tuning
 {
 
+    /// From this temperature on, guests get thirsty this many times as fast.
+    struct ThirstBand
+    {
+        units::Degrees from;
+        units::Factor faster;
+    };
+
     /// Needs and moods while walking about.
     struct Needs
     {
-        /// Fitted to saves: the median rise of guests between two saves of a park ten minutes apart, over ten
-        /// career parks. Thirst is the one taken at 22-25 degrees, the heat adding to it above `Weather::hot`.
-        units::PerSecond thirst = units::PerSecond::over({ 4500 });
+        /// Measured from saves: the median rise of guests between two saves of a park ten minutes apart, over ten
+        /// career parks. Thirst is the one at 20 degrees or less; it rises in whole steps whose size goes only by the
+        /// temperature, in four bands (`thirst_bands`), and nowhere past the hottest.
+        units::PerSecond thirst = units::PerSecond::over({ 5430 });
+        /// Measured from saves, as thirst: each band's edge lies between two whole degrees, 20 and 21, 24 and 25,
+        /// 27 and 28. Hottest last.
+        std::array<ThirstBand, 3> thirst_bands { ThirstBand { .from = { 20.5f }, .faster = { 4.0 / 3 } }, ThirstBand { .from = { 24.5f }, .faster = { 11.0 / 6 } }, ThirstBand { .from = { 27.5f }, .faster = { 8.0 / 3 } } };
         units::PerSecond hunger = units::PerSecond::over({ 2130 });  ///< Fitted to saves, as thirst
         units::PerSecond bladder = units::PerSecond::over({ 4080 }); ///< Fitted to saves, as thirst
         units::PerSecond tiring = units::PerSecond::over({ 3600 });  ///< Energy lost while walking about
@@ -242,8 +253,8 @@ namespace rct3::simulation::tuning
         units::Share covered { 0.5f };                                  ///< Of a ride under cover, enough to keep its riders dry
         units::Frequency rain_leave = units::Frequency::every({ 90 });  ///< Guests leaving an open-air ride's queue; three times that in a storm
         units::Degrees hot { 25 };                                      ///< From which guests get thirsty faster
-        units::Degrees cold { 10 };                                     ///< Under which guests get hungry faster
-        units::Share heat_per_degree { 0.1f };                          ///< Extra thirst, or hunger in the cold, per degree past those
+        units::Degrees cold { 10 };                                     ///< Under which guests want hot food and drink
+        units::Share heat_per_degree { 0.1f };                          ///< Extra sweat per degree past `hot`
         units::PerSecond sweat = units::PerSecond::over({ 900 });       ///< Heat gained out in the sun on a hot day, more for each degree past `hot`
         units::PerSecond cooling = units::PerSecond::over({ 90 });      ///< Heat lost in the shade, on a cooler day, or while wet
         units::PerSecond heat_gloom = units::PerSecond::over({ 1200 }); ///< Happiness lost while too hot

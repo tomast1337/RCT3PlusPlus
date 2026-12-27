@@ -170,9 +170,10 @@ TEST_CASE("needs grow and a pressing need spoils the mood")
     const auto guest = park.guest({ 0, 0 }, { .thirst = 0.69f, .happiness = 0.5f, .cash = { 0 } });
     park.run_seconds(600);
     auto& r = park.world().registry;
-    // About as fast as guests' needs grow in the original's saves: thirst over 4500 s, hunger 2130, bladder 4080.
+    // About as fast as guests' needs grow in the original's saves: thirst over 5430 s at 20 degrees, hunger 2130,
+    // bladder 4080.
     const Needs& needs = r.get<Needs>(guest);
-    CHECK(needs.thirst.value == doctest::Approx(0.69f + 600.0f / 4500).epsilon(0.02));
+    CHECK(needs.thirst.value == doctest::Approx(0.69f + 600.0f / 5430).epsilon(0.02));
     CHECK(needs.hunger.value == doctest::Approx(600.0f / 2130).epsilon(0.02));
     CHECK(needs.bladder.value == doctest::Approx(600.0f / 4080).epsilon(0.02));
     // Pressing from the first seconds: more lost than settling back towards neutral gives back, and more again for

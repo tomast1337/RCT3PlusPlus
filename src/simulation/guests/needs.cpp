@@ -40,8 +40,10 @@ namespace rct3::simulation::guests
         };
         // Out of the rain: under an umbrella, or under cover.
         const auto sheltered = [&](entt::entity guest) { return r.all_of<Umbrella>(guest) || under(guest, Over::Cover); };
-        const f32 thirst = 1 + kTuning.weather.heat_per_degree.value * std::max(weather.temperature.value - kTuning.weather.hot.value, 0.0f);
-        const f32 hunger = 1 + kTuning.weather.heat_per_degree.value * std::max(kTuning.weather.cold.value - weather.temperature.value, 0.0f);
+        f32 thirst = 1;
+        for (const tuning::ThirstBand& band : kTuning.needs.thirst_bands)
+            if (weather.temperature.value >= band.from.value)
+                thirst = static_cast<f32>(band.faster.value);
         const auto view = r.view<Needs, Mood>();
         std::vector<entt::entity>& guests = world->buffers.needy;
         sorted(view, &guests);
@@ -51,7 +53,7 @@ namespace rct3::simulation::guests
                 auto [needs, mood] = view.get<Needs, Mood>(guests[i]);
                 mood.nausea.value = clamp01(mood.nausea.value - kTuning.sickness.settle.value * dt / (eating(&r, guests[i]) ? kTuning.sickness.full_stomach.value : 1));
                 needs.thirst.value = clamp01(needs.thirst.value + kTuning.needs.thirst.value * thirst * dt);
-                needs.hunger.value = clamp01(needs.hunger.value + kTuning.needs.hunger.value * hunger * dt);
+                needs.hunger.value = clamp01(needs.hunger.value + kTuning.needs.hunger.value * dt);
                 // A bite now and then of what they bought, until it is gone.
                 if (auto* carried = r.try_get<Carried>(guests[i]); carried != nullptr && carried->bites > 0 && (carried->since.value += dt) >= kTuning.eating.bite.value)
                 {

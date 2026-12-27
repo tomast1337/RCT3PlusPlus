@@ -8,8 +8,10 @@
 #include "simulation/stalls.hpp"
 #include "simulation/systems.hpp"
 
+#include <array>
 #include <cstdint>
 #include <doctest/doctest.h>
+#include <utility>
 
 using namespace rct3::simulation;
 using namespace rct3::simulation::park;
@@ -63,20 +65,27 @@ TEST_CASE("in the rain an open-air ride's queue empties while a covered ride's d
     }
 }
 
-TEST_CASE("guests get thirsty faster on a hot day")
+TEST_CASE("guests get thirsty faster on a warmer day, in steps up to a hottest band; hunger goes by no weather")
 {
-    f32 thirst[2] { };
-    for (const i32 hot : { 0, 1 })
+    // Temperature, then how many times as fast as at 20 degrees thirst rises.
+    constexpr std::array<std::pair<f32, f32>, 6> kBands { { { 2, 1 }, { 20, 1 }, { 22, 4.0f / 3 }, { 26, 11.0f / 6 }, { 28, 8.0f / 3 }, { 38, 8.0f / 3 } } };
+    std::array<Needs, kBands.size()> needs { };
+    for (usize i = 0; i < kBands.size(); ++i)
     {
         Sandbox park;
         park.path({ 0, 0 }, { 3, 0 });
         auto& r = park.world().registry;
-        r.ctx().emplace<Weather>(Weather { .temperature = { hot ? 35.0f : 20.0f } });
+        r.ctx().emplace<Weather>(Weather { .temperature = { kBands[i].first } });
         const auto g = park.guest({ 0, 0 });
         park.run_seconds(60);
-        thirst[hot] = r.get<Needs>(g).thirst.value;
+        needs[i] = r.get<Needs>(g);
     }
-    CHECK(thirst[1] == doctest::Approx(thirst[0] * 2));
+    for (usize i = 0; i < kBands.size(); ++i)
+    {
+        CAPTURE(kBands[i].first);
+        CHECK(needs[i].thirst.value == doctest::Approx(needs[1].thirst.value * kBands[i].second));
+        CHECK(needs[i].hunger.value == doctest::Approx(needs[1].hunger.value));
+    }
 }
 
 TEST_CASE("the park's weather tells the guests whether it rains")

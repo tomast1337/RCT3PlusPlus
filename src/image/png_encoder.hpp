@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Writing an RGBA image as a PNG file: screenshots, and developer tools that save what they drew. The pixels
-// are stored without compression, so the files are large but the encoder stays a page long; any viewer reads
-// them.
-// shortcut: no compression (about 4 bytes a pixel), add deflate when screenshots and photos pile up.
+// Writing an RGBA image as a PNG file: screenshots, and developer tools that save what they drew. Each row takes
+// the filter that suits it, and the whole is packed with deflate's fixed codes.
+// shortcut: no codes made for the image itself, which would pack about a fifth smaller; add them if file sizes
+// still matter.
 #pragma once
 
 #include "ovl/texture/image.hpp"

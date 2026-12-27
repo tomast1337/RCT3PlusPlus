@@ -23,6 +23,16 @@ namespace rct3::park::path
         }
     } // namespace
 
+    std::vector<const SolidTiles::Tiles::value_type*> SolidTiles::in_order() const
+    {
+        std::vector<const Tiles::value_type*> out;
+        out.reserve(tiles.size());
+        for (const Tiles::value_type& entry : tiles)
+            out.push_back(&entry);
+        std::ranges::sort(out, { }, [](const Tiles::value_type* entry) { return entry->first; });
+        return out;
+    }
+
     bool blocks_paths(u32 category) noexcept
     {
         const auto in = [&](ItemCategory low, ItemCategory high) { return category >= std::to_underlying(low) && category <= std::to_underlying(high); };
@@ -130,8 +140,9 @@ namespace rct3::park::path
     Clash clash(const SolidTiles* mine, const SolidTiles* solids, std::span<const save::model::PathTile> paths, const save::model::TerrainGrid* grid)
     {
         constexpr f32 kTopSlack = 0.05f; // An item may rest on another's top
-        for (const auto& [key, spans] : mine->tiles)
+        for (const auto* entry : mine->in_order())
         {
+            const auto& [key, spans] = *entry;
             const save::model::Tile tile { static_cast<i32>(key & 0xFFFF), static_cast<i32>(key >> 16) };
             const auto there = solids->tiles.find(key);
             for (const SolidSpan& s : spans)

@@ -1003,6 +1003,7 @@ namespace rct3::simulation
                     {
                         if (!walk_round(&r, e, &pose, animal.goal, kRates.animal_pace, dt, ground, animal.enclosure))
                             break;
+                        animal.goal = pose.position; // Kept off short of its spot, it plays where it stopped
                         const Animal* them = r.valid(animal.partner) ? r.try_get<Animal>(animal.partner) : nullptr;
                         if (them == nullptr || them->job != AnimalJob::Playing || them->partner != e)
                         {

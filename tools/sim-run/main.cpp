@@ -2,7 +2,7 @@
 //
 // sim-run: run the simulation headless on an original save and report what happened.
 //
-//   sim-run SAVE [--seconds N] [--threads N] [--seed N] [--game DIR] [--weather rain|storm|hot|cold] [--whole-day] [--patrol] [--profile] [--hash TICKS] [--reload-at TICK]... [--awards] [--car-places] [--left-out]
+//   sim-run SAVE [--seconds N] [--threads N] [--seed N] [--game DIR] [--weather rain|storm|hot|cold] [--whole-day] [--patrol] [--profile] [--hash TICKS] [--reload-at TICK]... [--awards] [--car-places] [--left-out] [--json-every SECONDS]
 //   sim-run SAVE... --left-out-summary
 //
 // Brings over the save's paths, stalls, rides and guests, runs N seconds of park time (default 600) and prints
@@ -19,10 +19,14 @@
 // what that left behind, one tab-separated line per class (class, objects, whether none of it was read, the fields
 // never looked up joined by commas), then the park's totals of classes and fields unread, left on purpose and read,
 // and stops without running. --left-out-summary prints only the totals, for each save given and for all of them.
+// --json-every SECONDS prints, at the start and that often, a line "json {...}": the seconds run, the save's calendar
+// time (which the run does not move), the park's cash, rating and weather, and each guest's name, needs, mood and
+// cash, to set runs side by side with saves of the same park.
 #include "config/game/install.hpp"
 #include "core/types.hpp"
 #include "logging/crash.hpp"
 #include "logging/log.hpp"
+#include "nlohmann/json.hpp"
 #include "park/asset_index.hpp"
 #include "park/build_catalogue.hpp"
 #include "park/carried_goods.hpp"
@@ -159,6 +163,7 @@ int main(int argc, char** argv)
     std::optional<std::vector<CarPlace>> car_places; // With --car-places: each saved car stood by our track, then stop
     bool left_out = false;                           // Print what loading the park left behind, then stop
     bool left_out_summary = false;                   // Only the totals of that, over every save given
+    std::optional<f32> json_every;                   // Print the park and its guests as JSON this often in seconds
     std::vector<const char*> paths;
     for (i32 i = 1; i < argc; ++i)
     {
@@ -192,13 +197,15 @@ int main(int argc, char** argv)
             left_out_summary = true;
         else if (arg == "--weather" && has_value)
             weather = argv[++i];
+        else if (arg == "--json-every" && has_value)
+            json_every = std::strtof(argv[++i], nullptr);
         else
             paths.push_back(argv[i]);
     }
     constexpr std::array<std::string_view, 5> kWeathers { "", "rain", "storm", "hot", "cold" };
-    if (paths.empty() || (paths.size() > 1 && !left_out_summary) || ((car_places || awards) && !game) || !std::ranges::contains(kWeathers, weather) || threads == 0 || threads > 1024 || !(seconds > 0 && std::isfinite(seconds)))
+    if (paths.empty() || (paths.size() > 1 && !left_out_summary) || ((car_places || awards) && !game) || !std::ranges::contains(kWeathers, weather) || threads == 0 || threads > 1024 || !(seconds > 0 && std::isfinite(seconds)) || (json_every && !(*json_every > 0 && std::isfinite(*json_every))))
     {
-        out.error("usage: sim-run SAVE [--seconds N] [--threads N] [--seed N] [--game DIR] [--weather rain|storm|hot|cold] [--whole-day] [--patrol] [--profile] [--hash TICKS] [--reload-at TICK]... [--awards] [--car-places] [--left-out]\n       sim-run SAVE... --left-out-summary");
+        out.error("usage: sim-run SAVE [--seconds N] [--threads N] [--seed N] [--game DIR] [--weather rain|storm|hot|cold] [--whole-day] [--patrol] [--profile] [--hash TICKS] [--reload-at TICK]... [--awards] [--car-places] [--left-out] [--json-every SECONDS]\n       sim-run SAVE... --left-out-summary");
         return 2;
     }
 
@@ -873,6 +880,23 @@ int main(int argc, char** argv)
     usize across = 0; // Of the guests' steps between tiles, tick by tick, those on a diagonal
     usize strays = 0; // Ticks a patrolled staff member walked outside their area on no job and not on the way back
 
+    // With --json-every: the park and every guest in it now, on one line.
+    const auto print_json = [&] {
+        const auto paid = [&](const auto* by_line) { return by_line ? std::ranges::fold_left(by_line->paid, i64 { 0 }, [](i64 sum, units::Money m) { return sum + m.value; }) : 0; };
+        const auto* payroll = world.registry.ctx().find<simulation::Payroll>();
+        const auto* charges = world.registry.ctx().find<simulation::Charges>();
+        const i64 spent = paid(world.registry.ctx().find<simulation::Supplies>()) + (payroll ? payroll->paid.value : 0) + (charges ? charges->interest.value + charges->running.value : 0);
+        nlohmann::json guests_json = nlohmann::json::array();
+        for (const auto [_, visitor, needs, mood, wallet] : world.registry.view<const simulation::Visitor, const simulation::Needs, const simulation::Mood, const simulation::Wallet>(entt::exclude<simulation::Left>).each())
+            guests_json.push_back({ { "name", visitor.name }, { "hunger", needs.hunger.value }, { "thirst", needs.thirst.value }, { "bladder", needs.bladder.value }, { "happiness", mood.happiness.value }, { "energy", mood.energy.value }, { "nausea", mood.nausea.value }, { "cash", wallet.cash.value } });
+        const auto& sky = world.registry.ctx().get<simulation::Weather>();
+        const nlohmann::json line { { "seconds", static_cast<f64>(world.tick) * simulation::kTickSeconds }, { "calendar", state.time }, { "cash", state.cash ? nlohmann::json(state.cash->value + paid(world.registry.ctx().find<simulation::Receipts>()) - spent) : nlohmann::json() }, { "rating", state.rating ? nlohmann::json(*state.rating) : nlohmann::json() }, { "temperature", sky.temperature.value }, { "rain", sky.rain }, { "guests", std::move(guests_json) } };
+        out.info("json {}", line.dump());
+    };
+    const u32 json_ticks = json_every ? std::max(simulation::ticks(*json_every), 1u) : 0;
+    if (json_every)
+        print_json();
+
     // 16. Run, a tick at a time, printing who is in the park every hour.
     const auto workers = threads > 1 ? std::make_unique<simulation::Workers>(threads - 1) : nullptr;
     const u32 steps = simulation::ticks(seconds);
@@ -909,6 +933,8 @@ int main(int argc, char** argv)
         }
         profiling::section("Step", [&] { simulation::step(&world, core::maybe(workers.get())); });
         profiling::capture_frame();
+        if (json_every && world.tick % json_ticks == 0)
+            print_json();
         if (hash_every > 0u && world.tick % *hash_every == 0)
             out.info("hash tick {:d}: {:016x}", world.tick, simulation::fingerprint(&world));
         if (std::ranges::contains(reload_at, world.tick))

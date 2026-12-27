@@ -78,8 +78,10 @@ namespace rct3::ui::screens::management
             return spaced({ strings->get(with_class(std::format("{}Many%CLASS%0", prefix), kind)), ascii(std::format("{}", n)), strings->get(with_class(std::format("{}Many%CLASS%1", prefix), kind)) });
         }
 
-        /// A VIP's tolerance or target as one of the ride rating words, low to very high. The bands are chosen to
-        /// spread the values the campaign files hold over the four words.
+        /// A VIP's tolerance or target as one of the ride rating words, low to very high. The litter, dung and
+        /// breakdown bands are fitted to how the game's objectives window words the campaign VIPs: litter 1.4, 5.8
+        /// and 11.4 low and 31.8 high, dung 31.8 high, breakdowns 5.5 medium and 7.7 high. The others spread the
+        /// values the campaign files hold over the four words.
         std::u16string band(const StringTable* strings, f32 value, std::array<f32, 3> upper)
         {
             constexpr std::array<std::string_view, 4> kWords = { "RideRating0", "RideRating1", "RideRating2", "RideRating3" };
@@ -172,8 +174,8 @@ namespace rct3::ui::screens::management
                         case 10:
                             value = ascii(std::format("{:.0f}", t.value));
                             break;
-                        default:
-                            value = ascii(std::format("{:.2f}", t.value));
+                        default: // A rating, without the zeros the game leaves off a whole one ("3", not "3.00")
+                            value = ascii(std::format("{}", t.value));
                             break;
                     }
                     out.asked = labelled(figure_name.empty() ? std::u16string_view(name) : figure_name, value);
@@ -199,9 +201,12 @@ namespace rct3::ui::screens::management
                 using T = save::model::VipTarget;
                 const T& vip = *c->vip;
                 const auto wants = [&](u32 wish) { return (vip.wishes & wish) != 0; };
-                // 1. When they come, unless a visit has gone well already.
+                // 1. When they come, unless a visit has gone well already: the day and month, as the game words it.
                 if (!vip.met)
-                    out.details.push_back(spaced({ strings->get("VIPCondition_Arrives"), date(strings, vip.next_visit, names->zero_time) }));
+                {
+                    const save::model::CalendarDate d = save::model::GameClock::date_at(vip.next_visit, names->zero_time);
+                    out.details.push_back(spaced({ strings->get("VIPCondition_Arrives"), ascii(std::format("{}", d.day)), month_name(strings, d.month) }));
+                }
                 // 2. What they want to see, then what they put up with, each in a fixed order.
                 // How many of a kind of ride they want to visit, its own wording for one to three, and how exciting each.
                 const auto visits = [&](i32 n, std::array<std::string_view, 4> keys, f32 excitement) {
@@ -220,15 +225,15 @@ namespace rct3::ui::screens::management
                 if (wants(T::kCoasters))
                     visits(vip.coasters_needed, { "VIPCondition_WantsToVisit1Rollercoaster", "VIPCondition_WantsToVisit2Rollercoasters", "VIPCondition_WantsToVisit3Rollercoasters", "VIPCondition_WantsToVisitXRollercoasters" }, vip.min_excitement);
                 if (wants(T::kLitter))
-                    out.details.push_back(labelled(strings->get("VIP_LitterTolerance"), band(strings, vip.litter_tolerance, { 10, 20, 30 })));
+                    out.details.push_back(labelled(strings->get("VIP_LitterTolerance"), band(strings, vip.litter_tolerance, { 15, 25, 40 })));
                 if (wants(T::kBreakdowns))
-                    out.details.push_back(labelled(strings->get("VIP_BreakdownTolerance"), band(strings, vip.breakdown_tolerance, { 3, 5, 7 })));
+                    out.details.push_back(labelled(strings->get("VIP_BreakdownTolerance"), band(strings, vip.breakdown_tolerance, { 4, 6, 10 })));
                 if (wants(T::kAutographs))
                     out.details.push_back(labelled(strings->get("VIP_AutographTolerance"), band(strings, vip.autograph_tolerance, { 150, 300, 500 })));
                 if (wants(T::kHappiness))
                     out.details.push_back(labelled(strings->get("VIP_TargetHappiness"), band(strings, vip.target_happiness, { 0.25f, 0.5f, 0.75f })));
                 if (wants(T::kDung))
-                    out.details.push_back(labelled(strings->get("VIP_DungTolerance"), band(strings, vip.dung_tolerance, { 10, 20, 30 })));
+                    out.details.push_back(labelled(strings->get("VIP_DungTolerance"), band(strings, vip.dung_tolerance, { 15, 25, 40 })));
                 if (wants(T::kAnimals))
                 {
                     // The species, then how many of it the park has now.

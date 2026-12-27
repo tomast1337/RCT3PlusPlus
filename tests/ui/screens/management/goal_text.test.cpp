@@ -36,6 +36,7 @@ namespace
         s.add("ObjectiveCondition_TestedFrom0", u"Looked at on ");
         s.add("ObjectiveCondition_TestedFrom1", u"!");
         s.add("ShortMonth2", u"Mon3");
+        s.add("Month2", u"Third month");
         s.add("Year", u"Yr");
         s.add("CoasterCondition_AssessedExcitementGT", u"Thrill at least");
         s.add("CoasterCondition_RideTestLengthLT", u"Length at most");
@@ -57,6 +58,8 @@ namespace
         s.add("Beast_Name", u"Made-up beast");
         s.add("RideRating0", u"Low");
         s.add("RideRating1", u"Medium");
+        s.add("RideRating2", u"High");
+        s.add("VIP_BreakdownTolerance", u"Breakdowns");
         s.add("RideRating3", u"Very high");
         s.add("PopStarName", u"A Singer");
         s.add("ObjectFilter_TT_Scenery_Flower", u"Blooms");
@@ -109,7 +112,9 @@ TEST_CASE("a coaster goal names its figure and how many rides of which kind must
     using save::model::CoasterTarget;
     Condition c { .kind = ConditionKind::Coaster, .coaster = CoasterTarget { .value = 6.5f, .flags = 0, .rides = 1 } };
     GoalText t = goal_text(&c, &s, &kUnits, &kNoNames);
-    CHECK(t.asked == u"Thrill at least: 6.50");
+    CHECK(t.asked == u"Thrill at least: 6.5");
+    c.coaster->value = 3;
+    CHECK(goal_text(&c, &s, &kUnits, &kNoNames).asked == u"Thrill at least: 3");
     CHECK(t.details == std::vector<std::u16string> { u"A coaster." });
 
     c.coaster->rides = 4;
@@ -129,10 +134,19 @@ TEST_CASE("a VIP goal names who comes, when, what they want and what they put up
     const GoalNames names { .theme = [](i32 theme) { return theme == 7 ? std::u16string(u"Spooky") : std::u16string { }; } };
     GoalText t = goal_text(&c, &s, &kUnits, &names);
     CHECK(t.asked == u"Guest of honour (A Singer)");
-    CHECK(t.details == std::vector<std::u16string> { u"Comes: 1 Mon3, Yr 2", u"Sees a theme: Spooky", u"Rides 4 coasters,", u"thrilling to 5.50", u"Litter: Low", u"Fans: Very high" });
+    CHECK(t.details == std::vector<std::u16string> { u"Comes: 1 Third month", u"Sees a theme: Spooky", u"Rides 4 coasters,", u"thrilling to 5.50", u"Litter: Low", u"Fans: Very high" });
 
     c.vip->met = true;
     CHECK(goal_text(&c, &s, &kUnits, &names).details.front() == u"Sees a theme: Spooky");
+
+    SUBCASE("tolerances read as the game words the campaign's VIPs")
+    {
+        c.vip = VipTarget { .wishes = VipTarget::kLitter | VipTarget::kBreakdowns, .litter_tolerance = 11.4f, .breakdown_tolerance = 5.5f, .met = true };
+        CHECK(goal_text(&c, &s, &kUnits, &names).details == std::vector<std::u16string> { u"Litter: Low", u"Breakdowns: Medium" });
+        c.vip->litter_tolerance = 31.8f;
+        c.vip->breakdown_tolerance = 7.7f;
+        CHECK(goal_text(&c, &s, &kUnits, &names).details == std::vector<std::u16string> { u"Litter: High", u"Breakdowns: High" });
+    }
 
     SUBCASE("a zoo's VIP: dung, a species and galleries")
     {

@@ -15,6 +15,7 @@ namespace rct3::ui
 
         constexpr std::string_view kYear = "Year";
         constexpr std::string_view kShortMonth = "ShortMonth"; ///< Followed by the month's number from 0
+        constexpr std::string_view kMonth = "Month";           ///< Followed by the month's number from 0
         /// The guests line by count; more than four take the last.
         constexpr std::array<std::string_view, 6> kGuests = { "ZeroGuests", "OneGuest", "TwoGuests", "ThreeGuests", "FourGuests", "ManyGuests" };
         constexpr i32 kMinutesPerDay = 24 * 60;
@@ -38,6 +39,11 @@ namespace rct3::ui
     std::u16string short_month(const StringTable* strings, i32 month)
     {
         return std::u16string(strings->get(std::format("{}{}", kShortMonth, month)));
+    }
+
+    std::u16string month_name(const StringTable* strings, i32 month)
+    {
+        return std::u16string(strings->get(std::format("{}{}", kMonth, month)));
     }
 
     std::u16string date_text(const StringTable* strings, i32 day, i32 month, i32 year)

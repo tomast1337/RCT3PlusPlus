@@ -26,10 +26,12 @@
 #include "park/asset_index.hpp"
 #include "park/build_catalogue.hpp"
 #include "park/carried_goods.hpp"
+#include "park/edge_walls.hpp"
 #include "park/item_category.hpp"
 #include "park/object/mesh.hpp"
 #include "park/object/models.hpp"
 #include "park/overhead.hpp"
+#include "park/path/clearance.hpp"
 #include "park/pools/pools.hpp"
 #include "park/track/course.hpp"
 #include "park/track/pieces.hpp"
@@ -88,6 +90,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -595,7 +598,10 @@ int main(int argc, char** argv)
             untested += cycle->untested;
         }
     simulation::bar_children(&world, ride_entities, flags);
-    simulation::import_boats(&world, &*rides, ride_entities, courses, &world_model->terrain, world_model->water.bodies);
+    // Boats keep off water where scenery stands in it and pass under the paths' decks, as in the game.
+    park::path::SolidTiles boat_obstacles = park::path::solid_tiles(world_model->objects, &piece_models, &world_model->terrain);
+    park::path::add_path_decks(&boat_obstacles, world_model->paths, &world_model->terrain);
+    simulation::import_boats(&world, &*rides, ride_entities, courses, &world_model->terrain, world_model->water.bodies, &boat_obstacles);
     simulation::link_stations(&world, ride_entities, courses, &world_model->terrain);
     const auto ride_count = static_cast<usize>(std::ranges::count_if(ride_entities, [](entt::entity e) { return e != entt::null; }));
 
@@ -620,11 +626,29 @@ int main(int argc, char** argv)
     const auto park_model = save::model::load_park(&*file, &index);
     const simulation::park::ParkState state = simulation::park::park_state(park_model ? &*park_model : nullptr, &*world_model);
     const usize litter = simulation::import_litter(&world, &*people, state.time);
-    const usize items = simulation::import_path_items(&world, world_model->objects, world_model->bins, world_model->benches, world_model->signs);
+    // The benches the park lists and any other bench it has, each seating as many as its model has seats for.
+    std::vector<u64> benches = world_model->benches;
+    std::unordered_map<u64, usize> seats;
+    for (const save::model::PlacedObject& o : world_model->objects)
+    {
+        const auto model = piece_models.find(park::object::model_ref(&o));
+        if (o.hidden || model == piece_models.end() || model->second.category != std::to_underlying(park::ItemCategory::Bench))
+            continue;
+        seats[o.id] = model->second.seat_places.size();
+        if (!std::ranges::contains(benches, o.id))
+            benches.push_back(o.id);
+    }
+    const usize items = simulation::import_path_items(&world, world_model->objects, world_model->bins, benches, world_model->signs);
     simulation::import_flower_beds(&world, world_model->objects, world_model->flower_beds, [&](const save::model::PlacedObject& o) {
         const auto model = piece_models.find(park::object::model_ref(&o));
         return model != piece_models.end() ? model->second.water_capacity : std::nullopt;
     });
+    for (auto [e, item] : world.registry.view<simulation::PathItem>().each())
+        if (const auto bench = seats.find(item.object); bench != seats.end() && bench->second > 0)
+            item.seats = static_cast<u8>(std::min<usize>(bench->second, 255));
+    for (const save::model::PlacedObject& o : world_model->objects)
+        if (const auto wall = park::edge_wall(&o, &piece_models, &world_model->terrain))
+            simulation::set_wall(&world, &*wall, true);
     const usize facilities = simulation::import_facilities(&world, &*rides, [&](const save::model::Ride& ride) -> std::optional<u32> {
         const auto found = facility_kinds.find(ride.base.id);
         return found != facility_kinds.end() ? std::optional(found->second) : std::nullopt;

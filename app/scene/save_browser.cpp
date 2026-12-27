@@ -245,6 +245,9 @@ namespace rct3::scene
                     logging::logger("ui").warning("saves: {}", made.error());
             }
             dialog->set_can_save(write != nullptr && !browser->folder.empty());
+            // The game's saves would list here but were not found: say how to point at them.
+            const bool game_saves_missing = !browser->game_saves && config::game::game_saves_folder(game->folder) && game->games.empty();
+            dialog->set_note(game_saves_missing && dialog->mode() == ui::screens::dialogs::FileDialogMode::Load ? "Rct3pp_GameSavesNotFound" : "");
             list(device, browser, &*dialog, &game_saves);
         }
         if (const auto name = dialog->take_open())

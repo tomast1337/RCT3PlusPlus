@@ -90,8 +90,8 @@ namespace rct3::simulation::guests
                     stride.fresh = true;
                     if (at == lead.from)
                         stride.to = lead.to;
-                    else if (const auto way = paths.route(at, lead.from); way && !way->empty())
-                        stride.to = way->front();
+                    else if (const auto step = paths.first_step(at, lead.from))
+                        stride.to = *step;
                     else
                     {
                         // No walk to them: put beside the leader, as before.

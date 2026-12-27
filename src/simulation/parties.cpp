@@ -33,11 +33,13 @@ namespace rct3::simulation
         {
             const auto& nodes = paths->nodes();
             const NodeId from = starts.front();
-            const auto reached = [&](NodeId n) { return std::ranges::all_of(starts, [&](NodeId s) { return s == n || paths->route(s, n).has_value(); }); };
+            const auto reached = [&](NodeId n) { return std::ranges::all_of(starts, [&](NodeId s) { return s == n || paths->reaches(s, n); }); };
             std::optional<NodeId> fallback;
+            // Kept on the thread, so looking for a spot allocates nothing.
+            thread_local std::vector<NodeId> seen;
             for (const NodeId origin : starts)
             {
-                std::vector<NodeId> seen { origin };
+                seen.assign(1, origin);
                 for (usize k = 0; k < seen.size() && seen.size() <= kTuning.walking.gather_reach; ++k)
                 {
                     const NodeId n = seen[k];
@@ -182,7 +184,9 @@ namespace rct3::simulation
             if (near && (!party.gather || party.gather->value >= taken.size()))
             {
                 // Where each one comes from: the way out for those still busy, else the tile they are on.
-                std::vector<NodeId> starts { *near };
+                // Kept on the thread, like gather_spot's own list.
+                thread_local std::vector<NodeId> starts;
+                starts.assign(1, *near);
                 for (const entt::entity m : party.members)
                 {
                     const ErrandKind kind = r.get<Errand>(m).kind;
@@ -241,7 +245,7 @@ namespace rct3::simulation
                     else if (!paths.nodes()[at.value].queue)
                     {
                         cut_off = true;
-                        if (spot && paths.route(*spot, at))
+                        if (spot && paths.reaches(*spot, at))
                             come_to = at;
                         else if (!r.all_of<Lost>(m))
                         {

@@ -343,6 +343,27 @@ TEST_CASE("vehicles, operating mode and graphs are written from the ride")
     CHECK(find(AttractionControl::MaxWaitOn).value == 0); // No longest wait: unticked, its seconds greyed
     CHECK_FALSE(find(AttractionControl::MaxWait).enabled);
     CHECK(find(AttractionControl::LowFriction).column == 1);
+    // No departure interval on a ride that is not a pool ride and was never set one.
+    CHECK_FALSE(std::ranges::contains(mode.controls, control_id(AttractionControl::DepartureIntervalOn), &InfoControl::id));
+    // A pool slide's, ticked with its seconds, beside the waits.
+    {
+        StringTable slide_strings = s;
+        slide_strings.add("RideOpModeDialog_DepartureInterval", u"Departure interval");
+        save::model::Ride slide = ride;
+        slide.options.departure_interval = 5;
+        AttractionFacts slide_facts { &slide.base, &slide, nullptr };
+        slide_facts.pool_ride = true;
+        const InfoPage page = attraction_page(AttractionTab::Mode, &slide_facts, &slide_strings, &info_units);
+        const auto on = std::ranges::find(page.controls, control_id(AttractionControl::DepartureIntervalOn), &InfoControl::id);
+        REQUIRE(std::distance(on, page.controls.end()) >= 2);
+        CHECK(on->label == u"Departure interval");
+        CHECK(on->value == 1);
+        CHECK(on->column == 1);
+        CHECK(on[1].id == control_id(AttractionControl::DepartureInterval));
+        CHECK(on[1].value == 5);
+        CHECK(on[1].maximum == 250);
+        CHECK(on[1].step == 5);
+    }
 
     // A launch's speed is set in the player's unit, in hundredths.
     ride.mode = save::model::OperatingMode::PoweredLaunch;

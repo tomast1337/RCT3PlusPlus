@@ -16,7 +16,7 @@ namespace rct3::simulation::actions
     {
         if (!ride_of(&world->rides, action->ride))
             return std::unexpected(Refusal::Missing);
-        const bool wait = action->setting == RideSetting::MinWait || action->setting == RideSetting::MaxWait;
+        const bool wait = action->setting == RideSetting::MinWait || action->setting == RideSetting::MaxWait || action->setting == RideSetting::DepartureInterval;
         if (!action->value && !wait)
             return std::unexpected(Refusal::NothingToDo);
         if (action->setting == RideSetting::Mode)
@@ -103,6 +103,9 @@ namespace rct3::simulation::actions
             case RideSetting::Mode:
                 ride.mode = static_cast<save::model::OperatingMode>(value);
                 each_entity([&](entt::entity e, Attraction&) { ready_race(&r, e, &ride, RaceFrom::Grid); });
+                break;
+            case RideSetting::DepartureInterval:
+                ride.options.departure_interval = action->value;
                 break;
         }
         // The running ride leaves as its settings now say.

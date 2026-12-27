@@ -952,6 +952,7 @@ namespace rct3::save::model
                     .fixed_speed = core::none_if_negative(units::Pace { f[id::kFixedSpeed].number(-1) }),
                     .circuits = f[id::kCircuitsRun].read_i32(1),
                     .low_friction = f[id::kFriction].number(1) < 1, // Ticked, the ride window sets 0.3
+                    .departure_interval = core::none_if_negative(f[id::kDepartureInterval].read_i32(-1)),
                 };
 
                 ride->race = RaceState {
@@ -970,7 +971,6 @@ namespace rct3::save::model
                 std::tie(ride->override_fence_symbol, ride->override_fence_overlay) = asset_of(ride->override_fence);
                 ride->platform_style = f[id::kPlatformStyle].text();
                 ride->platform_type = f[id::kPlatformType].text();
-                ride->raw_departure_interval_secs = f[id::kDepartureInterval].read_i32();
                 read_stations(ride, f);
             }
 

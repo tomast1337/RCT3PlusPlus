@@ -292,6 +292,10 @@ namespace rct3::ui::screens::info
         CarColours,     ///< A tracked ride's cars' pots
         TunnelLights,   ///< The pot of the lights in a tracked ride's tunnels
         PaintAll,       ///< Paints all of a tracked ride's track in the colours its pots show
+        /// Whether a ride sends its trains or riders off by an interval
+        DepartureIntervalOn,
+        /// Seconds
+        DepartureInterval,
         /// Families of a stall's controls, one for each of its items, offers or extras: the first's id, the next's
         /// one more, and so on, up to kMostListed.
         ItemPrice = 64,   ///< An item's price

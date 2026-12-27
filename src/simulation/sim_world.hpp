@@ -34,6 +34,8 @@ namespace rct3::simulation
         std::vector<entt::entity> sat_on { };                                          ///< The bench each sitter sits on, sorted
         std::vector<NodeId> covers { }, shades { };                                    ///< Footpath tiles under cover, and in the shade
         std::vector<entt::entity> movers { }, followers { }, needy { }, litterers { }; ///< Guests walking, following, with needs, and tidying, in entity order
+        std::vector<entt::entity> arrived { };                                         ///< By guest walking this tick: where they came to (guests::Walked)
+        std::vector<std::vector<NodeId>> crossing { };                                 ///< By guest walking this tick: the rest of their way across the park (guests::Walked)
         std::vector<std::optional<usize>> standing { };                                ///< The train standing at each station of the ride being stepped
         /// A person walking the paths, in the grid cell they stand in, for keeping people apart.
         struct Body

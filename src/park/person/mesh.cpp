@@ -110,10 +110,11 @@ namespace rct3::park::person
                 run.indices.push_back(base + (i < mesh.corners.size() ? i : 0));
         }
 
-        /// The bones of `head` posed for `person`, each as model to park.
-        std::vector<glm::mat4> pose_bones(const HeadModel* head, const PlacedPerson* person)
+        /// Fills `posed` with the bones of `head` posed for `person`, each as model to park.
+        void pose_bones(const HeadModel* head, const PlacedPerson* person, std::vector<glm::mat4>* posed)
         {
-            std::vector<glm::mat4> bones(head->parents.size(), person->world);
+            std::vector<glm::mat4>& bones = *posed;
+            bones.assign(head->parents.size(), person->world);
             const usize index = head->motion_index[person->motion];
             const ovl::SimpleAnim* motion = nullptr;
             if (index < head->motions.size() && head->motions[index])
@@ -121,7 +122,7 @@ namespace rct3::park::person
             else if (!head->motions.empty() && head->motions.front())
                 motion = &*head->motions.front();
             if (motion == nullptr || motion->times.empty() || motion->channels == 0)
-                return bones;
+                return;
             const KeyBlend blend = blend_keys(motion->times, person->time, motion_repeats(person->motion));
             const auto sample = [&](usize key, usize bone) -> const ovl::SimpleAnimSample& { return motion->samples[key * motion->channels + bone]; };
             for (usize bone = 0; bone < bones.size() && bone < motion->channels; ++bone)
@@ -151,7 +152,9 @@ namespace rct3::park::person
             {
                 const glm::vec3 pivot { bones[head->turns][3] };
                 const glm::mat4 turn = glm::translate(glm::mat4(1.0f), pivot) * glm::rotate(glm::mat4(1.0f), person->head_turn.value, glm::normalize(glm::vec3(person->world[1]))) * glm::translate(glm::mat4(1.0f), -pivot);
-                std::vector<bool> under(bones.size());
+                // Kept on the thread, like the bones.
+                thread_local std::vector<bool> under;
+                under.assign(bones.size(), false);
                 for (usize bone = 0; bone < bones.size(); ++bone)
                 {
                     const std::optional<ovl::BoneIndex> parent = head->parents[bone];
@@ -160,7 +163,6 @@ namespace rct3::park::person
                         bones[bone] = turn * bones[bone];
                 }
             }
-            return bones;
         }
 
         void add_head(Runs* runs, const HeadModel* head, const PlacedPerson* person, usize level)
@@ -168,7 +170,9 @@ namespace rct3::park::person
             if (level >= head->skins.size() || !head->skins[level])
                 return;
             const ovl::SimpleSkin& skin = *head->skins[level];
-            const std::vector<glm::mat4> bones = pose_bones(head, person);
+            // Kept on the thread (each build runs on its own), so posing a head allocates nothing.
+            thread_local std::vector<glm::mat4> bones;
+            pose_bones(head, person, &bones);
             Run& run = run_for(runs, head->texture, object::PartBlend::Opaque);
             const auto base = static_cast<u32>(run.vertices.size());
             const glm::vec2 cell = colour_cell(person->look.colours[0]);
@@ -222,7 +226,8 @@ namespace rct3::park::person
             const glm::mat3 turn { *place };
             for (const object::ModelPart& part : held->levels.front().parts)
             {
-                Run& run = (*runs)[{ painted_name(part.texture, part.slots, { }), part.blend }];
+                // A picture with no colours to paint is named as it is: looked up without building its name.
+                Run& run = (part.slots & kSlotBits) == 0 ? run_for(runs, part.texture, part.blend) : (*runs)[{ painted_name(part.texture, part.slots, { }), part.blend }];
                 const auto base = static_cast<u32>(run.vertices.size());
                 for (const object::ModelVertex& v : part.vertices)
                     run.vertices.push_back({ glm::vec3(*place * glm::vec4(v.position, 1.0f)), glm::vec4(1.0f), v.uv, glm::normalize(turn * v.normal) });
@@ -345,6 +350,23 @@ namespace rct3::park::person
 
     namespace
     {
+        /// Makes batch `at` of `batches` show `count` indices from `first` of `texture`, added when missing. Kept
+        /// batches keep their names' memory, so a mesh built again in an old one's lists allocates none for them.
+        void set_batch(std::vector<object::ObjectBatch>* batches, usize at, std::string_view texture, object::PartBlend blend, u32 first, u32 count)
+        {
+            if (at == batches->size())
+                batches->emplace_back();
+            object::ObjectBatch& batch = (*batches)[at];
+            batch.texture.assign(texture);
+            batch.picture.assign(texture);
+            batch.colours = { };
+            batch.blend = blend;
+            batch.first = first;
+            batch.count = count;
+            batch.one_sided = false;
+            batch.chain = 0;
+        }
+
         /// Empties `runs`, then fills them with `people`.
         void gather_people(Runs* runs, const PersonLibrary* library, std::span<const PlacedPerson> people)
         {
@@ -385,7 +407,6 @@ namespace rct3::park::person
         gather_people(runs, library, people);
         reused.vertices.clear();
         reused.indices.clear();
-        reused.batches.clear();
         object::ObjectMesh mesh { .vertices = std::move(reused.vertices), .indices = std::move(reused.indices), .batches = std::move(reused.batches), .drawn = people.size() };
         usize vertices = 0;
         usize indices = 0;
@@ -396,25 +417,31 @@ namespace rct3::park::person
         }
         mesh.vertices.reserve(vertices);
         mesh.indices.reserve(indices);
+        usize batches = 0;
         for (auto& [key, run] : *runs)
         {
             if (run.vertices.empty())
                 continue; // A picture only an earlier mesh had
             const auto& [texture, blend] = key;
             const auto base = static_cast<u32>(mesh.vertices.size());
-            mesh.batches.push_back({ texture, texture, { }, blend, static_cast<u32>(mesh.indices.size()), static_cast<u32>(run.indices.size()) });
+            set_batch(&mesh.batches, batches++, texture, blend, static_cast<u32>(mesh.indices.size()), static_cast<u32>(run.indices.size()));
             mesh.vertices.insert(mesh.vertices.end(), run.vertices.begin(), run.vertices.end());
             for (const u32 i : run.indices)
                 mesh.indices.push_back(base + i);
         }
+        mesh.batches.resize(batches);
         return mesh;
     }
 
-    MovingMeshes carried_people_meshes(const PersonLibrary* library, std::span<const std::span<const PlacedPerson>> groups, PersonRuns* runs, PersonRuns* gathered)
+    MovingMeshes carried_people_meshes(const PersonLibrary* library, std::span<const std::span<const PlacedPerson>> groups, PersonRuns* runs, PersonRuns* gathered, MovingMeshes reused)
     {
         for (auto& [texture, run] : *gathered)
             run.indices.clear();
-        MovingMeshes out;
+        MovingMeshes out { .mesh = { .vertices = std::move(reused.mesh.vertices), .indices = std::move(reused.mesh.indices), .batches = std::move(reused.mesh.batches) }, .own = std::move(reused.own), .ends = std::move(reused.ends), .places = std::move(reused.places) };
+        out.mesh.vertices.clear();
+        out.mesh.indices.clear();
+        out.own.clear();
+        out.ends.clear();
         for (const std::span<const PlacedPerson> people : groups)
         {
             // The group's vertices stay together, as one piece to move; its triangles join those of the same
@@ -431,14 +458,16 @@ namespace rct3::park::person
             out.ends.push_back(static_cast<u32>(out.own.size()));
             out.mesh.drawn += people.size();
         }
+        usize batches = 0;
         for (const auto& [key, run] : *gathered)
         {
             if (run.indices.empty())
                 continue;
             const auto& [texture, blend] = key;
-            out.mesh.batches.push_back({ texture, texture, { }, blend, static_cast<u32>(out.mesh.indices.size()), static_cast<u32>(run.indices.size()) });
+            set_batch(&out.mesh.batches, batches++, texture, blend, static_cast<u32>(out.mesh.indices.size()), static_cast<u32>(run.indices.size()));
             out.mesh.indices.insert(out.mesh.indices.end(), run.indices.begin(), run.indices.end());
         }
+        out.mesh.batches.resize(batches);
         out.mesh.vertices = out.own;
         out.places.assign(groups.size(), glm::mat4(1.0f));
         return out;

@@ -97,7 +97,7 @@ namespace rct3::park::person
     /// Groups of people that move together, such as the riders of each car: each group one piece of the
     /// result, in the group's own space, and triangles of the same picture drawn together whatever their
     /// group. `runs` and `gathered` are emptied first; a caller building again and again keeps them, so their
-    /// memory is reused.
-    [[nodiscard]] MovingMeshes carried_people_meshes(const PersonLibrary* library, std::span<const std::span<const PlacedPerson>> groups, PersonRuns* runs, PersonRuns* gathered);
+    /// memory is reused, and hands back old meshes as `reused`, like person_mesh.
+    [[nodiscard]] MovingMeshes carried_people_meshes(const PersonLibrary* library, std::span<const std::span<const PlacedPerson>> groups, PersonRuns* runs, PersonRuns* gathered, MovingMeshes reused = { });
 
 } // namespace rct3::park::person

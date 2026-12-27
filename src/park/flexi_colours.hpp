@@ -57,6 +57,9 @@ namespace rct3::park
     /// models differ. Our own rule; the game starts them in black.
     [[nodiscard]] std::array<i32, kFlexiSlotCount> name_colours(std::string_view name);
 
+    /// The bits of a texture's `slots` that can be set: one for each of its three recolourable slots.
+    constexpr u32 kSlotBits = 7;
+
     /// One frame of a flexi texture kept as palette indices, so it can be painted in any colours.
     struct PaletteImage
     {

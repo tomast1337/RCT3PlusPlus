@@ -1611,7 +1611,7 @@ namespace rct3::scene::park
             const profiling::Scope zone("Moving");
             scene->moving_placed.clear();
             place_people(&scene->moving_placed, scene, &scene->people_levels, scene->people_clock, true, view, scene->simulate);
-            scene->moving_build = std::async(std::launch::async, [&library = *scene->person_models, &runs = scene->moving_runs, &placed = scene->moving_placed, spare = std::move(spare)] mutable { return rct3::park::person::person_mesh(&library, placed, &runs, std::move(spare)); });
+            scene->moving_build = scene->moving_jobs->run([&library = *scene->person_models, &runs = scene->moving_runs, &placed = scene->moving_placed, spare = std::move(spare)] mutable { return rct3::park::person::person_mesh(&library, placed, &runs, std::move(spare)); });
         }
         if (ready(&scene->riders_build))
         {

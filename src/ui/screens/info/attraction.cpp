@@ -907,7 +907,7 @@ namespace rct3::ui::screens::info
 
     } // namespace
 
-    void add_thoughts(InfoPage* page, std::span<const save::model::ThoughtEntry> all, const StringTable* strings, const save::model::Stall* stall, std::span<const park::CarriedKind> kinds)
+    void add_thoughts(InfoPage* page, std::span<const save::model::ThoughtEntry> all, std::span<const save::model::Guest> guests, const StringTable* strings, const save::model::Stall* stall, std::span<const park::CarriedKind> kinds)
     {
         std::vector<const save::model::ThoughtEntry*> latest;
         for (const save::model::ThoughtEntry& t : all)
@@ -922,8 +922,13 @@ namespace rct3::ui::screens::info
             if (stall != nullptr && t->about != 0)
                 if (const auto item = std::ranges::find(stall->items, t->about, &save::model::StallItem::id); item != stall->items.end())
                     name = item_name(&*item, stall, strings, kinds);
-            if (std::u16string said = thought_text(strings, t->thought, t->variant, name); !said.empty())
-                page->lines.push_back({ .label = std::move(said), .value = { }, .icon = mood_icon(thought_mood(t->thought)) });
+            std::u16string said = thought_text(strings, t->thought, t->variant, name);
+            if (said.empty())
+                continue;
+            // Said by a guest of the park, as the game words it: their name, then what they said in quotes.
+            if (const auto by = std::ranges::find(guests, t->guest, [](const save::model::Guest& g) { return g.person.id; }); by != guests.end() && !by->person.name.empty())
+                said = strings::to_utf16(by->person.name) + u":\"" + said + u"\"";
+            page->lines.push_back({ .label = std::move(said), .value = { }, .icon = mood_icon(thought_mood(t->thought)) });
         }
     }
 
@@ -1273,9 +1278,9 @@ namespace rct3::ui::screens::info
                 break;
             case AttractionTab::Thoughts:
                 if (f->ride)
-                    add_thoughts(&page, f->ride->thoughts, strings);
+                    add_thoughts(&page, f->ride->thoughts, f->guests, strings);
                 else if (f->stall)
-                    add_thoughts(&page, f->stall->thoughts, strings, f->stall, f->carried);
+                    add_thoughts(&page, f->stall->thoughts, f->guests, strings, f->stall, f->carried);
                 break;
             case AttractionTab::Construction:
                 break;

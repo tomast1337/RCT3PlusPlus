@@ -25,7 +25,8 @@ namespace rct3::simulation
 
     /// Gives each guest start_guests put in a queue the time the saved park says they have waited in it, and each
     /// one boarded (board_saved_riders) the station the save says they get off at, `guests` being import_guests's
-    /// answer. Returns how many queuers had waited a while.
+    /// answer; a rider with no such station, and a queuer, the end of the next leg of their transport trip when it is
+    /// on that ride. Returns how many queuers had waited a while.
     usize keep_saved_errands(SimWorld* world, const save::model::PeopleModel* people, std::span<const entt::entity> guests);
 
     /// Gives each guest of `guests` (import_guests's answer) the recent thoughts the saved park lists for them, about

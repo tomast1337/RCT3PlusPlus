@@ -233,8 +233,8 @@ namespace rct3::save::model
         f32 steps = 0;
     };
 
-    /// A stop of a guest's trip on a transport ride, as saved, under the save's own names: the ride, and by their
-    /// names the places they got on and get off at. Meaning to check in game.
+    /// A leg of a guest's trip on transport rides: the ride, and the stations they get on and off at, by their places
+    /// among its stations.
     struct TransportWayPoint
     {
         PeopleRef target { };
@@ -274,9 +274,17 @@ namespace rct3::save::model
         bool highlight = false;           ///< Their name and what they are doing float above them, while the park shows highlights
         // shortcut: kept for a re-save, not acted on; let it pull where they wander once that is seen in game.
         std::optional<AverageTile> average_tile { }; ///< None until they have walked a tile
-        // Their visit to a ride, kept for a re-save and not acted on; meaning to check in game.
-        u8 raw_on_ride_time = 0;            ///< Small whole numbers on some riders; unit not known
-        i32 raw_attraction_entry_index = 0; ///< -1 to 3 seen
+        /// How long they have been on the ride they are on, in steps of their slow update, one every fourth guest
+        /// update; nought off a ride, though one just off keeps their count till their next step.
+        /// shortcut: kept for a re-save only, as rct3++ keeps no rider's own time on a ride; take it in once it does.
+        u8 on_ride_time = 0;
+        /// Which place of what they use is theirs: a bench's seat, a stall's or facility's spot, the station they queue
+        /// at; none when they use nothing. A bench's seat is theirs again on loading.
+        /// shortcut: a stall's or facility's spot is kept for a re-save only, as those saved at one walk on; take it
+        /// in once they are put back at the counter.
+        std::optional<i32> attraction_spot { };
+        /// Their trip on transport rides, the next leg last, which those riding or queueing for its ride get off at
+        /// the end of when the park kept no station of their own.
         std::vector<TransportWayPoint> transport_way_points { };
         // Flags kept for a re-save and not acted on; meaning to check in game.
         bool raw_queueing_force_get_on = false;

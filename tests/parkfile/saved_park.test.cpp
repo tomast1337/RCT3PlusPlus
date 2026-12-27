@@ -1457,8 +1457,8 @@ TEST_CASE("a save keeps what the original park holds of its people that rct3++ d
     parkfile::SavedPeople& people = park.people.emplace();
     save::model::Guest& guest = people.model.guests.emplace_back();
     guest.person.average_tile = save::model::AverageTile { .col = 12.5f, .row = 30, .steps = 7 };
-    guest.person.raw_on_ride_time = 3;
-    guest.person.raw_attraction_entry_index = 2;
+    guest.person.on_ride_time = 3;
+    guest.person.attraction_spot = 2;
     guest.person.transport_way_points = { { .target = { 11 }, .entry_index = 1, .exit_index = 3 } };
     guest.person.raw_queueing_force_get_on = true;
     guest.person.raw_perform_interrupt = true;
@@ -1483,8 +1483,8 @@ TEST_CASE("a save keeps what the original park holds of its people that rct3++ d
     REQUIRE(kept.person.average_tile);
     CHECK(kept.person.average_tile->col == 12.5f);
     CHECK(kept.person.average_tile->steps == 7.0f);
-    CHECK(kept.person.raw_on_ride_time == 3);
-    CHECK(kept.person.raw_attraction_entry_index == 2);
+    CHECK(kept.person.on_ride_time == 3);
+    CHECK(kept.person.attraction_spot == 2);
     REQUIRE(kept.person.transport_way_points.size() == 1);
     CHECK(kept.person.transport_way_points[0].target.id == 11);
     CHECK(kept.person.transport_way_points[0].exit_index == 3);

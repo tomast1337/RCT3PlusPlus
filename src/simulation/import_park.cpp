@@ -2511,16 +2511,19 @@ namespace rct3::simulation
             const entt::entity at = point != point_item.end() ? point->second : entt::null;
             if (state == std::to_underlying(GuestState::HeadingForBench) && at != entt::null && r.get<PathItem>(at).kind == PathItemKind::Bench)
             {
-                // The first free seat; one getting up when saved (state 3) sits down again only to rise.
+                // The seat the park kept them on, else the first free one; one getting up when saved (state 3) sits down
+                // again only to rise.
                 const PathItem& bench = r.get<PathItem>(at);
-                for (u8 seat = 0; seat < bench.seats; ++seat)
+                const auto taken = [&](i32 seat) { return std::ranges::any_of(r.view<const Linger>().each(), [&](const auto& other) { return std::get<1>(other).bench == at && std::get<1>(other).seat == seat; }); };
+                std::optional<u8> seat = saved.person.attraction_spot.and_then([&](i32 kept) { return kept < bench.seats && !taken(kept) ? std::optional(static_cast<u8>(kept)) : std::nullopt; });
+                for (u8 free = 0; free < bench.seats && !seat; ++free)
+                    if (!taken(free))
+                        seat = free;
+                if (seat)
                 {
-                    if (std::ranges::any_of(r.view<const Linger>().each(), [&](const auto& other) { return std::get<1>(other).bench == at && std::get<1>(other).seat == seat; }))
-                        continue;
                     const bool rising = saved.person.sub_state == 3;
-                    r.emplace<Linger>(g, Linger { .at = PathItemKind::Bench, .left = rising ? units::Seconds { } : kTuning.facilities.sit, .bench = at, .seat = seat, .rising = rising });
+                    r.emplace<Linger>(g, Linger { .at = PathItemKind::Bench, .left = rising ? units::Seconds { } : kTuning.facilities.sit, .bench = at, .seat = *seat, .rising = rising });
                     ++resumed;
-                    break;
                 }
             }
             else if (state == std::to_underlying(GuestState::HeadingForBin) && at != entt::null && r.all_of<Bin>(at) && r.all_of<Carried>(g))

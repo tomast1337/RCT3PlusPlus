@@ -658,8 +658,8 @@ namespace rct3::save::model
                 .thinks_to_big_think = read_i32(get(at::thinks_to_big)),
                 .thoughts_to_console = flag(get(at::thoughts_to_console)),
                 .highlight = flag(get(at::highlight)),
-                .raw_on_ride_time = read_u8(get(at::on_ride_time)),
-                .raw_attraction_entry_index = read_i32(get(at::attraction_entry_index)),
+                .on_ride_time = read_u8(get(at::on_ride_time)),
+                .attraction_spot = core::none_if_negative(read_i32(get(at::attraction_entry_index), -1)),
                 .raw_queueing_force_get_on = flag(get(at::queueing_force_get_on)),
                 .raw_perform_interrupt = flag(get(at::perform_interrupt)),
             };

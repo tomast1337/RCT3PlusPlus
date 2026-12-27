@@ -276,7 +276,7 @@ namespace rct3::simulation
     /// and import_pools.
     usize resume_saved_swimmers(SimWorld* world, const save::model::PeopleModel* people, std::span<const entt::entity> guests);
     /// Puts the guests the park had using what stands by its paths (`guests` by place in `people`) back to it:
-    /// on a bench, at a view, at a water cannon, round an entertainer (`staff` by place in `people`) whose show
+    /// on a bench (on the seat they had, when free), at a view, at a water cannon, round an entertainer (`staff` by place in `people`) whose show
     /// starts again for them, watching a firework display (`displays` the park's, by their object ids); puts in their hands and pockets the food, drink and empties they carried, telling
     /// empties by `kinds`, and a map they carried anywhere; and gives them back their passport's stamps. Returns how
     /// many it put back to a use. Call after start_guests, import_staff,

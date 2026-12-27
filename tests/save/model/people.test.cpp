@@ -458,8 +458,8 @@ TEST_CASE("a person keeps their ride visit, where they have been about and the f
     CHECK(p.average_tile->col == 12.5f);
     CHECK(p.average_tile->row == 30.0f);
     CHECK(p.average_tile->steps == 7.0f);
-    CHECK(p.raw_on_ride_time == 3);
-    CHECK(p.raw_attraction_entry_index == 2);
+    CHECK(p.on_ride_time == 3);
+    CHECK(p.attraction_spot == 2);
     REQUIRE(p.transport_way_points.size() == 1);
     CHECK(p.transport_way_points[0].target.id == 11);
     CHECK(p.transport_way_points[0].entry_index == 1);

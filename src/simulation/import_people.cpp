@@ -129,14 +129,19 @@ namespace rct3::simulation
                 errand->queued = g.queued;
                 waited += g.queued.value > 0 ? 1 : 0;
             }
-            else if (const auto* cycle = errand->kind == ErrandKind::Riding && g.get_off_at ? r.try_get<CycleRide>(errand->target) : nullptr; cycle != nullptr)
-            {
-                // The first station is the ride's own; the others its stops, each knowing its saved place.
-                if (*g.get_off_at == 0)
-                    errand->off = 0;
-                else if (const auto stop = std::ranges::find(cycle->stops, std::optional<usize>(*g.get_off_at), &Stop::saved); stop != cycle->stops.end())
-                    errand->off = static_cast<u8>(stop - cycle->stops.begin() + 1);
-            }
+            const auto* cycle = errand->kind == ErrandKind::Riding || errand->kind == ErrandKind::Queueing ? r.try_get<CycleRide>(errand->target) : nullptr;
+            if (cycle == nullptr)
+                continue;
+            // Where they get off: at the station the park kept for a rider, else at the end of their trip's next leg
+            // when it is on this ride, as the park keeps it for a transport ride's riders and those queueing for it.
+            std::optional<i32> off = errand->kind == ErrandKind::Riding ? g.get_off_at.transform([](u8 s) { return i32 { s }; }) : std::nullopt;
+            if (const auto& legs = g.person.transport_way_points; !off && !legs.empty() && legs.back().target.id == r.get<Attraction>(errand->target).saved)
+                off = legs.back().exit_index;
+            // The first station is the ride's own; the others its stops, each knowing its saved place.
+            if (off == 0)
+                errand->off = 0;
+            else if (const auto stop = off > 0 ? std::ranges::find(cycle->stops, std::optional(static_cast<usize>(*off)), &Stop::saved) : cycle->stops.end(); stop != cycle->stops.end())
+                errand->off = static_cast<u8>(stop - cycle->stops.begin() + 1);
         }
         return waited;
     }

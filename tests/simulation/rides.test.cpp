@@ -22,7 +22,7 @@ namespace
     })";
 } // namespace
 
-TEST_CASE("a lap run while a ride is tested, or before it was rated, becomes its test results and ratings")
+TEST_CASE("a lap run tested or open becomes a ride's test results, and its ratings follow")
 {
     SimWorld world;
     auto model = parse_rating_model(kModel);
@@ -54,19 +54,64 @@ TEST_CASE("a lap run while a ride is tested, or before it was rated, becomes its
     CHECK_FALSE(fleet.lap_done);
     CHECK_FALSE(fleet.lap_results);
 
-    // Rated and open: a lap redraws the graphs but keeps the results.
+    // Rated and open: a lap is measured too, and its ratings move by as much as the lap differs from the last, from
+    // those it had (here a park's own, a little over what the model gives).
+    ride.assessment.excitement = 4.5f;
     lap(60);
     take_lap(&world, e, &ride);
     CHECK(ride.graphs.speed == std::vector<f32> { 60 });
-    CHECK(ride.stats.last_lap->max_speed == 40);
-    CHECK(ride.assessment.excitement == doctest::Approx(4));
-
-    // Tested again: measured again.
-    r.get<Attraction>(e).testing = true;
+    CHECK(ride.stats.last_lap->max_speed == 60);
+    CHECK(ride.assessment.excitement == doctest::Approx(6.5));
+    CHECK(ride.assessment.intensity == doctest::Approx(5));
     lap(60);
     take_lap(&world, e, &ride);
-    CHECK(ride.stats.last_lap->max_speed == 60);
-    CHECK(ride.assessment.excitement == doctest::Approx(6));
+    CHECK(ride.assessment.excitement == doctest::Approx(6.5)); // The same lap again: the same ratings
+
+    // Tested again: rated afresh.
+    r.get<Attraction>(e).testing = true;
+    lap(50);
+    take_lap(&world, e, &ride);
+    CHECK(ride.stats.last_lap->max_speed == 50);
+    CHECK(ride.assessment.excitement == doctest::Approx(5));
+}
+
+TEST_CASE("a ride with no lap to measure is rated once tested or open, and keeps its ratings when closed")
+{
+    SimWorld world;
+    auto model = parse_rating_model(kModel);
+    REQUIRE(model);
+    world.ratings = *model;
+    auto& r = world.registry;
+    const auto e = r.create();
+    r.emplace<Attraction>(e, Attraction { .kind = AttractionKind::Ride });
+    r.emplace<CycleRide>(e);
+    rct3::save::model::Ride ride;
+    ride.kind = rct3::save::model::RideKind::Flat;
+
+    // Closed: not rated.
+    CHECK_FALSE(rate_unmeasured(&world, e, &ride));
+    CHECK_FALSE(ride.assessment.valid);
+
+    // Tested: rated with nothing measured, and its guests know it.
+    ride.base.state = rct3::save::model::AttractionState::Testing;
+    CHECK(rate_unmeasured(&world, e, &ride));
+    CHECK(ride.assessment.valid);
+    CHECK(ride.assessment.excitement == doctest::Approx(0));
+    CHECK(ride.assessment.intensity == doctest::Approx(5));
+    CHECK(r.get<CycleRide>(e).intensity.value == doctest::Approx(0.5f));
+    CHECK_FALSE(rate_unmeasured(&world, e, &ride)); // Rated once
+
+    // Closed again: the ratings stay.
+    ride.base.state = rct3::save::model::AttractionState::Closed;
+    CHECK_FALSE(rate_unmeasured(&world, e, &ride));
+    CHECK(ride.assessment.valid);
+    CHECK(ride.assessment.intensity == doctest::Approx(5));
+
+    // One the park does not run yet, no path reaching it, is rated all the same.
+    rct3::save::model::Ride unjoined;
+    unjoined.base.state = rct3::save::model::AttractionState::Open;
+    CHECK(rate_unmeasured(&world, entt::null, &unjoined));
+    CHECK(unjoined.assessment.intensity == doctest::Approx(5));
 }
 
 TEST_CASE("a rider off at a station no path reaches comes out where the first station lets riders out")

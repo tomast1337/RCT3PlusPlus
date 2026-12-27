@@ -239,10 +239,17 @@ namespace rct3::simulation
     /// stays stopped with its riders aboard till it is not.
     bool advance_cycle(CycleRide* ride, f32 dt, bool held);
 
-    /// Moves the lap the first train of `ride` last ran, if one ended since, into `saved`: its graphs, and, run while
-    /// it is tested or before it was ever rated, its test results and the ratings they earn, which its guests then go
-    /// by too. Whether a lap had ended.
+    /// Moves the lap the first train of `ride` last ran, if one ended since, into `saved`: its graphs and its test
+    /// results, tested or open, and the ratings they earn, which its guests then go by too. Run while it is tested or
+    /// before it was ever rated, a lap rates it afresh; run open, it moves its ratings by the difference from the last
+    /// lap. Whether a lap had ended.
     bool take_lap(SimWorld* world, entt::entity ride, save::model::Ride* saved);
+
+    /// Rates `saved`, a ride with no lap to measure (a flat ride, boats, a walk-through...), with nothing measured,
+    /// once it is tested or open and has no ratings: so it has them as soon as it leaves closed, and keeps them when
+    /// closed again. Its guests, `ride` (none while the park does not run it), then go by them too. Whether it was
+    /// rated now.
+    bool rate_unmeasured(SimWorld* world, entt::entity ride, save::model::Ride* saved);
 
     /// One tick of the rides, in entity order: queues shuffle forward, riders get off, the next ones board, and
     /// trains and boats run. `weather` and `night` are the tick's, as the riders feel them. Times the phase on

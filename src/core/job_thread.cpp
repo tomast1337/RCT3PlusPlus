@@ -23,7 +23,7 @@ namespace rct3::core
     {
         for (;;)
         {
-            std::move_only_function<void()> job;
+            std::packaged_task<void()> job;
             {
                 std::unique_lock lock(mutex_);
                 wake_.wait(lock, [&] { return stopping_ || !jobs_.empty(); });

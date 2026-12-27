@@ -6,7 +6,6 @@
 
 #include <condition_variable>
 #include <deque>
-#include <functional>
 #include <future>
 #include <mutex>
 #include <thread>
@@ -32,7 +31,7 @@ namespace rct3::core
             auto result = task.get_future();
             {
                 const std::scoped_lock lock(mutex_);
-                jobs_.emplace_back(std::move(task));
+                jobs_.emplace_back([task = std::move(task)]() mutable { task(); });
             }
             wake_.notify_one();
             return result;
@@ -43,7 +42,8 @@ namespace rct3::core
 
         std::mutex mutex_;
         std::condition_variable wake_;
-        std::deque<std::move_only_function<void()>> jobs_;
+        // packaged_task, not std::move_only_function: libc++ (Windows) has none yet.
+        std::deque<std::packaged_task<void()>> jobs_;
         bool stopping_ = false;
         std::jthread thread_; ///< Last, so it starts once the rest is ready and is joined before they go
     };

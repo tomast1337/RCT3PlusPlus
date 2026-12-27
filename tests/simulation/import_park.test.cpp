@@ -468,6 +468,51 @@ TEST_CASE("a coaster's second station running round the end of its track stops i
     CHECK(train.stops[0] == doctest::Approx(circuit.length() - 40));
 }
 
+TEST_CASE("a transport ride's riders and queuers whose park kept no station get off at the end of their trip's leg on it")
+{
+    simulation::SimWorld world;
+    save::model::RideModel rides;
+    save::model::Ride& ride = rides.rides.emplace_back();
+    ride.kind = save::model::RideKind::Tracked;
+    ride.base.id = 9;
+    ride.base.state = save::model::AttractionState::Open;
+    ride.seats.resize(4);
+    ride.trains.emplace_back();
+    ride.stations.emplace_back().entrance_spot = save::model::PlacementSpot { .col = 0, .row = 0 };
+    ride.stations.emplace_back().exit_spot = save::model::PlacementSpot { .col = 5, .row = 0 };
+    simulation::Coaster circuit;
+    circuit.distance = { 0, 10, 50, 60, 100 };
+    circuit.height = { 0, 0, 0, 0, 0 };
+    circuit.points = { { 0, 0, 0 }, { 10, 0, 0 }, { 50, 0, 0 }, { 60, 0, 0 }, { 30, 0, 20 } };
+    circuit.kinds = { simulation::Stretch::Station, simulation::Stretch::Plain, simulation::Stretch::Station, simulation::Stretch::Plain, simulation::Stretch::Plain };
+    const std::array<std::optional<simulation::Coaster>, 1> coasters { circuit };
+    const auto added = simulation::import_rides(&world, &rides, { }, coasters);
+    REQUIRE(world.registry.valid(added[0]));
+
+    // A rider and a queuer whose next leg is on it from the first station to the second; a rider whose next leg is
+    // on another ride; a rider the park kept a station for, which wins over their leg.
+    save::model::PeopleModel people;
+    const std::array<std::pair<simulation::ErrandKind, save::model::ObjectId>, 4> trips { { { simulation::ErrandKind::Riding, 9 }, { simulation::ErrandKind::Queueing, 9 }, { simulation::ErrandKind::Riding, 77 }, { simulation::ErrandKind::Riding, 9 } } };
+    for (const auto& [kind, on] : trips)
+    {
+        save::model::Guest& g = people.guests.emplace_back();
+        g.in_park = true;
+        g.person.id = people.guests.size();
+        g.person.transport_way_points = { { .target = { 77 }, .entry_index = 1, .exit_index = 0 }, { .target = { on }, .entry_index = 0, .exit_index = 1 } };
+    }
+    people.guests[3].get_off_at = 0;
+    const auto guests = simulation::import_guests(&world, &people);
+    auto& r = world.registry;
+    for (usize k = 0; k < trips.size(); ++k)
+        r.emplace_or_replace<simulation::Errand>(guests[k], simulation::Errand { .kind = trips[k].first, .target = added[0], .station = 0, .off = 0 });
+    r.get<simulation::Errand>(guests[3]).off = 1;
+    simulation::keep_saved_errands(&world, &people, guests);
+    CHECK(r.get<simulation::Errand>(guests[0]).off == 1);
+    CHECK(r.get<simulation::Errand>(guests[1]).off == 1);
+    CHECK(r.get<simulation::Errand>(guests[2]).off == 0);
+    CHECK(r.get<simulation::Errand>(guests[3]).off == 0);
+}
+
 TEST_CASE("a coaster's doors count where they stand, a path to them or not, a station with only an exit among them")
 {
     simulation::SimWorld world;
@@ -856,6 +901,9 @@ TEST_CASE("guests the park had on a bench, at a view, a water cannon or a show g
         g.person.state_target.id = uses[k].second;
         g.person.position = { middle.x + 1, 0, middle.z };
     }
+    // The one seated kept the bench's second seat, the one getting up the same, taken by then: they take the first.
+    people.guests[0].person.attraction_spot = 1;
+    people.guests[1].person.attraction_spot = 1;
     people.guests[5].consuming_amount = 0.5f;
     people.carried_items.push_back({ .id = 900, .kind_symbol = "Cola:cid", .drink = 0.3f });
     people.carried_items.push_back({ .id = 901, .kind_symbol = "Cup:cid" });
@@ -874,10 +922,10 @@ TEST_CASE("guests the park had on a bench, at a view, a water cannon or a show g
 
     const auto& seated = r.get<simulation::Linger>(guests[0]);
     CHECK(seated.bench == bench);
-    CHECK(seated.seat == 0);
+    CHECK(seated.seat == 1);
     CHECK_FALSE(seated.rising);
     const auto& rising = r.get<simulation::Linger>(guests[1]);
-    CHECK(rising.seat == 1);
+    CHECK(rising.seat == 0);
     CHECK(rising.rising);
     CHECK(r.get<simulation::Linger>(guests[2]).bench == view);
     CHECK(r.get<simulation::Linger>(guests[3]).at == simulation::PathItemKind::WaterCannon);

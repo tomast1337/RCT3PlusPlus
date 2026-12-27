@@ -3,6 +3,8 @@
 
 #include "core/types.hpp"
 #include "logging/log.hpp"
+#include "park/track/old_designs.hpp"
+#include "save/old_design.hpp"
 #include "strings/ascii.hpp"
 #include "strings/unicode.hpp"
 #include "ui/game_style.hpp"
@@ -57,10 +59,23 @@ namespace rct3::scene
                                  std::error_code error;
                                  for (auto it = std::filesystem::directory_iterator(folder, error); !error && it != std::filesystem::directory_iterator(); it.increment(error))
                                  {
-                                     if (!strings::equals_ignoring_case(it->path().extension().string(), kDesignExtension))
+                                     const std::string extension = it->path().extension().string();
+                                     const bool earlier_game = rct3::park::track::old_design_file(&it->path());
+                                     if (!strings::equals_ignoring_case(extension, kDesignExtension) && !earlier_game)
                                          continue;
                                      std::ifstream in(it->path(), std::ios::binary);
                                      const std::vector<char> raw((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+                                     if (earlier_game)
+                                     {
+                                         // Listed under the ride kind it becomes; its track is matched when it is built.
+                                         const auto old = save::read_old_design(std::as_bytes(std::span(raw)));
+                                         const auto kind = old ? rct3::park::track::old_ride_kind(&*old) : std::nullopt;
+                                         if (!kind)
+                                             logging::logger("park").info("design {}: {}", it->path().filename().string(), old ? "no ride like it here" : save::to_string(old.error()));
+                                         else
+                                             designs.push_back({ it->path(), rct3::park::track::old_design_summary(&*old, *kind) });
+                                         continue;
+                                     }
                                      auto summary = save::model::read_design_summary(std::as_bytes(std::span(raw)));
                                      if (!summary)
                                      {

@@ -562,13 +562,18 @@ namespace rct3::scene::track
             const auto piece = hit ? std::ranges::find(ride.track->pieces, scene->objects[hit->index].id, &save::model::TrackPiece::scenery) : ride.track->pieces.end();
             if (piece == ride.track->pieces.end())
                 return false;
-            // A piece at an open end goes back to building at the track's open end.
-            // shortcut: only the last stretch's far end is built on, upgrade by building on from the end clicked.
+            // A piece at an open end goes back to building there: the far end of the stretch it ends, else the
+            // track's open end.
+            // shortcut: a stretch's first piece builds on at the track's open end, not back from that piece; upgrade
+            // when building backward works on every ride. Split tracks keep to their side's open end.
             const usize index = static_cast<usize>(piece - ride.track->pieces.begin());
             const auto laid = laid_piece(c, &*piece);
             b.selected = laid && rct3::park::track::piece_neighbours(&*ride.track, index) ? std::optional(index) : std::nullopt;
             b.complaint.clear();
-            if (!b.selected)
+            const simulation::actions::BuildOnTrackEnd end { .ride = ride.base.id, .piece = piece->id };
+            if (const auto world = park::action_world(scene); !b.selected && b.split == rct3::park::track::SplitState::None && simulation::actions::check(&world, end))
+                simulation::actions::ask(&scene->actions, &scene->sim, end);
+            else if (!b.selected)
                 use_split(scene, &b, b.split);
             else if (b.split != rct3::park::track::SplitState::None)
                 b.split = rct3::park::track::split_of(&c->pieces[laid->index].record);

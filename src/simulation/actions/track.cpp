@@ -699,6 +699,39 @@ namespace rct3::simulation::actions
         track.segments.push_back({ .first_piece = track.pieces.size() });
     }
 
+    namespace
+    {
+        /// The stretch of `track` other than its last that `piece` ends, open there.
+        std::optional<usize> stretch_ended_by(const save::model::Track* track, save::model::ObjectId piece)
+        {
+            for (usize s = 0; s + 1 < track->segments.size(); ++s)
+            {
+                const save::model::TrackSegment& stretch = track->segments[s];
+                const usize last = stretch.first_piece + stretch.piece_count - 1;
+                if (!stretch.closed && stretch.piece_count > 0 && last < track->pieces.size() && track->pieces[last].id == piece)
+                    return s;
+            }
+            return std::nullopt;
+        }
+    } // namespace
+
+    Outcome check(const World* world, BuildOnTrackEnd action)
+    {
+        const auto ride = tracked(world, action.ride);
+        if (!ride)
+            return std::unexpected(Refusal::Missing);
+        if (!stretch_ended_by(&*world->rides.rides[ride->value].track, action.piece))
+            return std::unexpected(Refusal::NothingToDo);
+        return Checked { };
+    }
+
+    void apply(World* world, BuildOnTrackEnd action)
+    {
+        save::model::Track& track = *world->rides.rides[tracked(world, action.ride)->value].track;
+        rct3::park::track::make_last(&track, *stretch_ended_by(&track, action.piece)); // Checked by check()
+        world->changed.track_changed.push_back(action.ride);
+    }
+
     Outcome check(const World* world, const SetArmAngles* action)
     {
         const auto ride = tracked(world, action->ride);

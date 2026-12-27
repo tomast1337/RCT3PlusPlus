@@ -116,6 +116,14 @@ namespace rct3::simulation::actions
         save::model::ObjectId ride = 0;
     };
 
+    /// Carries on building the ride saved as `ride` at the open end of another of its stretches, the one whose last
+    /// piece is saved as `piece`: that stretch becomes the last, which pieces are laid after.
+    struct BuildOnTrackEnd
+    {
+        save::model::ObjectId ride = 0;
+        save::model::ObjectId piece = 0;
+    };
+
     /// Sets the arm's angles of the piece saved as `piece` of the ride saved as `ride`; none lets the arm follow
     /// the pieces either side.
     struct SetArmAngles
@@ -145,6 +153,8 @@ namespace rct3::simulation::actions
     void apply(World* world, const RemoveTrackPiece* action);
     [[nodiscard]] Outcome check(const World* world, NewTrackStretch action);
     void apply(World* world, NewTrackStretch action);
+    [[nodiscard]] Outcome check(const World* world, BuildOnTrackEnd action);
+    void apply(World* world, BuildOnTrackEnd action);
     [[nodiscard]] Outcome check(const World* world, const SetArmAngles* action);
     void apply(World* world, const SetArmAngles* action);
     [[nodiscard]] Outcome check(const World* world, SetTrackSplit action);

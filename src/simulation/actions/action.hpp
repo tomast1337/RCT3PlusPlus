@@ -39,7 +39,7 @@ namespace rct3::simulation::actions
         // Attractions built and pulled down
         PlaceAttraction, PlaceRideDoor, DemolishAttraction,
         // Tracked rides built
-        NewTrackedRide, LayTrackPiece, CompleteTrack, LayDesign, RemoveTrackPiece, NewTrackStretch, SetArmAngles, SetTrackSplit,
+        NewTrackedRide, LayTrackPiece, CompleteTrack, LayDesign, RemoveTrackPiece, NewTrackStretch, BuildOnTrackEnd, SetArmAngles, SetTrackSplit,
         // Pools
         LayPool, TakeUpPool, PutPoolExtra, RemovePoolRoom, SellPoolComplex, ChangePoolComplex,
         // Zoo

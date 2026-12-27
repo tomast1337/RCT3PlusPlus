@@ -547,7 +547,8 @@ TEST_CASE("every guest at a passport post they have no stamp from has it stamped
     CHECK(stamps[0].post == 7);
     CHECK(stamps[0].colour == 5);
     // Less for any wish for more rides on this park with none.
-    const auto wishes = std::ranges::count(r.get<Thoughts>(g).recent, ThoughtKind::MoreRides, &Thought::kind);
+    const auto* thoughts = r.try_get<Thoughts>(g);
+    const auto wishes = thoughts != nullptr ? std::ranges::count(thoughts->recent, ThoughtKind::MoreRides, &Thought::kind) : 0;
     CHECK(r.get<Mood>(g).happiness.value + static_cast<f32>(wishes) * kTuning.surroundings.wish_gloom.value > 0.35f);
     park.run_seconds(300);
     CHECK(r.get<Passport>(g).stamps.size() == 1);

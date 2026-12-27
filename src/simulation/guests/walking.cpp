@@ -714,7 +714,7 @@ namespace rct3::simulation::guests
                     continue;
                 const auto* member = r.try_get<Member>(wisher);
                 for (const entt::entity m : member != nullptr && r.valid(member->party) ? std::span<const entt::entity>(r.get<Party>(member->party).members) : std::span<const entt::entity>(&wisher, 1))
-                    if (r.all_of<Mood, Dice>(m))
+                    if (r.all_of<Mood, Dice>(m) && random::chance(&r.get<Dice>(m).state, kTuning.surroundings.wish.value))
                     {
                         // Glum for it only when it is a new thought, not one they had a moment ago.
                         const u32 had = r.all_of<Thoughts>(m) ? r.get<Thoughts>(m).had : 0;

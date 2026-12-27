@@ -13,11 +13,17 @@ await park.open("Campaigns/Base/Wild/ScrubGardens.dat");
 await park.ready();
 await frames(30);
 
-// Next to an animal standing about in its enclosure.
-const animal = must(
-    animals.list().find((a) => !a.crated && !a.escaped && a.enclosure >= 0),
-    "an animal in an enclosure",
-);
+// Next to an animal standing about in its enclosure, well fed, so the ball calls it rather than hunger, and clear of
+// the houses, so the close up is of it.
+const standingAbout = (a: ReturnType<typeof animals.list>[number]) =>
+    !a.crated &&
+    !a.escaped &&
+    a.enclosure >= 0 &&
+    a.job === "idle" &&
+    a.hunger < 0.3 &&
+    animals.houses().every((h) => Math.hypot(h.at.col - a.at.col, h.at.row - a.at.row) > 4);
+await park.advanceUntil(() => animals.list().some(standingAbout), 600, "an animal standing about");
+const animal = must(animals.list().find(standingAbout), "an animal in an enclosure");
 const tile = { col: Math.floor(animal.at.col), row: Math.floor(animal.at.row) };
 log("animal", JSON.stringify(animal));
 

@@ -37,7 +37,8 @@ const due = must(
 camera.look({ col: due.at.col, row: due.at.row, up: 1 }, { col: due.at.col + 9, row: due.at.row + 7, up: 7 });
 await frames(10);
 await screenshot("about_to_give_birth");
-for (let i = 0; i < 24 && animals.list().filter((a) => a.mother >= 0).length < females.length; ++i) {
+// A mother sets off once she next stands about, and may walk the enclosure's length round what is in her way.
+for (let i = 0; i < 60 && animals.list().filter((a) => a.mother >= 0).length < females.length; ++i) {
     park.advance(5);
     await frames(1);
 }

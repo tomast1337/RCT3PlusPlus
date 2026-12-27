@@ -25,8 +25,10 @@ namespace rct3::park::track
         if (height_rate <= units::Money { } || model == models->end() || model->second.water_only)
             return ground_cost;
         f32 height = 0;
-        for (const auto& [key, spans] : path::solid_tiles(std::span(piece, 1), models, grid).tiles)
+        const path::SolidTiles solids = path::solid_tiles(std::span(piece, 1), models, grid);
+        for (const auto* entry : solids.in_order())
         {
+            const auto& [key, spans] = *entry;
             const save::model::Tile tile { static_cast<i32>(key & 0xFFFF), static_cast<i32>(key >> 16) };
             if (!grid->contains(tile))
                 continue;
@@ -54,8 +56,10 @@ namespace rct3::park::track
     {
         constexpr f32 kSlack = 0.05f; // Standing on the ground is not in it
         ground::GroundCuts out;
-        for (const auto& [key, spans] : path::solid_tiles(items, models, grid).tiles)
+        const path::SolidTiles solids = path::solid_tiles(items, models, grid);
+        for (const auto* entry : solids.in_order())
         {
+            const auto& [key, spans] = *entry;
             const save::model::Tile tile { static_cast<i32>(key & 0xFFFF), static_cast<i32>(key >> 16) };
             if (!grid->contains(tile.col, tile.row))
                 continue;
@@ -131,8 +135,10 @@ namespace rct3::park::track
             return model != models->end() && std::ranges::contains(kHollowing, model->second.category, [](ItemCategory c) { return std::to_underlying(c); });
         });
         std::vector<GroundOpening> hollows;
-        for (const auto& [key, spans] : path::solid_tiles(buried, models, grid).tiles)
+        const path::SolidTiles solids = path::solid_tiles(buried, models, grid);
+        for (const auto* entry : solids.in_order())
         {
+            const auto& [key, spans] = *entry;
             const auto col = static_cast<i32>(key & 0xFFFF);
             const auto row = static_cast<i32>(key >> 16);
             if (!grid->contains(col, row))

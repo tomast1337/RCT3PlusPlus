@@ -245,3 +245,15 @@ TEST_CASE("an enclosure keeps paths off its ground and raised ones low over it")
     CHECK(lay_problem(&b, &g, { }, solids) == LayProblem::Blocked);
     CHECK(plan_drag(std::vector<save::model::Tile> { { 1, 1 }, { 2, 1 }, { 3, 1 } }, &g, { }, solids).refused == 1);
 }
+
+TEST_CASE("solid tiles come in row then column order, whatever order the map keeps them in")
+{
+    SolidTiles solids;
+    for (const u32 key : { 3u << 16 | 1u, 0u << 16 | 7u, 3u << 16 | 0u, 1u << 16 | 2u, 0u << 16 | 2u })
+        solids.tiles[key] = { };
+    const auto ordered = solids.in_order();
+    REQUIRE(ordered.size() == 5);
+    CHECK(std::ranges::is_sorted(ordered, { }, [](const auto* entry) { return entry->first; }));
+    CHECK(ordered.front()->first == (0u << 16 | 2u));
+    CHECK(ordered.back()->first == (3u << 16 | 1u));
+}

@@ -76,7 +76,12 @@ namespace rct3::park::path
     /// What fills each tile, by tile (row << 16 | column).
     struct SolidTiles
     {
-        std::unordered_map<u32, std::vector<SolidSpan>> tiles;
+        using Tiles = std::unordered_map<u32, std::vector<SolidSpan>>;
+        Tiles tiles;
+
+        /// The tiles row by row, then by column: the same order on every platform, unlike the map's own, for sums
+        /// and first answers that must not change between platforms.
+        [[nodiscard]] std::vector<const Tiles::value_type*> in_order() const;
     };
 
     /// Whether an item of `category` may stand in a path's way.

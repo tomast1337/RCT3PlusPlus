@@ -41,6 +41,21 @@ namespace rct3::simulation
 
     namespace
     {
+        /// `rated` as the ratings of `saved` and of the ride `e` its guests go by.
+        void give_ratings(SimWorld* world, entt::entity e, save::model::Ride* saved, Ratings rated)
+        {
+            saved->assessment.valid = true;
+            saved->assessment.excitement = rated.excitement;
+            saved->assessment.intensity = rated.intensity;
+            saved->assessment.nausea = rated.nausea;
+            if (auto* cycle = world->registry.valid(e) ? world->registry.try_get<CycleRide>(e) : nullptr)
+            {
+                cycle->excitement.value = rating_share(rated.excitement);
+                cycle->intensity.value = rating_share(rated.intensity);
+                cycle->nausea.value = rating_share(rated.nausea);
+            }
+        }
+
         /// What a guest does once let go by a ride: a party member waits for the rest, others wander on.
         Errand after_ride(const entt::registry* r, entt::entity guest, entt::entity ride)
         {
@@ -218,20 +233,37 @@ namespace rct3::simulation
         saved->graphs = *std::exchange(fleet->lap_done, std::nullopt);
         const auto results = std::exchange(fleet->lap_results, std::nullopt);
         const auto* attraction = world->registry.try_get<Attraction>(e);
-        if (!results || !results->valid || (saved->assessment.valid && !(attraction && attraction->testing)))
+        if (!results || !results->valid)
             return true;
-        saved->stats.last_lap = *results;
         const Ratings rated = rate(&world->ratings, saved->base.symbol, &*results);
-        saved->assessment.valid = true;
-        saved->assessment.excitement = rated.excitement;
-        saved->assessment.intensity = rated.intensity;
-        saved->assessment.nausea = rated.nausea;
-        if (auto* cycle = world->registry.try_get<CycleRide>(e))
+        // Rated already and running open, its ratings move only by as much as the model says this lap differs from the
+        // last: so a ride running as it did keeps the ratings the park had for it.
+        if (saved->assessment.valid && !(attraction && attraction->testing))
         {
-            cycle->excitement.value = rating_share(rated.excitement);
-            cycle->intensity.value = rating_share(rated.intensity);
-            cycle->nausea.value = rating_share(rated.nausea);
+            if (saved->stats.last_lap)
+            {
+                const Ratings before = rate(&world->ratings, saved->base.symbol, &*saved->stats.last_lap);
+                const save::model::Assessment& a = saved->assessment;
+                give_ratings(world, e, saved, { .excitement = a.excitement + rated.excitement - before.excitement, .intensity = a.intensity + rated.intensity - before.intensity, .nausea = a.nausea + rated.nausea - before.nausea });
+            }
+            saved->stats.last_lap = *results;
+            return true;
         }
+        saved->stats.last_lap = *results;
+        give_ratings(world, e, saved, rated);
+        return true;
+    }
+
+    bool rate_unmeasured(SimWorld* world, entt::entity e, save::model::Ride* saved)
+    {
+        if (saved->assessment.valid || saved->base.state == save::model::AttractionState::Closed)
+            return false;
+        // A lazy river and a slide climbed on foot are rated as they were when the park took them in.
+        const entt::registry& r = world->registry;
+        const auto tuned = [](const std::array<f32, 3>& t) { return Ratings { t[0], t[1], t[2] }; };
+        const save::model::TestResults unmeasured;
+        const bool runs = r.valid(e);
+        give_ratings(world, e, saved, runs && r.all_of<River>(e) ? tuned(kTuning.rivers.rated) : runs && r.all_of<ClimbSlide>(e) ? tuned(kTuning.climbs.rated) : rate(&world->ratings, saved->base.symbol, &unmeasured));
         return true;
     }
 

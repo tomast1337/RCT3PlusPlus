@@ -914,10 +914,18 @@ namespace rct3::scene::park::frame
             news.fences_worn = simulation::step_fence_wear(&scene->sim, &scene->enclosures, animal_ground, strength, { simulation::kTickSeconds }, &scene->park.messages);
             simulation::step_wild_birds(&scene->sim, birds, { simulation::kTickSeconds });
         });
-        // A coaster's lap just run becomes its graphs, and its test results.
-        for (usize i = 0; i < scene->ride_entities.size() && i < scene->rides.rides.size(); ++i)
-            if (scene->ride_entities[i] != entt::null && simulation::take_lap(&scene->sim, scene->ride_entities[i], &scene->rides.rides[i]))
+        // A coaster's lap just run becomes its graphs, and its test results; a ride with no lap to measure is rated
+        // once it is tested or open.
+        for (usize i = 0; i < scene->rides.rides.size(); ++i)
+        {
+            save::model::Ride& ride = scene->rides.rides[i];
+            const entt::entity e = i < scene->ride_entities.size() ? scene->ride_entities[i] : entt::null;
+            // Rated too while no path reaches it yet and the park does not run it.
+            const bool lapless = ride.kind == save::model::RideKind::Flat || (ride.kind == save::model::RideKind::Tracked && i < scene->track_rules.size() && rct3::park::track::rated_without_lap(&scene->track_rules[i], ride.mode));
+            const bool changed = lapless ? !ride.base.demolished && simulation::rate_unmeasured(&scene->sim, e, &ride) : e != entt::null && simulation::take_lap(&scene->sim, e, &ride);
+            if (changed)
                 scene->info_after_actions = scene->info_after_actions || (scene->shown == rct3::park::AttractionRef::of(save::model::RideIndex { i }) && (scene->info_tab == ui::screens::info::AttractionTab::Tests || scene->info_tab == ui::screens::info::AttractionTab::Graphs));
+        }
         // The scenario's VIPs: told of, let in, looking round and judging the park as they go.
         advance_park_vips(scene, assets);
         // What guests bought at stalls counts to the challenge running.

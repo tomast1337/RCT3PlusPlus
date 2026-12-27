@@ -218,6 +218,20 @@ TEST_CASE("a guest who looks for a ride and finds none to their liking now and t
     CHECK(r.get<Mood>(guest).happiness.value == doctest::Approx(before - kTuning.surroundings.wish_gloom.value).epsilon(0.01));
 }
 
+TEST_CASE("in a party that finds no ride it likes, the wish for more rides comes to a member or two, not all at once")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 4, 0 });
+    std::vector<entt::entity> members;
+    for (i32 i = 0; i < 4; ++i)
+        members.push_back(park.guest({ 0, 0 }, { .happiness = 0.5f, .cash = { 1000 } }));
+    park.party(&members);
+    auto& r = park.world().registry;
+    const auto wishing = [&] { return std::ranges::count_if(members, [&](entt::entity m) { return wishes(&r, m) > 0; }); };
+    REQUIRE(park.run_until([&] { return wishing() > 0; }, 3000));
+    CHECK(wishing() < 4);
+}
+
 TEST_CASE("a flat ride takes its queue a load at a time and cheers its riders")
 {
     Sandbox park;

@@ -841,6 +841,7 @@ namespace rct3::simulation::tuning
         units::Share great_cheer { 0.16f };     ///< Fitted to saves: happiness still to come to guests whose newest thought this is, under 4 s old
         units::Share tidy_cheer { 0.08f };      ///< Fitted to saves: happiness from thinking the park tidy, as great_cheer
         units::Share wish_gloom { 0.095f };     ///< Fitted to saves, as great_cheer: happiness lost by wishing the park had more rides
+        units::Chance wish { 0.095 };           ///< Measured from saves: of each member of a party finding no ride it likes thinking it, each pick
         units::Chance stop { 0.02 };            ///< Chosen by eye: of stopping to watch an effect or animatronic passed; most walk on
         units::Chance glance { 0.5 };           ///< Chosen by eye: of turning to look at jumping fountains passed
         units::Chance fountain_thought { 0.4 }; ///< Chosen by eye: of liking them, of those who look

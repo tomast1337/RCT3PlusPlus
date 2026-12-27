@@ -69,8 +69,17 @@ namespace rct3::simulation
             return left <= step;
         }
 
-        /// Steps along a straight line at which animals check their way is open, in a tile.
-        constexpr f32 kLineChecks = 5;
+        /// The tile of the park's grid `p` lies in.
+        glm::ivec2 tile_of(const AnimalGround::Tiles* g, glm::vec2 p)
+        {
+            return glm::ivec2(glm::floor((p - g->origin) / g->size));
+        }
+
+        /// The middle of tile `t` of the park's grid.
+        glm::vec2 tile_middle(const AnimalGround::Tiles* g, glm::ivec2 t)
+        {
+            return g->origin + (glm::vec2(t) + 0.5f) * g->size;
+        }
 
         /// The search every animal finding its way shares, so a search allocates only as the park's map grows. Kept
         /// in the registry's context, as step_animals's callers pass no buffers.
@@ -104,15 +113,46 @@ namespace rct3::simulation
             return (!ground->enclosure || ground->enclosure(p) == enclosure) && (!ground->walkable || ground->walkable(p)) && !door_house_at(r, p);
         }
 
-        /// Whether the straight line from `a` to `b` is open, `b` included, checked in fifths of a tile.
+        /// Whether the straight line from `a` to `b` is open: every tile it crosses after `a`'s, `b`'s included, and
+        /// both tiles beside a corner it passes through, as walking it a step at a time could land on either.
         bool open_line(const entt::registry* r, const AnimalGround* ground, std::optional<i32> enclosure, glm::vec2 a, glm::vec2 b)
         {
-            const f32 stride = std::min(ground->grid.size.x, ground->grid.size.y) / kLineChecks;
-            const i32 steps = std::max(1, static_cast<i32>(std::ceil(glm::distance(a, b) / stride)));
-            for (i32 i = 1; i <= steps; ++i)
-                if (!open_at(r, ground, enclosure, glm::mix(a, b, static_cast<f32>(i) / static_cast<f32>(steps))))
+            const AnimalGround::Tiles* g = &ground->grid;
+            const auto open = [&](glm::ivec2 t) { return open_at(r, ground, enclosure, tile_middle(g, t)); };
+            const glm::vec2 from = (a - g->origin) / g->size;
+            const glm::vec2 way = (b - g->origin) / g->size - from;
+            const glm::ivec2 last = tile_of(g, b);
+            glm::ivec2 tile = tile_of(g, a);
+            const glm::ivec2 step { way.x > 0 ? 1 : -1, way.y > 0 ? 1 : -1 };
+            // How far along the line, as a share of it, the next column and row boundaries come.
+            const auto first_cross = [](f32 at, f32 by, i32 cell) { return by == 0 ? std::numeric_limits<f32>::infinity() : (static_cast<f32>(cell + (by > 0 ? 1 : 0)) - at) / by; };
+            glm::vec2 cross { first_cross(from.x, way.x, tile.x), first_cross(from.y, way.y, tile.y) };
+            const glm::vec2 across { way.x == 0 ? 0 : 1 / std::abs(way.x), way.y == 0 ? 0 : 1 / std::abs(way.y) };
+            constexpr f32 kCorner = 1e-5f; ///< Boundaries this near along the line meet at a corner
+            for (i32 left = std::abs(last.x - tile.x) + std::abs(last.y - tile.y); left > 0 && tile != last; --left)
+            {
+                if (std::abs(cross.x - cross.y) < kCorner)
+                {
+                    if (!open({ tile.x + step.x, tile.y }) || !open({ tile.x, tile.y + step.y }))
+                        return false;
+                    tile += step;
+                    cross += across;
+                    --left;
+                }
+                else if (cross.x < cross.y)
+                {
+                    tile.x += step.x;
+                    cross.x += across.x;
+                }
+                else
+                {
+                    tile.y += step.y;
+                    cross.y += across.y;
+                }
+                if (!open(tile))
                     return false;
-            return true;
+            }
+            return tile == last; // Off it only where rounding strays, which counts as kept off
         }
 
         /// Just outside `house`'s door, half a tile from its wall: where its animals step in and out.
@@ -131,11 +171,10 @@ namespace rct3::simulation
         {
             using Seen = RouteSearch::Seen;
             const AnimalGround::Tiles& g = ground->grid;
-            const auto tile_of = [&](glm::vec2 p) { return glm::ivec2(glm::floor((p - g.origin) / g.size)); };
             const auto inside = [&](glm::ivec2 t) { return t.x >= 0 && t.y >= 0 && t.x < g.cols && t.y < g.rows; };
-            const auto middle = [&](i32 tile) { return g.origin + (glm::vec2(static_cast<f32>(tile % g.cols), static_cast<f32>(tile / g.cols)) + 0.5f) * g.size; };
-            const glm::ivec2 first = tile_of(from);
-            const glm::ivec2 last = tile_of(to);
+            const auto middle = [&](i32 tile) { return tile_middle(&g, { tile % g.cols, tile / g.cols }); };
+            const glm::ivec2 first = tile_of(&g, from);
+            const glm::ivec2 last = tile_of(&g, to);
             search->way.clear();
             if (!inside(first) || !inside(last))
                 return false;

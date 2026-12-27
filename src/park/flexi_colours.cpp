@@ -128,7 +128,7 @@ namespace rct3::park
         PaletteImage image;
         image.width = frame->width;
         image.height = frame->height;
-        image.slots = slots & 7u;
+        image.slots = slots & kSlotBits;
         for (usize i = 0; i < image.palette.size(); ++i)
         {
             // Stored blue, green, red, unused.
@@ -183,7 +183,7 @@ namespace rct3::park
     std::string painted_name(std::string_view texture, u32 slots, FlexiColours colours)
     {
         std::string name(texture);
-        if ((slots & 7u) == 0)
+        if ((slots & kSlotBits) == 0)
             return name;
         const FlexiColours used = used_colours(slots, colours);
         for (const Rgb& c : used)

@@ -22,6 +22,7 @@
 #pragma once
 
 #include "config/game/options.hpp"
+#include "core/job_thread.hpp"
 #include "core/types.hpp"
 #include "ovl/texture/image.hpp"
 #include "park/attraction_objects.hpp"
@@ -1153,6 +1154,9 @@ namespace rct3::scene::park
         StructureTools structures;                                     ///< The scenery menu's tools that pick out and place structures
         DesignFiles designs;                                           ///< The window that saves a ride's design
         LedSigns led_signs;                                            ///< The scrolling boards over queues and on park entrances
+        /// The thread moving_build runs on, kept so each build starts none. Last, so it finishes its build before
+        /// what the build reads goes; on the heap, as the scene moves.
+        std::unique_ptr<core::JobThread> moving_jobs = std::make_unique<core::JobThread>();
     };
 
     /// The stages of loading a park, in the order they run.

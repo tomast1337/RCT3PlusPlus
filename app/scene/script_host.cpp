@@ -780,6 +780,19 @@ namespace rct3::scene
             }
             return Json(set);
         });
+        engine_.define("park.hungerGuests", [this](const Json& a) -> Json {
+            // Test hook: changes the park at once, as no player could.
+            if (park_ == nullptr)
+                throw std::runtime_error("no park is open");
+            usize set = 0;
+            for (auto [e, needs] : park_->sim.registry.view<simulation::Needs>(entt::exclude<simulation::Staff>).each())
+            {
+                needs.hunger.value = std::clamp(static_cast<f32>(number(&a, 0)), 0.0f, 1.0f);
+                needs.thirst.value = std::clamp(static_cast<f32>(number(&a, 1)), 0.0f, 1.0f);
+                ++set;
+            }
+            return Json(set);
+        });
         engine_.define("park.dropLitter", [this](const Json& a) -> Json {
             // Test hook: changes the park at once, as no player could.
             if (park_ == nullptr)

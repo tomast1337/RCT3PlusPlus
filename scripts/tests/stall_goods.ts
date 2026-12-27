@@ -3,7 +3,7 @@
 // Themed stalls from the older theme packs sell what their kind offers: on the game's blank landscape the
 // pumpkin pie and blood milkshake stalls, and the coconut stall whose drink is named after neither food nor
 // drink, are placed beside the road in from the entrance. Each must come with its kind's goods on its menu,
-// open, and sell to guests dropped on the paths.
+// open, and sell to hungry, thirsty guests dropped on the paths.
 //
 //   ./nob script scripts/tests/stall_goods.ts -- --no-audio
 
@@ -75,6 +75,8 @@ for (const i of at)
         `${stalls.list()[i].symbol} run by the park, open (${JSON.stringify(stalls.list()[i])})`,
     );
 park.dropParties(60, 3);
+// Guests come in as full as the park sets and get hungry only over many hours; these have walked a long way.
+park.hungerGuests(0.8, 0.8);
 const served = () => at.map((i) => `${stalls.list()[i].symbol} ${run(i)?.customers}`).join(", ");
 for (let t = 0; t < 30 && !at.every((i) => (run(i)?.customers ?? 0) > 0); ++t) await park.advance(120);
 log("customers", served(), "guests", park.guests());

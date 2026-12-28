@@ -262,7 +262,10 @@ namespace rct3::simulation
             const glm::quat turn = sitting(d);
             const glm::quat on = sitting(d + tuning->turn_measured.value) * glm::conjugate(turn);
             // Twice the turn's vector part is its axis times its angle, near enough for the little turn over that stretch.
-            const glm::vec3 spin = glm::vec3(on.x, on.y, on.z) * ((on.w < 0 ? -2.0f : 2.0f) * c->speed / tuning->turn_measured.value);
+            f32 twice = 2.0f;
+            if (on.w < 0)
+                twice = -2.0f;
+            const glm::vec3 spin = glm::vec3(on.x, on.y, on.z) * (twice * c->speed / tuning->turn_measured.value);
             const auto [low, high] = c->car_bounds.value_or(std::array { glm::vec3(-tuning->car_width.value / 2, 0, -car / 2), glm::vec3(tuning->car_width.value / 2, tuning->car_height.value, car / 2) });
             physics::Body body = physics::box(from + turn * glm::vec3(0, (low.y + high.y) / 2, 0), turn, (high - low) * (tuning->body_share / 2), tuning->car_weight);
             body.grip = tuning->car_grip;

@@ -84,7 +84,9 @@ namespace rct3::simulation
                 if (field == fields.end())
                     return std::unexpected(std::format("no {} {}", group, name));
                 // Each is a number, or an object holding it as `value` beside a note.
-                const config::Json& value = entry.is_object() ? entry.value("value", config::Json()) : entry;
+                config::Json value = entry;
+                if (entry.is_object())
+                    value = entry.value("value", config::Json());
                 if (!value.is_number())
                     return std::unexpected(std::format("{} {} is not a number", group, name));
                 std::visit([&](auto* into) { *into = value.get<std::remove_pointer_t<decltype(into)>>(); }, std::get<2>(*field));
@@ -99,7 +101,9 @@ namespace rct3::simulation
         static const CrashTuning tuning = [] {
             const auto file = assets::embedded_file(kTuningPath);
             const CrashTuning none { };
-            auto parsed = file ? parse_crash_tuning(assets::as_text(*file), &none) : std::unexpected(std::string("not built in"));
+            std::expected<CrashTuning, std::string> parsed = std::unexpected(std::string("not built in"));
+            if (file)
+                parsed = parse_crash_tuning(assets::as_text(*file), &none);
             if (!parsed)
                 logging::logger("simulation").error("coaster crashes: {}", parsed.error());
             return parsed.value_or(none);

@@ -616,7 +616,14 @@ namespace rct3::simulation
                         if (event == WreckEvent::BlewUp && !wreck.ghost)
                         {
                             // Thrown outwards and up, they land knocked over and walk back to the path they were on.
-                            const units::Distance reach { crashes.blast.value * (world->cheats.big_blasts ? crashes.big_blast_reach : 1.0f) };
+                            f32 reach_scale = 1.0f;
+                            f32 push_scale = 1.0f;
+                            if (world->cheats.big_blasts)
+                            {
+                                reach_scale = crashes.big_blast_reach;
+                                push_scale = crashes.big_blast_push;
+                            }
+                            const units::Distance reach { crashes.blast.value * reach_scale };
                             std::vector<entt::entity> blown;
                             for (const auto [g, pose, errand, visitor] : r.view<const Pose, const Errand, const Visitor>().each())
                                 if (errand.kind != ErrandKind::Riding && errand.kind != ErrandKind::Queueing && glm::distance(pose.position, wreck.at) < reach.value)
@@ -634,7 +641,7 @@ namespace rct3::simulation
                                 for (const auto [g, drop] : r.view<Dropped>().each())
                                     if (drop.tumble)
                                         bodies.push_back(&*drop.tumble);
-                                physics::blast(bodies, wreck.at - glm::vec3(0, crashes.blast_below.value, 0), reach, units::Impulse { crashes.blast_push.value * (world->cheats.big_blasts ? crashes.big_blast_push : 1.0f) });
+                                physics::blast(bodies, wreck.at - glm::vec3(0, crashes.blast_below.value, 0), reach, units::Impulse { crashes.blast_push.value * push_scale });
                                 continue;
                             }
                             auto& dice = r.get<Dice>(e).state;
@@ -643,7 +650,7 @@ namespace rct3::simulation
                                 const glm::vec3 at = r.get<Pose>(g).position;
                                 glm::vec2 away(at.x - wreck.at.x, at.z - wreck.at.z);
                                 away = glm::length(away) > 0.01f ? glm::normalize(away) : glm::vec2(1, 0);
-                                const f32 push = static_cast<f32>(random::between(&dice, crashes.blown_least, 1.0)) * (world->cheats.big_blasts ? crashes.big_blast_push : 1.0f);
+                                const f32 push = static_cast<f32>(random::between(&dice, crashes.blown_least, 1.0)) * push_scale;
                                 const glm::vec3 velocity(away.x * crashes.blown.value * push, crashes.lofted.value * push, away.y * crashes.blown.value * push);
                                 throw_person(world, g, at, velocity, r.get<Stride>(g).to);
                                 think(&r, g, ThoughtKind::BeenInjured, e, now);

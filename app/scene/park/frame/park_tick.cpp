@@ -722,11 +722,20 @@ namespace rct3::scene::park::frame
                         save::model::Car& car = ride.trains[t].cars[k];
                         const simulation::Wreck* wreck = t < wrecks->trains.size() && k < wrecks->trains[t].size() ? &wrecks->trains[t][k] : nullptr;
                         using enum simulation::WreckState;
-                        car.crash = wreck == nullptr ? save::model::CarCrash::None : wreck->state == Flying ? save::model::CarCrash::Flying : wreck->state == Burning ? save::model::CarCrash::Burning : save::model::CarCrash::Gone;
+                        if (wreck == nullptr)
+                            car.crash = save::model::CarCrash::None;
+                        else if (wreck->state == Flying)
+                            car.crash = save::model::CarCrash::Flying;
+                        else if (wreck->state == Burning)
+                            car.crash = save::model::CarCrash::Burning;
+                        else
+                            car.crash = save::model::CarCrash::Gone;
                         car.wreck.reset();
                         if (wreck != nullptr && wreck->state != Gone)
                         {
-                            const f32 left = wreck->state == Flying ? scene->sim.crashes.flight_most.value - wreck->flying.value : scene->sim.crashes.burns.value - wreck->burnt.value;
+                            f32 left = scene->sim.crashes.burns.value - wreck->burnt.value;
+                            if (wreck->state == Flying)
+                                left = scene->sim.crashes.flight_most.value - wreck->flying.value;
                             car.wreck = save::model::Car::Wreck {
                                 .position = { wreck->at.x, wreck->at.y, wreck->at.z },
                                 .velocity = { wreck->velocity.x, wreck->velocity.y, wreck->velocity.z },

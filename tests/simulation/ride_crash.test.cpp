@@ -256,7 +256,7 @@ TEST_CASE("the park forgets a crash after a while")
     park.path({ 0, 0 }, { 4, 0 });
     const auto ride = park.flat_ride("Looper", { 4, 0 }, 100);
     auto& r = park.world().registry;
-    r.emplace<Wrecks>(ride, Wrecks { .since = rct3::units::Seconds { kTuning.crashes.forgotten.value - 2 } });
+    r.emplace<Wrecks>(ride, Wrecks { .since = rct3::units::Seconds { builtin_crash_tuning().forgotten.value - 2 } });
     park.run_seconds(1);
     REQUIRE(r.get<Wrecks>(ride).since.has_value());
     CHECK(r.get<Wrecks>(ride).since->value > 0);

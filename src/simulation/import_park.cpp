@@ -1865,7 +1865,7 @@ namespace rct3::simulation
                     fleet.trains[t].crashed = true;
                     auto& wrecks = r.get_or_emplace<Wrecks>(e);
                     wrecks.trains.resize(fleet.trains.size());
-                    std::vector<Wreck>& thrown = wrecks.trains[t] = thrown_cars(&fleet.trains[t], &r.get<Dice>(e).state, world->tumbling);
+                    std::vector<Wreck>& thrown = wrecks.trains[t] = thrown_cars(&fleet.trains[t], &r.get<Dice>(e).state, world->tumbling, &world->crashes);
                     for (usize k = 0; k < thrown.size() && k < cars.size(); ++k)
                     {
                         Wreck& w = thrown[k];
@@ -1881,8 +1881,8 @@ namespace rct3::simulation
                         w.spin = { kept.spin[0], kept.spin[1], kept.spin[2] };
                         w.landings = kept.landings;
                         // The time it has left, to blow up in the air or burn out, as the park counted it down.
-                        w.flying = { std::max(kWreckFlightMost.value - kept.left.value, 0.0f) };
-                        w.burnt = { std::max(kWreckBurns.value - kept.left.value, 0.0f) };
+                        w.flying = { std::max(world->crashes.flight_most.value - kept.left.value, 0.0f) };
+                        w.burnt = { std::max(world->crashes.burns.value - kept.left.value, 0.0f) };
                         // shortcut: it keeps the turn it had on the track; upgrade if parks kept mid-crash turn up.
                         if (w.body)
                         {

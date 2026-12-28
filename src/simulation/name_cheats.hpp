@@ -88,8 +88,6 @@ namespace rct3::simulation
 
     /// The money the cheat gives: 10,000.00, as the game gives it.
     inline constexpr units::Money kCheatMoney { 1'000'000 };
-    inline constexpr f32 kBlastReach = 4;            ///< Chosen by eye: a big blast knocks over guests across several paths
-    inline constexpr f32 kBlastPush = 2;             ///< Chosen by eye: and throws them well clear
     inline constexpr f32 kHurryPace = 2;             ///< Chosen by eye: guests in a hurry go about twice as fast
     inline constexpr units::Seconds kHurry { 30 };   ///< Chosen by eye: long enough to watch the crowd rush about
     inline constexpr units::Seconds kSpell { 20 };   ///< As the game: how long guests stay nervous, keep taking photos, or stare

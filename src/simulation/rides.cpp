@@ -584,7 +584,7 @@ namespace rct3::simulation
 
             // 4. The wrecks of crashed trains fly on and blow up, knocking over the guests on foot beside them, and
             // those tumbling knock over the guests on foot they run into. The park remembers the last crash a while.
-            const auto& crashes = kTuning.crashes;
+            const CrashTuning& crashes = world->crashes;
             auto* wrecks = r.try_get<Wrecks>(e);
             if (wrecks != nullptr)
             {
@@ -592,16 +592,12 @@ namespace rct3::simulation
                     wrecks->since.reset();
                 const auto* surroundings = r.ctx().find<WreckSurroundings>();
                 const WreckSurroundings around = surroundings != nullptr ? *surroundings : WreckSurroundings { };
-                /// Chosen by eye: a tumbling wreck slower than this has all but come to rest, and throws no one.
-                constexpr units::Pace kKnocksOver { 2 };
-                /// Physical size: half a grown-up's height. A person is struck within as far of their middle.
-                constexpr units::Distance kPersonMiddle { 0.9f };
                 for (std::vector<Wreck>& cars : wrecks->trains)
                 {
                     for (Wreck& wreck : cars)
                     {
-                        const WreckEvent event = fly(&wreck, dt, &around);
-                        if (wreck.body && wreck.state == WreckState::Flying && !wreck.ghost && glm::length(wreck.velocity) >= kKnocksOver.value)
+                        const WreckEvent event = fly(&wreck, dt, &around, &crashes);
+                        if (wreck.body && wreck.state == WreckState::Flying && !wreck.ghost && glm::length(wreck.velocity) >= crashes.knocks_over.value)
                         {
                             // As far out as its farthest corner.
                             f32 reach = 0;
@@ -609,7 +605,7 @@ namespace rct3::simulation
                                 reach = std::max(reach, glm::distance(p.at, wreck.at));
                             std::vector<entt::entity> struck;
                             for (const auto [g, pose, errand, visitor] : r.view<const Pose, const Errand, const Visitor>().each())
-                                if (errand.kind != ErrandKind::Riding && errand.kind != ErrandKind::Queueing && glm::distance(pose.position + glm::vec3(0, kPersonMiddle.value, 0), wreck.at) < reach + kPersonMiddle.value)
+                                if (errand.kind != ErrandKind::Riding && errand.kind != ErrandKind::Queueing && glm::distance(pose.position + glm::vec3(0, crashes.person_middle.value, 0), wreck.at) < reach + crashes.person_middle.value)
                                     struck.push_back(g);
                             for (const entt::entity g : struck)
                             {
@@ -620,7 +616,7 @@ namespace rct3::simulation
                         if (event == WreckEvent::BlewUp && !wreck.ghost)
                         {
                             // Thrown outwards and up, they land knocked over and walk back to the path they were on.
-                            const units::Distance reach { crashes.blast.value * (world->cheats.big_blasts ? kBlastReach : 1.0f) };
+                            const units::Distance reach { crashes.blast.value * (world->cheats.big_blasts ? crashes.big_blast_reach : 1.0f) };
                             std::vector<entt::entity> blown;
                             for (const auto [g, pose, errand, visitor] : r.view<const Pose, const Errand, const Visitor>().each())
                                 if (errand.kind != ErrandKind::Riding && errand.kind != ErrandKind::Queueing && glm::distance(pose.position, wreck.at) < reach.value)
@@ -629,8 +625,6 @@ namespace rct3::simulation
                             // and those already tumbling, out from under it.
                             if (wreck.body)
                             {
-                                /// Chosen by eye: the blast's middle under the wreck's, so it throws those beside it up.
-                                constexpr units::Distance kBlastBelow { 1 };
                                 for (const entt::entity g : blown)
                                 {
                                     throw_person(world, g, r.get<Pose>(g).position, { }, r.get<Stride>(g).to);
@@ -640,7 +634,7 @@ namespace rct3::simulation
                                 for (const auto [g, drop] : r.view<Dropped>().each())
                                     if (drop.tumble)
                                         bodies.push_back(&*drop.tumble);
-                                physics::blast(bodies, wreck.at - glm::vec3(0, kBlastBelow.value, 0), reach, units::Impulse { crashes.blast_push.value * (world->cheats.big_blasts ? kBlastPush : 1.0f) });
+                                physics::blast(bodies, wreck.at - glm::vec3(0, crashes.blast_below.value, 0), reach, units::Impulse { crashes.blast_push.value * (world->cheats.big_blasts ? crashes.big_blast_push : 1.0f) });
                                 continue;
                             }
                             auto& dice = r.get<Dice>(e).state;
@@ -649,7 +643,7 @@ namespace rct3::simulation
                                 const glm::vec3 at = r.get<Pose>(g).position;
                                 glm::vec2 away(at.x - wreck.at.x, at.z - wreck.at.z);
                                 away = glm::length(away) > 0.01f ? glm::normalize(away) : glm::vec2(1, 0);
-                                const f32 push = static_cast<f32>(random::between(&dice, 0.5, 1.0)) * (world->cheats.big_blasts ? kBlastPush : 1.0f);
+                                const f32 push = static_cast<f32>(random::between(&dice, crashes.blown_least, 1.0)) * (world->cheats.big_blasts ? crashes.big_blast_push : 1.0f);
                                 const glm::vec3 velocity(away.x * crashes.blown.value * push, crashes.lofted.value * push, away.y * crashes.blown.value * push);
                                 throw_person(world, g, at, velocity, r.get<Stride>(g).to);
                                 think(&r, g, ThoughtKind::BeenInjured, e, now);
@@ -919,7 +913,7 @@ namespace rct3::simulation
                         wrecks->trains.resize(fleet->trains.size());
                         std::vector<Wreck>& thrown = wrecks->trains[t];
                         auto& dice = r.get<Dice>(e).state;
-                        thrown = thrown_cars(&train, &dice, world->tumbling);
+                        thrown = thrown_cars(&train, &dice, world->tumbling, &world->crashes);
                         if (train.ghost)
                             continue;
                         const auto spread = [&] { return static_cast<f32>(random::between(&dice, -1.0, 1.0)); };

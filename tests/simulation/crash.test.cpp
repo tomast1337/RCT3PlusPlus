@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <doctest/doctest.h>
 #include <optional>
+#include <variant>
 #include <vector>
 
 using namespace rct3;
@@ -40,7 +41,7 @@ namespace
     {
         std::vector<WreckEvent> events;
         for (f32 t = 0; t < seconds && w->state != WreckState::Gone && !until(); t += 0.25f)
-            if (const WreckEvent e = fly(w, 0.25f, around); e != WreckEvent::None)
+            if (const WreckEvent e = fly(w, 0.25f, around, &builtin_crash_tuning()); e != WreckEvent::None)
                 events.push_back(e);
         return events;
     }
@@ -50,7 +51,7 @@ TEST_CASE("a wreck falls as it flies on, tumbling")
 {
     Wreck w = thrown();
     const WreckSurroundings wreck_surroundings;
-    CHECK(fly(&w, 0.5f, &wreck_surroundings) == WreckEvent::None);
+    CHECK(fly(&w, 0.5f, &wreck_surroundings, &builtin_crash_tuning()) == WreckEvent::None);
     CHECK(w.at.x == doctest::Approx(10).epsilon(0.01));
     CHECK(w.at.y < 10 - 1);
     CHECK(w.turned != glm::quat(1, 0, 0, 0));
@@ -62,13 +63,13 @@ TEST_CASE("a wreck bounces the first time it lands and blows up the next")
     WreckEvent first = WreckEvent::None;
     const WreckSurroundings open_air;
     for (i32 i = 0; i < 100 && first == WreckEvent::None; ++i)
-        first = fly(&w, 0.05f, &open_air);
+        first = fly(&w, 0.05f, &open_air, &builtin_crash_tuning());
     CHECK(first == WreckEvent::Bounced);
     CHECK(w.velocity.y > 0);
     CHECK(w.state == WreckState::Flying);
     WreckEvent next = WreckEvent::None;
     for (i32 i = 0; i < 100 && next == WreckEvent::None; ++i)
-        next = fly(&w, 0.05f, &open_air);
+        next = fly(&w, 0.05f, &open_air, &builtin_crash_tuning());
     CHECK(next == WreckEvent::BlewUp);
     CHECK(w.state == WreckState::Burning);
     CHECK(w.at.y == 0);
@@ -80,7 +81,7 @@ TEST_CASE("a wreck lands on the ground's own height")
     const WreckSurroundings hill { .ground = [](glm::vec2 p) { return p.x > 5 ? 6.0f : 0.0f; } };
     WreckEvent event = WreckEvent::None;
     for (i32 i = 0; i < 100 && event == WreckEvent::None; ++i)
-        event = fly(&w, 0.05f, &hill);
+        event = fly(&w, 0.05f, &hill, &builtin_crash_tuning());
     CHECK(event == WreckEvent::Bounced);
     CHECK(w.at.y == 6);
 }
@@ -91,7 +92,7 @@ TEST_CASE("a wreck blows up on what it hits")
     const WreckSurroundings wall { .struck = [](glm::vec3 p) { return p.x > 4; } };
     WreckEvent event = WreckEvent::None;
     for (i32 i = 0; i < 100 && event == WreckEvent::None; ++i)
-        event = fly(&w, 0.05f, &wall);
+        event = fly(&w, 0.05f, &wall, &builtin_crash_tuning());
     CHECK(event == WreckEvent::BlewUp);
     CHECK(w.at.x < 6);
     CHECK(w.at.y > 5); // Still up in the air
@@ -104,7 +105,7 @@ TEST_CASE("a wreck flying too long blows up in the air")
     f32 seconds = 0;
     while (seconds < 60 && w.state == WreckState::Flying)
     {
-        fly(&w, 0.5f, &pit);
+        fly(&w, 0.5f, &pit, &builtin_crash_tuning());
         seconds += 0.5f;
     }
     CHECK(w.state == WreckState::Burning);
@@ -117,14 +118,14 @@ TEST_CASE("a wreck burns where it lies for a while, then is gone")
     w.state = WreckState::Burning;
     const glm::vec3 lies = w.at;
     const WreckSurroundings wreck_surroundings;
-    CHECK(fly(&w, 1, &wreck_surroundings) == WreckEvent::None);
+    CHECK(fly(&w, 1, &wreck_surroundings, &builtin_crash_tuning()) == WreckEvent::None);
     CHECK(w.at == lies);
     WreckEvent event = WreckEvent::None;
     for (i32 i = 0; i < 100 && event == WreckEvent::None; ++i)
-        event = fly(&w, 0.5f, &wreck_surroundings);
+        event = fly(&w, 0.5f, &wreck_surroundings, &builtin_crash_tuning());
     CHECK(event == WreckEvent::Vanished);
     CHECK(w.state == WreckState::Gone);
-    CHECK(fly(&w, 1, &wreck_surroundings) == WreckEvent::None);
+    CHECK(fly(&w, 1, &wreck_surroundings, &builtin_crash_tuning()) == WreckEvent::None);
 }
 
 TEST_CASE("a tumbling wreck lands, rolls to rest on the ground and blows up there")
@@ -147,7 +148,7 @@ TEST_CASE("a tumbling wreck lands, rolls to rest on the ground and blows up ther
     CHECK(w.at.x > 20);         // Having flown on the way it went
     // Burning, it lies still, drawn where it lies.
     const glm::vec3 lies = w.at;
-    fly(&w, 1, &open_air);
+    fly(&w, 1, &open_air, &builtin_crash_tuning());
     CHECK(w.at == lies);
     CHECK(w.body->before.at == physics::frame_of(&*w.body).at);
 }
@@ -206,10 +207,24 @@ TEST_CASE("a car drawn as its tumbling wreck sits where it left the track till i
         for (i32 r = 0; r < 4; ++r)
             CHECK(drawn[c][r] == doctest::Approx(place[c][r]).epsilon(0.001));
     const WreckSurroundings open_air;
-    fly(&w, 0.25f, &open_air);
+    fly(&w, 0.25f, &open_air, &builtin_crash_tuning());
     const glm::vec3 moved = glm::vec3(wrecked(&w, &place, 1)[3]) - glm::vec3(place[3]);
     CHECK(moved.x == doctest::Approx(5).epsilon(0.05));
     CHECK(glm::distance(glm::vec3(wrecked(&w, &place, 0)[3]), glm::vec3(place[3])) < 0.001f); // Drawn as it was before the step
     w.state = WreckState::Gone;
     CHECK(wrecked(&w, &place, 1) == glm::mat4(0.0f));
+}
+
+TEST_CASE("the crash numbers come from the data file shipped, and a player's own file changes only those it names")
+{
+    CrashTuning builtin = builtin_crash_tuning();
+    for (const auto& [group, name, into] : crash_tuning_fields(&builtin))
+        std::visit([&](const auto* value) { CHECK_MESSAGE(*value > 0, group, " ", name, " set"); }, into);
+    const auto own = parse_crash_tuning(R"({ "wreck": { "burns": { "value": 20 }, "landings": 3 } })", &builtin_crash_tuning());
+    REQUIRE(own.has_value());
+    CHECK(own->burns.value == 20);
+    CHECK(own->landings == 3);
+    CHECK(own->seen.value == builtin.seen.value);
+    CHECK_FALSE(parse_crash_tuning(R"({ "wreck": { "burn": 1 } })", &builtin).has_value());
+    CHECK_FALSE(parse_crash_tuning(R"({ "wreck": { "burns": "long" } })", &builtin).has_value());
 }

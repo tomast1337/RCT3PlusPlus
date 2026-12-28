@@ -1270,7 +1270,7 @@ namespace rct3::scene::track
             if (t.train.flight && !simulation::fly(&*t.train.flight, elapsed.value))
                 t.train.flight.reset();
             if (t.train.crashed && t.wrecks.empty())
-                t.wrecks = simulation::thrown_cars(&t.train, &t.dice, scene->sim.tumbling);
+                t.wrecks = simulation::thrown_cars(&t.train, &t.dice, scene->sim.tumbling, &scene->sim.crashes);
             // shortcut: wrecks fly through what stands in the park until the park has run, upgrade if a test with
             // the park paused should hit scenery too.
             const auto* standing = scene->sim.registry.ctx().find<simulation::WreckSurroundings>();
@@ -1280,7 +1280,7 @@ namespace rct3::scene::track
                                                                                    .bodies = { .ground = [scene](glm::vec3 low, glm::vec3 high, std::vector<physics::Triangle>* out) { physics::ground_triangles(&scene->grid, low, high, out); } },
                                                                                };
             for (simulation::Wreck& wreck : t.wrecks)
-                if (simulation::fly(&wreck, elapsed.value, &around) == simulation::WreckEvent::BlewUp)
+                if (simulation::fly(&wreck, elapsed.value, &around, &scene->sim.crashes) == simulation::WreckEvent::BlewUp)
                     for (const std::string_view effect : { "CoasterExplosion", "CoasterSmoke" })
                         park::fire_park_particles(&scene->particles, effect, wreck.at, glm::vec3(0, 1, 0));
             // Its wrecks gone, or stuck a while short of the end, it is back at the station and sets off again.

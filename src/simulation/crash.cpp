@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "simulation/crash.hpp"
 
+#include "assets/embedded_files.hpp"
+#include "config/json_text.hpp"
 #include "core/types.hpp"
+#include "logging/log.hpp"
 #include "math/portable.hpp"
 #include "units/units.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <format>
+#include <type_traits>
 
 namespace rct3::simulation
 {
@@ -15,22 +20,94 @@ namespace rct3::simulation
     namespace
     {
         using units::kGravity;
-        constexpr units::Seconds kStep { 0.05f }; ///< A step of a flight, short enough not to pass through a wall
-        constexpr f32 kKept = 0.4f;               ///< Of its speed down, how much a bounce sends it back up with
-        constexpr f32 kSkid = 0.6f;               ///< Of its speed across, how much it keeps through a bounce
-        constexpr i32 kLandings = 2;              ///< It blows up the time it comes down this often
-
-        // As a body:
-        /// It comes into the ground this fast or faster to be heard landing. Chosen by ear: as fast as a drop of half
-        /// a metre, so a car rolling over is heard at each turn but not as it rocks.
-        constexpr units::Pace kThud { 3 };
-        /// It blows up once it has lain still this long. Chosen by eye: long enough to be seen come to rest.
-        constexpr units::Seconds kSettles { 1 };
-        /// Or once it has tumbled this long, still or not. Chosen by eye: a car rolls down a long hillside in less.
-        constexpr units::Seconds kTumblesMost { 10 };
+        constexpr std::string_view kTuningPath = "simulation/coaster_crashes.json";
     } // namespace
 
-    WreckEvent fly(Wreck* w, f32 seconds, const WreckSurroundings* around)
+    std::array<std::tuple<std::string_view, std::string_view, std::variant<f32*, i32*>>, 36> crash_tuning_fields(CrashTuning* t)
+    {
+        return { {
+            { "wreck", "burns", &t->burns.value },
+            { "wreck", "tumble", &t->tumble.value },
+            { "wreck", "flight_most", &t->flight_most.value },
+            { "wreck", "step", &t->step.value },
+            { "wreck", "bounce_kept", &t->bounce_kept },
+            { "wreck", "bounce_skid", &t->bounce_skid },
+            { "wreck", "landings", &t->landings },
+            { "body", "thud", &t->thud.value },
+            { "body", "settles", &t->settles.value },
+            { "body", "tumbles_most", &t->tumbles_most.value },
+            { "body", "body_share", &t->body_share },
+            { "body", "car_width", &t->car_width.value },
+            { "body", "car_height", &t->car_height.value },
+            { "body", "car_weight", &t->car_weight.value },
+            { "body", "car_grip", &t->car_grip },
+            { "body", "car_drag", &t->car_drag.value },
+            { "body", "water_drag", &t->water_drag.value },
+            { "body", "jitter", &t->jitter.value },
+            { "body", "turn_measured", &t->turn_measured.value },
+            { "body", "clear", &t->clear.value },
+            { "body", "clear_slowest", &t->clear_slowest.value },
+            { "body", "knocks_over", &t->knocks_over.value },
+            { "body", "person_middle", &t->person_middle.value },
+            { "people", "scatter", &t->scatter.value },
+            { "people", "seen", &t->seen.value },
+            { "people", "blast", &t->blast.value },
+            { "people", "blown", &t->blown.value },
+            { "people", "lofted", &t->lofted.value },
+            { "people", "blown_least", &t->blown_least },
+            { "people", "blast_push", &t->blast_push.value },
+            { "people", "blast_below", &t->blast_below.value },
+            { "people", "knocked", &t->knocked.value },
+            { "people", "falling", &t->falling.value },
+            { "people", "forgotten", &t->forgotten.value },
+            { "people", "big_blast_reach", &t->big_blast_reach },
+            { "people", "big_blast_push", &t->big_blast_push },
+        } };
+    }
+
+    std::expected<CrashTuning, std::string> parse_crash_tuning(std::string_view json, const CrashTuning* base)
+    {
+        const auto root = config::parse_json_object(json);
+        if (!root)
+            return std::unexpected("not a JSON object");
+        CrashTuning out = *base;
+        const auto fields = crash_tuning_fields(&out);
+        for (const auto& [group, entries] : root->items())
+        {
+            if (group == "about")
+                continue;
+            if (!entries.is_object())
+                return std::unexpected(std::format("{} is not an object", group));
+            for (const auto& [name, entry] : entries.items())
+            {
+                const auto field = std::ranges::find_if(fields, [&](const auto& f) { return std::get<0>(f) == group && std::get<1>(f) == name; });
+                if (field == fields.end())
+                    return std::unexpected(std::format("no {} {}", group, name));
+                // Each is a number, or an object holding it as `value` beside a note.
+                const config::Json& value = entry.is_object() ? entry.value("value", config::Json()) : entry;
+                if (!value.is_number())
+                    return std::unexpected(std::format("{} {} is not a number", group, name));
+                std::visit([&](auto* into) { *into = value.get<std::remove_pointer_t<decltype(into)>>(); }, std::get<2>(*field));
+            }
+        }
+        return out;
+    }
+
+    const CrashTuning& builtin_crash_tuning()
+    {
+        // Parsed once: the embedded file never changes while the program runs.
+        static const CrashTuning tuning = [] {
+            const auto file = assets::embedded_file(kTuningPath);
+            const CrashTuning none { };
+            auto parsed = file ? parse_crash_tuning(assets::as_text(*file), &none) : std::unexpected(std::string("not built in"));
+            if (!parsed)
+                logging::logger("simulation").error("coaster crashes: {}", parsed.error());
+            return parsed.value_or(none);
+        }();
+        return tuning;
+    }
+
+    WreckEvent fly(Wreck* w, f32 seconds, const WreckSurroundings* around, const CrashTuning* tuning)
     {
         WreckEvent event = WreckEvent::None;
         if (w->body && w->state == WreckState::Flying)
@@ -46,7 +123,7 @@ namespace rct3::simulation
             w->at = now.at;
             w->velocity = physics::velocity_of(&body);
             w->turned = now.turn * glm::conjugate(w->start.turn);
-            if (body.hit >= kThud)
+            if (body.hit >= tuning->thud)
             {
                 ++w->landings;
                 body.hit = { };
@@ -54,7 +131,7 @@ namespace rct3::simulation
             }
             if (dry && body.wet && !w->splash && meets.water)
                 w->splash = glm::vec3 { w->at.x, meets.water({ w->at.x, w->at.z }).value_or(w->at.y), w->at.z };
-            if (body.still >= kSettles || w->flying >= kTumblesMost)
+            if (body.still >= tuning->settles || w->flying >= tuning->tumbles_most)
             {
                 w->state = WreckState::Burning;
                 body.before = now; // It lies where it is drawn from now on
@@ -62,14 +139,15 @@ namespace rct3::simulation
             }
             return event;
         }
-        const i32 steps = static_cast<i32>(std::ceil(seconds / kStep.value));
+        const f32 most = tuning->step.value;
+        const i32 steps = static_cast<i32>(std::ceil(seconds / most));
         for (i32 step = 0; step < steps && w->state != WreckState::Gone; ++step)
         {
-            const f32 dt = std::min(seconds - static_cast<f32>(step) * kStep.value, kStep.value);
+            const f32 dt = std::min(seconds - static_cast<f32>(step) * most, most);
             if (w->state == WreckState::Burning)
             {
                 w->burnt.value += dt;
-                if (w->burnt >= kWreckBurns)
+                if (w->burnt >= tuning->burns)
                 {
                     w->state = WreckState::Gone;
                     event = WreckEvent::Vanished;
@@ -82,13 +160,13 @@ namespace rct3::simulation
                 w->turned = glm::normalize(math::angle_axis(turn * dt, w->spin / turn) * w->turned);
             w->flying.value += dt;
             const f32 ground = around->ground ? around->ground({ w->at.x, w->at.z }) : 0.0f;
-            bool blown = w->flying >= kWreckFlightMost || (around->struck && around->struck(w->at));
+            bool blown = w->flying >= tuning->flight_most || (around->struck && around->struck(w->at));
             if (w->at.y <= ground && w->velocity.y < 0)
             {
                 w->at.y = ground;
-                blown = blown || ++w->landings >= kLandings;
-                w->velocity = { w->velocity.x * kSkid, -w->velocity.y * kKept, w->velocity.z * kSkid };
-                w->spin *= kSkid;
+                blown = blown || ++w->landings >= tuning->landings;
+                w->velocity = { w->velocity.x * tuning->bounce_skid, -w->velocity.y * tuning->bounce_kept, w->velocity.z * tuning->bounce_skid };
+                w->spin *= tuning->bounce_skid;
                 event = WreckEvent::Bounced;
             }
             if (blown)

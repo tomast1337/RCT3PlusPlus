@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Wild birds: a flock of ducks is added to a park with a lake and watched as it flies in, comes down on the
-// water and paddles; gulls are added and seen in the sky; the Debug tab's button takes every bird out again.
+// Wild birds: a flock of ducks is added to a park with a lake and watched as it flies across, comes down on
+// the lake it passes over and paddles; gulls are added and seen in the sky; the Debug tab's button takes every bird out again.
 //
 //   ./nob script scripts/tests/wild_birds.ts -- --no-audio
 
@@ -30,14 +30,14 @@ const flock = () => park.wildBirds().filter((b) => b.kind === "duck");
 expect(debug.use("add_ducks") === 12, "a flock of twelve ducks");
 const inside = (b: { col: number; row: number }) =>
     b.col > 8 && b.row > 8 && b.col < size.width - 8 && b.row < size.height - 8;
-await park.advanceUntil(() => flock().some(inside), 120, "ducks over the park");
+await park.advanceUntil(() => flock().some(inside), 240, "ducks over the park");
 await ui.click("bar/Top_Pause");
 await frames(3);
 const flying = must(flock().find(inside), "ducks over the park");
 await look_down(flying.col, flying.row, 24);
 await screenshot("ducks flying in");
 await ui.click("bar/Top_Pause");
-await park.advanceUntil(() => flock().some((b) => b.resting), 120, "ducks down on the water");
+await park.advanceUntil(() => flock().some((b) => b.resting), 240, "ducks down on the water");
 const down = flock().find((b) => b.resting)!;
 await look_down(down.col, down.row, 9);
 await park.advance(5);
@@ -55,7 +55,7 @@ const over = () =>
     park
         .wildBirds()
         .find((b) => b.kind === "gull" && b.col > 8 && b.row > 8 && b.col < size.width - 8 && b.row < size.height - 8);
-await park.advanceUntil(() => over() !== undefined, 60, "a gull over the park");
+await park.advanceUntil(() => over() !== undefined, 240, "a gull over the park");
 await ui.click("bar/Top_Pause");
 await frames(3);
 const crossing = must(over(), "a gull over the park");
@@ -69,7 +69,7 @@ await park.advance(4);
 expect(debug.use("add_gulls") === 3, "three more gulls");
 await park.advanceUntil(
     () => park.wildBirds().some((b) => b.kind === "gull" && b.resting),
-    120,
+    240,
     "a gull on the ground",
 );
 const standing = must(

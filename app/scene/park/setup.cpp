@@ -1139,7 +1139,7 @@ namespace rct3::scene::park
     namespace
     {
         /// The park's people read and handed to the simulation, with the rides, path items, animals and the rest it runs.
-        void start_simulation(render::Device* device, ParkScene* scene, const config::game::GameInstall* install, const save::SaveFile* file, const save::ObjectIndex* index, const std::optional<parkfile::SavedPark>* saved, const save::model::WorldModel* world, const std::expected<save::model::ParkModel, save::Error>* park_model, const ui::StringTable* strings, random::Seed seed, const simulation::RatingModel* ratings)
+        void start_simulation(render::Device* device, ParkScene* scene, const config::game::GameInstall* install, const save::SaveFile* file, const save::ObjectIndex* index, const std::optional<parkfile::SavedPark>* saved, const save::model::WorldModel* world, const std::expected<save::model::ParkModel, save::Error>* park_model, const ui::StringTable* strings, random::Seed seed, const simulation::RatingModel* ratings, const simulation::BirdRates* bird_rates)
         {
             const auto log = logging::logger("park");
             auto people = profiling::section("ReadPeople", [&] { return save::model::load_people(file, index); });
@@ -1163,6 +1163,7 @@ namespace rct3::scene::park
                 load_wild_birds(device, scene, install);
                 profiling::section("Simulation", [&] {
                     scene->sim.ratings = *ratings;
+                    scene->sim.bird_rates = *bird_rates;
                     simulation::import_paths(&scene->sim, world->paths, &scene->grid);
                     // The saved ones by their place in scene.people, null for those not drawn.
                     const auto by_look = [](usize count, std::span<const entt::entity> placed, const auto& records) {
@@ -1485,7 +1486,7 @@ namespace rct3::scene::park
         }
     } // namespace
 
-    std::expected<ParkScene, std::string> create_park_scene(render::Device* device, const config::game::GameInstall* install, const ui::StringTable* strings, const ui::Palette* palette, const config::game::GameOptions* options, const std::filesystem::path* path, random::Seed seed, const simulation::RatingModel* ratings, const ParkLoadReport& report)
+    std::expected<ParkScene, std::string> create_park_scene(render::Device* device, const config::game::GameInstall* install, const ui::StringTable* strings, const ui::Palette* palette, const config::game::GameOptions* options, const std::filesystem::path* path, random::Seed seed, const simulation::RatingModel* ratings, const simulation::BirdRates* bird_rates, const ParkLoadReport& report)
     {
         const profiling::Scope zone("LoadPark");
         const auto log = logging::logger("park");
@@ -2065,7 +2066,7 @@ namespace rct3::scene::park
         scene.attractions = rct3::park::attraction_objects(&scene.rides, scene.objects);
         for (usize k = 0; k < scene.objects.size(); ++k)
             animate_scenery(device, &scene, save::model::PlacedObjectIndex { k });
-        start_simulation(device, &scene, install, &*file, &index, &saved, &*world, &park_model, strings, seed, ratings);
+        start_simulation(device, &scene, install, &*file, &index, &saved, &*world, &park_model, strings, seed, ratings, bird_rates);
         scene.fences_stale = !fence_crossings(&scene).empty(); // The safari tracks' courses are known now
 
         // ── 10. Tutorial, map and summary ──

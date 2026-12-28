@@ -56,6 +56,7 @@ namespace rct3::config
         GameOptions, ///< What the options window sets (config/game/options.hpp)
         Keys,        ///< The keys of the game's and the interface's commands (key_map.hpp)
         RideRatings, ///< The user's own ride rating model, when they keep one (simulation/ratings.hpp)
+        WildLife,    ///< The user's own numbers for the park's wild birds, when they keep them (simulation/bird_rates.hpp)
 
         Count_, ///< Number of files; not a file
     };

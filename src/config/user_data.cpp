@@ -45,6 +45,7 @@ namespace rct3::config
             { UserFile::GameOptions, UserFolder::Config, "options.json" },
             { UserFile::Keys, UserFolder::Config, "keys.json" },
             { UserFile::RideRatings, UserFolder::Config, "ride_ratings.json" },
+            { UserFile::WildLife, UserFolder::Config, "wild_life.json" },
         } };
 
         // The tables are indexed by their ids, so their order must follow the enums.

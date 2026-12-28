@@ -250,7 +250,7 @@ namespace rct3::simulation
                     drop.thrown = false;
                     drop.drift = { };
                     drop.ground = pose.position.y;
-                    r.emplace_or_replace<Gesture>(e, GestureKind::Down, kTuning.crashes.knocked - kTuning.crashes.falling);
+                    r.emplace_or_replace<Gesture>(e, GestureKind::Down, world->crashes.knocked - world->crashes.falling);
                 }
                 continue;
             }
@@ -276,7 +276,7 @@ namespace rct3::simulation
                     drop.node = path_to_rejoin(&paths, pose.position).or_else([&] { return drop.node; });
                     // Staff have no motion for lying down, so they only stand up again.
                     if (r.all_of<Visitor>(e))
-                        r.emplace_or_replace<Gesture>(e, GestureKind::Down, kTuning.crashes.knocked);
+                        r.emplace_or_replace<Gesture>(e, GestureKind::Down, world->crashes.knocked);
                 }
                 continue;
             }
@@ -303,7 +303,7 @@ namespace rct3::simulation
                 {
                     drop.thrown = false;
                     drop.drift = { };
-                    r.emplace_or_replace<Gesture>(e, GestureKind::Down, kTuning.crashes.knocked);
+                    r.emplace_or_replace<Gesture>(e, GestureKind::Down, world->crashes.knocked);
                 }
                 continue;
             }

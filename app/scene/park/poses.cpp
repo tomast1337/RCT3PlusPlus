@@ -336,8 +336,8 @@ namespace rct3::scene::park
                 constexpr units::Seconds kGettingUp { 1.5f }; ///< Of it, a knocked over guest takes getting up
                 if (gesture->kind == simulation::GestureKind::Down)
                 {
-                    const f32 falling = simulation::kTuning.crashes.falling.value;
-                    const f32 down = simulation::kTuning.crashes.knocked.value - gesture->left.value + scene->sim_time;
+                    const f32 falling = scene->sim.crashes.falling.value;
+                    const f32 down = scene->sim.crashes.knocked.value - gesture->left.value + scene->sim_time;
                     const bool up = gesture->left.value - scene->sim_time < kGettingUp.value;
                     pose.motion = rct3::park::person::motion_number(down < falling ? "knockdownin" : up ? "knockdownout" : "knockdownloop").value_or(rct3::park::person::motion::kIdle);
                     pose.time = down < falling ? down : up ? kGettingUp.value - gesture->left.value + scene->sim_time : down - falling;

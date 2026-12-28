@@ -9,6 +9,7 @@
 #include "core/types.hpp"
 #include "random/generator.hpp"
 #include "simulation/bird_rates.hpp"
+#include "simulation/crash.hpp"
 #include "simulation/entt.hpp"
 #include "simulation/name_cheats.hpp"
 #include "simulation/path_network.hpp"
@@ -65,6 +66,7 @@ namespace rct3::simulation
         random::RandomState gameplay = random::stream({ }, random::RandomStream::Gameplay);
         RatingModel ratings = builtin_rating_model(); ///< How rides untested in the park get rated
         BirdRates bird_rates = builtin_bird_rates();  ///< How the park's wild birds come and go
+        CrashTuning crashes = builtin_crash_tuning(); ///< How crashed trains fly and hurt people
         StepBuffers buffers { };
         f32 guest_slowdown = 1;            ///< Developer switch: guests live this many times slower than the park
         bool parties_huddle_often = false; ///< Developer switch: a wandering party stands together at every rest

@@ -776,11 +776,11 @@ TEST_CASE("a coaster the park kept crashed has its cars flying on, burning or go
         CHECK(flying.at.y == doctest::Approx(12));
         CHECK(flying.velocity.x == doctest::Approx(4));
         CHECK(flying.landings == 1);
-        CHECK(flying.flying.value == doctest::Approx(simulation::kWreckFlightMost.value - 5));
+        CHECK(flying.flying.value == doctest::Approx(simulation::builtin_crash_tuning().flight_most.value - 5));
         if (flying.body)
             CHECK(physics::middle(&*flying.body).x == doctest::Approx(30));
         CHECK(wrecks.trains[0][1].state == simulation::WreckState::Burning);
-        CHECK(wrecks.trains[0][1].burnt.value == doctest::Approx(simulation::kWreckBurns.value - 2));
+        CHECK(wrecks.trains[0][1].burnt.value == doctest::Approx(simulation::builtin_crash_tuning().burns.value - 2));
         CHECK(wrecks.trains[0][2].state == simulation::WreckState::Gone);
     }
 }

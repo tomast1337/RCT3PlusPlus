@@ -100,7 +100,7 @@ TEST_CASE("name cheats: a big blast knocks over a guest out of an ordinary one's
         Wreck& wreck = r.get<Wrecks>(ride).trains[0][0];
         for (i32 i = 0; i < 200 && wreck.state == WreckState::Flying; ++i)
         {
-            wreck.at.x = r.get<Pose>(near).position.x + 2 * kTuning.crashes.blast.value;
+            wreck.at.x = r.get<Pose>(near).position.x + 2 * builtin_crash_tuning().blast.value;
             wreck.at.z = r.get<Pose>(near).position.z;
             park.run(1);
         }

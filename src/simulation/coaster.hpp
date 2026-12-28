@@ -382,7 +382,7 @@ namespace rct3::simulation
     /// The wrecks of `coaster`'s crashed train, a car each from the front back, thrown on from where each left the
     /// track at the train's speed. As bodies when `tumbling`, turning as the track turned them and a little off as
     /// `dice` has them; otherwise on simple arcs, tumbling as `dice` has them.
-    [[nodiscard]] std::vector<Wreck> thrown_cars(const Coaster* coaster, random::RandomState* dice, bool tumbling);
+    [[nodiscard]] std::vector<Wreck> thrown_cars(const Coaster* coaster, random::RandomState* dice, bool tumbling, const CrashTuning* tuning);
 
     /// Moves `coaster`'s running train on by `seconds`, but no further than `room` (the clear track ahead of it,
     /// up to the train in front), where it stops and waits; whether it has come round to its start (on a shuttle,

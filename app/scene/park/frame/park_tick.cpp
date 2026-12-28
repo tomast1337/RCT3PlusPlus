@@ -744,12 +744,12 @@ namespace rct3::scene::park::frame
                             for (const std::string_view effect : { "watersplashbig", "waterwakemedium" })
                                 fire_park_particles(&scene->particles, effect, *wreck.splash, glm::vec3(0, 1, 0));
                     }
-                auto& [crashes, dangers, injured] = scene->crashes_seen[scene->ride_entities[i]];
+                auto& [crashes, dangers] = scene->crashes_seen[scene->ride_entities[i]];
                 if (wrecks->crashes == crashes)
                     continue;
                 crashes = wrecks->crashes;
-                const u32 hurt = wrecks->injured - std::exchange(injured, wrecks->injured);
-                simulation::park::post(&scene->park.messages, { .text_key = hurt > 0 ? "Thought_PI_Ride_Crashed_Injuries1" : "Thought_PI_Ride_Crashed1", .subject = ride.base.id, .number = hurt });
+                // Only that it crashed, however many riders were thrown out, as the game tells it.
+                simulation::park::post(&scene->park.messages, { .text_key = "Thought_PI_Ride_Crashed1", .subject = ride.base.id });
                 ride.base.state = save::model::AttractionState::Closed;
                 scene->shown_closed = scene->shown_closed || (scene->shown && scene->shown->kind == rct3::park::AttractionRef::Kind::Ride && scene->shown->index == i);
                 auto& events = scene->park_model.awards.dangerous_coaster_events;

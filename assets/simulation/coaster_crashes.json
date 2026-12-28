@@ -1,7 +1,7 @@
 {
   "about": "How a crashed coaster train's cars fly, tumble, blow up and hurt people. Each entry's value is the number the game uses; its note says what it does and in what unit. To change them, copy this file into your config folder as coaster_crashes.json: entries you leave out there keep the values here. A wreck flies as a body (it tumbles, rolls and slides over what it hits) when the Tumbling crashes option is on, else on a simple arc.",
   "wreck": {
-    "burns": { "value": 6, "note": "A blown-up wreck burns where it lies this long, then is gone (seconds)" },
+    "burns": { "value": 3, "note": "A blown-up wreck burns where it lies this long, then is gone; a few seconds, as watched in the game (seconds)" },
     "tumble": { "value": 4, "note": "On the simple arc, a wreck tumbles at most this fast about each axis (radians a second)" },
     "flight_most": { "value": 7, "note": "On the simple arc, a wreck blows up in the air after flying this long (seconds)" },
     "step": { "value": 0.05, "note": "On the simple arc, the longest step a flight is worked out in: short enough not to pass through a wall (seconds)" },

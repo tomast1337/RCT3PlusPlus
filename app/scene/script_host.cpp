@@ -1682,6 +1682,17 @@ namespace rct3::scene
             (void)apply_now(&park, simulation::actions::EditGuest { .guest = park.editor.guest, .edit = simulation::actions::GuestEdit::Hold, .level = level, .amount = a.at(1).is_boolean() && a[1].get<bool>() ? 1 : 0 });
             return Json(nullptr);
         });
+        engine_.define("people.balloons", [this](const Json&) {
+            const park::ParkScene& park = park_of(park_);
+            constexpr f32 kBalloonMiddle = 1.4f; ///< Above where its string is held, the middle of the balloon of its shape
+            Json out = Json::array();
+            for (const auto [e, loose] : park.sim.registry.view<const simulation::LooseBalloon>().each())
+            {
+                const glm::vec3 at = simulation::balloon_place(&park.sim, e, park.sim_time);
+                out.push_back({ { "col", (at.x - park.grid.origin_x) / park.grid.tile_size_x }, { "row", (at.z - park.grid.origin_z) / park.grid.tile_size_z }, { "up", at.y + kBalloonMiddle } });
+            }
+            return out;
+        });
         engine_.define("people.list", [this](const Json&) {
             const park::ParkScene& park = park_of(park_);
             Json out = Json::array();

@@ -1461,6 +1461,8 @@ declare namespace people {
     function show(i: PersonIndex): void;
     /** Renames person `i` of list() on the next frame, as typing in their window's name box does. */
     function rename(i: PersonIndex, name: string): void;
+    /** The balloons let go of, floating off: where the middle of each is, its tile and world height. */
+    function balloons(): { col: Tiles; row: Tiles; up: WorldUnits }[];
 }
 
 /** A level of a guest's feelings and needs, as the developer windows' editor names them. */

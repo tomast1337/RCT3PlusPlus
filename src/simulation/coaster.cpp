@@ -1029,12 +1029,19 @@ namespace rct3::simulation
                 }
             }
 
-            // 8. Run off either end of its track, the train crashes there, going as fast as it left.
+            // 8. Run off either end of its track, the train crashes there, going as fast as it left. A tower's train
+            // is stopped at its tower's top instead and falls from there, as the saved test results of towers in
+            // parks have it fall the whole height of its tower however hard it was launched.
             if (two_ends(c))
             {
                 const f32 to = c->at + moved;
                 const f32 kept = std::clamp(to, std::min(c->train_length, c->length()), c->length());
-                if (kept != to)
+                if (kept != to && tower && to > kept)
+                {
+                    moved = kept - c->at;
+                    c->speed = 0;
+                }
+                else if (kept != to)
                 {
                     const bool splash = c->splash_out && to > kept;
                     c->at = kept;

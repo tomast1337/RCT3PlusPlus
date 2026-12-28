@@ -97,8 +97,16 @@ namespace rct3::ui::screens::info
     /// kind and its number.
     [[nodiscard]] std::u16string attraction_name(const save::model::AttractionCommon* attraction, const StringTable* strings);
 
+    /// Whether an attraction's status tells of a breakdown. A viewing gallery's never does, even when its save
+    /// holds one: the game shows it open.
+    enum class Breakdowns : u8
+    {
+        Shown,
+        Hidden,
+    };
+
     /// Open, testing, closed or broken down, in words.
-    [[nodiscard]] std::u16string attraction_status(const save::model::AttractionCommon* attraction, const StringTable* strings);
+    [[nodiscard]] std::u16string attraction_status(const save::model::AttractionCommon* attraction, const StringTable* strings, Breakdowns breakdowns);
 
     /// How many whole years before `now` an attraction built at `built` was, in words; both as GameClock::time.
     [[nodiscard]] std::u16string age_text(f32 now, units::Seconds built, const StringTable* strings);

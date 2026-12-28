@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The attractions window's tabs: rides, shops, facilities, pools, viewing galleries, animals, and all of them at
-// once. A zoo lists its galleries on their own tab, not with the facilities, and its animals with what each is
+// once. A zoo lists its galleries on their own tab, not with the facilities, open or closed (never broken down), and its animals with what each is
 // doing; a row opens the animal's window. Given a park with a pool complex, it lists the changing rooms on the
 // pools tab instead, and a row opens the room's window. Each tab is kept as a screenshot.
 //
@@ -80,6 +80,11 @@ if (park.loaded()) {
     await screenshot("zoo_galleries");
     log("galleries", galleries.map((r) => r.join(" | ")).join("; "));
     expect(galleries.length > 0, "the zoo's galleries on their own tab");
+    // One of the zoo's galleries is saved as broken down, but a gallery is shown by whether it is open.
+    expect(
+        galleries.every((r) => r[1] === "Open" || r[1] === "Closed"),
+        "every gallery open or closed",
+    );
     expect(!facilities.some((r) => galleries.some((g) => g[0] === r[0])), "no gallery among the facilities");
     const animals = await tab("Obj_Rides_Animals");
     await screenshot("zoo_animals");

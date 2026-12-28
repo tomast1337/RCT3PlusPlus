@@ -881,8 +881,8 @@ namespace rct3::ui::screens::management
             page->buttons = { { "Attraction_General_OpenClose", { }, text(strings, "TT_AttractionListDialogIconOpenCloseAll"), true, { { "Attraction_Button_Open", text(strings, "TT_AttractionDialogIconOpenButton") }, { "Attraction_Button_Closed", text(strings, "TT_AttractionDialogIconClosedButton") } } } };
             if (f->rides == nullptr)
                 return;
-            const auto common_row = [&](const save::model::AttractionCommon& a, ManagementRow ref) {
-                widgets::TableRow row { { info::attraction_name(&a, strings), info::attraction_status(&a, strings), whole_percent(a.popularity), whole_percent(a.satisfaction) }, { std::nullopt, std::nullopt, a.popularity, a.satisfaction }, management_row_id(ref) };
+            const auto common_row = [&](const save::model::AttractionCommon& a, ManagementRow ref, info::Breakdowns breakdowns) {
+                widgets::TableRow row { { info::attraction_name(&a, strings), info::attraction_status(&a, strings, breakdowns), whole_percent(a.popularity), whole_percent(a.satisfaction) }, { std::nullopt, std::nullopt, a.popularity, a.satisfaction }, management_row_id(ref) };
                 return row;
             };
             const auto others = [&](widgets::TableRow& row, const save::model::AttractionCommon& a) {
@@ -899,7 +899,7 @@ namespace rct3::ui::screens::management
                 const bool listed = tab == AttractionListTab::All || (tab == AttractionListTab::Rides && !facility && !gallery) || (tab == AttractionListTab::Facilities && facility) || (tab == AttractionListTab::Galleries && gallery);
                 if (!listed || r.base.demolished)
                     continue;
-                widgets::TableRow row = common_row(r.base, { ManagementRow::Kind::Ride, i });
+                widgets::TableRow row = common_row(r.base, { ManagementRow::Kind::Ride, i }, gallery ? info::Breakdowns::Hidden : info::Breakdowns::Shown);
                 if (rides)
                 {
                     i64 queue = 0;
@@ -937,7 +937,7 @@ namespace rct3::ui::screens::management
             {
                 if (f->rides->stalls[i].base.demolished)
                     continue;
-                widgets::TableRow row = common_row(f->rides->stalls[i].base, { ManagementRow::Kind::Stall, i });
+                widgets::TableRow row = common_row(f->rides->stalls[i].base, { ManagementRow::Kind::Stall, i }, info::Breakdowns::Shown);
                 others(row, f->rides->stalls[i].base);
                 page->rows.push_back(std::move(row));
             }

@@ -184,9 +184,9 @@ namespace rct3::ui::screens::info
             return ascii(std::format("{} %", std::lround(value)));
         }
 
-        std::u16string status(const save::model::AttractionCommon* a, const StringTable* strings)
+        std::u16string status(const save::model::AttractionCommon* a, const StringTable* strings, Breakdowns breakdowns)
         {
-            if (a->repair_status != save::model::RepairStatus::Fine && a->repair_status != save::model::RepairStatus::AwaitingBreakdown)
+            if (breakdowns == Breakdowns::Shown && a->repair_status != save::model::RepairStatus::Fine && a->repair_status != save::model::RepairStatus::AwaitingBreakdown)
                 return text(strings, "AttractionStatusBrokenDown");
             switch (a->state)
             {
@@ -1001,9 +1001,9 @@ namespace rct3::ui::screens::info
         return years == 0 ? text(strings, kZeroYears) : filled(text(strings, years == 1 ? kOneYear : kManyYears), u"#", count(years));
     }
 
-    std::u16string attraction_status(const save::model::AttractionCommon* attraction, const StringTable* strings)
+    std::u16string attraction_status(const save::model::AttractionCommon* attraction, const StringTable* strings, Breakdowns breakdowns)
     {
-        return status(attraction, strings);
+        return status(attraction, strings, breakdowns);
     }
 
     std::u16string distance_text(f32 metres, DistanceUnits units)
@@ -1129,7 +1129,7 @@ namespace rct3::ui::screens::info
             return page;
         page.title = attraction_name(f->common, strings);
         // A refusal names the ride either way the translation chose.
-        const std::u16string note = f->refusal.empty() ? status(f->common, strings) : filled(filled(text(strings, f->refusal), u"%RIDENAME%", page.title), u"%NAME%", page.title);
+        const std::u16string note = f->refusal.empty() ? status(f->common, strings, f->ride && f->ride->kind == save::model::RideKind::Gallery ? Breakdowns::Hidden : Breakdowns::Shown) : filled(filled(text(strings, f->refusal), u"%RIDENAME%", page.title), u"%NAME%", page.title);
         switch (tab)
         {
             case AttractionTab::View:

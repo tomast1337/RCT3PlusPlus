@@ -1,5 +1,5 @@
 {
-  "about": "The interface's colours by role: the game's own look. Each colour is { value, about }, the value \"#rrggbb\" or \"#rrggbbaa\" (the last pair the opacity). Edit freely, or put a file of the same shape in the config folder as palette.json; colours left out keep these, and a file with a colour name the interface does not know, or a value it cannot read, is set aside for this look.",
+  "about": "The interface's colours by role: the game's own look. Each colour is { value, about }, the value \"#rrggbb\" or \"#rrggbbaa\" (the last pair the opacity). Edit freely, or put a file of the same shape in the config folder as palette.json; colours left out keep these, and a file with a colour name the interface does not know, or a value it cannot read, is set aside for this look. For a whole other look, copy a file from themes/ next to this one, such as the dark catppuccin_mocha.json, into the config folder as palette.json.",
   "ink": {
     "text": { "value": "#000000", "about": "Text on paper" },
     "text_disabled": { "value": "#7f7f7f", "about": "Text of what cannot be used, and a hint" },
@@ -12,7 +12,8 @@
     "text_selection": { "value": "#007fff50", "about": "Behind selected text" },
     "text_composition": { "value": "#007fff33", "about": "Behind text being composed" },
     "band_selection": { "value": "#ffffff60", "about": "Behind selected text on a blue band" },
-    "section_text": { "value": "#b8d8f0", "about": "The info panel's section buttons but the shown one" }
+    "section_text": { "value": "#b8d8f0", "about": "The info panel's section buttons but the shown one" },
+    "band_title": { "value": "#000000", "about": "The small window's title, on its band" }
   },
   "paper": {
     "paper": { "value": "#ffffff", "about": "What content sits on" },

@@ -29,6 +29,23 @@ TEST_CASE("the built-in palette file sets every colour")
     CHECK(builtin_palette().veil == hex("#fbf9f8c0"));
 }
 
+TEST_CASE("the shipped dark theme sets every colour")
+{
+    // An example to copy whole: a colour it left out would stay light in a dark look.
+    const auto file = assets::embedded_file("ui/themes/catppuccin_mocha.json");
+    REQUIRE(file);
+    const auto root = config::parse_json_object(assets::as_text(*file));
+    REQUIRE(root);
+    Palette palette;
+    each_palette_colour(&palette, [&](std::string_view section, std::string_view name, Color*) {
+        INFO(section, ".", name);
+        CHECK((root->contains(section) && (*root)[std::string(section)].contains(name)));
+    });
+    const auto dark = parse_palette(assets::as_text(*file), builtin_palette());
+    REQUIRE(dark);
+    CHECK(dark->paper == hex("#1e1e2e"));
+}
+
 TEST_CASE("a palette file changes only the colours it names")
 {
     const Palette base = builtin_palette();

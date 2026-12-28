@@ -82,6 +82,27 @@ namespace rct3::ui::screens::management
         i64 customers = 0;
     };
 
+    /// A changing room as the attractions window's pools tab lists it: the way into its pool complex, and the
+    /// window that runs the complex.
+    struct ListedPool
+    {
+        std::u16string name; ///< Its complex's; empty for the default, which the list numbers
+        bool open = false;
+        AttractionTakings takings { };
+        usize room = 0; ///< Its place among the park's changing rooms
+    };
+
+    /// A zoo animal as the attractions window's animals tab lists it.
+    struct ListedAnimal
+    {
+        std::u16string name;
+        std::string_view doing;   ///< String key, as its window words it
+        std::string_view species; ///< Its species, as species_name takes it
+        units::Share health { };
+        bool pregnant = false;
+        u32 entity = 0; ///< Opens its window
+    };
+
     /// The campaign the player is setting up on the park window's campaigns tab: its kind, its weeks, and for
     /// attraction vouchers the ride's place in the park's rides.
     struct CampaignSetup
@@ -122,6 +143,8 @@ namespace rct3::ui::screens::management
         /// What the attraction with saved id `id` (save::model::AttractionCommon::id) has taken since the park was
         /// opened; nothing when not given.
         std::function<AttractionTakings(u64)> takings { };
+        std::function<std::vector<ListedPool>()> pools { };
+        std::function<std::vector<ListedAnimal>()> animals { };
         CampaignSetup campaign { };
     };
 
@@ -230,7 +253,9 @@ namespace rct3::ui::screens::management
             Staff,
             Ride,
             Stall,
-            None, ///< A row about nothing that has an info panel
+            Pool,   ///< A changing room, by ListedPool::room
+            Animal, ///< A zoo animal, by ListedAnimal::entity
+            None,   ///< A row about nothing that has an info panel
         };
         Kind kind = Kind::None;
         usize index = 0;

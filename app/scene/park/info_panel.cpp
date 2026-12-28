@@ -1101,6 +1101,23 @@ namespace rct3::scene::park
             open_info(scene, panel, { row.kind == Kind::Stall ? rct3::park::AttractionRef::Kind::Stall : rct3::park::AttractionRef::Kind::Ride, row.index }, assets, options);
             return;
         }
+        if (row.kind == Kind::Animal)
+        {
+            // It may have died or been sold since the list was written.
+            if (const auto animal = static_cast<entt::entity>(row.index); scene->sim.registry.valid(animal))
+                open_animal(scene, panel, animal, assets, options);
+            return;
+        }
+        if (row.kind == Kind::Pool)
+        {
+            for (usize i = 0; i < scene->objects.size(); ++i)
+                if (pool_room(scene, &scene->objects[i]) == row.index)
+                {
+                    open_prop(scene, panel, save::model::PlacedObjectIndex { i }, assets, options);
+                    return;
+                }
+            return;
+        }
         const bool staff = row.kind == Kind::Staff;
         if (!staff && row.kind != Kind::Guest)
             return;

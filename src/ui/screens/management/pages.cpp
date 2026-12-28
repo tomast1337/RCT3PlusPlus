@@ -69,11 +69,14 @@ namespace rct3::ui::screens::management
             { "Guest_Stats", "GuestList_Stats" },
             { "AvatarEditor_TitleIcon", "AvatarEditor_Title" }, // Ours: the player's families
         } };
-        constexpr std::array<TabSpec, 4> kAttractionTabs = { {
+        constexpr std::array<TabSpec, 7> kAttractionTabs = { {
             { "AttractionListDialogIconRides", "TT_AttractionListDialogIconRides" },
             { "AttractionListDialogIconShopsStalls", "TT_AttractionListDialogIconShopsStalls" },
             { "AttractionListDialogIconToiletsKiosks", "TT_AttractionListDialogIconToiletsKiosks" },
-            { "AttractionListDialogIconAllAttractions", "TT_AttractionListDialogIconAllAttractions" },
+            { "Obj_Pools", "TT_AttractionListDialogIconPools" },
+            { "EnclosureMaster_GalleryIcon", "TT_AttractionListDialogIconViewingGalleries" },
+            { "Obj_Rides_Animals", "TT_AttractionListDialogIconAnimals" },
+            { "AttractionListDialogIconAllAttractions", "TT_AttractionListDialogIconAllAttractions" }, // Ours: every kind at once
         } };
         constexpr std::array<TabSpec, 3> kObjectiveTabs = { {
             { "Difficulty_Hat_Apprentice", "Difficulty_Apprentice" },
@@ -92,6 +95,9 @@ namespace rct3::ui::screens::management
             Rides,
             Stalls,
             Facilities,
+            Pools,
+            Galleries,
+            Animals,
             All,
         };
 
@@ -833,6 +839,23 @@ namespace rct3::ui::screens::management
 
         void attraction_list(ManagementPage* page, AttractionListTab tab, const ManagementFacts* f, const StringTable* strings, const info::InfoUnits* units)
         {
+            // Animals are not opened or closed, so their tab has no button for it.
+            if (tab == AttractionListTab::Animals)
+            {
+                page->columns = {
+                    { text(strings, "AttractionListDialogName"), 0, Align::Start, true }, { text(strings, "AttractionListDialogParameterStatus"), 140, Align::Start, true }, { text(strings, "WildAnimal_Species"), 120, Align::Start, true }, { text(strings, "WildAnimal_Healthiness"), 90, Align::End, true }, { text(strings, "WildAnimal_Pregnant"), 76, Align::Start, true },
+                };
+                page->sort = 0;
+                if (!f->animals)
+                    return;
+                const auto species = [&](std::string_view symbol) {
+                    const std::string_view key = f->species_name ? f->species_name(symbol) : std::string_view { };
+                    return key.empty() ? std::u16string(kDash) : std::u16string(strings->get_ignoring_case(key));
+                };
+                for (const ListedAnimal& a : f->animals())
+                    page->rows.push_back({ { a.name, text(strings, a.doing), species(a.species), whole_percent(a.health.value * units::kPercent), text(strings, a.pregnant ? "Yes" : "No") }, { std::nullopt, std::nullopt, std::nullopt, a.health.value, a.pregnant ? 1.0 : 0.0 }, management_row_id({ ManagementRow::Kind::Animal, a.entity }) });
+                return;
+            }
             const bool rides = tab == AttractionListTab::Rides;
             page->columns = {
                 { text(strings, "AttractionListDialogName"), 0, Align::Start, true },
@@ -870,8 +893,10 @@ namespace rct3::ui::screens::management
             for (usize i = 0; i < f->rides->rides.size(); ++i)
             {
                 const save::model::Ride& r = f->rides->rides[i];
-                const bool facility = r.kind == save::model::RideKind::Special || r.kind == save::model::RideKind::Gallery;
-                if ((tab == AttractionListTab::Rides && facility) || (tab == AttractionListTab::Facilities && !facility) || tab == AttractionListTab::Stalls || r.base.demolished)
+                const bool facility = r.kind == save::model::RideKind::Special;
+                const bool gallery = r.kind == save::model::RideKind::Gallery;
+                const bool listed = tab == AttractionListTab::All || (tab == AttractionListTab::Rides && !facility && !gallery) || (tab == AttractionListTab::Facilities && facility) || (tab == AttractionListTab::Galleries && gallery);
+                if (!listed || r.base.demolished)
                     continue;
                 widgets::TableRow row = common_row(r.base, { ManagementRow::Kind::Ride, i });
                 if (rides)
@@ -896,6 +921,14 @@ namespace rct3::ui::screens::management
                 else
                     others(row, r.base);
                 page->rows.push_back(std::move(row));
+            }
+            if ((tab == AttractionListTab::Pools || tab == AttractionListTab::All) && f->pools)
+            {
+                for (const ListedPool& p : f->pools())
+                    page->rows.push_back(
+                        { { p.name.empty() ? text(strings, "PoolComplexDefaultName") + ascii(std::format(" {}", p.room + 1)) : p.name, text(strings, p.open ? "AttractionStatusOpen" : "AttractionStatusClosed"), std::u16string(kDash), std::u16string(kDash), whole(p.takings.customers), money(units, p.takings.income) },
+                          { std::nullopt, std::nullopt, std::nullopt, std::nullopt, static_cast<f64>(p.takings.customers), static_cast<f64>(p.takings.income.value) },
+                          management_row_id({ ManagementRow::Kind::Pool, p.room }) });
             }
             if (tab != AttractionListTab::Stalls && tab != AttractionListTab::All)
                 return;
@@ -1401,7 +1434,7 @@ namespace rct3::ui::screens::management
                     guest_families(&page, facts, strings);
                 break;
             case ManagementTopic::Attractions:
-                attraction_list(&page, static_cast<AttractionListTab>(std::min<usize>(tab, 3)), facts, strings, units);
+                attraction_list(&page, static_cast<AttractionListTab>(std::min<usize>(tab, kAttractionTabs.size() - 1)), facts, strings, units);
                 break;
             case ManagementTopic::Objectives:
                 objectives(&page, std::min<usize>(tab, 2), facts, strings, units);

@@ -420,7 +420,7 @@ namespace rct3::ui::game_skins
     [[nodiscard]] inline widgets::WindowStyle mini_window_style(const Palette* p)
     {
         widgets::WindowStyle s;
-        s.title_colour = p->text;
+        s.title_colour = p->band_title;
         s.grip_colour = p->window_grip;
         s.frame = kMiniFrame;
         s.frame_unfocused = kMiniFrame;

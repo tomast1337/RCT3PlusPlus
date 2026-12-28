@@ -78,7 +78,6 @@ namespace rct3::ui::screens::front
         constexpr std::string_view kLogoSkin = "FrontScreen_RCT3Logo";
         constexpr std::array<std::string_view, 2> kChildrenSkins = { "FrontScreen_FrontEndLogoUT", "FrontScreen_FrontEndLogo" }; ///< The newer picture first
         constexpr std::string_view kButtonSkin = "FrontScreen_IconCircle_New";
-        constexpr Color kBandColour { 0xF7, 0xF2, 0xF2, 255 };
         constexpr std::string_view kSmallButtonSkin = "MenuButtonSmall";
         constexpr std::string_view kBackIcon = "File_CareerMap";
         constexpr std::string_view kQuitIcon = "File_Quit";
@@ -448,7 +447,7 @@ namespace rct3::ui::screens::front
                 continue;
             const f32 alpha = current[i].button->enabled ? label_alpha_[i] : label_alpha_[i] * kDisabledBoxAlpha;
             const fs::LabelBox box = fs::label_box(&frame, i);
-            context.list.fill(box.band, faded(kBandColour, alpha));
+            context.list.fill(box.band, faded(context.palette.label_band, alpha));
             skin::draw_skin(&context.list, context.skins.find(kBandEndSkin), box.end, faded(kWhite, alpha));
             skin::draw_skin(&context.list, context.skins.find(kPatchSkin), box.patch, faded(kWhite, alpha));
             if (label_font)

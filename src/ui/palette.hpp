@@ -35,6 +35,7 @@ namespace rct3::ui
         Color text_composition { }; ///< Behind text being composed
         Color band_selection { };   ///< Behind selected text on a blue band
         Color section_text { };     ///< The info panel's section buttons but the shown one
+        Color band_title { };       ///< The small window's title, on its band
 
         // Paper: what content sits on, and the lines on it.
         Color paper { };
@@ -158,6 +159,7 @@ namespace rct3::ui
         visit("ink", "text_composition", &palette->text_composition);
         visit("ink", "band_selection", &palette->band_selection);
         visit("ink", "section_text", &palette->section_text);
+        visit("ink", "band_title", &palette->band_title);
         visit("paper", "paper", &palette->paper);
         visit("paper", "paper_tint", &palette->paper_tint);
         visit("paper", "paper_line", &palette->paper_line);

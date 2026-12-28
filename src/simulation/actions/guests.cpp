@@ -3,6 +3,7 @@
 
 #include "park/object/mesh.hpp"
 #include "simulation/actions/ids.hpp"
+#include "simulation/balloons.hpp"
 #include "simulation/import_park.hpp"
 #include "simulation/park/finance.hpp"
 #include "simulation/park/messages.hpp"
@@ -114,6 +115,19 @@ namespace rct3::simulation::actions
     void apply(World* world, ShowQueueSigns action)
     {
         world->changed.queue_signs.emplace_back(action.ride, action.shown);
+    }
+
+    Outcome check(const World* world, PopBalloon action)
+    {
+        const entt::registry& r = world->sim.registry;
+        if (!r.valid(action.balloon) || !r.all_of<LooseBalloon>(action.balloon))
+            return std::unexpected(Refusal::Missing);
+        return Checked { };
+    }
+
+    void apply(World* world, PopBalloon action)
+    {
+        (void)pop_balloon(&world->sim, action.balloon);
     }
 
 } // namespace rct3::simulation::actions

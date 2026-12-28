@@ -301,6 +301,9 @@ namespace rct3::simulation
         f32 rolling = 0.04f;
         f32 resting = 0.06f;
         f32 drag = 0.02f;
+        /// How much of its rolling and resting friction its ride lets it feel: the ride window's Low friction tick
+        /// lowers it, which the train's own file does not know.
+        f32 friction = 1;
         units::Mass mass { 2000 }; ///< Of the train, empty. Chosen: about a five-car coaster train in saved parks
         // The train
         bool running = false;

@@ -715,8 +715,8 @@ namespace rct3::simulation
                 pushed += piece_pushed;
                 const f32 downhill = -kGravity.value * c->gravity * slope + pushed;
                 // Launched off the platform, the launch outpulls its grip however small the step.
-                const bool held = std::abs(downhill) <= c->resting * grip && !launching;
-                const f32 losses = c->rolling * grip + (c->mass.value > 0 ? c->drag / c->mass.value : 0) * c->speed * c->speed;
+                const bool held = std::abs(downhill) <= c->resting * c->friction * grip && !launching;
+                const f32 losses = c->rolling * c->friction * grip + (c->mass.value > 0 ? c->drag / c->mass.value : 0) * c->speed * c->speed;
                 const f32 rolled = c->speed + downhill * dt;
                 f32 sped = rolled - std::copysign(losses, c->speed != 0 ? c->speed : downhill) * dt;
                 if (const f32 least = std::min(std::abs(rolled), kCoast.value); rolled * c->speed > 0 && std::abs(sped) < least)

@@ -27,6 +27,7 @@ namespace rct3::simulation::actions
         Mode,           ///< A tracked ride's operating mode, numbered as the save's; only while it is not open
         /// Whole seconds; none turns it off
         DepartureInterval,
+        LowFriction, ///< Nought or one: its trains feel save::model::kLowFriction of their rolling friction
     };
 
     /// Sets one of a ride's settings.

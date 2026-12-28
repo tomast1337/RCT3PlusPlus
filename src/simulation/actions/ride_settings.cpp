@@ -107,6 +107,14 @@ namespace rct3::simulation::actions
             case RideSetting::DepartureInterval:
                 ride.options.departure_interval = action->value;
                 break;
+            case RideSetting::LowFriction:
+                ride.options.low_friction = value != 0;
+                each_entity([&](entt::entity e, Attraction&) {
+                    if (auto* fleet = r.try_get<Trains>(e))
+                        for (Coaster& c : fleet->trains)
+                            c.friction = ride.options.low_friction ? save::model::kLowFriction : 1.0f;
+                });
+                break;
         }
         // The running ride leaves as its settings now say.
         each_entity([&](entt::entity e, Attraction&) {

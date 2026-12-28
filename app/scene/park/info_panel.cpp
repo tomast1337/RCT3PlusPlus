@@ -1068,7 +1068,7 @@ namespace rct3::scene::park
         else if (change->id == ui::screens::info::control_id(LeaveOnArrival))
             set_ride(simulation::actions::RideSetting::LeaveOnArrival, change->value);
         else if (change->id == ui::screens::info::control_id(LowFriction))
-            ride->options.low_friction = change->value != 0;
+            set_ride(simulation::actions::RideSetting::LowFriction, change->value);
         else if (change->id == ui::screens::info::control_id(LaunchSpeed) || change->id == ui::screens::info::control_id(LiftSpeed))
         {
             // The page shows hundredths of the player's unit.

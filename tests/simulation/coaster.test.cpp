@@ -212,6 +212,17 @@ TEST_CASE("a train is pulled up the chain, runs down the drop faster and comes r
     CHECK(running.at == 10);
 }
 
+TEST_CASE("a train on a ride with low friction loses less on its run and laps sooner")
+{
+    Coaster low = hill();
+    low.friction = 0.3f;
+    const auto plain_lap = lap_seconds(hill());
+    const auto low_lap = lap_seconds(low);
+    REQUIRE(plain_lap);
+    REQUIRE(low_lap);
+    CHECK(*low_lap < *plain_lap);
+}
+
 TEST_CASE("a train setting off onto level track past the platform is carried off by the station, then let go")
 {
     // A 100 m circuit: a 10 m station, 20 m level, a 30 m chain up 15 m, a 30 m drop and 10 m level back home.

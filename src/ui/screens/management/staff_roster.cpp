@@ -154,9 +154,11 @@ namespace rct3::ui::screens::management
         , strings_(strings)
     {
         Widget& body = content();
-        add_label(&body, "Sort", text(strings, "StaffWindow_SortBy"), top_left(style->sort_x, 0, 50, style->sort_height), style->text_colour);
+        // Room for the words and their colon, the drop-down after them.
+        constexpr f32 kSortLabel = 58;
+        add_label(&body, "Sort", text(strings, "StaffWindow_SortBy"), top_left(style->sort_x, 0, kSortLabel, style->sort_height), style->text_colour);
         sort_box_ = &body.add<widgets::Dropdown>("SortBy", style->dropdown);
-        sort_box_->placement = { { 0, 0, 1, 0 }, { style->sort_x + 50, 0, 0, style->sort_height } };
+        sort_box_->placement = { { 0, 0, 1, 0 }, { style->sort_x + kSortLabel, 0, 0, style->sort_height } };
         sort_box_->style.text_colour = style->accent_colour;
         for (const std::string_view key : kRosterSortNames)
             sort_box_->items.push_back(text(strings, key));

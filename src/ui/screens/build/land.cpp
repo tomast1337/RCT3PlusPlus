@@ -35,6 +35,8 @@ namespace rct3::ui::screens::build
         size_->minimum = 1;
         size_->tooltip = std::u16string(strings_.get("Land_Brush_RadiusHelp"));
         close_ = &add<widgets::Button>("close", std::string { }, style_.close_icon);
+        hide_ = &add<widgets::Button>("hide", std::string { }, style_.hide_icon);
+        hide_->icon_scale = 0.5f; // The arrow's picture is twice the band's room
         close_->placement = bottom_left(land_panel::kCloseLeft, style_.bottom - info::info_panel::kDiscMargin + land_panel::kCloseBottom, info::info_panel::kCloseSize, info::info_panel::kCloseSize);
         visible = false;
     }
@@ -148,7 +150,8 @@ namespace rct3::ui::screens::build
         body_->placement = top_left(s.x0 - r.x0 + land_panel::kBodyLeft, s.y0 - r.y0 + land_panel::kBodyTop, body.x, body.y);
         const f32 status_left = info::info_panel::kStripOverlap + land_panel::kStatusGap;
         status_->placement = top_left(s.x0 - r.x0 + status_left, s.y0 - r.y0, std::max(0.0f, s.width() - status_left - land_panel::kBodyRight), style_.coded.band_height);
-        status_->visible = page_.has_value();
+        status_->visible = hide_->visible = page_.has_value();
+        hide_->placement = top_left(s.x1 - r.x0 - style_.coded.strip_shadow - info::info_panel::kHideInset - info::info_panel::kHideSize, s.y0 - r.y0 + (style_.coded.band_height - info::info_panel::kHideSize) / 2, info::info_panel::kHideSize, info::info_panel::kHideSize);
         // Down the columns, so the first two tools stand one over the other, as in the game.
         const f32 cell = land_panel::kToolCell;
         for (usize i = 0; i < tools_.size(); ++i)
@@ -178,6 +181,11 @@ namespace rct3::ui::screens::build
         {
             hide();
             closed_ = true;
+            return;
+        }
+        if (hide_->take_click())
+        {
+            open(std::nullopt);
             return;
         }
         for (usize i = 0; i < tabs_.size(); ++i)
@@ -242,7 +250,8 @@ namespace rct3::ui::screens::build
 
         // The disc: round on the left, flat on the right where it meets the strip.
         plain(d, page_ ? Corners { half, 0, 0, half } : round_corners(half), c.disc);
-        plain({ d.x0 + half, d.y0, d.x1, d.y0 + c.band_height }, { }, c.band);
+        if (page_)
+            plain({ d.x0 + half, d.y0, d.x1, d.y0 + c.band_height }, { }, c.band);
         Shape rim;
         rim.rect = d;
         rim.corners = round_corners(half);

@@ -855,6 +855,7 @@ namespace rct3::ui::game_skins
         s.coded = info_panel_style(p).coded;
         s.tab_face = kMenuButtonSmall;
         s.close_icon = kCloseIcon;
+        s.hide_icon = "WhiteArrow_Left";
         s.bottom = kOverToolRow;
         s.controls_icon = "RideCamGUI_Pin";
         s.follow_icon = "Guest_Camera";
@@ -892,6 +893,7 @@ namespace rct3::ui::game_skins
         s.coded = info_panel_style(p).coded;
         s.tab_face = kMenuButtonSmall;
         s.close_icon = kCloseIcon;
+        s.hide_icon = "WhiteArrow_Left";
         s.size = spinner_style(p);
         s.bottom = kOverToolRow;
         return s;

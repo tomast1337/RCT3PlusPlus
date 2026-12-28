@@ -171,6 +171,13 @@ namespace rct3::simulation
             return false;
         const f32 length = kart.length();
         const f32 gap = kart.train_length + kKartGap.value;
+        // Along the track to its bay. A hair past it, as rounding round the track's end can leave a kart, is in it,
+        // not a lap short of it.
+        constexpr f32 kInBay = 0.01f; // Metres from its bay, either way, a kart is in it
+        const auto to_bay = [&] {
+            const f32 d = ahead_of(length, kart.at, *racer.bay);
+            return length - d < kInBay ? 0.0f : d;
+        };
 
         // 1. Across the track: on with a lane change under way, else maybe into the other lane, to pass a slower
         // kart ahead, to take a corner's inside, or for no reason; only with the other lane clear. Coming in once
@@ -245,7 +252,7 @@ namespace rct3::simulation
         const f32 braking = std::max(racer.braking.value, 0.1f);
         const f32 cornering = racer.top.value * racer.corner_slowing.value;
         if (racer.bay)
-            target = std::min({ target, kart.station_speed, braking_from(0, braking, ahead_of(length, kart.at, *racer.bay)) });
+            target = std::min({ target, kart.station_speed, braking_from(0, braking, to_bay()) });
         else if (race->stage == RaceStage::Over && racer.left.value < length)
             target = std::min(target, braking_from(kart.station_speed, braking, racer.left.value));
         if (corner)
@@ -284,7 +291,7 @@ namespace rct3::simulation
         kart.speed = kart.speed < target ? std::min(target, kart.speed + racer.speeding.value * seconds) : std::max(target, kart.speed - braking * seconds);
         f32 moved = kart.speed * seconds;
         if (racer.bay)
-            moved = std::min(moved, ahead_of(length, kart.at, *racer.bay));
+            moved = std::min(moved, to_bay());
         if (moved > room)
         {
             moved = room;
@@ -296,7 +303,7 @@ namespace rct3::simulation
         racer.left.value -= moved;
 
         // 3. In its bay, it parks: still, its doors shut till every kart is in.
-        if (racer.bay && ahead_of(length, kart.at, *racer.bay) < 0.01f)
+        if (racer.bay && to_bay() < kInBay)
         {
             kart.at = *racer.bay;
             kart.speed = 0;

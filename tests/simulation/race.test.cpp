@@ -235,3 +235,37 @@ TEST_CASE("a kart coming in to the row the park had it make up its mind to park 
     CHECK(race.racers[0].lane == 0);
     CHECK(race.racers[1].lane == 0); // Not the empty right row
 }
+
+TEST_CASE("a kart coming in parks behind the one in at the station's end, its bay round past the end of the track")
+{
+    // The station is the track's last 15 m, so the bays behind the first wrap round to the end of the track.
+    Coaster track = oval();
+    const f32 length = track.length();
+    for (usize p = 0; p < track.kinds.size(); ++p)
+        track.kinds[p] = track.distance[p] >= length - kStation ? Stretch::Station : Stretch::Plain;
+    track.start = 0;
+    for (i32 offset = 0; offset < 40; ++offset)
+    {
+        CAPTURE(offset);
+        std::vector karts(2, track);
+        Race race = race_of(karts, 1);
+        grid_karts(&race, karts);
+        race.stage = RaceStage::Over;
+        race.winner = 0;
+        for (usize k = 0; k < karts.size(); ++k)
+            race.racers[k] = driver(5 + 0.37f * static_cast<f32>(offset));
+        // The first in, parked at the station's end; the second still out, in the same row.
+        race.racers[0].bay = 0.0f;
+        karts[0].at = 0;
+        const f32 to_go = 30 + 0.173f * static_cast<f32>(offset);
+        karts[1].at = length - kStation - to_go;
+        karts[1].running = true;
+        race.racers[1].left = { to_go };
+        race.racers[1].row = Lane::Left;
+        rct3::random::RandomState dice = rct3::random::seeded(rct3::random::Seed { 5 });
+        for (i32 step = 0; step < 20 * 60 && !all_parked(karts); ++step)
+            race_on(&race, karts, 1, 0.05f, &dice);
+        REQUIRE(all_parked(karts));
+        CHECK(karts[1].at == doctest::Approx(length - (1.6f + kKartGap.value)).epsilon(1e-4));
+    }
+}

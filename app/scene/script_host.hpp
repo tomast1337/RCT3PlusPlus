@@ -32,7 +32,7 @@
 //                       `playbackFps` frames the file shows a second (as fps), fewer for slow motion; `audio` the
 //                       sound (slowed in slow motion; by default only at normal speed); `size` { width, height } of
 //                       the window, set first; `developerWindows` keeps the developer windows in the video, which
-//                       leaves them out by default
+//                       leaves them out by default; `hideInterface` leaves the park's interface out of it
 //   record.stop()       ends it and resolves with { frames, samples, sampleRate, seconds, path, problem? }: the
 //                       frames and sound frames written, how long the file plays and where it is
 //   record.active()     whether a recording runs or is about to start
@@ -64,6 +64,12 @@
 //   camera.look(at, from)  looks at the map point `at` from `from`, or as now when `from` is left out; map
 //                       points are { col, row, up }: tiles, with fractions between, and world units above the
 //                       ground
+//   camera.fov(radians) the overhead view's field of view, set first when given (kept in a sane range)
+//   camera.fly(keys, { easing })  flies the overhead camera through keyed views ({ time, from, at, fov, roll,
+//                       easing, handles }) on Bezier curves (park/camera_path.hpp), on the frames' time; resolves
+//                       at the last key. camera.flying(), camera.stop(); camera.sample(keys, seconds, options) where
+//                       it would be then
+//   ui.hide(hidden), ui.hidden()  leaves the park's interface undrawn, or draws it again
 //   map.size()          { width, height } in tiles
 //   map.tile(col, row)  { corners, surface, owned }, or undefined off the map
 //   map.screen(col, row) the middle of a tile on the view, or undefined when it is not in sight
@@ -222,6 +228,7 @@ namespace rct3::scene
             video::RecordSettings settings { };     ///< A relative path goes in the screenshots folder
             std::optional<render::Extent> size { }; ///< The window's, set before the first frame
             bool developer_windows = false;         ///< Kept in the video when shown; otherwise left out
+            bool hide_interface = false;            ///< The park's interface left out of the video while it runs
         };
         /// The recording the script asked to start, once.
         [[nodiscard]] std::optional<RecordRequest> take_record_start()

@@ -305,6 +305,16 @@ namespace rct3::scene::park::frame
         }
         if (!scene->riding_along())
             profiling::section("Camera", [&] { move_camera(scene, input, over, options, elapsed); });
+        // A script's flight takes the overhead view over from the player, going on while a ride is ridden.
+        if (auto& flight = scene->camera_flight)
+        {
+            if (!scene->riding_along())
+                scene->camera = rct3::park::posed(rct3::park::sample_path(flight->keys, flight->at));
+            if (flight->at >= flight->keys.back().time)
+                flight.reset();
+            else
+                flight->at += elapsed;
+        }
         scene->zooming = input->zoom_in_key == input->zoom_out_key ? 0 : (input->zoom_in_key ? 1 : -1);
     }
 

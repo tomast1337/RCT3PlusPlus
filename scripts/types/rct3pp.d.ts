@@ -140,6 +140,11 @@ declare namespace ui {
     function children(path: string): string[] | undefined;
     /** The interface's string under `key` in the language shown, as its windows show it; undefined with no front end. */
     function text(key: string): string | undefined;
+    /** Leaves the park's whole interface undrawn (bars, windows, the ride camera corner, messages, tooltips), or
+     *  draws it again. The widgets still take clicks. */
+    function hide(hidden: boolean): void;
+    /** Whether the park's interface is hidden. */
+    function hidden(): boolean;
 }
 
 declare namespace career {
@@ -172,7 +177,8 @@ declare namespace record {
      * a game second. `path` is a plain file name in the report folder (recording.mp4); `playbackFps` (as `fps`,
      * 30) is how fast the file plays, fewer for slow motion; `audio` keeps the sound, slowed in slow motion (by
      * default only at normal speed); `size` sets the window's first; `developerWindows` keeps the developer
-     * windows in the video, which leaves them out by default.
+     * windows in the video, which leaves them out by default; `hideInterface` leaves the park's whole interface
+     * out of the video (as ui.hide does) until the recording ends, drawn again after.
      */
     function start(settings?: {
         path?: string;
@@ -181,6 +187,7 @@ declare namespace record {
         audio?: boolean;
         size?: { width: number; height: number };
         developerWindows?: boolean;
+        hideInterface?: boolean;
     }): void;
     /** Ends the recording; resolves once its file is written. */
     function stop(): Promise<RecordResult>;
@@ -595,6 +602,33 @@ declare namespace options {
     function set(name: string, value: number): void;
 }
 
+/** A place in the park for the camera: a map point, or [x, y, z] in world units (as camera.view() gives them). */
+type CameraPoint = MapPoint | [WorldUnits, WorldUnits, WorldUnits];
+/** How the time from a key to the next is spent: along the curve at the pace its automatic handles give ("bezier",
+ *  the default), straight at an even speed ("linear"), held then cut ("constant"), or along the curve starting
+ *  slowly, ending slowly, or both. */
+type CameraEasing = "bezier" | "linear" | "constant" | "easeIn" | "easeOut" | "easeInOut";
+/** One view of a camera flight. */
+interface CameraKey {
+    /** Seconds from the flight's start; keys come in time order. */
+    time: number;
+    /** The eye. */
+    from: CameraPoint;
+    /** The point looked at. */
+    at: CameraPoint;
+    /** Radians, the view's height (kept as camera.fov() keeps it); left out, the key before's, the first's the camera's. */
+    fov?: number;
+    /** Radians round the way it looks, more tipping the view's top to the right; left out as `fov`. */
+    roll?: number;
+    /** For the time to the next key; left out, the flight's. */
+    easing?: CameraEasing;
+    /** Bezier handles of the eye's and the looked-at point's curves, coming in and going out; automatic when left out. */
+    fromIn?: CameraPoint;
+    fromOut?: CameraPoint;
+    atIn?: CameraPoint;
+    atOut?: CameraPoint;
+}
+
 declare namespace camera {
     /** The overhead camera: radians it faces (0 along +Z) and looks down, how far back it is, and the point it
      *  looks at and its eye, in world units. */
@@ -602,11 +636,44 @@ declare namespace camera {
         yaw: number;
         pitch: number;
         distance: WorldUnits;
+        /** Radians, the view's height. */
+        fov: number;
+        /** Radians round the way it looks. */
+        roll: number;
         target: [WorldUnits, WorldUnits, WorldUnits];
         eye: [WorldUnits, WorldUnits, WorldUnits];
     };
-    /** Looks at `at` from `from`; without `from`, keeps the way it faces and how far back it is. */
+    /** Looks at `at` from `from`; without `from`, keeps the way it faces and how far back it is. Keeps the field of
+     *  view and the roll. */
     function look(at: MapPoint, from?: MapPoint): void;
+    /** The overhead view's field of view in radians, its height (0.9 at first); given `radians`, sets it first, kept
+     *  from 0.17 to 2.1 (about 10 to 120 degrees). Riding along has its own. */
+    function fov(radians?: number): number;
+    /**
+     * Flies the overhead camera through `keys`, as an animation tool keys a camera, and resolves when the last key
+     * is reached. The camera passes through every key; between them the eye and the point looked at follow Bezier
+     * curves whose handles, unless given, are automatic (along the way from the key before to the one after, so the
+     * flight goes on through a key without a jolt), and a handle given on one side only is mirrored to the other.
+     * Time is that of the frames drawn: fixed by record.start's `fps` while recording, going on while the park is
+     * paused. The flight takes the view over from the player, and from camera.look; riding along, it goes on
+     * unseen.
+     */
+    function fly(keys: CameraKey[], options?: { easing?: CameraEasing }): Promise<void>;
+    /** Whether a flight plays. */
+    function flying(): boolean;
+    /** Ends the flight where it is; fly() then resolves. */
+    function stop(): void;
+    /** Where the flight `keys` would be `seconds` in, in world units, without flying it. */
+    function sample(
+        keys: CameraKey[],
+        seconds: number,
+        options?: { easing?: CameraEasing },
+    ): {
+        from: [WorldUnits, WorldUnits, WorldUnits];
+        at: [WorldUnits, WorldUnits, WorldUnits];
+        fov: number;
+        roll: number;
+    };
     /** The water on the camera's lens: its drops and its sheets of water. */
     function lens(): { drops: number; sheets: number };
     /** Riding along: in a car of a ride with a track (its place in rides.list() and the car's), on a flat ride (the

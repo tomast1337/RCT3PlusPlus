@@ -58,9 +58,10 @@ namespace rct3::scene
             return t;
         }
 
-        /// The raising and lowering brushes' tab, by its place in the panel.
-        constexpr usize kModeTab = 3;
-        constexpr usize kBrushTab = 2;
+        /// The shaping tabs, by their place in the panel.
+        constexpr usize kModeTab = 4;
+        constexpr usize kLowerTab = 3;
+        constexpr usize kRaiseTab = 2;
         constexpr usize kSmoothTab = 1;
         constexpr usize kCliffTab = 1; ///< Of painting
         constexpr usize kTileTab = 0;
@@ -87,8 +88,9 @@ namespace rct3::scene
         constexpr std::array kSmoothTools {
             SmoothTool { rct3::park::ground::GroundSmoothing::Average }, SmoothTool { rct3::park::ground::GroundSmoothing::Level, Level::Pointer }, SmoothTool { rct3::park::ground::GroundSmoothing::Level, Level::Press }, SmoothTool { rct3::park::ground::GroundSmoothing::Level, Level::Press, true }, SmoothTool { rct3::park::ground::GroundSmoothing::JoinEdges }, SmoothTool { rct3::park::ground::GroundSmoothing::TileEdges },
         };
-        /// The brushes' tab, in its order: those that raise when dragged up, then those that lower when dragged down.
+        /// The brushes, in their tabs' order: the raise tab's, then the lower tab's from kFirstLowerBrush.
         constexpr std::array kShapeBrushes { rct3::park::ground::GroundShape::Ridge, rct3::park::ground::GroundShape::Mountain, rct3::park::ground::GroundShape::Mesa, rct3::park::ground::GroundShape::Hill, rct3::park::ground::GroundShape::Canyon, rct3::park::ground::GroundShape::Trough, rct3::park::ground::GroundShape::Crater };
+        constexpr usize kFirstLowerBrush = 4;
 
         /// How far the corners of `grid` moved from `from`, in height units: what the stroke has paid for so far.
         f32 moved_since(const save::model::TerrainGrid* from, const save::model::TerrainGrid* grid)
@@ -616,10 +618,10 @@ namespace rct3::scene
             {
                 tabs.push_back(tab_of(&strings, "Land_Vertex", 2, { "Land_Vertex_Neighbour", "Land_Vertex_Neighbour2", "Land_Vertex_Freeform", "Land_Vertex_Freeform2", "Land_Vertex_Quantised1", "Land_Vertex_Quantised2" }, kTileShapings.size() * 2));
                 tabs.push_back(tab_of(&strings, "Land_Brush_Height_Smooth", 3, { "Land_Brush_Height_Smooth_Average", "Land_Brush_Height_Smooth_FlatMove", "Land_Brush_Height_Smooth_Flat", "Land_Brush_Height_Smooth_Flat1", "Land_Brush_Height_Smooth_Round", "Land_Brush_Height_Smooth_Square" }, kSmoothTools.size()));
-                ui::screens::build::LandTab brushes = tab_of(&strings, "Land_Brush_Height_Raise", 4, { "Land_Brush_Height_Raise_Ridge", "Land_Brush_Height_Raise_Mountain", "Land_Brush_Height_Raise_Mesa", "Land_Brush_Height_Raise_Hill", "Land_Brush_Height_Lower_Canyon", "Land_Brush_Height_Lower_Ditch", "Land_Brush_Height_Lower_Crater" }, kShapeBrushes.size());
-                brushes.help = std::u16string(strings.get("Rct3pp_LandShapeHelp"));
-                tabs.push_back(std::move(brushes));
-                ui::screens::build::LandTab mode = tab_of(&strings, "Land_Brush_Height_Mode", 1, { "Land_Brush_Height_Mode_Spray", "Land_Brush_Height_Mode_Drag" }, 2);
+                // Each brush still works both ways: a lower brush dragged up raises the ground.
+                tabs.push_back(tab_of(&strings, "Land_Brush_Height_Raise", 4, { "Land_Brush_Height_Raise_Ridge", "Land_Brush_Height_Raise_Mountain", "Land_Brush_Height_Raise_Mesa", "Land_Brush_Height_Raise_Hill" }, kFirstLowerBrush));
+                tabs.push_back(tab_of(&strings, "Land_Brush_Height_Lower", 5, { "Land_Brush_Height_Lower_Canyon", "Land_Brush_Height_Lower_Ditch", "Land_Brush_Height_Lower_Crater" }, kShapeBrushes.size() - kFirstLowerBrush));
+                ui::screens::build::LandTab mode = tab_of(&strings, "Land_Brush_Height_Mode", 0, { "Land_Brush_Height_Mode_Spray", "Land_Brush_Height_Mode_Drag" }, 2);
                 mode.setting = true;
                 mode.on = l.spray ? 0 : 1;
                 mode.number = "Land_Brush_Height_Mode_SpraySpeed";
@@ -631,7 +633,10 @@ namespace rct3::scene
                 if (l.smoothing)
                     chosen = { kSmoothTab, *l.smoothing };
                 else if (l.shape)
-                    chosen = { kBrushTab, static_cast<usize>(std::ranges::find(kShapeBrushes, *l.shape) - kShapeBrushes.begin()) };
+                {
+                    const auto brush = static_cast<usize>(std::ranges::find(kShapeBrushes, *l.shape) - kShapeBrushes.begin());
+                    chosen = brush < kFirstLowerBrush ? ui::screens::build::LandPick { kRaiseTab, brush } : ui::screens::build::LandPick { kLowerTab, brush - kFirstLowerBrush };
+                }
             }
             panel->show(std::move(tabs), chosen, l.brush, rct3::park::ground::kLargestBrush);
         }
@@ -796,8 +801,10 @@ namespace rct3::scene
                     l.smoothing = pick->tool;
                 if (pick->tab == kTileTab && pick->tool < kTileShapings.size() * 2)
                     l.tile_tool = pick->tool;
-                if (pick->tab == kBrushTab && pick->tool < kShapeBrushes.size())
+                if (pick->tab == kRaiseTab && pick->tool < kFirstLowerBrush)
                     l.shape = kShapeBrushes[pick->tool];
+                else if (pick->tab == kLowerTab && kFirstLowerBrush + pick->tool < kShapeBrushes.size())
+                    l.shape = kShapeBrushes[kFirstLowerBrush + pick->tool];
                 else
                     l.shape.reset();
             }

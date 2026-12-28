@@ -182,6 +182,7 @@ camera.look({ col: crater_at + 0.5, row: row + 0.5 }, { col: crater_at - 3, row:
 
 await frames(2);
 const crater_before = low(crater_at, row);
+await ui.click("land_panel/Land_Brush_Height_Lower");
 await until(() => ui.find("land_panel/body/Land_Brush_Height_Lower_Crater") !== undefined, 60, "the crater brush");
 await ui.click("land_panel/body/Land_Brush_Height_Lower_Crater");
 
@@ -210,6 +211,8 @@ const pit_at = row - 4;
 camera.look({ col: crater_at + 0.5, row: pit_at + 0.5 }, { col: crater_at - 3, row: pit_at - 6, up: 40 });
 await frames(2);
 const pit_before = low(crater_at, pit_at);
+await ui.click("land_panel/Land_Brush_Height_Raise");
+await until(() => ui.find("land_panel/body/Land_Brush_Height_Raise_Mountain") !== undefined, 60, "the mountain brush");
 await ui.click("land_panel/body/Land_Brush_Height_Raise_Mountain");
 const [ux, uy] = on_view(crater_at, pit_at);
 await pointer.drag([ux, uy], [ux, uy + 0.15], 40);

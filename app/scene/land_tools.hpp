@@ -15,7 +15,7 @@
 // refused keeps its corners for the rest of the stroke. Scenery standing on the ground moves with it. A lake on
 // ground that moves settles on it (see Water below); a waterfall beside it goes.
 //
-// Raising and lowering, one tab. Dragged: press on the ground and move the pointer up to raise a ridge, mountain, mesa or
+// Raising and lowering, a tab each: ridge, mountain, mesa and hill raise; canyon, trough and crater lower. Dragged: press on the ground and move the pointer up to raise a ridge, mountain, mesa or
 // hill there, or down to sink a canyon, trough or crater: once past a short dead zone the ground moves evenly
 // with the pointer (park/ground/shapes.hpp). Moved the other way, each makes its shape upside down: a mountain dragged down digs
 // a pit, a crater dragged up builds a mound. The shape reaches as far as the brush's radius from where the pointer pressed;

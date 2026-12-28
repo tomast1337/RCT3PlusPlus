@@ -110,6 +110,16 @@ const ride = must(
 log("placed", ride.name, ride.music);
 expect(ride.name === "Spinner by the gate", `the typed name taken, not ${ride.name}`);
 expect(ride.music !== "", "the picked tune taken");
+// Its entrance is placed next, the panel showing the doors' looks, as when its window's entrance button is pressed.
+expect(build.placing()?.step === "entrance", `the entrance placed next, not ${JSON.stringify(build.placing())}`);
+await frames(3);
+const doors = ui.children("placing/body") ?? [];
+log("door looks", doors.join(", "));
+expect(
+    doors.length > 1 && ui.find("placing/body/status_label") === undefined,
+    `the doors' looks to pick from, not ${doors}`,
+);
+await screenshot("flat_ride_placing_entrance");
 build.stop();
 await frames(3);
 

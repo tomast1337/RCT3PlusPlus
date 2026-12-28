@@ -189,8 +189,12 @@ namespace rct3::scene::park::frame
             }
             return start_door_placing(scene, ride, &doors, track::station_pieces(scene, ride, assets), exit);
         };
-        // A closed circuit goes on to its doors, the entrance first, while its window shows, as in the game.
-        if (const auto ride = std::exchange(scene->doors_requested, std::nullopt); ride && ride->value < scene->rides.rides.size())
+        // A closed circuit goes on to its doors, the entrance first, while its window shows, as in the game; a flat
+        // ride already placing its doors shows their looks beside it.
+        const RidePlacing& placing = scene->placing;
+        if (const auto ride = std::exchange(scene->doors_requested, std::nullopt); ride && placing.placed == rct3::park::AttractionRef::of(*ride) && (placing.step == RidePlacing::Step::Entrance || placing.step == RidePlacing::Step::Exit))
+            scene->ride_looks.ride = *ride;
+        else if (ride && ride->value < scene->rides.rides.size())
         {
             const auto& stations = scene->rides.rides[ride->value].stations;
             const bool entrance = !stations.empty() && stations.front().entrance_spot.has_value();

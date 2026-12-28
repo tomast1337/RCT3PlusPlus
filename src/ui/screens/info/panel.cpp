@@ -595,9 +595,11 @@ namespace rct3::ui::screens::info
         // shortcut: without the fonts a label is guessed at 6 units a letter; they are measured on the next update.
         const auto needs = [&](const std::u16string& text) { return text.empty() ? 0.0f : (font ? std::ceil(text_width(&*font, text)) : 6.0f * static_cast<f32>(text.size())) + 2 * gap; };
         const bool halves = std::ranges::any_of(control_rows_, [](const ControlRow& r) { return r.column == 1; });
-        // The ring's tabs reach over the page's right end, and the scroll bar, when shown, sits before them.
-        const f32 end = page_width_ - info_panel::kRingReach - (static_cast<const Widget&>(*bar_).visible ? bar_->style().thickness + 2 * info_panel::kScrollGap : 0);
-        const std::array<std::pair<f32, f32>, 2> spans { { { 0.0f, halves ? end / 2 - gap : end }, { end / 2 + gap, end } } };
+        // The ring's tabs reach over the page's right end, or its left one turned the other way, and the scroll bar,
+        // when shown, sits before the right end.
+        const f32 start = style_.left ? info_panel::kRingReach : 0.0f;
+        const f32 end = page_width_ - (style_.left ? 0.0f : info_panel::kRingReach) - (static_cast<const Widget&>(*bar_).visible ? bar_->style().thickness + 2 * info_panel::kScrollGap : 0);
+        const std::array<std::pair<f32, f32>, 2> spans { { { start, halves ? (start + end) / 2 - gap : end }, { (start + end) / 2 + gap, end } } };
         const auto starts_row = [](const InfoControl& c) { return !c.beside && !c.label.empty() && c.kind != InfoControlKind::Tick && c.kind != InfoControlKind::Words; };
         // The lines' values and the controls starting their rows after a label line up clear of the widest label
         // of their column; on a page of halves the left starts no further than its labels need.

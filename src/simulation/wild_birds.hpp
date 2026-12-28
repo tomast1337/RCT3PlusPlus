@@ -11,13 +11,19 @@
 //
 // Gulls come one at a time, more often the more litter lies about. A gull flies in from beyond the park; if
 // there is litter it may come down beside a piece, stand there a while and go, perhaps to another piece, and
-// otherwise it flies across and out of the park again. A gull leaves when a guest comes close.
+// otherwise it flies across and out of the park again. A gull leaves when a guest comes close. Once it has
+// pecked at a few pieces, a gull goes for a guest near it instead: it flies at their head, and they double over
+// and think a seagull attacked them.
+//
+// Fish live in the lakes: schools of mackerel between the surface and the bed, and now and then a ray alone on
+// the bed or a shark alone just under the surface. The more lake, the more of them; each stays a few minutes and
+// goes, and another comes in its place.
 //
 // How often, how many, how fast and how long are in the wild life rates (simulation/wild_life.json), which a
 // player may override.
 //
-// Birds are drawn with a Pose and a WildBird. Nothing about them is kept in a saved park: new ones come
-// as time goes by.
+// Birds and fish are drawn with a Pose and a WildBird or WildFish. Nothing about them is kept in a saved park:
+// new ones come as time goes by.
 #pragma once
 
 #include "core/types.hpp"
@@ -61,10 +67,30 @@ namespace rct3::simulation
         glm::vec3 away { 0.0f }; ///< Duck: the point out of the park its flock makes for when it leaves
         /// The bird it follows: the one that picks where its flock goes. A leader, or a bird alone, is its own.
         entt::entity leader = entt::null;
-        glm::vec2 slot { 0.0f }; ///< Where it flies in its flock, sideways and behind its leader
-        units::Seconds busy { }; ///< In a landing or take-off, how long it has been at it; resting, how long is left
-        bool leaving = false;    ///< Flying out of the park, not to land
-        u8 visits = 0;           ///< Gull: pieces of litter it has come down at; duck: lakes it has come down on
+        glm::vec2 slot { 0.0f };         ///< Where it flies in its flock, sideways and behind its leader
+        units::Seconds busy { };         ///< In a landing or take-off, how long it has been at it; resting, how long is left
+        bool leaving = false;            ///< Flying out of the park, not to land
+        u8 visits = 0;                   ///< Gull: pieces of litter it has come down at; duck: lakes it has come down on
+        u8 attacks = 0;                  ///< Gull: guests it has gone for
+        entt::entity guest = entt::null; ///< Gull: the guest it is going for now, if any
+    };
+
+    enum class FishKind : u8
+    {
+        Mackerel, ///< In schools, anywhere between the surface and the bed
+        Ray,      ///< Alone, on the bed
+        Shark,    ///< Alone, just under the surface
+    };
+
+    /// A fish, ray or shark in a lake.
+    struct WildFish
+    {
+        FishKind kind = FishKind::Mackerel;
+        /// The fish its school follows; a leader, or one alone, is its own.
+        entt::entity leader = entt::null;
+        glm::vec3 goal { 0.0f };   ///< Leader: where it swims to next
+        glm::vec3 offset { 0.0f }; ///< In a school: where it keeps from its leader
+        units::Seconds left { };   ///< Leader: till its school goes
     };
 
     /// What the birds fly and swim over, and where the park ends.
@@ -75,6 +101,7 @@ namespace rct3::simulation
         std::function<std::optional<glm::vec2>(random::RandomState&)> water_spot; ///< A point picked at random over water; none without water
         glm::vec2 low { 0.0f };                                                   ///< The park's least corner across the park
         glm::vec2 high { 0.0f };                                                  ///< And its greatest
+        f32 water_area = 0;                                                       ///< Square metres of lake in the park
     };
 
     /// How birds come and go, in the registry's context so a park can change them. Looks only: its dice are of the
@@ -84,6 +111,7 @@ namespace rct3::simulation
         random::RandomState dice;
         units::Seconds duck_in { 20 }; ///< Till the next flock of ducks comes in by itself
         units::Seconds gull_in { 60 }; ///< Till the next gull does
+        units::Seconds fish_in { };    ///< Till the next school of fish, ray or shark may come
         bool automatic = true;         ///< Whether birds come by themselves
     };
 
@@ -94,10 +122,14 @@ namespace rct3::simulation
     /// `count` gulls coming in from beyond the park, together. Returns how many.
     usize add_gulls(SimWorld* world, const BirdGround* ground, usize count);
 
-    /// Takes every wild bird out of the park. Returns how many.
+    /// A school of fish, a ray or a shark, by chance as the rates have it, somewhere in a lake. Returns how many fish;
+    /// none without a lake deep enough.
+    usize add_fish(SimWorld* world, const BirdGround* ground);
+
+    /// Takes every wild bird and fish out of the park. Returns how many.
     usize remove_wild_birds(SimWorld* world);
 
-    /// Moves the birds on by `dt`, and lets new ones come when it is time.
+    /// Moves the birds and fish on by `dt`, and lets new ones come when it is time.
     void step_wild_birds(SimWorld* world, const BirdGround* ground, units::Seconds dt);
 
 } // namespace rct3::simulation

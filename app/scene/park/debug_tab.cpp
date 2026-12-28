@@ -124,8 +124,8 @@ namespace rct3::scene::park
         scene->park.cheats_used = true;
         switch (tool)
         {
-            // Wild birds are only to be looked at: they roll on the looks' dice, nothing is saved of them and no
-            // guest heeds them, so they come and go at once on this machine alone.
+            // Wild birds and fish roll on the looks' dice and nothing is saved of them, so they come and go at once
+            // on this machine alone.
             case DebugTool::AddDucks:
             {
                 const simulation::BirdGround ground = bird_ground(scene);
@@ -135,6 +135,11 @@ namespace rct3::scene::park
             {
                 const simulation::BirdGround ground = bird_ground(scene);
                 return simulation::add_gulls(&scene->sim, &ground, kDebugGulls);
+            }
+            case DebugTool::AddFish:
+            {
+                const simulation::BirdGround ground = bird_ground(scene);
+                return simulation::add_fish(&scene->sim, &ground);
             }
             case DebugTool::RemoveWildBirds:
                 return simulation::remove_wild_birds(&scene->sim);
@@ -341,6 +346,7 @@ namespace rct3::scene::park
             tool_button(device, scene, assets, "Add a flock of ducks", DebugTool::AddDucks);
             ImGui::SameLine();
             tool_button(device, scene, assets, "Add gulls", DebugTool::AddGulls);
+            tool_button(device, scene, assets, "Add fish", DebugTool::AddFish);
             ImGui::SameLine();
             tool_button(device, scene, assets, "Remove all wild birds", DebugTool::RemoveWildBirds);
         }

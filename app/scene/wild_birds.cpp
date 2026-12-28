@@ -49,8 +49,15 @@ namespace rct3::scene
             drawn.duck = rct3::park::read_bird_model(&*duck, "Body_D01_L1", "Duck");
         if (gull)
             drawn.gull = rct3::park::read_bird_model(&*gull, "Body_SG01_L1", "Seagull");
+        // The fish swim in their one motion; read as birds, it stands in for every motion.
+        if (const auto mackerel = install->find("Animals/Fish/Mackeral.common.ovl"))
+            drawn.mackerel = rct3::park::read_bird_model(&*mackerel, "Mackeral", "mackeral");
+        if (const auto ray = install->find("Animals/Ray/Ray.common.ovl"))
+            drawn.ray = rct3::park::read_bird_model(&*ray, "Ray_L1", "ray");
+        if (const auto shark = install->find("Animals/Shark/Shark.common.ovl"))
+            drawn.shark = rct3::park::read_bird_model(&*shark, "Shark_L1", "shark");
         rct3::park::ground::GroundImages images;
-        for (const auto* model : { &drawn.duck, &drawn.gull })
+        for (const auto* model : { &drawn.duck, &drawn.gull, &drawn.mackerel, &drawn.ray, &drawn.shark })
             if (*model)
                 images.emplace((*model)->picture_key, (*model)->picture);
         if (images.empty())
@@ -78,7 +85,16 @@ namespace rct3::scene
             const bool once = !rct3::park::repeats(motion);
             drawn.placed.push_back({ .model = &*model, .motion = motion, .time = { once ? bird.busy.value : clock }, .palette = bird.palette, .world = glm::rotate(glm::translate(glm::mat4(1.0f), at.position), at.heading.value, glm::vec3(0.0f, 1.0f, 0.0f)) });
         }
-        // shortcut: every bird is posed on the frame's thread, every frame; fine for the few dozen that come, move
+        for (const auto [e, fish, pose] : scene->sim.registry.view<const simulation::WildFish, const simulation::Pose>().each())
+        {
+            const auto& model = fish.kind == simulation::FishKind::Mackerel ? drawn.mackerel : fish.kind == simulation::FishKind::Ray ? drawn.ray : drawn.shark;
+            if (!model)
+                continue;
+            const simulation::Pose at = simulation::between_steps(&pose, scene->sim_time / simulation::kTickSeconds);
+            const f32 clock = scene->park_clock + static_cast<f32>(entt::to_entity(e)) * scene->sim.bird_rates.motion_spread.value;
+            drawn.placed.push_back({ .model = &*model, .motion = rct3::park::BirdMotion::Swim, .time = { clock }, .world = glm::rotate(glm::translate(glm::mat4(1.0f), at.position), at.heading.value, glm::vec3(0.0f, 1.0f, 0.0f)) });
+        }
+        // shortcut: every bird and fish is posed on the frame's thread, every frame; fine for the few dozen that come, move
         // to a worker if parks ever hold hundreds.
         drawn.mesh = rct3::park::bird_mesh(drawn.placed);
     }
@@ -95,6 +111,10 @@ namespace rct3::scene
         };
         const glm::vec2 low { g.origin_x, g.origin_z };
         const glm::vec2 high = low + glm::vec2 { static_cast<f32>(g.width) * g.tile_size_x, static_cast<f32>(g.height) * g.tile_size_z };
+        // Two triangles to a tile: half a tile for each a lake holds.
+        usize lake_triangles = 0;
+        for (const save::model::WaterBody& b : scene->footpaths.water.bodies)
+            lake_triangles += b.tris.size();
         return {
             .height = [&g](glm::vec2 p) { return g.height_at(p.x, p.y).value_or(0.0f); },
             .water = water_at,
@@ -109,6 +129,7 @@ namespace rct3::scene
             },
             .low = low,
             .high = high,
+            .water_area = static_cast<f32>(lake_triangles) * g.tile_size_x * g.tile_size_z * 0.5f,
         };
     }
 

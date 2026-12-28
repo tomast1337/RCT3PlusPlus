@@ -1,5 +1,5 @@
 {
-  "about": "How the park's wild birds live: ducks that fly over in flocks and come down on lakes, and gulls drawn to litter. Each value is { value, unit, about }. Edit freely, or put a file of the same shape in the config folder as wild_life.json; values left out keep these.",
+  "about": "How the park's wild life lives: ducks that fly over in flocks and come down on lakes, gulls drawn to litter, and fish, rays and sharks in the lakes. Each value is { value, unit, about }. Edit freely, or put a file of the same shape in the config folder as wild_life.json; values left out keep these.",
   "ducks": {
     "flock_least": { "value": 9, "unit": "ducks", "about": "Ducks in a flock, at least" },
     "flock_most": { "value": 17, "unit": "ducks", "about": "Ducks in a flock, at most" },
@@ -42,7 +42,26 @@
     "scare": { "value": 1.5, "unit": "metres", "about": "A guest this near makes a gull on the ground fly off" },
     "stands_least": { "value": 6, "unit": "seconds", "about": "A gull at litter, at least" },
     "stands_most": { "value": 15, "unit": "seconds", "about": "A gull at litter, at most" },
-    "spread": { "value": 3, "unit": "metres", "about": "How far apart gulls that come in together start" }
+    "spread": { "value": 3, "unit": "metres", "about": "How far apart gulls that come in together start" },
+    "pecks_per_attack": { "value": 4, "unit": "pieces", "about": "A gull goes for a guest once for every this many pieces of litter it has pecked at" },
+    "attack_reach": { "value": 25, "unit": "metres", "about": "And only for a guest this near" },
+    "attack_flight": { "value": 2, "unit": "metres a second", "about": "A gull going for a guest" },
+    "head": { "value": 1.5, "unit": "metres", "about": "Above a guest's feet, where a gull goes for" },
+    "strike": { "value": 1, "unit": "metres", "about": "This near the guest's head, the gull strikes: the guest flinches and thinks it was attacked" }
+  },
+  "fish": {
+    "water_per_group": { "value": 10000, "unit": "square metres", "about": "Lake for each school of fish, ray or shark, past the first" },
+    "group_gap": { "value": 5, "unit": "seconds", "about": "Between one school, ray or shark coming and the next" },
+    "school_least": { "value": 5, "unit": "fish", "about": "Fish in a school, at least" },
+    "school_most": { "value": 15, "unit": "fish", "about": "Fish in a school, at most" },
+    "rays": { "value": 0.14, "unit": "share", "about": "Of what comes, the share that is a ray, alone on the lake bed" },
+    "sharks": { "value": 0.05, "unit": "share", "about": "Of what comes, the share that is a shark, alone just under the surface" },
+    "stay": { "value": 300, "unit": "seconds", "about": "A school, ray or shark in the park, before it goes" },
+    "swim": { "value": 1.5, "unit": "metres a second", "about": "A school, or a ray, swimming" },
+    "shark_swim": { "value": 1.9, "unit": "metres a second", "about": "A shark swimming" },
+    "roam": { "value": 10, "unit": "metres", "about": "Farthest a school, ray or shark swims at a time" },
+    "huddle": { "value": 1, "unit": "metres", "about": "How far fish keep from the middle of their school" },
+    "under": { "value": 0.5, "unit": "metres", "about": "A shark swims this far under the surface; no fish comes nearer the surface or the bed" }
   },
   "looks": {
     "motion_spread": { "value": 0.29, "unit": "seconds", "about": "One bird's wing beats run this far ahead of the one before, so a flock does not flap as one" },

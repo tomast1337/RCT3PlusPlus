@@ -32,6 +32,7 @@
 #include "scene/track/trains.hpp"
 #include "scene/zoo_animals.hpp"
 #include "simulation/animals.hpp"
+#include "simulation/balloons.hpp"
 #include "simulation/components.hpp"
 #include "simulation/fence_wear.hpp"
 #include "simulation/guests.hpp"
@@ -74,6 +75,7 @@ namespace rct3::scene::park::frame
             std::optional<usize> person;
             std::optional<save::model::PlacedObjectIndex> prop;
             std::optional<entt::entity> animal;
+            std::optional<entt::entity> balloon; ///< A loose one, floating off
         };
         /// What is under the pointer at `at`, in interface units on a screen of `size`: the nearest of an
         /// attraction, a prop and a person.
@@ -124,6 +126,23 @@ namespace rct3::scene::park::frame
                 for (const auto [e, toy, pose] : scene->sim.registry.view<const simulation::Toy, const simulation::Pose>().each())
                     hit_animal(e, glm::translate(glm::mat4(1.0f), pose.position), { -kToyHalf.x, 0, -kToyHalf.z }, kToyHalf);
             }
+            // A loose balloon, in a box about its balloon above the string, in front of all else: it is up in the air.
+            {
+                constexpr glm::vec3 kBalloonLow { -0.35f, 1.0f, -0.35f }, kBalloonHigh { 0.35f, 1.8f, 0.35f }; ///< About the balloon of its shape
+                std::optional<entt::entity> balloon;
+                f32 nearest = std::min({ animal_distance, person ? person->distance : rct3::park::kFar, object ? object->distance : rct3::park::kFar });
+                for (const auto [e, loose] : scene->sim.registry.view<const simulation::LooseBalloon>().each())
+                {
+                    const glm::vec3 at = simulation::balloon_place(&scene->sim, e, scene->sim_time);
+                    if (const auto t = rct3::park::object::box_hit({ ray.origin - at, ray.direction }, kBalloonLow, kBalloonHigh); t && *t < nearest)
+                    {
+                        nearest = *t;
+                        balloon = e;
+                    }
+                }
+                if (balloon)
+                    return { .balloon = balloon };
+            }
             // Scenery's boxes are loose round its models, so an animal seen through one takes the click; only a
             // nearer attraction or person keeps it.
             const bool attraction_first = object && object->distance < animal_distance && scene->attractions.contains(scene->objects[object->index].id);
@@ -161,7 +180,7 @@ namespace rct3::scene::park::frame
             const profiling::Scope zone("HoverPick");
             const ui::Rect screen = desktop.root().rect();
             const Picked picked = picked_at(scene, pointer.position, { screen.width(), screen.height() });
-            scene->hover_pickable = picked.person || picked.attraction || picked.prop || picked.animal;
+            scene->hover_pickable = picked.person || picked.attraction || picked.prop || picked.animal || picked.balloon;
             scene->since_hover_pick = { };
         }
     }
@@ -293,7 +312,9 @@ namespace rct3::scene::park::frame
                 // A crate is opened by a click on it, with no window, and one round a darted animal is picked up
                 // to carry home; an animal out of it opens its window.
                 const auto* clicked = picked.animal ? scene->sim.registry.try_get<simulation::Animal>(*picked.animal) : nullptr;
-                if (clicked != nullptr && clicked->job == simulation::AnimalJob::Crated)
+                if (picked.balloon)
+                    simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::PopBalloon { .balloon = *picked.balloon });
+                else if (clicked != nullptr && clicked->job == simulation::AnimalJob::Crated)
                     simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::OpenCrate { .animal = *picked.animal });
                 else if (clicked != nullptr && clicked->job == simulation::AnimalJob::AwaitingPickup)
                     (void)pick_up_animal(scene, *picked.animal);

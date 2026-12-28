@@ -79,6 +79,8 @@ namespace rct3::scene::park
                     return D::StartDisplay;
                 case DebugTool::StopDisplay:
                     return D::StopDisplay;
+                case DebugTool::LetBalloonsGo:
+                    return D::LetBalloonsGo;
                 default:
                     return std::nullopt;
             }
@@ -276,6 +278,8 @@ namespace rct3::scene::park
             tool_button(device, scene, assets, "Remove all guests", DebugTool::RemoveGuests);
             ImGui::SameLine();
             tool_button(device, scene, assets, "Reset needs", DebugTool::RefreshGuests);
+            ImGui::SameLine();
+            tool_button(device, scene, assets, "Let balloons go", DebugTool::LetBalloonsGo);
             ImGui::EndDisabled();
             const auto switch_box = [&](std::string_view key, std::string_view help, bool on, DebugTool tool, i64 amount_on) {
                 if (ImGui::Checkbox(label(assets, key).c_str(), &on))

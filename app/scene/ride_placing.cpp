@@ -1164,6 +1164,8 @@ namespace rct3::scene
                             if (o->colours.at(slot) != p.colours[slot])
                                 simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::PaintAttraction { .attraction = ride->base.id, .slot = slot, .colour = p.colours[slot] });
                     p.placed = ref;
+                    // Its doors' looks show beside its window while they are placed, as a track ride's do.
+                    scene->doors_requested = ref.ride();
                     p.step = RidePlacing::Step::Entrance;
                     p.door.reset();
                     p.ghost_mesh = { };

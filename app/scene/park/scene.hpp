@@ -1030,7 +1030,7 @@ namespace rct3::scene::park
         {
             return riding || riding_flat || riding_person || riding_animal || riding_racer;
         }
-        std::optional<save::model::RideIndex> doors_requested;                           ///< A tracked ride whose circuit closed, to place its doors next
+        std::optional<save::model::RideIndex> doors_requested;                           ///< A tracked ride whose circuit closed, to place its doors next, or a flat ride placing them
         std::optional<rct3::park::AttractionRef> info_requested;                         ///< Asked by a script or a finished building, opened as a click on it does
         std::string refusal;                                                             ///< String key: why the shown attraction was not opened, tested or edited
         std::optional<usize> shown_person;                                               ///< Of shown_people, the one the info panel tells about instead

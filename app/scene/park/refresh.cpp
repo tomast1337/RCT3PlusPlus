@@ -909,12 +909,18 @@ namespace rct3::scene::park
                 // A car that spins whole turns about its up, before a slide's car swings in its trough.
                 if (train.spinning && !scene->car_facts[i].arm)
                     place = place * glm::rotate(glm::mat4(1.0f), part_turn(i, train, train.spins).value, glm::vec3(0, 1, 0));
-                // A slide's car swung up its trough's wall, turned about its shape's pivot.
-                if (train.trough && train.lean.value != 0)
+                // A slide's car swung up its trough's wall from straight up, turned about its shape's pivot: in a
+                // banked trough at rest it hangs level, not leaning with the bank.
+                if (train.trough)
                 {
                     const glm::vec3 way = glm::normalize(glm::vec3(place[2]));
-                    const glm::vec3 pivot = glm::vec3(place[3]) + glm::normalize(glm::vec3(place[1])) * train.trough->pivot.value;
-                    place = glm::translate(glm::mat4(1.0f), pivot) * glm::rotate(glm::mat4(1.0f), -train.lean.value, way) * glm::translate(glm::mat4(1.0f), -pivot) * place;
+                    const glm::vec3 up = glm::normalize(glm::vec3(place[1]));
+                    const glm::vec3 across = glm::cross(way, glm::vec3(0, 1, 0));
+                    const glm::vec3 level = glm::length(across) > 1e-6f ? glm::cross(glm::normalize(across), way) : up;
+                    const glm::vec3 hung = glm::vec3(glm::rotate(glm::mat4(1.0f), -train.lean.value, way) * glm::vec4(level, 0));
+                    const f32 turn = std::atan2(glm::dot(glm::cross(up, hung), way), glm::dot(up, hung));
+                    const glm::vec3 pivot = glm::vec3(place[3]) + up * train.trough->pivot.value;
+                    place = glm::translate(glm::mat4(1.0f), pivot) * glm::rotate(glm::mat4(1.0f), turn, way) * glm::translate(glm::mat4(1.0f), -pivot) * place;
                 }
                 // Crashed, each car flies on and tumbles as its wreck does from where it left the track, and is
                 // gone with it; a train whose wrecks are gone is off the track till it is back in the station.

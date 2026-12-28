@@ -1370,11 +1370,12 @@ TEST_CASE("a slide's car swings up its trough's wall in a turn, the further the 
         drive(&slow, 0.05f);
         drive(&fast, 0.05f);
     }
-    // A gentle turn's pull is not enough to slide it up the wall against the wall's friction.
+    // The wall's friction slows a swing but never holds the car: a gentle turn swings it up a little too.
     Coaster gentle = circling(10, 5);
     for (i32 i = 0; i < 80; ++i)
         drive(&gentle, 0.05f);
-    CHECK(gentle.lean.value == 0);
+    CHECK(std::abs(gentle.lean.value) > 0);
+    CHECK(std::abs(gentle.lean.value) < std::abs(slow.lean.value));
     REQUIRE(slow.running);
     REQUIRE(fast.running);
     CHECK(std::abs(slow.lean.value) > 0.05f);

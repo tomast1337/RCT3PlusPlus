@@ -20,13 +20,14 @@
 namespace rct3::ovl
 {
 
-    /// How a pool slide's car rides its open trough: swung up the trough's wall in a turn, it may go over the rim.
+    /// How a pool slide's car rides its trough or tube: swung up the wall in a turn, out of an open trough it may go over the rim.
     struct TroughRide
     {
-        f32 damping = 0;  ///< Per second, how fast its swing dies down
-        f32 centring = 0; ///< Per second, how fast it is drawn back to the trough's middle
-        f32 friction = 0; ///< Of the car on the wall, held back as it swings by this much of the weight pressing it there
-        f32 pull = 0;     ///< Of a turn's pull, the share that swings it up the wall
+        f32 damping = 0;   ///< Per second, how fast its swing dies down
+        f32 centring = 0;  ///< Per second, how fast it is drawn back to the trough's middle
+        f32 friction = 0;  ///< Of the car on the wall, held back as it swings by this much of the weight pressing it there
+        f32 pull = 0;      ///< Of a turn's pull, the share that swings it up the wall
+        bool open = false; ///< Its trough is open: swung out past the rails, it flies out. A tube's car never does
     };
 
     /// How a part of a car moves on the car: the word at byte 24 of its block (see RideCar::moves).

@@ -11,8 +11,10 @@
 // it and let it go at exactly that speed off their end; one held for the block ahead brakes it to a stop, and once let
 // go they push it on up to their speed. A ride with a fixed speed moves at that speed everywhere. Boosters' jets
 // shove a car on hard while it is slower than their speed, as a water coaster's climbs have them. A pool slide's
-// car is not carried off its platform but eased off at a walk, the slope taking it from there. In its turns an open slide's car swings up the trough's wall, as far as the
-// turn's pull outweighs gravity and the wall's friction; swung up past the rims it flies out and crashes. On a shuttle the train runs back and forth between the
+// car is not carried off its platform but eased off at a walk, the slope taking it from there. In its turns a
+// slide's car swings up the trough's wall from straight up, as far as the turn's pull outweighs gravity and the
+// wall's friction; swung up past the rims of an open trough it flies out and crashes, while a tube holds it in. The
+// numbers slides ride by are data (slide_tuning.hpp). On a shuttle the train runs back and forth between the
 // track's ends, counting its passes through the station. A train that runs off either end of a track with two
 // ends, a shuttle's or an unfinished circuit's, crashes; a launched tower's stops at its top and falls. A tower's car ridden up and down is carried up and back at
 // the ride's speed (tower_car.hpp). The speeds are the ride's own, as its park keeps them.
@@ -139,8 +141,8 @@ namespace rct3::simulation
         UpAndDown,
     };
 
-    /// How a pool slide's car rides its open trough, as its car file has it: a turn swings it up the trough's wall,
-    /// gravity swings it back down, and taken too fast it goes over the rim.
+    /// How a pool slide's car rides its trough or tube, as its car file has it: a turn swings it up the wall, gravity
+    /// swings it back down, and taken too fast in an open trough it goes over the rim.
     struct Trough
     {
         units::PerSecond damping { };  ///< How fast its swing dies down
@@ -261,6 +263,8 @@ namespace rct3::simulation
         /// A test train shown while the track is built: it crashes as any train does, but its wrecks hurt no one
         /// and the crash is not the park's
         bool ghost = false;
+        /// Its car's trough is open, so swung out past the rails it flies out; a tube's car never does.
+        bool open_trough = true;
         /// Of a pool slide's car, how it swings in its trough; nothing for every other train.
         std::optional<Trough> trough;
         /// Of a train whose cars have a part swinging on them, how it swings, alike on every car; nothing for every

@@ -54,7 +54,7 @@ namespace rct3::ui
         DrawList& list;
         const skin::SkinLibrary& skins;
         const font::FontSet& fonts;
-        const Palette& palette = kGamePalette; ///< For what is drawn in code each frame
+        const Palette& palette = builtin_palette(); ///< For what is drawn in code each frame
     };
 
     class Widget

@@ -109,17 +109,17 @@ namespace rct3::ui::screens::info
         widgets::PaintButtonStyle paint;
         std::string tick_box;
         std::string tick;
-        std::string bin;             ///< The bin's picture
-        Color picked;                ///< Behind a line picked by a click on its handle
-        Color drop = hex("#000000"); ///< The mark where a dragged item would drop
-        f32 strip_cell = 16;         ///< A good's square in the strip, and the bin's
-        f32 price_width = 96;        ///< Of a line's price, at its right
-        f32 extras_width = 96;       ///< Of a line's extras and pot, left of its price
-        f32 pot_width = 20;          ///< Of its pot, at the left of its extras
-        f32 tick_gap = 3;            ///< Between the tick and the pane over it
-        f32 drag_start = 4;          ///< How far the pointer goes before a press drags
-        Color text_colour = hex("#000000");
-        Color help_colour = hex("#ffffff");
+        std::string bin;       ///< The bin's picture
+        Color picked;          ///< Behind a line picked by a click on its handle
+        Color drop { };        ///< The mark where a dragged item would drop
+        f32 strip_cell = 16;   ///< A good's square in the strip, and the bin's
+        f32 price_width = 96;  ///< Of a line's price, at its right
+        f32 extras_width = 96; ///< Of a line's extras and pot, left of its price
+        f32 pot_width = 20;    ///< Of its pot, at the left of its extras
+        f32 tick_gap = 3;      ///< Between the tick and the pane over it
+        f32 drag_start = 4;    ///< How far the pointer goes before a press drags
+        Color text_colour { };
+        Color help_colour { };
     };
 
     /// A row of the menu: a band over a run of lines, or a line.

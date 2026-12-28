@@ -158,12 +158,12 @@ namespace rct3::ui::screens::build
         std::string heights_on;
         widgets::ListBoxStyle list; ///< Of the named pieces without a picture
         widgets::ScrollBarStyle list_bar;
-        Color divider = hex("#c8c8c8");
+        Color divider { };
         std::array<std::string, construction_panel::kParams> param_icons; ///< Before each setting's box
         widgets::SpinnerStyle param;
         std::string facing; ///< Base name; the facing's number after it, from 1
         font::FontRole font = font::FontRole::Small;
-        Color text_colour = hex("#000000");
+        Color text_colour { };
     };
 
     /// A piece with a use of its own, as the panel offers it.

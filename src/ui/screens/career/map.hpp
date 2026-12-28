@@ -99,7 +99,7 @@ namespace rct3::ui::screens::career
         std::array<std::string, 3> hats; ///< Apprentice, entrepreneur, tycoon
         std::string no_picture;          ///< For a scenario without a large picture
         widgets::QuestionBoxStyle question;
-        Color text_colour = hex("#000000");
+        Color text_colour { };
         bool round = false; ///< The front screen's design at one scale (front/layout.hpp)
     };
 

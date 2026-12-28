@@ -31,9 +31,9 @@ namespace rct3::ui::widgets
         std::string background;     ///< Stretched behind the rows; none when empty
         std::string focused;        ///< Instead of the background while the list has the keyboard focus
         std::string selection_skin; ///< Stretched behind the selected row; the colour is filled when empty
-        Color selection_colour = hex("#5aa8e6");
-        Color text_colour = hex("#000000");
-        Color disabled_text_colour = hex("#7f7f7f");
+        Color selection_colour { };
+        Color text_colour { };
+        Color disabled_text_colour { };
         Color stripe = hex("#00000000");      ///< Behind every other row, the first included
         Color greyed_tint = hex("#ffffff66"); ///< Over a greyed row's pictures
         f32 icon_size = 16;                   ///< Of the pictures before a row's text, each square

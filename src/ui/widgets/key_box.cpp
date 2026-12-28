@@ -78,7 +78,7 @@ namespace rct3::ui::widgets
             shown = text.empty() ? none : std::u16string(text.begin(), text.end());
         }
         if (context.list.push_clip(box))
-            draw_text(&context.list, &*f, shown, box, { enabled ? text_colour : disabled_text_colour, Align::Start, Align::Centre, false });
+            draw_text(&context.list, &*f, shown, box, { enabled ? text_colour.value_or(context.palette.text) : disabled_text_colour.value_or(context.palette.text_disabled), Align::Start, Align::Centre, false });
         context.list.pop_clip(); // Pushed even when nothing shows
     }
 

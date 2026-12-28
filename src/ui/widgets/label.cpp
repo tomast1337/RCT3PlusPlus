@@ -67,7 +67,7 @@ namespace rct3::ui::widgets
             const auto offset = [](Align a, f32 room) { return a == Align::Start ? 0 : a == Align::Centre ? room / 2 : room; };
             const f32 x = r.x0 + offset(style.horizontal, r.width() - text_size_.x);
             const f32 y = r.y0 + offset(style.vertical, r.height() - text_size_.y);
-            context.list.fill({ x, y, x + text_size_.x, y + text_size_.y }, selection_colour);
+            context.list.fill({ x, y, x + text_size_.x, y + text_size_.y }, selection_colour.value_or(context.palette.text_selection));
         }
         draw_text(&context.list, &*f, text, rect(), style);
     }

@@ -43,8 +43,8 @@ namespace rct3::ui::screens::build
         std::string turn_icon; ///< The button turning the house being placed
         /// From the screen's bottom edge to the disc's: the tool row and its open menu stay clear below.
         f32 bottom = info::info_panel::kDiscMargin;
-        Color text_colour = hex("#ffffff");
-        Color chosen = hex("#000000c0"); ///< The ring round the button picked
+        Color text_colour { };
+        Color chosen { }; ///< The ring round the button picked
     };
 
     /// The panel's tabs, in their order round the ring.

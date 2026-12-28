@@ -34,6 +34,7 @@ namespace rct3::scene
         std::vector<std::string> languages; ///< Installed
         std::string language;               ///< The one to use
         std::filesystem::path fallback_font;
+        ui::Palette palette;                               ///< The interface's colours
         std::optional<std::filesystem::path> options_file; ///< Without it the options are not kept
         std::optional<config::UserData> data;              ///< Where the saves and careers are; without it there are none
         std::optional<std::filesystem::path> game_saves;   ///< The original game's folder of the player's games, if found

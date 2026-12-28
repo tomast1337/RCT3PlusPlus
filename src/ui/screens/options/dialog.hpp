@@ -77,13 +77,13 @@ namespace rct3::ui::screens::options
     struct KeyListStyle
     {
         f32 height = 270;
-        Color background = hex("#ffffff");
+        Color background { };
         f32 top = 10;       ///< Before the first group
         f32 group_gap = 10; ///< Above each group's bar
         f32 bar_height = 24;
         f32 bar_text_inset = 5;
-        Color bar_colour = hex("#2384bf");
-        Color bar_text_colour = hex("#ffffff");
+        Color bar_colour { };
+        Color bar_text_colour { };
         f32 row_gap = 2; ///< Above each row
         f32 row_height = 18;
         f32 name_x = 5;
@@ -111,7 +111,7 @@ namespace rct3::ui::screens::options
         f32 caption_height = 20;
         f32 scroll_height = 230; ///< Of the custom graphics settings
         font::FontRole caption_font = font::FontRole::Small;
-        Color caption_colour = hex("#2484be");
+        Color caption_colour { };
         std::string icon;   ///< In the window's corner
         std::string button; ///< Skin family of the text buttons
         Rect button_inset;  ///< Of their text; see Button::text_inset

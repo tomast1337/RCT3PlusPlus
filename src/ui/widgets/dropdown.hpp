@@ -31,8 +31,8 @@ namespace rct3::ui::widgets
         std::string opener;            ///< Family base name for the arrow on the right (see SkinLibrary)
         Color fill = hex("#00000000"); ///< Behind the field skin, if any
         bool opener_in_corner = false; ///< The arrow in the top-right corner instead of inset and centred
-        Color text_colour = hex("#000000");
-        Color disabled_text_colour = hex("#7f7f7f");
+        Color text_colour { };
+        Color disabled_text_colour { };
         font::FontRole font = font::FontRole::Small;
         f32 opener_width = 16; ///< The arrow is a square this wide at the right edge, centred vertically
         f32 text_indent = 5;

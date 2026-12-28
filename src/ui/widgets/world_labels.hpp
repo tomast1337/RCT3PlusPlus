@@ -24,9 +24,7 @@ namespace rct3::ui::widgets
     public:
         explicit WorldLabels(std::string name);
 
-        std::vector<WorldLabel> labels;
-        Color back = hex("#000000a0");
-        Color text = hex("#ffffff");
+        std::vector<WorldLabel> labels; ///< On the palette's world_label, in its text_on_band
 
         void draw(DrawContext& context) const override;
     };

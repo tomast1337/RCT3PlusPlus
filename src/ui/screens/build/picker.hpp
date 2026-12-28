@@ -111,15 +111,15 @@ namespace rct3::ui::screens::build
         std::string pack_name;         ///< + the pack's number from 0: the string key of its name
         std::string style_help;        ///< String key of the theme filters' help, under the theme's name
         widgets::ScrollBarStyle scroll_bar;
-        Color text_colour = hex("#000000");
-        Color hint_colour = hex("#7f7f7f");
-        Color hover_colour = hex("#2484be30");
-        Color picked_colour = hex("#2484be60");
-        Color pack_on_colour = hex("#2484be90"); ///< Behind a pack filter that is on
-        Color dear_colour = hex("#d0101070");    ///< Over items the park cannot pay for
-        Color locked_colour = hex("#f4f0f8b0");  ///< Over items not invented yet
-        Color progress_back = hex("#00000040");  ///< Under the bar of the item under research
-        Color progress_colour = hex("#40b840ff");
+        Color text_colour { };
+        Color hint_colour { };
+        Color hover_colour { };
+        Color picked_colour { };
+        Color pack_on_colour { };             ///< Behind a pack filter that is on
+        Color dear_colour = hex("#d0101070"); ///< Over items the park cannot pay for
+        Color locked_colour { };              ///< Over items not invented yet
+        Color progress_back { };              ///< Under the bar of the item under research
+        Color progress_colour { };
     };
 
     class BuildPickerRow;

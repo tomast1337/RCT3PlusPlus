@@ -43,10 +43,10 @@ namespace rct3::ui::widgets
         std::string background;     ///< Stretched behind the rows
         std::string highlight_skin; ///< Behind the highlighted row; the colour is filled when empty
         std::string tick;           ///< Before checked rows; a filled square when empty
-        Color highlight_colour = hex("#5aa8e6");
-        Color text_colour = hex("#000000");
-        Color disabled_text_colour = hex("#7f7f7f");
-        Color separator_colour = hex("#0000003c");
+        Color highlight_colour { };
+        Color text_colour { };
+        Color disabled_text_colour { };
+        Color separator_colour { };
         font::FontRole font = font::FontRole::Small;
         Rect padding { 6, 6, 6, 6 }; ///< Between the edges and the rows
         f32 row_height = 18;

@@ -64,7 +64,7 @@ namespace rct3::ui::screens::park_view
         std::array<std::string, 2> highlight_icons;
         std::string escaped_icon; ///< The escaped animals button's picture
         std::string display_icon; ///< The fireworks button's
-        Color text_colour = hex("#ffffff");
+        Color text_colour { };
         Color rating_back = hex("#00000080");
         Color rating_low = hex("#d8402c");  ///< The rating bar's colour at no rating
         Color rating_high = hex("#4cc23a"); ///< And at the highest

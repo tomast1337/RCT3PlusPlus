@@ -92,6 +92,7 @@ namespace rct3::scene::park
         list->set_scale(1);
         const ui::font::FontSet& fonts = ui::fonts_for(device, assets, screen.width());
         loading::Look look {
+            .palette = &assets->palette,
             .heading_font = core::as_pointer(fonts.get(ui::font::FontRole::Large)),
             .stage_font = core::as_pointer(fonts.get(ui::font::FontRole::Medium)),
             .detail_font = core::as_pointer(fonts.get(ui::font::FontRole::Small)),

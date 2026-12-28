@@ -43,7 +43,7 @@ namespace rct3::scene
     std::expected<FrontEndScene, std::string> create_front_end_scene(render::Device* device, const config::game::GameInstall* install, FrontEndSceneSetup setup)
     {
         const auto log = logging::logger("ui");
-        auto assets = ui::load_interface_assets(device, install, &setup.language, &setup.fallback_font, kMoreSkins);
+        auto assets = ui::load_interface_assets(device, install, &setup.language, &setup.fallback_font, &setup.palette, kMoreSkins);
         if (!assets)
             return std::unexpected(assets.error());
 

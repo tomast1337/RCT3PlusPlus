@@ -39,7 +39,7 @@ namespace
             strings.add("ShortMonth1", u"Sec");
             strings.add("Year", u"Season");
             strings.add("ManyGuests", u"# visitors");
-            const auto dialog_style = game_skins::file_dialog_style(&kGamePalette);
+            const auto dialog_style = game_skins::file_dialog_style(&builtin_palette());
             dialog = &desktop.root().add<FileDialog>("files", &dialog_style, &strings, mode, true);
             desktop.layout({ 0, 0, 1024, 768 });
             desktop.update({ });

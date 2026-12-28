@@ -42,7 +42,7 @@ namespace rct3::ui::screens::park_view
         /// Previous camera, next camera, previous train, next train; and the same with nowhere to go.
         std::array<std::string, 4> steps;
         std::array<std::string, 4> no_steps;
-        Color text_colour = hex("#ffffff");
+        Color text_colour { };
     };
 
     inline constexpr usize kFlatSeatType = 3;  ///< Of RideCameraPanelStyle::types, a flat ride's seats

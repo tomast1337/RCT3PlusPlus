@@ -57,8 +57,8 @@ namespace rct3::ui::screens::build
         widgets::SpinnerStyle height; ///< The surface height
         /// From the screen's bottom edge to the disc's: the tool row and its open menu stay clear below.
         f32 bottom = info::info_panel::kDiscMargin;
-        Color text_colour = hex("#ffffff");
-        Color chosen = hex("#00000040"); ///< Behind the chosen buttons
+        Color text_colour { };
+        Color chosen { }; ///< Behind the chosen buttons
     };
 
     /// The panel's tabs, in their order round the ring.

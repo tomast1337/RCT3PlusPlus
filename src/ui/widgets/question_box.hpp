@@ -31,11 +31,11 @@ namespace rct3::ui::widgets
         std::string button; ///< Skin family of the answer buttons
         Rect button_inset;  ///< Of the text of answers without an icon; see Button::text_inset
         font::FontRole font = font::FontRole::Small;
-        Color text_colour = hex("#000000");
-        Color hover_colour = hex("#2484be"); ///< Of the hovered answer's name
-        f32 min_width = 282;                 ///< Of the window
-        f32 text_width = 239;                ///< Where the text wraps
-        f32 margin = 8;                      ///< Around the text and the buttons, inside the content
+        Color text_colour { };
+        Color hover_colour { }; ///< Of the hovered answer's name
+        f32 min_width = 282;    ///< Of the window
+        f32 text_width = 239;   ///< Where the text wraps
+        f32 margin = 8;         ///< Around the text and the buttons, inside the content
         f32 button_size = 30;
         f32 text_button_width = 70; ///< Of answers without an icon
         f32 button_gap = 8;

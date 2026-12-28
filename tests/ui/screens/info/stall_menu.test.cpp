@@ -33,7 +33,7 @@ namespace
 
         explicit Fixture(StallMenuView view)
         {
-            menu = &desktop.root().add<StallMenu>("menu", game_skins::info_panel_style(&kGamePalette).menu, std::move(view));
+            menu = &desktop.root().add<StallMenu>("menu", game_skins::info_panel_style(&builtin_palette()).menu, std::move(view));
             menu->placement = top_left(10, 10, 300, 200);
             desktop.layout({ 0, 0, 1280, 720 });
             desktop.update({ });

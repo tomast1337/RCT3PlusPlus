@@ -271,7 +271,7 @@ TEST_CASE("a framed box is filled with the palette's paper behind its frame")
     desktop.layout({ 0, 0, 300, 100 });
     DrawList list;
     const SkinLibrary skins;
-    Palette palette;
+    Palette palette = builtin_palette();
     palette.paper = hex("#123456");
     DrawContext draw { list, skins, fonts, palette };
 
@@ -390,7 +390,7 @@ TEST_CASE("text being composed shows at the caret without being typed")
     const auto v = list.vertices();
     // First the tinted patch over the three composed characters, after "ab".
     REQUIRE(v.size() >= 8);
-    CHECK(v[0].color[3] == box.composition_colour.a);
+    CHECK(v[0].color[3] == builtin_palette().text_composition.a);
     const f32 patch_x0 = v[0].x;
     CHECK(v[1].x - patch_x0 == doctest::Approx(30));
     // The caret sits at the input method's cursor, after "x".

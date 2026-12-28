@@ -33,10 +33,10 @@ namespace rct3::ui::screens::map
         f32 swatch = 12;
         f32 swatch_gap = 8;
         font::FontRole font = font::FontRole::Small;
-        Color text = hex("#1b1b1b");
-        Color text_off = hex("#1b1b1b70");
-        Color hover = hex("#3c78d830");
-        Color swatch_line = hex("#00000060");
+        Color text { };
+        Color text_off { };
+        Color hover { };
+        Color swatch_line { };
     };
 
     struct MapLegendEntry

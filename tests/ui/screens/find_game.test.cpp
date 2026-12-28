@@ -95,7 +95,7 @@ TEST_CASE("each folder typed is checked, and only an install can be accepted")
     const Folders folders;
     const auto strings = own_strings(kDefaultLanguage);
     REQUIRE(strings);
-    const auto style = game_skins::find_game_style(&kGamePalette);
+    const auto style = game_skins::find_game_style(&builtin_palette());
     const std::vector<config::game::InstallCandidate> looked_in = { { "/games/one", "a place" }, { "/games/two", "another" } };
     const fs::path empty;
     Desktop desktop;

@@ -77,7 +77,7 @@ namespace
     // The round panel in a corner, with a page of lines so the strip shows. Its style picks the look.
     void draw_info_panel(ui::DrawContext* context, PanelLook look, ui::Rect view)
     {
-        const ui::Palette palette;
+        const ui::Palette& palette = ui::builtin_palette();
         ui::screens::info::InfoPanelStyle style = ui::game_skins::info_panel_style(&palette);
         style.look = look;
         ui::Desktop desktop;
@@ -220,7 +220,7 @@ namespace
     void draw_message_drawer(ui::DrawContext* context, PanelLook, ui::Rect)
     {
         // Pulled down far enough to show the back repeated three times.
-        const ui::Palette palette;
+        const ui::Palette& palette = ui::builtin_palette();
         const auto style = ui::game_skins::message_drawer_style(&palette);
         ui::screens::park_view::draw_drawer_frame(context, &style, { 8, 8, 8 + ui::screens::park_view::message_drawer::kWidth, 155 });
     }
@@ -237,14 +237,14 @@ namespace
 
     void draw_mini_window(ui::DrawContext* context, PanelLook, ui::Rect view)
     {
-        const ui::Palette palette;
+        const ui::Palette& palette = ui::builtin_palette();
         const auto style = ui::game_skins::mini_window_style(&palette);
         draw_window(context, &style, view);
     }
 
     void draw_main_window(ui::DrawContext* context, PanelLook, ui::Rect view)
     {
-        const ui::Palette palette;
+        const ui::Palette& palette = ui::builtin_palette();
         const auto style = ui::game_skins::window_style(&palette);
         draw_window(context, &style, view);
     }
@@ -252,7 +252,7 @@ namespace
     // The window's body alone, without its frame, so its fine lines are not lost in the frame's score.
     void draw_window_background(ui::DrawContext* context, PanelLook, ui::Rect view)
     {
-        const ui::Palette palette;
+        const ui::Palette& palette = ui::builtin_palette();
         ui::widgets::WindowStyle style = ui::game_skins::window_style(&palette);
         style.frame.clear();
         style.frame_unfocused.clear();
@@ -361,7 +361,7 @@ namespace
         ui::skin::SkinLibrary skins = assets->skins;
         if (look == PanelLook::Coded)
         {
-            for (ui::game_skins::CodedSkin& coded : ui::game_skins::coded_skins(&ui::kGamePalette))
+            for (ui::game_skins::CodedSkin& coded : ui::game_skins::coded_skins(&ui::builtin_palette()))
             {
                 if (coded.panel == panel->name)
                     skins.set_coded(coded.skin, std::move(coded.frame));

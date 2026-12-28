@@ -41,9 +41,9 @@ namespace rct3::ui::screens::park_view
         std::string award;     ///< Of award and fine messages; it opens the park's awards
         std::string objective; ///< Of messages about the scenario's goals
         std::string inspector; ///< Of the park inspector's reports
-        Color text_colour = hex("#000000");
-        Color stripe = hex("#ffffff");        ///< Behind the newest message and every second one up from it
-        Color stripe_alt = hex("#e5e5e5");    ///< Behind the others
+        Color text_colour { };
+        Color stripe { };                     ///< Behind the newest message and every second one up from it
+        Color stripe_alt { };                 ///< Behind the others
         units::Seconds double_press { 0.4f }; ///< A second press this soon opens or closes (ours)
     };
 

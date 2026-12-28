@@ -51,10 +51,10 @@ namespace rct3::ui::screens::management
         std::string name_box; ///< Behind a name, and while it is typed into
         std::string name_box_focused;
         std::string list_back; ///< Behind the list
-        Color text_colour = hex("#000000");
-        Color accent_colour = hex("#2484be"); ///< Of the sort's name
-        Color stripe = hex("#efe8ef");        ///< Behind every other row
-        Color plain = hex("#ffffff");
+        Color text_colour { };
+        Color accent_colour { }; ///< Of the sort's name
+        Color stripe { };        ///< Behind every other row
+        Color plain { };
         f32 sort_x = 59;            ///< Right of the window's icon
         f32 sort_height = 18;       ///< Of the band with the drop-down
         f32 row_height = 46;        ///< Of a folded row

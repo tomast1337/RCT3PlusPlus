@@ -50,9 +50,9 @@ namespace rct3::ui::screens::management
         f32 caption_x = 59; ///< Right of the window's icon, under the title
         f32 caption_height = 20;
         font::FontRole caption_font = font::FontRole::Small;
-        Color caption_colour = hex("#2484be");
-        Color text_colour = hex("#000000");
-        Color heading_colour = hex("#2484be"); ///< Of a line that has no value: a heading over the lines below it
+        Color caption_colour { };
+        Color text_colour { };
+        Color heading_colour { }; ///< Of a line that has no value: a heading over the lines below it
         f32 line_height = 15;
         f32 value_column = 0.6f; ///< Of the page's width, where values start
         f32 pair_gap = 12;       ///< Between the two half lines of a row
@@ -68,13 +68,13 @@ namespace rct3::ui::screens::management
         f32 icon_button_size = 34; ///< Width and height of a button with an icon and no text
         /// The colours of a graph's series, in turn.
         std::vector<Color> series_colours { hex("#2484be"), hex("#e0402a"), hex("#3aa83a"), hex("#e0a020"), hex("#8a4fc0"), hex("#20a0a0"), hex("#c04080"), hex("#707070") };
-        Color plot_background = hex("#ffffffa0");
-        Color plot_rule = hex("#7f7f7f60"); ///< Of a graph's level lines and ticks
-        widgets::SpinnerStyle spinner;      ///< Of a page's numbers, shown in words with only the arrows
-        /// Of a page's bars set by pressing along them, as the info panel's; colours chosen by eye.
-        widgets::SliderStyle bar { .rail = { }, .thumb = { }, .thumb_width = 0, .bar = true, .bar_back_colour = hex("#ece8f0") };
-        f32 bar_width = 130;               ///< Of a line's bar and a control's
-        Color bar_back = hex("#00000040"); ///< Of a line's bar, behind its filled part
+        Color plot_background { };
+        Color plot_rule { };           ///< Of a graph's level lines and ticks
+        widgets::SpinnerStyle spinner; ///< Of a page's numbers, shown in words with only the arrows
+        /// Of a page's bars set by pressing along them, as the info panel's.
+        widgets::SliderStyle bar { .rail = { }, .thumb = { }, .thumb_width = 0, .bar = true };
+        f32 bar_width = 130; ///< Of a line's bar and a control's
+        Color bar_back { };  ///< Of a line's bar, behind its filled part
     };
 
     /// A tab: the skin of its picture and its name, shown as its help and beside the tabs while it is open.

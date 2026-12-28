@@ -514,12 +514,12 @@ namespace rct3::ui
             root_->draw(*context);
             // A flashing widget pulses in size, from whole down to its smallest and back.
             const f32 pulse = 0.5f + 0.5f * std::cos(2 * std::numbers::pi_v<f32> * kFlashRate * clock_.value);
-            const LimitLook look { .shade = limit_shade, .light = usable_light, .squeeze = kFlashSmallest + (1 - kFlashSmallest) * pulse };
+            const LimitLook look { .shade = context->palette.limit_shade, .light = context->palette.usable_light, .squeeze = kFlashSmallest + (1 - kFlashSmallest) * pulse };
             const auto& tops = root_->children();
             for (usize i = 0; i < tops.size(); ++i)
             {
                 if (shaded && i == *shaded)
-                    context->list.fill(view_, modal_shade);
+                    context->list.fill(view_, context->palette.modal_shade);
                 draw_limited(&(*tops[i]), context, look);
             }
         }
@@ -535,12 +535,16 @@ namespace rct3::ui
             for (usize i = 0; i < tops.size(); ++i)
             {
                 if (i == *shaded)
-                    context->list.fill(view_, modal_shade);
+                    context->list.fill(view_, context->palette.modal_shade);
                 draw_tree(&(*tops[i]), context);
             }
         }
         if (focus_shown_ && focus_ != nullptr && usable(focus_))
-            draw_focus_mark(&context->list, focus_, focus_mark_style);
+        {
+            FocusMarkStyle mark = focus_mark_style;
+            mark.colour = context->palette.focus_mark;
+            draw_focus_mark(&context->list, focus_, mark);
+        }
         tooltip_.draw(context, &tooltip_style, view_);
     }
 

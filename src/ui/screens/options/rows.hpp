@@ -39,14 +39,14 @@ namespace rct3::ui::screens::options
         std::string key_box; ///< Skins of the key boxes
         std::string key_box_focused;
         font::FontRole font = font::FontRole::Small;
-        Color text_colour = hex("#000000");
-        Color disabled_colour = hex("#7f7f7f"); ///< Of the names of rows that cannot be used
-        f32 left = 5;                           ///< Where names start
-        f32 indent = 10;                        ///< More for rows under another
-        f32 control_x = 200;                    ///< Where controls start
-        f32 control_width = 160;                ///< Of drop-downs and sliders
-        f32 number_width = 70;                  ///< Of number fields
-        f32 slider_inset = 0;                   ///< Sliders are this much shorter than the row at the top and bottom
+        Color text_colour { };
+        Color disabled_colour { }; ///< Of the names of rows that cannot be used
+        f32 left = 5;              ///< Where names start
+        f32 indent = 10;           ///< More for rows under another
+        f32 control_x = 200;       ///< Where controls start
+        f32 control_width = 160;   ///< Of drop-downs and sliders
+        f32 number_width = 70;     ///< Of number fields
+        f32 slider_inset = 0;      ///< Sliders are this much shorter than the row at the top and bottom
         f32 row_height = 18;
         f32 row_gap = 3;
         f32 section_gap = 12;

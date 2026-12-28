@@ -38,11 +38,11 @@ namespace rct3::ui::screens::loading_screen
                 draw_text(list, font, text, box, { .colour = colour, .horizontal = horizontal, .vertical = Align::Centre });
         }
 
-        void draw_marker(DrawList* list, Rect row, f32 size, f32 scale, StageState state)
+        void draw_marker(DrawList* list, const Palette* p, Rect row, f32 size, f32 scale, StageState state)
         {
             const f32 y = (row.y0 + row.y1) / 2;
             const Rect disc { row.x0, y - size / 2, row.x0 + size, y + size / 2 };
-            Shape s = plain(disc, size / 2, kEdge, kEdge);
+            Shape s = plain(disc, size / 2, p->progress_edge, p->progress_edge);
             switch (state)
             {
                 case StageState::Done:
@@ -54,11 +54,11 @@ namespace rct3::ui::screens::loading_screen
                     ring.ring = std::max(1.5f * scale, 1.0f);
                     list->shape(&ring);
                     const f32 dot = size / 4;
-                    s = plain({ disc.x0 + dot, disc.y0 + dot, disc.x1 - dot, disc.y1 - dot }, size / 4, kEdge, kEdge);
+                    s = plain({ disc.x0 + dot, disc.y0 + dot, disc.x1 - dot, disc.y1 - dot }, size / 4, p->progress_edge, p->progress_edge);
                     break;
                 }
                 case StageState::Waiting:
-                    s.top = s.bottom = kFaint;
+                    s.top = s.bottom = p->text_faint;
                     s.ring = std::max(1.0f * scale, 1.0f);
                     break;
             }
@@ -171,33 +171,34 @@ namespace rct3::ui::screens::loading_screen
             .detail_lines = detail_lines,
         };
         const Layout l = layout_for(screen, &parts);
+        const Palette* p = look->palette;
 
-        list->fill(l.dark, kDark);
-        list->fill(l.light, kLight);
-        list->fill(l.band, kBand);
-        list->fill(l.line, kLine);
+        list->fill(l.dark, p->backdrop);
+        list->fill(l.light, p->line);
+        list->fill(l.band, p->paper);
+        list->fill(l.line, p->line);
         if (look->logo && !l.logo.empty())
             list->image(l.logo, look->logo->texture, { 0, 0, 1, 1 });
 
         if (heading)
         {
-            draw_line(list, look->heading_font, content->heading, l.heading, kText, Align::Start);
+            draw_line(list, look->heading_font, content->heading, l.heading, p->text, Align::Start);
             if (content->progress)
-                draw_line(list, look->heading_font, percent_text(*content->progress), l.heading, kText, Align::End);
+                draw_line(list, look->heading_font, percent_text(*content->progress), l.heading, p->text, Align::End);
         }
 
         if (content->progress && !l.bar.empty())
         {
             const f32 round = l.bar.height() / 2;
-            Shape track = plain(l.bar, round, kTrack, kTrack);
-            track.outline = kEdge;
+            Shape track = plain(l.bar, round, p->progress_track, p->progress_track);
+            track.outline = p->progress_edge;
             track.outline_width = std::max(1.0f, std::floor(l.scale));
             list->shape(&track);
             const Rect fill = bar_fill(l.bar, *content->progress);
             if (!fill.empty())
             {
-                Shape filled = plain(fill, round, kFill, kFill);
-                filled.outline = kEdge;
+                Shape filled = plain(fill, round, p->progress_fill, p->progress_fill);
+                filled.outline = p->progress_edge;
                 filled.outline_width = track.outline_width;
                 list->shape(&filled);
             }
@@ -209,9 +210,9 @@ namespace rct3::ui::screens::loading_screen
             const Stage& stage = content->stages[i];
             const f32 y = l.stages.y0 + static_cast<f32>(i) * l.row;
             const Rect row { l.stages.x0, y, l.stages.x1, y + l.row };
-            draw_marker(list, row, marker, l.scale, stage.state);
+            draw_marker(list, p, row, marker, l.scale, stage.state);
             const Rect text { row.x0 + marker * 2, row.y0, row.x1, row.y1 };
-            draw_line(list, look->stage_font, stage.name, text, stage.state == StageState::Waiting ? kFaint : kText, Align::Start);
+            draw_line(list, look->stage_font, stage.name, text, stage.state == StageState::Waiting ? p->text_faint : p->text, Align::Start);
         }
 
         if (detail_lines > 0)
@@ -223,10 +224,10 @@ namespace rct3::ui::screens::loading_screen
             {
                 if (!content->detail.empty())
                 {
-                    draw_line(list, look->detail_font, content->detail, line, kFaint, Align::Start);
+                    draw_line(list, look->detail_font, content->detail, line, p->text_faint, Align::Start);
                     line = { line.x0, line.y1, line.x1, line.y1 + h };
                 }
-                draw_line(list, look->detail_font, content->warning, line, kWarning, Align::Start);
+                draw_line(list, look->detail_font, content->warning, line, p->text_warning, Align::Start);
             }
             list->pop_clip();
         }

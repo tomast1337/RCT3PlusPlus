@@ -77,11 +77,11 @@ namespace rct3::ui::screens::dialogs
         f32 caption_x = 59; ///< Right of the window's icon, under the title
         f32 caption_width = 280;
         font::FontRole caption_font = font::FontRole::Small;
-        Color caption_colour = hex("#2484be");
+        Color caption_colour { };
         font::FontRole title_font = font::FontRole::Medium; ///< Of the game's name on the info page
         font::FontRole font = font::FontRole::Small;
-        Color text_colour = hex("#000000");
-        Color role_colour = hex("#2484be");
+        Color text_colour { };
+        Color role_colour { };
         f32 line_gap = 5;    ///< Between the info page's lines
         f32 credit_gap = 25; ///< Above each credit
         units::PixelPace roll_speed { 40 };

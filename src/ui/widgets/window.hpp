@@ -46,10 +46,10 @@ namespace rct3::ui::widgets
         Point title_button_margin { 10, 6 }; ///< From the top-right corner
         font::FontRole title_font = font::FontRole::Medium;
         Rect title_box { 12, 2, 40, 20 }; ///< Title text: left inset, top, right inset, bottom; tops and bottoms from the top edge
-        Color title_colour = hex("#000000");
-        f32 resize_band = 6;                  ///< Inside each edge of a resizable window, the part that drags it
-        f32 resize_corner = 16;               ///< Along each edge from a corner, the part that drags both edges
-        Color grip_colour = hex("#00000060"); ///< Marks in the bottom-right corner of a resizable window
+        Color title_colour { };
+        f32 resize_band = 6;    ///< Inside each edge of a resizable window, the part that drags it
+        f32 resize_corner = 16; ///< Along each edge from a corner, the part that drags both edges
+        Color grip_colour { };  ///< Marks in the bottom-right corner of a resizable window
     };
 
     class Window : public Widget

@@ -126,11 +126,14 @@ namespace rct3::scene::park::frame
                 for (const auto [e, toy, pose] : scene->sim.registry.view<const simulation::Toy, const simulation::Pose>().each())
                     hit_animal(e, glm::translate(glm::mat4(1.0f), pose.position), { -kToyHalf.x, 0, -kToyHalf.z }, kToyHalf);
             }
-            // A loose balloon, in a box about its balloon above the string, in front of all else: it is up in the air.
+            // A loose balloon, in a box about its balloon above the string, unless the ground, an animal, a person or an
+            // attraction is nearer. Scenery's boxes are loose round its models (the camera may even be inside a tree's),
+            // so a balloon seen through one takes the click.
             {
                 constexpr glm::vec3 kBalloonLow { -0.35f, 1.0f, -0.35f }, kBalloonHigh { 0.35f, 1.8f, 0.35f }; ///< About the balloon of its shape
                 std::optional<entt::entity> balloon;
-                f32 nearest = std::min({ animal_distance, person ? person->distance : rct3::park::kFar, object ? object->distance : rct3::park::kFar });
+                const bool attraction_hit = object && scene->attractions.contains(scene->objects[object->index].id);
+                f32 nearest = std::min({ animal_distance, person ? person->distance : rct3::park::kFar, attraction_hit ? object->distance : rct3::park::kFar });
                 for (const auto [e, loose] : scene->sim.registry.view<const simulation::LooseBalloon>().each())
                 {
                     const glm::vec3 at = simulation::balloon_place(&scene->sim, e, scene->sim_time);

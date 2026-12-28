@@ -1,0 +1,52 @@
+{
+  "about": "How the park's wild birds live: ducks that fly over in flocks and come down on lakes, and gulls drawn to litter. Each value is { value, unit, about }. Edit freely, or put a file of the same shape in the config folder as wild_life.json; values left out keep these.",
+  "ducks": {
+    "flock_least": { "value": 9, "unit": "ducks", "about": "Ducks in a flock, at least" },
+    "flock_most": { "value": 17, "unit": "ducks", "about": "Ducks in a flock, at most" },
+    "flocks_every_least": { "value": 45, "unit": "seconds", "about": "Between one flock coming in and the next, at least" },
+    "flocks_every_most": { "value": 90, "unit": "seconds", "about": "Between one flock coming in and the next, at most" },
+    "flocks_at_once": { "value": 12, "unit": "flocks", "about": "Past this many flocks in the park, no more come by themselves" },
+    "come_from": { "value": 500, "unit": "metres", "about": "Flocks come in from this far out on one side of the park's middle, and fly to as far out on the other side" },
+    "come_spread": { "value": 250, "unit": "metres", "about": "Where a flock comes in, this far either way across its line" },
+    "palette_least": { "value": 1, "unit": "colouring", "about": "The first of the duck picture's four colourings (0 to 3) a duck may wear; it wears one from this to the last" },
+    "flight": { "value": 3.8, "unit": "metres a second", "about": "A flock flying" },
+    "catching_up": { "value": 5, "unit": "metres a second", "about": "A duck fallen behind its place in the V" },
+    "paddle": { "value": 1.0, "unit": "metres a second", "about": "A duck swimming" },
+    "cruise_above": { "value": 10, "unit": "metres", "about": "Flying this far above the ground or water" },
+    "climb": { "value": 4, "unit": "metres a second", "about": "Rising or sinking to the height it flies at" },
+    "approach": { "value": 14, "unit": "metres", "about": "This far from where it will land, a duck starts to come down" },
+    "arrived": { "value": 3, "unit": "metres", "about": "This near its goal out of the park, a bird is gone" },
+    "landing": { "value": 1.1, "unit": "seconds", "about": "Coming down, as long as the landing motion" },
+    "taking_off": { "value": 1.1, "unit": "seconds", "about": "Rising, as long as the take-off motion" },
+    "side": { "value": 0.9, "unit": "metres", "about": "Between neighbours in the V, sideways" },
+    "behind": { "value": 0.6, "unit": "metres", "about": "Between neighbours in the V, behind" },
+    "in_place": { "value": 1, "unit": "metres", "about": "This near its place in the V, a duck flies in step with its leader" },
+    "huddle": { "value": 2.5, "unit": "metres", "about": "How far ducks on the water keep from their leader" },
+    "wander": { "value": 4, "unit": "metres", "about": "Farthest the leader paddles at a time" },
+    "paddled_there": { "value": 0.3, "unit": "metres", "about": "This near the spot it paddles to, a duck picks the next" },
+    "stay_least": { "value": 60, "unit": "seconds", "about": "A flock on the water, at least" },
+    "stay_most": { "value": 120, "unit": "seconds", "about": "A flock on the water, at most" },
+    "hop": { "value": 0, "unit": "share", "about": "Of the flocks that take off from the water, those that make for other water instead of leaving" },
+    "hop_least": { "value": 20, "unit": "metres", "about": "Other water a flock hops to is at least this far away" },
+    "tries": { "value": 8, "unit": "tries", "about": "Spots picked near the leader before a duck settles for where it is" },
+    "water_tries": { "value": 400, "unit": "tries", "about": "Points tried across the park when looking for water" }
+  },
+  "gulls": {
+    "spacing": { "value": 180, "unit": "seconds", "about": "Scales the wait between gulls: spacing times (wait_least + wait / square root of (pieces of litter + 1))" },
+    "wait_least": { "value": 0.1, "unit": "share", "about": "The share of spacing a park full of litter still waits" },
+    "wait": { "value": 4, "unit": "share", "about": "The share of spacing that shrinks as litter grows" },
+    "at_once": { "value": 40, "unit": "gulls", "about": "Past this many gulls in the park, no more come by themselves" },
+    "litter_sure": { "value": 25, "unit": "pieces", "about": "This much litter makes a gull sure to come down at some; less, the chance is in proportion" },
+    "visits": { "value": 10, "unit": "pieces", "about": "Pieces of litter a gull pecks at before it flies off for good" },
+    "again": { "value": 0.6, "unit": "share", "about": "Of the time, a gull that pecked at litter makes for another piece" },
+    "scare": { "value": 1.5, "unit": "metres", "about": "A guest this near makes a gull on the ground fly off" },
+    "stands_least": { "value": 6, "unit": "seconds", "about": "A gull at litter, at least" },
+    "stands_most": { "value": 15, "unit": "seconds", "about": "A gull at litter, at most" },
+    "spread": { "value": 3, "unit": "metres", "about": "How far apart gulls that come in together start" }
+  },
+  "looks": {
+    "motion_spread": { "value": 0.29, "unit": "seconds", "about": "One bird's wing beats run this far ahead of the one before, so a flock does not flap as one" },
+    "peck_seconds": { "value": 2, "unit": "seconds", "about": "A standing gull pecks for this long ..." },
+    "peck_cycle": { "value": 9, "unit": "seconds", "about": "... out of every this long" }
+  }
+}

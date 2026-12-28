@@ -787,6 +787,21 @@ int main(int argc, char** argv)
                 log.warning("{}: {}", path->string(), parsed.error());
         }
     }
+    // How the park's wild birds live: the user's own numbers when they keep a file of them, else the built-in ones.
+    rct3::simulation::BirdRates bird_rates = rct3::simulation::builtin_bird_rates();
+    if (const auto path = user_file(config::UserFile::WildLife))
+    {
+        const auto text = config::read_text_file(&*path);
+        if (!text)
+            log.warning("{}", text.error());
+        else if (*text)
+        {
+            if (auto parsed = rct3::simulation::parse_bird_rates(**text))
+                bird_rates = *parsed;
+            else
+                log.warning("{}: {}", path->string(), parsed.error());
+        }
+    }
     // The developer windows start hidden; a command shows and hides them.
     bool developer_windows = false;
 
@@ -1059,7 +1074,7 @@ int main(int argc, char** argv)
             device->end_pass();
             device->end_frame();
         };
-        auto loaded = rct3::scene::park::create_park_scene(&*device, &*install, &*front->assets.strings, &front->assets.palette, &front->live->options, &path, seed.value_or(rct3::random::fresh_seed()), &ride_ratings, report);
+        auto loaded = rct3::scene::park::create_park_scene(&*device, &*install, &*front->assets.strings, &front->assets.palette, &front->live->options, &path, seed.value_or(rct3::random::fresh_seed()), &ride_ratings, &bird_rates, report);
         const f64 now = window->time();
         if (loaded)
         {

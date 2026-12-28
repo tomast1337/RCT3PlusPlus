@@ -3,14 +3,18 @@
 // Wild birds: scenery that comes and goes. They have no needs, nothing to buy and no place among the zoo
 // animals; they are only there to be looked at.
 //
-// Ducks come in flocks. A flock flies in from beyond the park in a V behind its leader, makes for a stretch of
-// water (a lake or a pool), comes down on it and paddles about there, each duck keeping near the leader, the
-// leader wandering a few steps at a time and only ever over water. After a while the flock takes off and either
-// flies to another stretch of water or leaves the park. Guests walking up to the flock make it take off.
+// Ducks come in flocks. A flock flies across the park from far out on one side to far out on the other, in a V
+// behind its leader. When the leader passes over a lake (not a pool) the flock comes down on it and paddles
+// about, each duck keeping near the leader, the leader wandering a few steps at a time and only ever over
+// water. After a while the flock takes off and goes on to the far side. A flock that crosses no lake just flies
+// over. Guests do not bother ducks.
 //
 // Gulls come one at a time, more often the more litter lies about. A gull flies in from beyond the park; if
 // there is litter it may come down beside a piece, stand there a while and go, perhaps to another piece, and
 // otherwise it flies across and out of the park again. A gull leaves when a guest comes close.
+//
+// How often, how many, how fast and how long are in the wild life rates (simulation/wild_life.json), which a
+// player may override.
 //
 // Birds are drawn with a Pose and a WildBird. Nothing about them is kept in a saved park: new ones come
 // as time goes by.
@@ -18,6 +22,7 @@
 
 #include "core/types.hpp"
 #include "random/generator.hpp"
+#include "simulation/bird_rates.hpp"
 #include "simulation/components.hpp"
 #include "simulation/entt.hpp"
 #include "simulation/sim_world.hpp"
@@ -53,12 +58,13 @@ namespace rct3::simulation
         BirdJob job = BirdJob::Flying;
         glm::vec3 goal { 0.0f }; ///< Where it is headed now: its flock's goal in the air, the spot it paddles or stands at
         glm::vec3 from { 0.0f }; ///< Where a landing or take-off began
+        glm::vec3 away { 0.0f }; ///< Duck: the point out of the park its flock makes for when it leaves
         /// The bird it follows: the one that picks where its flock goes. A leader, or a bird alone, is its own.
         entt::entity leader = entt::null;
         glm::vec2 slot { 0.0f }; ///< Where it flies in its flock, sideways and behind its leader
         units::Seconds busy { }; ///< In a landing or take-off, how long it has been at it; resting, how long is left
         bool leaving = false;    ///< Flying out of the park, not to land
-        u8 visits = 0;           ///< Gull: pieces of litter it has come down at
+        u8 visits = 0;           ///< Gull: pieces of litter it has come down at; duck: lakes it has come down on
     };
 
     /// What the birds fly and swim over, and where the park ends.
@@ -80,45 +86,6 @@ namespace rct3::simulation
         units::Seconds gull_in { 60 }; ///< Till the next gull does
         bool automatic = true;         ///< Whether birds come by themselves
     };
-
-    /// Values for how birds live.
-    struct BirdRates
-    {
-        i32 flock_least = 9;                      ///< Ducks in a flock that comes in by itself, at least
-        i32 flock_most = 17;                      ///< And at most
-        units::Seconds flocks_every_least { 90 }; ///< Between one flock of ducks coming in and the next, at least
-        units::Seconds flocks_every_most { 180 }; ///< And at most
-        i32 flocks_at_once = 2;                   ///< Flocks of ducks at one time, past which no more come by themselves
-        units::Seconds gull_spacing { 45 };       ///< Between gulls with a park all litter; a clean park waits longer
-        i32 gulls_at_once = 8;                    ///< Gulls at one time, past which no more come by themselves
-        i32 gull_visits = 4;                      ///< Pieces of litter a gull comes down at before it flies off for good
-        units::Share gull_again { 0.6f };         ///< Of the time a gull that stood at litter makes for another piece
-        units::Pace flight { 9 };                 ///< Flying
-        units::Pace catching_up { 12 };           ///< A duck fallen behind its place in the V flies at
-        units::Pace paddle { 1.0f };              ///< A duck swimming
-        units::Distance cruise_above { 10 };      ///< Flying over the ground, this far above it
-        units::Pace climb { 4 };                  ///< Rising or sinking to the height it flies at
-        units::Distance approach { 14 };          ///< This far from where it will land, a bird starts to come down
-        units::Distance arrived { 3 };            ///< This near its goal out of the park, a bird is gone
-        units::Seconds landing { 1.1f };          ///< Coming down, as long as the landing motion
-        units::Seconds taking_off { 1.1f };       ///< Rising, as long as the take-off motion
-        units::Distance side { 1 };               ///< Between neighbours in the V, sideways
-        units::Distance behind { 0.8f };          ///< And behind
-        units::Distance huddle { 2.5f };          ///< How far ducks on the water keep from their leader
-        units::Distance wander { 4 };             ///< Farthest a leader paddles at a time
-        units::Seconds stay_least { 25 };         ///< A flock on the water, at least
-        units::Seconds stay_most { 70 };          ///< And at most
-        units::Share hop { 0.5f };                ///< Of the flocks that take off, those that make for other water
-        units::Distance hop_least { 20 };         ///< Other water at least this far from where they were
-        units::Distance duck_scare { 7 };         ///< A guest this near makes ducks take off
-        units::Distance gull_scare { 1.5f };      ///< And a gull
-        units::Seconds gull_stands_least { 6 };   ///< A gull at litter, at least
-        units::Seconds gull_stands_most { 15 };   ///< And at most
-        units::Distance beyond { 40 };            ///< Birds come in from, and leave to, this far outside the park's corners
-        i32 tries = 8;                            ///< Spots picked before a bird settles for staying where it is
-    };
-
-    inline constexpr BirdRates kBirdRates { };
 
     /// A flock of `count` ducks coming in from beyond the park for some water, the first the leader. None when the
     /// park has no water. Returns how many.

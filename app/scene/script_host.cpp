@@ -31,6 +31,7 @@
 #include "simulation/animal_care.hpp"
 #include "simulation/animal_sale.hpp"
 #include "simulation/animals.hpp"
+#include "simulation/balloons.hpp"
 #include "simulation/components.hpp"
 #include "simulation/crowds.hpp"
 #include "simulation/fingerprint.hpp"
@@ -1813,6 +1814,8 @@ namespace rct3::scene
                     // Food or drink from a stall in hand, or its empty.
                     if (const auto* carried = r.try_get<simulation::Carried>(p.guest); carried != nullptr && carried->held)
                         person["carrying"] = carried->bites == 0 ? "empty" : carried->food ? "food" : "drink";
+                    if (const auto* balloon = r.try_get<simulation::Balloon>(p.guest))
+                        person["balloon"] = balloon->symbol;
                     // A gesture they make now, by the motion it shows.
                     constexpr std::array<std::string_view, 18> kGestures { "jumpjoy", "laugh", "nodhead", "shakehead", "dizzy", "vomit", "knockdown", "handticket", "applause", "lookwatch", "disapproval", "cry", "horror", "lookmap", "turnlook", "photo", "idlestandard", "fright" };
                     if (const auto* gesture = r.try_get<simulation::Gesture>(p.guest))

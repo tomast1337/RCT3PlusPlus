@@ -943,6 +943,9 @@ namespace rct3::scene::park
         std::optional<RacerLooks> racer_looks; ///< Missing when its models or their wheel points are
         /// What guests carry from stalls, by its carried item's symbol (as `Burger:cid`).
         std::map<std::string, CarriedLook, std::less<>> carried_looks;
+        /// Balloons by their item's symbol, in each of the colours a stall may give one, by its number; one whose
+        /// picture takes no colour has only the first.
+        std::map<std::string, std::array<std::optional<rct3::park::object::ObjectModel>, rct3::park::kFlexiColourCount>, std::less<>> balloon_looks;
         std::vector<ShownPerson> shown_people;
         std::vector<ServingSpot> serving_spots;                      ///< Filled each frame by find_serving_spots
         std::vector<entt::entity> bodies_seen;                       ///< The bodies of killed animals already marked by the kill's particles
@@ -1194,7 +1197,7 @@ namespace rct3::scene::park
 
     /// Loads the park file at `path`, its objects as the game options ask. The strings must outlive the scene.
     /// Its random numbers come from `seed`: the same park and seed give the same park.
-    [[nodiscard]] std::expected<ParkScene, std::string> create_park_scene(render::Device* device, const config::game::GameInstall* install, const ui::StringTable* strings, const ui::Palette* palette, const config::game::GameOptions* options, const std::filesystem::path* path, random::Seed seed, const simulation::RatingModel* ratings, const simulation::BirdRates* bird_rates, const simulation::CrashTuning* crashes, const ParkLoadReport& report = { });
+    [[nodiscard]] std::expected<ParkScene, std::string> create_park_scene(render::Device* device, const config::game::GameInstall* install, const ui::StringTable* strings, const ui::Palette* palette, const config::game::GameOptions* options, const std::filesystem::path* path, random::Seed seed, const simulation::RatingModel* ratings, const simulation::BirdRates* bird_rates, const simulation::CrashTuning* crashes, const simulation::BalloonTuning* balloons, const ParkLoadReport& report = { });
 
     /// The parts of `scene` actions read and change, lent for applying them.
     [[nodiscard]] simulation::actions::World action_world(ParkScene* scene);

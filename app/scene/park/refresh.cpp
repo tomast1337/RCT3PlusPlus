@@ -26,6 +26,7 @@
 #include "scene/park/view.hpp"
 #include "simulation/actions/ids.hpp"
 #include "simulation/animals.hpp"
+#include "simulation/balloons.hpp"
 #include "simulation/components.hpp"
 #include "simulation/golf.hpp"
 #include "simulation/guests.hpp"
@@ -216,6 +217,15 @@ namespace rct3::scene::park
         /// arguments, so they may be placed beside the frame; the moving ones only on it. Added to `placed`.
         void place_people(std::vector<rct3::park::person::PlacedPerson>* placed, const ParkScene* scene, const rct3::park::object::ObjectLevels* levels, f32 clock, bool moving, glm::mat4 view, bool simulate)
         {
+            // A balloon of item `symbol` in colour `colour`, or in the only one it has; none when its shape is missing.
+            const auto balloon_look = [&](std::string_view symbol, u8 colour) -> const rct3::park::object::ObjectModel* {
+                const auto found = scene->balloon_looks.find(symbol);
+                if (found == scene->balloon_looks.end())
+                    return nullptr;
+                const auto& in_colour = found->second[colour % found->second.size()];
+                const auto& any = in_colour ? in_colour : found->second[0];
+                return any ? &*any : nullptr;
+            };
             for (usize i = 0; i < scene->shown_people.size() && i < levels->size(); ++i)
             {
                 const ShownPerson& shown = scene->shown_people[i];
@@ -231,6 +241,16 @@ namespace rct3::scene::park
                 // float of their own rides that instead.
                 if (scene->swim_ring && shown.guest != entt::null && scene->sim.registry.all_of<simulation::Floating>(shown.guest) && !own_float(&*scene->person_models, &*pose))
                     placed->push_back({ .world = pose->world, .held = &*scene->swim_ring });
+                // A balloon on its string, held up from the left hand: it turns and grows with them, but stays upright.
+                const auto* balloon = shown.guest != entt::null ? scene->sim.registry.try_get<simulation::Balloon>(shown.guest) : nullptr;
+                const auto* balloon_model = balloon != nullptr ? balloon_look(balloon->symbol, balloon->colour) : nullptr;
+                if (balloon_model != nullptr && scene->person_models)
+                    if (const auto hand = rct3::park::person::left_hand(&*scene->person_models, &*pose))
+                    {
+                        glm::mat4 at = pose->world;
+                        at[3] = pose->world * glm::vec4(*hand, 1.0f);
+                        placed->push_back({ .world = at, .held = balloon_model });
+                    }
             }
             // Crazy golf balls out on their holes.
             if (moving && simulate)
@@ -273,6 +293,13 @@ namespace rct3::scene::park
                         continue;
                     const auto seed = static_cast<u32>(entt::to_integral(e)) * core::kGoldenSpread;
                     placed->push_back({ .world = glm::rotate(glm::translate(glm::mat4(1.0f), pose.position), static_cast<f32>(seed >> 16 & 0xffu) / 255.0f * 2.0f * std::numbers::pi_v<f32>, glm::vec3(0.0f, 1.0f, 0.0f)), .held = &*model });
+                }
+                // Balloons let go of, floating off.
+                for (const auto [e, loose] : scene->sim.registry.view<const simulation::LooseBalloon>().each())
+                {
+                    const glm::vec3 at = simulation::balloon_place(&scene->sim, e, scene->sim_time);
+                    if (const auto* model = balloon_look(loose.symbol, loose.colour); model != nullptr && maybe_in_view(view, at))
+                        placed->push_back({ .world = glm::translate(glm::mat4(1.0f), at), .held = model });
                 }
                 // The animals' toys where they lie.
                 for (const auto [e, toy, pose] : scene->sim.registry.view<const simulation::Toy, const simulation::Pose>().each())

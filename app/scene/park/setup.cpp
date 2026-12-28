@@ -365,6 +365,9 @@ namespace rct3::scene::park
                 std::string shape, remains, overlay;
             };
             std::map<std::string, Item, std::less<>> items;
+            // The balloons, which name no shape of their own, by name: the picture they wear (empty for the plain one) and the
+            // overlay they are in.
+            std::map<std::string, std::pair<std::string, std::string>, std::less<>> balloons;
             constexpr std::string_view kCommonEnding = ".common.ovl";
             for (const std::filesystem::path& path : found ? rct3::park::carried_overlays(&*found) : std::vector<std::filesystem::path> { })
             {
@@ -378,6 +381,8 @@ namespace rct3::scene::park
                     for (const ovl::CarriedItemEntry& e : part ? ovl::read_carried_items(&*overlay, &*part) : std::vector<ovl::CarriedItemEntry> { })
                         if (e.item && !e.item->shapes[0].empty())
                             items.emplace(std::string(e.name), Item { std::string(e.item->shapes[0]), std::string(e.item->remains), name });
+                        else if (e.item && (e.item->flags & ovl::kCarriedBalloon) != 0)
+                            balloons.emplace(std::string(e.name), std::pair { std::string(e.item->texture), name });
             }
             const auto shape_of = [&](std::string_view item) -> std::optional<rct3::park::object::ObjectModel> {
                 const auto it = items.find(item);
@@ -389,6 +394,34 @@ namespace rct3::scene::park
             };
             for (const auto& [item, look] : items)
                 scene->carried_looks.emplace(std::format("{}:cid", item), CarriedLook { shape_of(item), look.remains.empty() ? std::nullopt : shape_of(look.remains) });
+            // Balloons share one shape, the one balloon in the main items, each wearing its own picture on the balloon, the
+            // plain one painted in the colour its stall gives it: one model for each colour, its picture painted under a name
+            // of its own.
+            constexpr std::string_view kBalloonShape = "VanillaBalloon";
+            const std::string balloon_overlay = std::format("{}/MainCarriedItems", folder);
+            for (const auto& [item, worn] : balloons)
+            {
+                auto model = loader.load_shape(kBalloonShape, balloon_overlay);
+                if (!model || (!worn.first.empty() && !loader.retexture_first_part(&*model, worn.first, worn.second)))
+                    continue;
+                add_pictures(model);
+                auto& looks = scene->balloon_looks[std::format("{}:cid", item)];
+                const rct3::park::object::ModelPart& body = model->levels.front().parts.front();
+                if ((body.slots & rct3::park::kSlotBits) == 0)
+                {
+                    looks[0] = std::move(model);
+                    continue;
+                }
+                for (usize c = 0; c < looks.size(); ++c)
+                {
+                    const rct3::park::FlexiColours colours { rct3::park::flexi_colour(c), rct3::park::flexi_colour(c), rct3::park::flexi_colour(c) };
+                    std::string painted = rct3::park::painted_name(body.texture, body.slots, colours);
+                    batches.push_back({ painted, body.texture, colours, body.blend, 0, 0 });
+                    looks[c] = model;
+                    looks[c]->levels.front().parts.front().texture = std::move(painted);
+                    looks[c]->levels.front().parts.front().slots = 0;
+                }
+            }
             auto pictures = rct3::park::object::paint_batches(batches, &loader.pictures());
             fit_texture_detail(scene, &pictures);
             if (auto uploaded = ui::upload_textures(device, &pictures))
@@ -1143,7 +1176,7 @@ namespace rct3::scene::park
     namespace
     {
         /// The park's people read and handed to the simulation, with the rides, path items, animals and the rest it runs.
-        void start_simulation(render::Device* device, ParkScene* scene, const config::game::GameInstall* install, const save::SaveFile* file, const save::ObjectIndex* index, const std::optional<parkfile::SavedPark>* saved, const save::model::WorldModel* world, const std::expected<save::model::ParkModel, save::Error>* park_model, const ui::StringTable* strings, random::Seed seed, const simulation::RatingModel* ratings, const simulation::BirdRates* bird_rates, const simulation::CrashTuning* crashes)
+        void start_simulation(render::Device* device, ParkScene* scene, const config::game::GameInstall* install, const save::SaveFile* file, const save::ObjectIndex* index, const std::optional<parkfile::SavedPark>* saved, const save::model::WorldModel* world, const std::expected<save::model::ParkModel, save::Error>* park_model, const ui::StringTable* strings, random::Seed seed, const simulation::RatingModel* ratings, const simulation::BirdRates* bird_rates, const simulation::CrashTuning* crashes, const simulation::BalloonTuning* balloons)
         {
             const auto log = logging::logger("park");
             auto people = profiling::section("ReadPeople", [&] { return save::model::load_people(file, index); });
@@ -1169,6 +1202,7 @@ namespace rct3::scene::park
                     scene->sim.ratings = *ratings;
                     scene->sim.bird_rates = *bird_rates;
                     scene->sim.crashes = *crashes;
+                    scene->sim.balloons = *balloons;
                     simulation::import_paths(&scene->sim, world->paths, &scene->grid);
                     // The saved ones by their place in scene.people, null for those not drawn.
                     const auto by_look = [](usize count, std::span<const entt::entity> placed, const auto& records) {
@@ -1491,7 +1525,7 @@ namespace rct3::scene::park
         }
     } // namespace
 
-    std::expected<ParkScene, std::string> create_park_scene(render::Device* device, const config::game::GameInstall* install, const ui::StringTable* strings, const ui::Palette* palette, const config::game::GameOptions* options, const std::filesystem::path* path, random::Seed seed, const simulation::RatingModel* ratings, const simulation::BirdRates* bird_rates, const simulation::CrashTuning* crashes, const ParkLoadReport& report)
+    std::expected<ParkScene, std::string> create_park_scene(render::Device* device, const config::game::GameInstall* install, const ui::StringTable* strings, const ui::Palette* palette, const config::game::GameOptions* options, const std::filesystem::path* path, random::Seed seed, const simulation::RatingModel* ratings, const simulation::BirdRates* bird_rates, const simulation::CrashTuning* crashes, const simulation::BalloonTuning* balloons, const ParkLoadReport& report)
     {
         const profiling::Scope zone("LoadPark");
         const auto log = logging::logger("park");
@@ -2071,7 +2105,7 @@ namespace rct3::scene::park
         scene.attractions = rct3::park::attraction_objects(&scene.rides, scene.objects);
         for (usize k = 0; k < scene.objects.size(); ++k)
             animate_scenery(device, &scene, save::model::PlacedObjectIndex { k });
-        start_simulation(device, &scene, install, &*file, &index, &saved, &*world, &park_model, strings, seed, ratings, bird_rates, crashes);
+        start_simulation(device, &scene, install, &*file, &index, &saved, &*world, &park_model, strings, seed, ratings, bird_rates, crashes, balloons);
         scene.fences_stale = !fence_crossings(&scene).empty(); // The safari tracks' courses are known now
 
         // ── 10. Tutorial, map and summary ──

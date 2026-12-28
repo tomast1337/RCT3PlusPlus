@@ -605,7 +605,8 @@ declare namespace debug {
             | "cycle_motions"
             | "cycle_person_motions"
             | "start_display"
-            | "stop_display",
+            | "stop_display"
+            | "let_balloons_go",
         amount?: number,
     ): number;
 }
@@ -1310,6 +1311,8 @@ type PersonOnPaths = {
     gait?: "walk" | "run" | "weary" | "queasy" | "bursting";
     /** Food or drink from a stall still being had, or its empty. */
     carrying?: "food" | "drink" | "empty";
+    /** The balloon they hold, by its item's symbol with its tag, as "Balloon:cid". */
+    balloon?: string;
     /** A gesture they make now, by the motion it shows. */
     gesture?:
         | "jumpjoy"

@@ -6,6 +6,7 @@
 #include "logging/log.hpp"
 #include "park/boundary_fence.hpp"
 #include "park/camera.hpp"
+#include "park/camera_path.hpp"
 #include "park/ride/placement.hpp"
 #include "park/track/old_designs.hpp"
 #include "park/water/fill.hpp"
@@ -116,6 +117,54 @@ namespace rct3::scene
             const f32 z = g->origin_z + (*p)["row"].get<f32>() * g->tile_size_z;
             const f32 up = p->contains("up") && (*p)["up"].is_number() ? (*p)["up"].get<f32>() : 0;
             return { x, g->height_at(x, z).value_or(0) + up, z };
+        }
+
+        /// A script's place in the park: a map point, or [x, y, z] in world units.
+        glm::vec3 park_point(const save::model::TerrainGrid* g, const Json* p)
+        {
+            if (p->is_array() && p->size() == 3 && std::ranges::all_of(*p, [](const Json& v) { return v.is_number(); }))
+                return { (*p)[0].get<f32>(), (*p)[1].get<f32>(), (*p)[2].get<f32>() };
+            return world_point(g, p);
+        }
+
+        /// A script's camera flight: its keys, fov and roll left out carrying on from the key before (the first's
+        /// from `camera`), easing left out from `options`, as camera.fly and camera.sample take them.
+        std::vector<rct3::park::CameraKey> camera_keys(const save::model::TerrainGrid* g, const rct3::park::ParkCamera* camera, const Json* keys, const Json* options)
+        {
+            constexpr std::array<std::string_view, 6> kEasings { "bezier", "linear", "constant", "easeIn", "easeOut", "easeInOut" }; // By park::Easing
+            const auto easing = [&](const Json* name) {
+                const auto found = name->is_string() ? std::ranges::find(kEasings, name->get<std::string>()) : kEasings.end();
+                if (found == kEasings.end())
+                    throw std::invalid_argument("a camera key's easing is bezier, linear, constant, easeIn, easeOut or easeInOut");
+                return static_cast<rct3::park::Easing>(found - kEasings.begin());
+            };
+            if (!keys->is_array() || keys->empty() || !options->is_object())
+                throw std::invalid_argument("a camera flight takes keys [{ time, from, at, fov, roll, easing }] and options { easing }");
+            const rct3::park::Easing otherwise = options->contains("easing") ? easing(&(*options)["easing"]) : rct3::park::Easing::Bezier;
+            std::vector<rct3::park::CameraKey> out;
+            for (const Json& k : *keys)
+            {
+                if (!k.is_object() || !k.contains("time") || !k["time"].is_number() || !k.contains("from") || !k.contains("at"))
+                    throw std::invalid_argument("a camera key is { time, from, at, fov, roll, easing, fromIn, fromOut, atIn, atOut }");
+                const auto number_or = [&](const char* key, f32 kept) { return k.contains(key) && k[key].is_number() ? k[key].get<f32>() : kept; };
+                const auto handle = [&](const char* key) { return k.contains(key) ? std::optional(park_point(g, &k[key])) : std::nullopt; };
+                const rct3::park::CameraKey before = out.empty() ? rct3::park::CameraKey { .fov = camera->fov, .roll = camera->roll } : out.back();
+                const units::Seconds time { k["time"].get<f32>() };
+                if (!std::isfinite(time.value) || (!out.empty() && time < before.time))
+                    throw std::invalid_argument("camera keys come in time order");
+                out.push_back(
+                    {
+                        .time = time,
+                        .from = park_point(g, &k["from"]),
+                        .at = park_point(g, &k["at"]),
+                        .fov = std::clamp(number_or("fov", before.fov), rct3::park::kMinFieldOfView, rct3::park::kMaxFieldOfView),
+                        .roll = number_or("roll", before.roll),
+                        .easing = k.contains("easing") ? easing(&k["easing"]) : otherwise,
+                        .from_handles = { .in = handle("fromIn"), .out = handle("fromOut") },
+                        .at_handles = { .in = handle("atIn"), .out = handle("atOut") },
+                    });
+            }
+            return out;
         }
 
         const save::model::TerrainGrid& grid_of(const park::ParkScene* park)
@@ -311,6 +360,13 @@ namespace rct3::scene
                 found["tooltip"] = strings::to_utf8(w->tooltip);
             return found;
         });
+        engine_.define("ui.hide", [this](const Json& a) {
+            if (a.empty() || !a[0].is_boolean())
+                throw std::invalid_argument("ui.hide takes whether the interface is hidden");
+            park_of(park_).show_interface = !a[0].get<bool>();
+            return Json(nullptr);
+        });
+        engine_.define("ui.hidden", [this](const Json&) { return Json(!park_of(park_).show_interface); });
         engine_.define("ui.text", [this](const Json& a) -> Json {
             if (a.empty() || !a[0].is_string())
                 throw std::invalid_argument("ui.text takes a string key");
@@ -364,7 +420,7 @@ namespace rct3::scene
         engine_.define("record.start", [this](const Json& a) {
             const Json settings = a.empty() ? Json::object() : a[0];
             if (!settings.is_object())
-                throw std::invalid_argument("record.start takes { path, fps, playbackFps, audio, size, developerWindows }");
+                throw std::invalid_argument("record.start takes { path, fps, playbackFps, audio, size, developerWindows, hideInterface }");
             if (recording_ || record_start_)
                 throw std::runtime_error("a recording already runs");
             const auto rate = [&](const char* key, u32 otherwise) {
@@ -382,6 +438,7 @@ namespace rct3::scene
             std::ranges::replace_if(name, [](char c) { return !std::isalnum(static_cast<unsigned char>(c)) && c != '-' && c != '_' && c != '.'; }, '_');
             r.settings.path = report_ ? std::filesystem::absolute(*report_ / name) : std::filesystem::path(name);
             r.developer_windows = settings.value("developerWindows", false);
+            r.hide_interface = settings.value("hideInterface", false);
             if (settings.contains("size"))
                 r.size = render::Extent { settings["size"].at("width").get<u32>(), settings["size"].at("height").get<u32>() };
             write(std::format("record {}", r.settings.path.filename().string()), false);
@@ -1111,13 +1168,40 @@ namespace rct3::scene
                 park_->camera.target = at;
                 return Json(nullptr);
             }
+            const rct3::park::ParkCamera kept = park_->camera;
             park_->camera = rct3::park::looking(world_point(&g, &a[1]), at);
+            park_->camera.fov = kept.fov;
+            park_->camera.roll = kept.roll;
             return Json(nullptr);
+        });
+        engine_.define("camera.fov", [this](const Json& a) {
+            rct3::park::ParkCamera& c = park_of(park_).camera;
+            if (!a.empty() && a[0].is_number())
+                c.fov = std::clamp(a[0].get<f32>(), rct3::park::kMinFieldOfView, rct3::park::kMaxFieldOfView);
+            return Json(c.fov);
+        });
+        engine_.define("camera.fly", [this](const Json& a) {
+            park::ParkScene& p = park_of(park_);
+            const Json options = a.size() > 1 && !a[1].is_null() ? a[1] : Json::object();
+            p.camera_flight = park::ParkScene::CameraFlight { .keys = camera_keys(&p.grid, &p.camera, a.empty() ? &options : &a[0], &options) };
+            return Json(nullptr);
+        });
+        engine_.define("camera.flying", [this](const Json&) { return Json(park_ != nullptr && park_->camera_flight.has_value()); });
+        engine_.define("camera.stop", [this](const Json&) {
+            park_of(park_).camera_flight.reset();
+            return Json(nullptr);
+        });
+        engine_.define("camera.sample", [this](const Json& a) -> Json {
+            const park::ParkScene& p = park_of(park_);
+            const Json options = a.size() > 2 && !a[2].is_null() ? a[2] : Json::object();
+            const auto keys = camera_keys(&p.grid, &p.camera, a.empty() ? &options : &a[0], &options);
+            const rct3::park::CameraPose pose = rct3::park::sample_path(keys, { number(&a, 1) });
+            return { { "from", { pose.from.x, pose.from.y, pose.from.z } }, { "at", { pose.at.x, pose.at.y, pose.at.z } }, { "fov", pose.fov }, { "roll", pose.roll } };
         });
         engine_.define("camera.view", [this](const Json&) -> Json {
             const rct3::park::ParkCamera& c = park_of(park_).camera;
             const glm::vec3 e = rct3::park::eye(&c);
-            return { { "yaw", c.yaw }, { "pitch", c.pitch }, { "distance", c.distance }, { "target", { c.target.x, c.target.y, c.target.z } }, { "eye", { e.x, e.y, e.z } } };
+            return { { "yaw", c.yaw }, { "pitch", c.pitch }, { "distance", c.distance }, { "fov", c.fov }, { "roll", c.roll }, { "target", { c.target.x, c.target.y, c.target.z } }, { "eye", { e.x, e.y, e.z } } };
         });
         engine_.define("options.set", [this](const Json& a) {
             if (front_ == nullptr || a.size() < 2 || !a[0].is_string() || !a[1].is_number())

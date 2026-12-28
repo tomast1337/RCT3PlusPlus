@@ -73,6 +73,14 @@ ui.click = async (path) => {
         await park.ready();
     };
 }
+{
+    // The flight moves on as each frame's park update runs, and ends by itself at its last key.
+    const fly = camera.fly;
+    camera.fly = async (keys, options) => {
+        fly(keys, options ?? {});
+        while (camera.flying()) await frames(1);
+    };
+}
 park.ready = async () => {
     while (!park.loaded()) await frames(1);
 };

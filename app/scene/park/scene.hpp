@@ -28,6 +28,7 @@
 #include "park/attraction_objects.hpp"
 #include "park/bone_poses.hpp"
 #include "park/camera.hpp"
+#include "park/camera_path.hpp"
 #include "park/car_splashes.hpp"
 #include "park/moving_meshes.hpp"
 #include "park/object/chunks.hpp"
@@ -549,7 +550,15 @@ namespace rct3::scene::park
         save::model::TerrainGrid grid;
         random::Seed seed;
         rct3::park::ParkCamera camera;
-        rct3::park::ParkCamera opening_camera;  ///< The view the park opened with, which the reset key goes back to
+        rct3::park::ParkCamera opening_camera; ///< The view the park opened with, which the reset key goes back to
+        /// A script's keyed flight of the overhead camera and how far into it the view is, in seconds of the frames
+        /// drawn (fixed while recording); none while no flight plays.
+        struct CameraFlight
+        {
+            std::vector<rct3::park::CameraKey> keys { };
+            units::Seconds at { };
+        };
+        std::optional<CameraFlight> camera_flight;
         std::vector<GroundChunk> ground_chunks; ///< kGroundChunk tiles square, row by row, then the land round the park
         render::PipelineHandle ground_pipeline;
         /// The ground drawn see-through while building under it: its depth alone, then its colour faded over

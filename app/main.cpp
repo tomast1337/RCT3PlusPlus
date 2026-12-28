@@ -1166,6 +1166,7 @@ int main(int argc, char** argv)
     std::optional<u64> record_frames_left; ///< Ends the game when it runs out
     u32 record_resize_frames = 0;          ///< Waited so far for the window to take the size a recording asked for
     bool record_developer_windows = false; ///< Whether the recording running keeps the developer windows in
+    bool record_hides_interface = false;   ///< Whether the recording running leaves the park's interface out
     render::ScreenPixels streamed;         ///< A frame read back, kept between frames
     std::vector<f32> recorded_sound;       ///< Kept between frames
     const auto start_recording = [&](rct3::video::RecordSettings wanted) {
@@ -1328,6 +1329,7 @@ int main(int argc, char** argv)
                             if (const auto seconds = std::exchange(record_seconds, std::nullopt))
                                 record_frames_left = static_cast<u64>(std::max(1.0, std::round(*seconds * record_asked->settings.fps)));
                             record_developer_windows = record_asked->developer_windows;
+                            record_hides_interface = record_asked->hide_interface;
                             start_recording(std::move(std::exchange(record_asked, std::nullopt)->settings));
                             if (script)
                                 script->recording(recorder.has_value());
@@ -1598,7 +1600,7 @@ int main(int argc, char** argv)
                         if (widgets)
                             rct3::scene::draw_widget_demo(&*device, &*widgets);
                         else if (park && front)
-                            rct3::scene::park::draw_park_scene(&*device, &*park, &front->assets, !screenshot || !script_shot.empty(), scales.world);
+                            rct3::scene::park::draw_park_scene(&*device, &*park, &front->assets, (!screenshot || !script_shot.empty()) && !(recorder && record_hides_interface), scales.world);
                         else if (park_to_load && front)
                         {
                             // Warnings from here on are this load's.

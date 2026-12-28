@@ -314,7 +314,7 @@ namespace rct3::scene
             else
             {
                 const save::model::AttractionCommon& ride = scene->rides.rides[sign.ride->value].base;
-                words = ride.state == save::model::AttractionState::Open && ride.repair_status == save::model::RepairStatus::Fine ? ui::screens::info::attraction_name(&ride, &*assets->strings) : ui::screens::info::attraction_status(&ride, &*assets->strings);
+                words = ride.state == save::model::AttractionState::Open && ride.repair_status == save::model::RepairStatus::Fine ? ui::screens::info::attraction_name(&ride, &*assets->strings) : ui::screens::info::attraction_status(&ride, &*assets->strings, ui::screens::info::Breakdowns::Shown);
             }
             if (words == sign.shown)
                 continue;

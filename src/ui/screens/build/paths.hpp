@@ -10,7 +10,7 @@
 // one chosen is marked, and choosing one goes back to the controls. The controls are three arrows that turn
 // left, go straight on or turn right, five slopes from steps down to steps up, a switch to cut into the
 // ground and a button that takes the last piece away. A line under them tells what the control under the
-// pointer does. The band along the strip's top shows what the owner gives it, such as the chosen style and its
+// pointer does. An arrow at the right end of the strip's band puts the strip away. The band along the strip's top shows what the owner gives it, such as the chosen style and its
 // price. The disc shows the chosen style's picture, and at its foot the size of the square a stroke paints.
 //
 // The panel keeps no park state. The owner gives it the styles with show(), says which controls can be used
@@ -45,6 +45,7 @@ namespace rct3::ui::screens::build
         info::CodedInfoPanel coded;
         std::string tab_face;   ///< Behind each tab's icon
         std::string close_icon; ///< On the close button
+        std::string hide_icon;  ///< On the button at the band's right end that puts the strip away
         std::string controls_icon;
         /// From the screen's bottom edge to the disc's: the tool row and its open menu stay clear below.
         f32 bottom = info::info_panel::kDiscMargin;
@@ -275,6 +276,7 @@ namespace rct3::ui::screens::build
         FootpathPanelStyle style_;
         const StringTable& strings_;
         widgets::Button* close_ = nullptr;
+        widgets::Button* hide_ = nullptr;
         widgets::Button* controls_tab_ = nullptr;
         widgets::Button* follow_ = nullptr;
         widgets::Button* route_ = nullptr;

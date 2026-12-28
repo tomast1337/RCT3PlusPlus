@@ -8,7 +8,7 @@
 // which of them can be used. The tool chosen is marked; one tool is chosen across all the tabs. A tab of
 // settings marks its own choice instead and may show a number after its tools. The disc
 // shows the brush, its circle growing with the size set in the number at its foot. The band along the strip's
-// top tells what the tool under the pointer does, else the tab's help.
+// top tells what the tool under the pointer does, else the tab's help; an arrow at its right end puts the strip away.
 //
 // The panel keeps no park state; the owner hears through take_pick() and brush() what the player chose.
 #pragma once
@@ -35,6 +35,7 @@ namespace rct3::ui::screens::build
         info::CodedInfoPanel coded;
         std::string tab_face;       ///< Behind each tab's icon
         std::string close_icon;     ///< On the close button
+        std::string hide_icon;      ///< On the button at the band's right end that puts the strip away
         widgets::SpinnerStyle size; ///< The brush's size at the disc's foot
         /// From the screen's bottom edge to the disc's: the tool row and its open menu stay clear below.
         f32 bottom = info::info_panel::kDiscMargin;
@@ -171,6 +172,7 @@ namespace rct3::ui::screens::build
         LandPanelStyle style_;
         const StringTable& strings_;
         widgets::Button* close_ = nullptr;
+        widgets::Button* hide_ = nullptr;
         widgets::Spinner* size_ = nullptr;
         widgets::Spinner* number_ = nullptr; ///< Of the tab out, when it has one
         Widget* body_ = nullptr;

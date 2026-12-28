@@ -79,6 +79,8 @@ namespace rct3::ui::screens::build
         status_line_->style.colour = style_.text_colour;
         status_line_->style.vertical = Align::Centre;
         close_ = &add<widgets::Button>("close", std::string { }, style_.close_icon);
+        hide_ = &add<widgets::Button>("hide", std::string { }, style_.hide_icon);
+        hide_->icon_scale = 0.5f; // The arrow's picture is twice the band's room
         close_->placement = bottom_left(footpath_panel::kCloseLeft, style_.bottom - info::info_panel::kDiscMargin + footpath_panel::kCloseBottom, info::info_panel::kCloseSize, info::info_panel::kCloseSize);
         visible = false;
         mark();
@@ -178,7 +180,7 @@ namespace rct3::ui::screens::build
                 b.icon = usable_.at(i) ? style_.usable_icons.at(i) : style_.unusable_icons.at(i);
         }
         text_->visible = controls;
-        style_name_->visible = !controls;
+        style_name_->visible = page_ == FootpathPage::Paths || page_ == FootpathPage::Queues;
     }
 
     Point FootpathPanel::body_size() const
@@ -234,6 +236,8 @@ namespace rct3::ui::screens::build
         status_line_->placement = top_left(s.x0 - r.x0 + status_left, s.y0 - r.y0, std::max(0.0f, s.width() - status_left - footpath_panel::kBodyRight), style_.coded.band_height);
         // A style page has its own line for the style's name and price, and may be narrower than the status.
         status_line_->visible = page_ == FootpathPage::Controls;
+        hide_->visible = page_ != FootpathPage::None;
+        hide_->placement = top_left(s.x1 - r.x0 - style_.coded.strip_shadow - info::info_panel::kHideInset - info::info_panel::kHideSize, s.y0 - r.y0 + (style_.coded.band_height - info::info_panel::kHideSize) / 2, info::info_panel::kHideSize, info::info_panel::kHideSize);
         for (usize i = 0; i < kFootpathControls; ++i)
         {
             const Rect& c = footpath_panel::kControlRects.at(i);
@@ -271,6 +275,8 @@ namespace rct3::ui::screens::build
             closed_ = true;
             return;
         }
+        if (hide_->take_click())
+            open_page(FootpathPage::None);
         (void)follow_->take_click();
         // Routing lays paths and removing takes them away, so turning one on turns the other off.
         if (route_->take_click() && route_->on)
@@ -374,7 +380,8 @@ namespace rct3::ui::screens::build
 
         // The disc: round on the left, flat on the right where it meets the strip.
         plain(d, page_ != FootpathPage::None ? flat_right : round_corners(half), c.disc);
-        plain({ d.x0 + half, d.y0, d.x1, d.y0 + c.band_height }, { }, c.band);
+        if (page_ != FootpathPage::None)
+            plain({ d.x0 + half, d.y0, d.x1, d.y0 + c.band_height }, { }, c.band);
         Shape rim;
         rim.rect = d;
         rim.corners = round_corners(half);

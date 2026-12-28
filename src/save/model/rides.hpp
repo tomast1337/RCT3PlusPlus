@@ -239,6 +239,9 @@ namespace rct3::save::model
         [[nodiscard]] f32 downtime_percent() const noexcept;
     };
 
+    /// A tracked ride's friction multiplier with its Low friction ticked, as saves keep it; unticked, 1.
+    constexpr f32 kLowFriction = 0.3f;
+
     struct OperatingOptions
     {
         bool block_sectioned = false;
@@ -253,8 +256,8 @@ namespace rct3::save::model
         units::Pace block_brake_off_speed { };
         std::optional<units::Pace> fixed_speed { };
         i32 circuits = 1; ///< Times round the track, or through the station and back for a shuttle
-        /// The ride window's Low friction tick, of a tracked ride.
-        /// shortcut: the trains run as without it; lower their losses once how much is seen in game.
+        /// The ride window's Low friction tick, of a tracked ride: its trains' rolling friction is kLowFriction of
+        /// their own.
         bool low_friction = false;
         /// The operating window's departure interval, whole seconds; none when its tick is off. Pool slides keep 5,
         /// some other pool rides 20, the rest none.

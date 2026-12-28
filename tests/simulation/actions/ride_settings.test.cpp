@@ -148,6 +148,23 @@ TEST_CASE("a ride's departure interval turns on with its seconds and off again")
     CHECK_FALSE(p.rides.rides.front().options.departure_interval);
 }
 
+TEST_CASE("a ride's Low friction tick lowers the rolling friction its running trains feel, and untick raises it again")
+{
+    Park p;
+    simulation::Trains fleet { };
+    fleet.trains.resize(2);
+    p.sandbox.world().registry.emplace<simulation::Trains>(p.ride, std::move(fleet));
+    const auto felt = [&] { return p.sandbox.world().registry.get<simulation::Trains>(p.ride).trains.back().friction; };
+    const Action low { ChangeRide { .ride = kRideId, .setting = RideSetting::LowFriction, .value = 1 } };
+    REQUIRE(simulation::actions::apply(&p.world, &low));
+    CHECK(p.rides.rides.front().options.low_friction);
+    CHECK(felt() == doctest::Approx(save::model::kLowFriction));
+    const Action back { ChangeRide { .ride = kRideId, .setting = RideSetting::LowFriction, .value = 0 } };
+    REQUIRE(simulation::actions::apply(&p.world, &back));
+    CHECK_FALSE(p.rides.rides.front().options.low_friction);
+    CHECK(felt() == 1.0f);
+}
+
 TEST_CASE("a tracked ride's operating mode changes to one its kind allows, and only while it is not open")
 {
     using enum save::model::OperatingMode;

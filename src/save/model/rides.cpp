@@ -951,7 +951,7 @@ namespace rct3::save::model
                     .block_brake_off_speed = { f[id::kBlockBrakeOff].number() },
                     .fixed_speed = core::none_if_negative(units::Pace { f[id::kFixedSpeed].number(-1) }),
                     .circuits = f[id::kCircuitsRun].read_i32(1),
-                    .low_friction = f[id::kFriction].number(1) < 1, // Ticked, the ride window sets 0.3
+                    .low_friction = f[id::kFriction].number(1) < 1, // Ticked, the ride window sets kLowFriction
                     .departure_interval = core::none_if_negative(f[id::kDepartureInterval].read_i32(-1)),
                 };
 

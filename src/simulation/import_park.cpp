@@ -1224,6 +1224,7 @@ namespace rct3::simulation
             c.rolling = ride->trains[0].dynamic_friction;
             c.resting = ride->trains[0].static_friction;
         }
+        c.friction = ride->options.low_friction ? save::model::kLowFriction : 1.0f;
         c.brake_pull = kBrakeForce * static_cast<f32>(c.cars) / mass;
         c.boost_pull = kBoostForce * static_cast<f32>(c.cars) / mass;
         // The cable up a reverse lift hill pulls as a chain does, from the station till the train's back reaches the

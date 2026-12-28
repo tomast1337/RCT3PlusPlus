@@ -5,6 +5,7 @@
 #include "math/portable.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/systems.hpp"
+#include "simulation/tuning.hpp"
 #include "units/units.hpp"
 
 #include <algorithm>
@@ -102,10 +103,32 @@ namespace rct3::simulation
             return e;
         }
 
-        /// Where a gull `bird` goes next: to some litter, if there is any and it takes to it, else out of the park.
-        void choose_gull_goal(SimWorld* world, const BirdGround* ground, random::RandomState* dice, WildBird* bird)
+        /// Where a gull `bird` at `at` goes next: for the nearest guest on foot within reach, once it has pecked at
+        /// enough litter for another go at one; else to some litter, if there is any and it takes to it; else out of
+        /// the park.
+        void choose_gull_goal(SimWorld* world, const BirdGround* ground, random::RandomState* dice, WildBird* bird, glm::vec3 at)
         {
             const BirdRates* rates = &world->bird_rates;
+            if (bird->attacks < bird->visits / std::max(rates->pecks_per_attack, 1))
+            {
+                entt::entity nearest = entt::null;
+                f32 best = rates->attack_reach.value;
+                const auto walkers = world->registry.view<const Visitor, const Stride, const Pose, const Dice>(entt::exclude<Left>);
+                for (const entt::entity g : walkers)
+                    if (const f32 d = glm::distance(flat(walkers.get<const Pose>(g).position), flat(at)); d < best)
+                    {
+                        best = d;
+                        nearest = g;
+                    }
+                if (nearest != entt::null)
+                {
+                    ++bird->attacks;
+                    bird->guest = nearest;
+                    bird->goal = walkers.get<const Pose>(nearest).position;
+                    bird->leaving = false;
+                    return;
+                }
+            }
             const auto litter = world->registry.view<const Litter>();
             const f64 wants = bird->visits == 0 ? std::min(1.0, static_cast<f64>(litter.size()) / static_cast<f64>(rates->litter_sure)) : rates->gull_again.value;
             if (bird->visits < rates->gull_visits && !litter.empty() && random::chance(dice, wants))
@@ -146,6 +169,40 @@ namespace rct3::simulation
         f32 eased(f32 t)
         {
             return t * t * (3.0f - 2.0f * t);
+        }
+
+        /// The height a fish of `kind` swims at over `p`: a shark just under the surface, a ray just over the bed,
+        /// mackerel anywhere between; none off the lakes or where one is too shallow.
+        std::optional<f32> fish_height(const BirdRates* rates, const BirdGround* ground, random::RandomState* dice, FishKind kind, glm::vec2 p)
+        {
+            const auto surface = ground->water ? ground->water(p) : std::nullopt;
+            if (!surface)
+                return std::nullopt;
+            const f32 top = *surface - rates->under.value;
+            const f32 bottom = ground_at(ground, p) + rates->under.value;
+            if (top < bottom)
+                return std::nullopt;
+            switch (kind)
+            {
+                case FishKind::Shark:
+                    return top;
+                case FishKind::Ray:
+                    return bottom;
+                case FishKind::Mackerel:
+                    break;
+            }
+            return static_cast<f32>(random::between(dice, static_cast<f64>(bottom), static_cast<f64>(top)));
+        }
+
+        /// Moves `pose` straight towards `to` at `pace` for `dt`, turning to face the way across the park.
+        void swim_towards(Pose* pose, glm::vec3 to, f32 pace, f32 dt)
+        {
+            const glm::vec3 way = to - pose->position;
+            const f32 left = glm::length(way);
+            const f32 step = pace * dt;
+            if (glm::length(flat(way)) > 0.01f)
+                pose->heading.value = math::atan2(way.x, way.z);
+            pose->position = left <= step ? to : pose->position + way * (step / left);
         }
     } // namespace
 
@@ -189,7 +246,7 @@ namespace rct3::simulation
         for (usize i = 0; i < count; ++i)
         {
             WildBird bird { .kind = BirdKind::Gull, .palette = static_cast<u8>(random::below(&state.dice, kPalettes)) };
-            choose_gull_goal(world, ground, &state.dice, &bird);
+            choose_gull_goal(world, ground, &state.dice, &bird, start);
             // A gull with no litter to go to crosses the park to the far side, as a flock of ducks does.
             if (bird.leaving)
                 bird.goal = outside(rates, ground, -offset);
@@ -201,11 +258,48 @@ namespace rct3::simulation
         return count;
     }
 
+    usize add_fish(SimWorld* world, const BirdGround* ground)
+    {
+        WildBirds& state = birds_of(world);
+        const BirdRates* rates = &world->bird_rates;
+        if (!ground->water_spot)
+            return 0;
+        const f64 roll = random::unit(&state.dice);
+        const FishKind kind = roll < rates->rays.value ? FishKind::Ray : roll < rates->rays.value + rates->sharks.value ? FishKind::Shark : FishKind::Mackerel;
+        std::optional<glm::vec3> at;
+        for (i32 i = 0; i < rates->tries && !at; ++i)
+            if (const auto spot = ground->water_spot(state.dice))
+                if (const auto height = fish_height(rates, ground, &state.dice, kind, *spot))
+                    at = glm::vec3 { spot->x, *height, spot->y };
+        if (!at)
+            return 0;
+        const usize count = kind == FishKind::Mackerel ? static_cast<usize>(random::between(&state.dice, i64 { rates->school_least }, i64 { rates->school_most })) : 1;
+        const f32 heading = random_angle(&state.dice);
+        entt::entity leader = entt::null;
+        for (usize i = 0; i < count; ++i)
+        {
+            const glm::vec2 across = i == 0 ? glm::vec2 { 0.0f } : in_disc(&state.dice, rates->school_huddle.value);
+            const f32 up = i == 0 ? 0.0f : static_cast<f32>(random::between(&state.dice, -0.5, 0.5)) * rates->school_huddle.value;
+            const glm::vec3 offset { across.x, up, across.y };
+            const entt::entity e = world->registry.create();
+            world->registry.emplace<Pose>(e, Pose { .position = *at + offset, .heading = { heading }, .was = *at + offset, .was_heading = { heading } });
+            world->registry.emplace<WildFish>(e, WildFish { .kind = kind, .leader = leader, .goal = *at, .offset = offset, .left = rates->fish_stay });
+            if (leader == entt::null)
+            {
+                leader = e;
+                world->registry.get<WildFish>(e).leader = e;
+            }
+        }
+        return count;
+    }
+
     usize remove_wild_birds(SimWorld* world)
     {
         const auto birds = world->registry.view<WildBird>();
-        const usize count = birds.size();
+        const auto fish = world->registry.view<WildFish>();
+        const usize count = birds.size() + fish.size();
         world->registry.destroy(birds.begin(), birds.end());
+        world->registry.destroy(fish.begin(), fish.end());
         return count;
     }
 
@@ -263,6 +357,30 @@ namespace rct3::simulation
             {
                 case BirdJob::Flying:
                 {
+                    // A gull going for a guest flies at their head, coming down on them as it closes in; there they
+                    // double over and think a seagull attacked them, and it goes on to litter or away.
+                    if (bird.guest != entt::null)
+                    {
+                        const Pose* target = r.valid(bird.guest) && !r.all_of<Left>(bird.guest) && r.all_of<Dice, Stride>(bird.guest) ? r.try_get<Pose>(bird.guest) : nullptr;
+                        if (target == nullptr)
+                        {
+                            bird.guest = entt::null;
+                            choose_gull_goal(world, ground, &state.dice, &bird, pose.position);
+                            break;
+                        }
+                        const glm::vec3 head = target->position + glm::vec3 { 0.0f, rates->head.value, 0.0f };
+                        bird.goal = head;
+                        move_towards(&pose, flat(head), rates->attack_flight.value, dt.value);
+                        change_height(rates, &pose, std::min(flying_height(rates, ground, flat(pose.position)), head.y + glm::distance(flat(pose.position), flat(head))), dt.value);
+                        if (glm::distance(pose.position, head) <= rates->strike.value)
+                        {
+                            think(&r, bird.guest, ThoughtKind::AttackedBySeagull, entt::null, static_cast<f32>(world->tick) * kTickSeconds);
+                            r.emplace_or_replace<Gesture>(bird.guest, Gesture { .kind = GestureKind::Startled, .left = kTuning.gestures.shown });
+                            bird.guest = entt::null;
+                            choose_gull_goal(world, ground, &state.dice, &bird, pose.position);
+                        }
+                        break;
+                    }
                     // In the V, a duck takes its leader's goal and keeps its place by the leader's side.
                     glm::vec2 aim = flat(bird.goal);
                     f32 pace = rates->flight.value;
@@ -370,7 +488,7 @@ namespace rct3::simulation
                         else
                         {
                             ++bird.visits;
-                            choose_gull_goal(world, ground, &state.dice, &bird);
+                            choose_gull_goal(world, ground, &state.dice, &bird, pose.position);
                         }
                         break;
                     }
@@ -419,6 +537,59 @@ namespace rct3::simulation
             }
         }
         // 4. Those that flew off are gone.
+        for (const entt::entity e : gone)
+            r.destroy(e);
+
+        // 5. Fish come one school, ray or shark at a time while the lakes hold fewer than their size allows.
+        if (state.automatic && ground->water_area > 0 && (state.fish_in -= dt) <= units::Seconds { })
+        {
+            state.fish_in = rates->group_gap;
+            usize groups = 0;
+            for (const auto [e, fish] : r.view<const WildFish>().each())
+                groups += fish.leader == e;
+            if (static_cast<f32>(groups) < 1.0f + std::floor(ground->water_area / std::max(rates->water_per_group, 1.0f)))
+                add_fish(world, ground);
+        }
+
+        // 6. Each fish: a leader swims from spot to spot in its lake till its time is up, and its school keeps by it.
+        gone.clear();
+        for (const entt::entity e : sorted(r.view<const WildFish>()))
+        {
+            WildFish& fish = r.get<WildFish>(e);
+            Pose& pose = r.get<Pose>(e);
+            const f32 pace = fish.kind == FishKind::Shark ? rates->shark_swim.value : rates->swim.value;
+            if (fish.leader != e)
+            {
+                // One whose leader went goes too; the rest close any gap to their place within a second.
+                if (!r.valid(fish.leader) || !r.all_of<WildFish>(fish.leader))
+                {
+                    gone.push_back(e);
+                    continue;
+                }
+                // By a lake's shore a fish keeps behind its leader rather than leave the water.
+                const glm::vec3 by = r.get<Pose>(fish.leader).position;
+                const glm::vec3 place = over_water(ground, flat(by + fish.offset)) ? by + fish.offset : by;
+                swim_towards(&pose, place, std::max(pace, glm::distance(pose.position, place)), dt.value);
+                continue;
+            }
+            if ((fish.left -= dt) <= units::Seconds { })
+            {
+                gone.push_back(e);
+                continue;
+            }
+            if (glm::distance(pose.position, fish.goal) < rates->paddled_there.value)
+                for (i32 i = 0; i < rates->tries; ++i)
+                {
+                    const glm::vec2 try_at = flat(pose.position) + in_disc(&state.dice, rates->roam.value);
+                    const auto height = over_water(ground, (try_at + flat(pose.position)) * 0.5f) ? fish_height(rates, ground, &state.dice, fish.kind, try_at) : std::nullopt;
+                    if (height)
+                    {
+                        fish.goal = { try_at.x, *height, try_at.y };
+                        break;
+                    }
+                }
+            swim_towards(&pose, fish.goal, pace, dt.value);
+        }
         for (const entt::entity e : gone)
             r.destroy(e);
     }

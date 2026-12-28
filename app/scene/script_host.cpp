@@ -798,7 +798,15 @@ namespace rct3::scene
             Json birds = Json::array();
             const auto& g = park_->grid;
             for (const auto [e, bird, pose] : park_->sim.registry.view<const simulation::WildBird, const simulation::Pose>().each())
-                birds.push_back({ { "kind", bird.kind == simulation::BirdKind::Duck ? "duck" : "gull" }, { "col", (pose.position.x - g.origin_x) / g.tile_size_x }, { "row", (pose.position.z - g.origin_z) / g.tile_size_z }, { "resting", bird.job == simulation::BirdJob::Resting } });
+            {
+                const auto* target = bird.guest != entt::null ? park_->sim.registry.try_get<simulation::Pose>(bird.guest) : nullptr;
+                birds.push_back({ { "kind", bird.kind == simulation::BirdKind::Duck ? "duck" : "gull" }, { "col", (pose.position.x - g.origin_x) / g.tile_size_x }, { "row", (pose.position.z - g.origin_z) / g.tile_size_z }, { "height", pose.position.y }, { "resting", bird.job == simulation::BirdJob::Resting }, { "attacking", bird.guest != entt::null }, { "toGuest", target != nullptr ? Json(glm::distance(pose.position, target->position)) : Json() } });
+            }
+            for (const auto [e, fish, pose] : park_->sim.registry.view<const simulation::WildFish, const simulation::Pose>().each())
+            {
+                constexpr std::array<std::string_view, 3> kFish { "mackerel", "ray", "shark" };
+                birds.push_back({ { "kind", kFish[static_cast<usize>(fish.kind)] }, { "col", (pose.position.x - g.origin_x) / g.tile_size_x }, { "row", (pose.position.z - g.origin_z) / g.tile_size_z }, { "height", pose.position.y }, { "resting", false }, { "attacking", false } });
+            }
             return birds;
         });
         engine_.define("park.breakPathItems", [this](const Json&) -> Json {
@@ -1806,7 +1814,7 @@ namespace rct3::scene
                     if (const auto* carried = r.try_get<simulation::Carried>(p.guest); carried != nullptr && carried->held)
                         person["carrying"] = carried->bites == 0 ? "empty" : carried->food ? "food" : "drink";
                     // A gesture they make now, by the motion it shows.
-                    constexpr std::array<std::string_view, 17> kGestures { "jumpjoy", "laugh", "nodhead", "shakehead", "dizzy", "vomit", "knockdown", "handticket", "applause", "lookwatch", "disapproval", "cry", "horror", "lookmap", "turnlook", "photo", "idlestandard" };
+                    constexpr std::array<std::string_view, 18> kGestures { "jumpjoy", "laugh", "nodhead", "shakehead", "dizzy", "vomit", "knockdown", "handticket", "applause", "lookwatch", "disapproval", "cry", "horror", "lookmap", "turnlook", "photo", "idlestandard", "fright" };
                     if (const auto* gesture = r.try_get<simulation::Gesture>(p.guest))
                         person["gesture"] = kGestures[std::to_underlying(gesture->kind)];
                     // Looking at something as they walk on past it.

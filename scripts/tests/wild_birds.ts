@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Wild birds: a flock of ducks is added to a park with a lake and watched as it flies across, comes down on
-// the lake it passes over and paddles; gulls are added and seen in the sky; the Debug tab's button takes every bird out again.
+// the lake it passes over and paddles; gulls are added and seen in the sky, at litter, and at a guest they flew at;
+// fish are added to the lake and seen under the water; the Debug tab's button takes every bird out again.
 //
 //   ./nob script scripts/tests/wild_birds.ts -- --no-audio
 
@@ -81,6 +82,44 @@ await frames(3);
 await look_down(standing.col, standing.row, 10);
 await screenshot("a gull at litter");
 await ui.click("bar/Top_Pause");
+
+// A gull that has pecked at a few pieces goes for a guest: seen the moment it strikes.
+debug.use("drop_litter", 200);
+for (let i = 0; i < 4; ++i) debug.use("add_gulls");
+// Followed till it strikes, then the park is held still on the guest it struck.
+const near = () => park.wildBirds().find((b) => b.attacking && typeof b.toGuest === "number" && b.toGuest < 6);
+await park.advanceUntil(() => near() !== undefined, 900, "a gull at a guest's head");
+let struck = must(near(), "a gull at a guest's head");
+for (
+    let i = 0;
+    i < 200 && park.wildBirds().some((b) => b.attacking && Math.hypot(b.col - struck.col, b.row - struck.row) < 1);
+    ++i
+) {
+    struck = must(
+        park.wildBirds().find((b) => b.attacking && Math.hypot(b.col - struck.col, b.row - struck.row) < 1),
+        "the gull",
+    );
+    await park.advance(0.25);
+}
+expect(
+    !park.wildBirds().some((b) => b.attacking && Math.hypot(b.col - struck.col, b.row - struck.row) < 1),
+    "the gull struck",
+);
+await ui.click("bar/Top_Pause");
+await frames(3);
+await look_down(struck.col, struck.row, 10);
+await screenshot("a guest a gull flew at");
+await ui.click("bar/Top_Pause");
+
+// Fish: a school in the lake, under the surface.
+const school = () => park.wildBirds().find((b) => b.kind === "mackerel");
+for (let i = 0; i < 10 && !school(); ++i) debug.use("add_fish");
+const fish = must(school(), "a school of fish");
+expect(map.tile(Math.floor(fish.col), Math.floor(fish.row))?.water !== undefined, "the fish in water");
+await park.advance(3);
+const swimming = must(school(), "the school still there");
+await look_down(swimming.col, swimming.row, 16);
+await screenshot("fish in the lake");
 
 expect(debug.use("remove_wild_birds") >= 3, "the birds taken out");
 expect(park.wildBirds().length === 0, "no birds left");

@@ -172,3 +172,138 @@ TEST_CASE("a gull comes down at litter and then goes")
     add_gulls(&world, &ground, 2);
     CHECK(remove_wild_birds(&world) == 2);
 }
+
+TEST_CASE("a gull that has pecked at enough litter goes for a guest near it, who flinches and thinks of it")
+{
+    SimWorld world;
+    const BirdGround ground = pond_park();
+    world.registry.ctx().emplace<WildBirds>(WildBirds { .dice = random::seeded({ 10 }), .automatic = false });
+    world.bird_rates.pecks_per_attack = 1;
+    world.bird_rates.gull_again = { 1.0f };
+    const NodeId tile = world.paths.add({ 10, 10, 0 });
+    for (i32 i = 0; i < 30; ++i)
+        world.registry.emplace<Litter>(world.registry.create(), Litter { .node = tile });
+    const entt::entity guest = world.registry.create();
+    world.registry.emplace<Visitor>(guest);
+    world.registry.emplace<Stride>(guest);
+    world.registry.emplace<Dice>(guest, Dice { .state = random::seeded({ 1 }) });
+    world.registry.emplace<Pose>(guest, Pose { .position = world.paths.centre(tile) + glm::vec3 { 8, 0, 0 } });
+    add_gulls(&world, &ground, 1);
+    bool flinched = false;
+    for (i32 i = 0; i < 4000 && !flinched; ++i)
+    {
+        step_wild_birds(&world, &ground, kStep);
+        const Gesture* gesture = world.registry.try_get<Gesture>(guest);
+        flinched = gesture != nullptr && gesture->kind == GestureKind::Startled;
+    }
+    REQUIRE(flinched);
+    const Thoughts* thoughts = world.registry.try_get<Thoughts>(guest);
+    REQUIRE(thoughts != nullptr);
+    CHECK(thoughts->recent.front().kind == ThoughtKind::AttackedBySeagull);
+    // Then it goes on, back to the litter or away.
+    for (const auto [e, bird] : world.registry.view<const WildBird>().each())
+    {
+        CHECK(bird.attacks == 1);
+        CHECK(bird.guest == entt::null);
+    }
+}
+
+TEST_CASE("a gull gives up on a guest who leaves the park")
+{
+    SimWorld world;
+    const BirdGround ground = pond_park();
+    world.registry.ctx().emplace<WildBirds>(WildBirds { .dice = random::seeded({ 11 }), .automatic = false });
+    world.bird_rates.pecks_per_attack = 1;
+    world.bird_rates.gull_again = { 1.0f };
+    const NodeId tile = world.paths.add({ 10, 10, 0 });
+    for (i32 i = 0; i < 30; ++i)
+        world.registry.emplace<Litter>(world.registry.create(), Litter { .node = tile });
+    const entt::entity guest = world.registry.create();
+    world.registry.emplace<Visitor>(guest);
+    world.registry.emplace<Stride>(guest);
+    world.registry.emplace<Dice>(guest, Dice { .state = random::seeded({ 1 }) });
+    world.registry.emplace<Pose>(guest, Pose { .position = world.paths.centre(tile) + glm::vec3 { 20, 0, 0 } });
+    add_gulls(&world, &ground, 1);
+    const auto chasing = [&] { return std::ranges::any_of(world.registry.view<const WildBird>(), [&](entt::entity e) { return world.registry.get<const WildBird>(e).guest != entt::null; }); };
+    for (i32 i = 0; i < 2000 && !chasing(); ++i)
+        step_wild_birds(&world, &ground, kStep);
+    REQUIRE(chasing());
+    world.registry.emplace<Left>(guest);
+    run(&world, &ground, 5);
+    CHECK_FALSE(chasing());
+    CHECK_FALSE(world.registry.all_of<Gesture>(guest));
+}
+
+namespace
+{
+    /// The pond of pond_park, 10 metres deep.
+    BirdGround deep_pond_park()
+    {
+        BirdGround ground = pond_park();
+        ground.height = [](glm::vec2 p) { return p.x >= 80 && p.x <= 120 ? -10.5f : 0.0f; };
+        ground.water_area = 40 * 40;
+        return ground;
+    }
+} // namespace
+
+TEST_CASE("fish swim in a school under the water, a ray on the bed, a shark under the surface")
+{
+    SimWorld world;
+    const BirdGround ground = deep_pond_park();
+    world.registry.ctx().emplace<WildBirds>(WildBirds { .dice = random::seeded({ 12 }), .automatic = false });
+    world.bird_rates.rays = { 0.0f };
+    world.bird_rates.sharks = { 0.0f };
+    const usize school = add_fish(&world, &ground);
+    CHECK(school >= 5);
+    CHECK(school <= 15);
+    for (i32 i = 0; i < 120; ++i)
+    {
+        run(&world, &ground, 1);
+        entt::entity leader = entt::null;
+        for (const auto [e, fish, pose] : world.registry.view<const WildFish, const Pose>().each())
+        {
+            leader = fish.leader;
+            CHECK(ground.water({ pose.position.x, pose.position.z }).has_value());
+            CHECK(pose.position.y < -0.5f + 0.6f);
+            CHECK(pose.position.y > -10.5f - 0.6f);
+        }
+        const glm::vec3 middle = world.registry.get<const Pose>(leader).position;
+        for (const auto [e, pose] : world.registry.view<const Pose>(entt::exclude<WildBird>).each())
+            CHECK(glm::distance(pose.position, middle) < 3.0f);
+    }
+    world.registry.clear();
+    world.bird_rates.rays = { 1.0f };
+    CHECK(add_fish(&world, &ground) == 1);
+    for (const auto [e, pose] : world.registry.view<const Pose>(entt::exclude<WildBird>).each())
+        CHECK(pose.position.y == doctest::Approx(-10.0f));
+    world.registry.clear();
+    world.bird_rates.rays = { 0.0f };
+    world.bird_rates.sharks = { 1.0f };
+    CHECK(add_fish(&world, &ground) == 1);
+    for (const auto [e, pose] : world.registry.view<const Pose>(entt::exclude<WildBird>).each())
+        CHECK(pose.position.y == doctest::Approx(-1.0f));
+}
+
+TEST_CASE("fish come to a lake as its size allows, stay a while and go; none come without one")
+{
+    SimWorld world;
+    BirdGround ground = deep_pond_park();
+    world.registry.ctx().emplace<WildBirds>(WildBirds { .dice = random::seeded({ 14 }) });
+    world.bird_rates.water_per_group = 400;
+    const auto groups = [&] {
+        usize n = 0;
+        for (const auto [e, fish] : world.registry.view<const WildFish>().each())
+            n += fish.leader == e;
+        return n;
+    };
+    run(&world, &ground, 60);
+    CHECK(groups() == 5);
+    run(&world, &ground, 400);
+    CHECK(groups() == 5); // Those that went came again.
+    world.registry.clear();
+    ground.water = nullptr;
+    ground.water_spot = nullptr;
+    ground.water_area = 0;
+    run(&world, &ground, 60);
+    CHECK(world.registry.view<WildFish>().empty());
+}

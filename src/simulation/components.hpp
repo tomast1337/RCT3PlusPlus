@@ -432,6 +432,7 @@ namespace rct3::simulation
         LookRound,   ///< Turning to look behind them, set on edge by a cheat
         Photo,       ///< Taking a photo where they stand
         Stare,       ///< Standing still, staring at the player, set by a cheat
+        Startled,    ///< Doubled over, a gull having just flown at their head
     };
 
     struct Gesture

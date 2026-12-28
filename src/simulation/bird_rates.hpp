@@ -60,6 +60,24 @@ namespace rct3::simulation
         units::Seconds gull_stands_least { 6 }; ///< A gull at litter, at least
         units::Seconds gull_stands_most { 15 }; ///< And at most
         units::Distance gull_spread { 3 };      ///< How far apart gulls that come together start
+        i32 pecks_per_attack = 4;               ///< A gull goes for a guest once for every this many pieces of litter it has pecked at
+        units::Distance attack_reach { 25 };    ///< And only for a guest this near
+        units::Pace attack_flight { 2 };        ///< Going for a guest
+        units::Distance head { 1.5f };          ///< Above a guest's feet, where a gull goes for
+        units::Distance strike { 1 };           ///< This near the guest's head, it strikes
+        // Fish
+        f32 water_per_group = 10000;         ///< Square metres of lake for each school of fish, ray or shark, past the first
+        units::Seconds group_gap { 5 };      ///< Between one school, ray or shark coming and the next
+        i32 school_least = 5;                ///< Fish in a school, at least
+        i32 school_most = 15;                ///< And at most
+        units::Share rays { 0.14f };         ///< Of what comes, the share that is a ray
+        units::Share sharks { 0.05f };       ///< And a shark
+        units::Seconds fish_stay { 300 };    ///< A school, ray or shark in the park, before it goes
+        units::Pace swim { 1.5f };           ///< A school, or a ray, swimming
+        units::Pace shark_swim { 1.9f };     ///< A shark
+        units::Distance roam { 10 };         ///< Farthest a school, ray or shark swims at a time
+        units::Distance school_huddle { 1 }; ///< How far fish keep from the middle of their school
+        units::Distance under { 0.5f };      ///< A shark swims this far under the surface; no fish comes nearer it or the bed
         // Looks
         units::Seconds motion_spread { 0.29f }; ///< One bird's motion runs this far ahead of the one before, so a flock does not flap as one
         units::Seconds peck_seconds { 2 };      ///< A standing gull pecks for this long ...
@@ -115,6 +133,23 @@ namespace rct3::simulation
         visit("gulls", "stands_least", &rates->gull_stands_least);
         visit("gulls", "stands_most", &rates->gull_stands_most);
         visit("gulls", "spread", &rates->gull_spread);
+        visit("gulls", "pecks_per_attack", &rates->pecks_per_attack);
+        visit("gulls", "attack_reach", &rates->attack_reach);
+        visit("gulls", "attack_flight", &rates->attack_flight);
+        visit("gulls", "head", &rates->head);
+        visit("gulls", "strike", &rates->strike);
+        visit("fish", "water_per_group", &rates->water_per_group);
+        visit("fish", "group_gap", &rates->group_gap);
+        visit("fish", "school_least", &rates->school_least);
+        visit("fish", "school_most", &rates->school_most);
+        visit("fish", "rays", &rates->rays);
+        visit("fish", "sharks", &rates->sharks);
+        visit("fish", "stay", &rates->fish_stay);
+        visit("fish", "swim", &rates->swim);
+        visit("fish", "shark_swim", &rates->shark_swim);
+        visit("fish", "roam", &rates->roam);
+        visit("fish", "huddle", &rates->school_huddle);
+        visit("fish", "under", &rates->under);
         visit("looks", "motion_spread", &rates->motion_spread);
         visit("looks", "peck_seconds", &rates->peck_seconds);
         visit("looks", "peck_cycle", &rates->peck_cycle);

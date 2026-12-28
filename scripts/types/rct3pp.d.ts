@@ -382,8 +382,20 @@ declare namespace park {
     function showObject(object: PlacedObjectId): void;
     /** The litter and sick lying on the paths, each by the middle of the path tile it lies on, in tiles. */
     function litter(): { col: Tiles; row: Tiles; sick: boolean }[];
-    /** The wild ducks and gulls, each by where it is in tiles, and whether it is down on the water or ground. */
-    function wildBirds(): { kind: "duck" | "gull"; col: Tiles; row: Tiles; resting: boolean }[];
+    /**
+     * The wild ducks and gulls, then the fish, rays and sharks in the lakes, each by where it is in tiles and its
+     * height in metres; whether it is down on the water or ground, and whether a gull is going for a guest, and
+     * then how far it is from their feet, in metres.
+     */
+    function wildBirds(): {
+        kind: "duck" | "gull" | "mackerel" | "ray" | "shark";
+        col: Tiles;
+        row: Tiles;
+        height: number;
+        resting: boolean;
+        attacking: boolean;
+        toGuest: number | null;
+    }[];
     /** Breaks every bench, bin and sign at once, as vandals would; how many it broke. */
     function breakPathItems(): number;
     /** The park's everyday sounds since it opened, by kind ("surprise", "bench", "breakdown", "slide", "splash",
@@ -576,6 +588,7 @@ declare namespace debug {
             | "refresh_animals"
             | "add_ducks"
             | "add_gulls"
+            | "add_fish"
             | "remove_wild_birds"
             | "knock_fences"
             | "breed_animals"

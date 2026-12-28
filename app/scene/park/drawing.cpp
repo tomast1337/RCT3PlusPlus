@@ -905,7 +905,7 @@ namespace rct3::scene::park
             device->set_wireframe(false);
         });
         if (scene->ambient_occlusion)
-            profiling::section("Occlusion", [&] { draw_park_occlusion(device, &scene->occlusion, view_projection, rct3::park::projection(aspect(device), scene->seat, scene->seat_across)); });
+            profiling::section("Occlusion", [&] { draw_park_occlusion(device, &scene->occlusion, view_projection, rct3::park::projection(aspect(device), scene->seat, scene->seat_across, scene->camera.fov)); });
         else
             scene->occlusion.before = false;
         if (scene->show_scenery)

@@ -149,7 +149,9 @@ namespace rct3::park
     glm::mat4 view_projection(const ParkCamera* camera, f32 aspect, std::optional<const glm::mat4&> seat, f32 across)
     {
         const glm::vec3 from = eye(camera, seat);
-        return projection(aspect, seat, across) * glm::lookAt(from, from + eye_forward(camera, seat), eye_up(seat));
+        const glm::vec3 forward = eye_forward(camera, seat);
+        const glm::vec3 up = seat || camera->roll == 0 ? eye_up(seat) : glm::angleAxis(camera->roll, forward) * glm::vec3(0, 1, 0);
+        return projection(aspect, seat, across, camera->fov) * glm::lookAt(from, from + forward, up);
     }
 
     bool box_in_view(const glm::mat4* transform, glm::vec3 low, glm::vec3 high)
@@ -167,10 +169,10 @@ namespace rct3::park
         return std::ranges::none_of(beyond, [](i32 n) { return n == 8; });
     }
 
-    glm::mat4 projection(f32 aspect, std::optional<const glm::mat4&> seat, f32 across)
+    glm::mat4 projection(f32 aspect, std::optional<const glm::mat4&> seat, f32 across, f32 fov)
     {
         aspect = aspect > 0 ? aspect : 1.0f;
-        return glm::perspective(seat ? 2 * std::atan(std::tan(across / 2) / aspect) : kFieldOfView, aspect, seat ? kRideNear : kNear, kFar);
+        return glm::perspective(seat ? 2 * std::atan(std::tan(across / 2) / aspect) : fov, aspect, seat ? kRideNear : kNear, kFar);
     }
 
     ParkCamera overview(const save::model::TerrainGrid* grid)

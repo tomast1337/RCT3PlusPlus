@@ -105,8 +105,11 @@ namespace rct3::ovl
                 }
                 car.references = record->references(static_cast<u32>(size));
                 car.record = record->bytes();
-                if ((record->read_u32(0x110) & 0x200) != 0)
-                    car.trough = TroughRide { .damping = record->real(0x20), .centring = record->real(0x24), .friction = record->real(0x34), .pull = record->real(0x2C) };
+                // A car that rides an open trough, and any whose first part swings it side to side, as a pool ride's
+                // car swings in its tube.
+                const bool open = (record->read_u32(0x110) & 0x200) != 0;
+                if (open || (car.moves[0] && car.moves[0]->motion == PartMotion::SwingsSideways))
+                    car.trough = TroughRide { .damping = record->real(0x20), .centring = record->real(0x24), .friction = record->real(0x34), .pull = record->real(0x2C), .open = open };
                 item.car = std::move(car);
             }
             items.push_back(std::move(item));

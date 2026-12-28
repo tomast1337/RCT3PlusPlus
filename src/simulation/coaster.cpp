@@ -965,10 +965,12 @@ namespace rct3::simulation
             }
             room -= moved;
 
-            // 7. A slide's car swings in its trough as a weight hung from the middle of the swing: gravity, less the
-            // share of the turn's pull its car file gives, swings it on along its arc; the wall's friction holds it,
-            // enough to stop a slow swing dead; the swing dies down and drifts back to the middle. Swung out past the
-            // rails of an open trough, it flies out and crashes, going as fast as it left; a tube holds it in.
+            // 7. A slide's car swings in its trough as a weight hung from the middle of the swing. It goes on as it
+            // was swinging, the swing dying down and drifting back to the middle; then gravity, less the share of the
+            // turn's pull its car file gives, swings it on along its arc. The wall's friction slows a swing, by as much
+            // of the weight pressing it there, but stops it no more than dead: it never holds a car still, so a car
+            // at rest creeps on up the wall as far as the turn takes it. Swung out past the rails of an open trough,
+            // it flies out and crashes, going as fast as it left; a tube holds it in.
             if (c->trough && !c->points.empty())
             {
                 const Trough& t = *c->trough;
@@ -977,23 +979,26 @@ namespace rct3::simulation
                 const f32 d = c->at - c->train_length / 2;
                 const glm::vec3 here = track_point(c, d);
                 const glm::vec3 bend = (track_point(c, d + reach) - 2.0f * here + track_point(c, d - reach)) / (reach * reach);
-                const glm::vec3 up = track_up(c, d);
-                const glm::vec3 across = glm::cross(track_way(c, d), up);
-                const glm::vec3 right = glm::length(across) > 1e-6f ? glm::normalize(across) : glm::vec3(1, 0, 0);
+                // It swings about the track's line from straight up, however the trough is banked: banked into a
+                // turn, the turn's pull and gravity across it are both felt from level.
+                const glm::vec3 way = track_way(c, d);
+                const glm::vec3 across = glm::cross(way, glm::vec3(0, 1, 0));
+                const glm::vec3 right = glm::length(across) > 1e-6f ? glm::normalize(across) : glm::normalize(glm::cross(way, track_up(c, d)));
+                const glm::vec3 up = glm::cross(right, way);
                 const usize i = point_at(c, wrap(c, d));
                 const bool steady = i < c->steady.size() && c->steady[i];
                 const glm::vec3 weight = glm::vec3(0, -kGravity.value, 0) - (steady ? glm::vec3(0) : t.pull * bend * c->speed * c->speed);
-                const f32 lean = c->lean.value;
+                const f32 lean = (c->lean.value + c->lean_rate.value * dt) * math::exp(-t.centring.value * dt);
+                const f32 was = c->lean_rate.value * math::exp(-t.damping.value * dt);
                 const glm::vec3 hang = right * math::sin(lean) - up * math::cos(lean);
                 const glm::vec3 arc = right * math::cos(lean) + up * math::sin(lean);
                 // Turned by the pull along its arc times its arm, as a weight its own size.
-                f32 rate = c->lean_rate.value + glm::dot(weight, arc) * t.length.value * dt;
-                const f32 held = t.friction * std::max(glm::dot(weight, hang), 0.0f) * t.length.value * dt;
-                rate = std::abs(rate) <= held ? 0.0f : (rate - std::copysign(held, rate)) * math::exp(-t.damping.value * dt);
-                c->lean.value = (lean + rate * dt) * math::exp(-t.centring.value * dt);
-                c->lean_rate.value = rate;
+                const f32 rub = was == 0 ? 0.0f : std::copysign(t.friction * std::max(glm::dot(weight, hang), 0.0f), was);
+                const f32 rate = was + (glm::dot(weight, arc) - rub) * t.length.value * dt;
+                c->lean.value = lean;
+                c->lean_rate.value = rate * was < 0 ? 0.0f : rate;
                 // shortcut: every piece's rims are taken as level with its line, upgrade when each piece's own rails are read.
-                if (std::abs(c->lean.value) > k.rim.value && !(i < c->covered.size() && c->covered[i]))
+                if (std::abs(c->lean.value) > k.rim.value && c->open_trough && !(i < c->covered.size() && c->covered[i]))
                 {
                     c->crashed = true;
                     c->running = false;

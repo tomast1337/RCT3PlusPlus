@@ -931,7 +931,10 @@ namespace rct3::scene::park
 
     void fit_car(simulation::Coaster* train, const rct3::park::object::ObjectModel* model, const units::Mass mass, const rct3::park::track::TrackRules* rules)
     {
-        train->trough = model->trough ? std::optional(simulation::Trough { .damping = { model->trough->damping }, .centring = { model->trough->centring }, .friction = model->trough->friction, .pull = model->trough->pull, .length = model->swing_arm > 0 ? units::Distance { model->swing_arm } : simulation::slide_tuning().arm, .pivot = { model->swing_pivot } }) : std::nullopt;
+        // A car riding an open trough swings in it, and a pool ride's car in its tube too, as their car files have them.
+        const bool troughed = model->trough && (model->trough->open || (rules != nullptr && rules->pool_ride));
+        train->trough = troughed ? std::optional(simulation::Trough { .damping = { model->trough->damping }, .centring = { model->trough->centring }, .friction = model->trough->friction, .pull = model->trough->pull, .length = model->swing_arm > 0 ? units::Distance { model->swing_arm } : simulation::slide_tuning().arm, .pivot = { model->swing_pivot } }) : std::nullopt;
+        train->open_trough = !model->trough || model->trough->open;
         // A part held level stays level as it is drawn; one that swings swings as its car file has it, on an arm as
         // long as its shape's pivot is high, or a metre (chosen by eye) where its shape gives none.
         train->swinging.reset();

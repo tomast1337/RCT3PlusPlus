@@ -112,7 +112,6 @@ namespace rct3::ui::screens::build
             return &l;
         };
         piece_ = label("piece", cp::kNameTop);
-        cost_ = label("cost", cp::kCostTop);
 
         list_ = &add<widgets::ListBox>("list", style->list, style->list_bar);
         for (usize i = 0; i < cp::kSpecials; ++i)
@@ -173,8 +172,8 @@ namespace rct3::ui::screens::build
             facing_->placement = top_left(cp::kToggleLeft + cp::kStep * static_cast<f32>(toggles / 2), top, cp::kToggleSize.x, cp::kToggleSize.y);
             ++toggles;
         }
-        // The setting boxes stand right of the price, the last ending where the price's row does; the price
-        // keeps what is left of the row.
+        // The setting boxes stand right of the name, the last ending where the name's row does; the name keeps
+        // what is left of the row.
         f32 right = cp::kParamsRight;
         for (usize i = cp::kParams; i-- > 0;)
         {
@@ -185,13 +184,13 @@ namespace rct3::ui::screens::build
             params_.at(i)->placement = top_left(left + cp::kParamIconSize + 2, cp::kParamsTop, cp::kParamWidths.at(i), cp::kParamHeight);
             right = left - cp::kParamGap;
         }
-        cost_->placement = top_left(cp::kLabelLeft, cp::kCostTop, std::min(cp::kLabelWidth, right - cp::kLabelLeft), cp::kLabelHeight);
+        piece_->placement = top_left(cp::kLabelLeft, cp::kNameTop, std::min(cp::kLabelWidth, right - cp::kLabelLeft), cp::kLabelHeight);
         const f32 dial = dial_left(toggles);
         for (usize i = 0; i < cp::kBanks; ++i)
             banks_.at(i)->placement = top_left(dial + kBankSpots.at(i).x, cp::kDialTop + kBankSpots.at(i).y, cp::kBankSize, cp::kBankSize);
         const f32 specials = specials_left(toggles);
         for (usize i = 0; i < cp::kSpecials; ++i)
-            specials_.at(i)->placement = top_left(specials + cp::kSpecialStep * static_cast<f32>(i / 2), cp::kSpecialAt.y + cp::kSpecialStep * static_cast<f32>(i % 2), cp::kSpecialSize, cp::kSpecialSize);
+            specials_.at(i)->placement = top_left(specials + cp::kSpecialStep * static_cast<f32>(i % 2), cp::kSpecialAt.y + cp::kSpecialStep * static_cast<f32>(i / 2), cp::kSpecialSize, cp::kSpecialSize);
         const f32 split = view_.new_segment ? cp::kNewSegmentAt.x + cp::kNewSegmentSize.x + 4 : cp::kNewSegmentAt.x;
         split_->placement = top_left(split, cp::kNewSegmentAt.y, cp::kSplitSize.x, cp::kSplitSize.y);
         const f32 buttons_right = view_.split ? split + cp::kSplitSize.x : view_.new_segment ? cp::kNewSegmentAt.x + cp::kNewSegmentSize.x : 0.0f;
@@ -225,7 +224,8 @@ namespace rct3::ui::screens::build
                 toggles_.at(i)->icon = icon_skin(style_.toggles.at(i), *state);
         }
         demolish_->enabled = view_.can_demolish;
-        complete_->enabled = view_.can_complete;
+        // With no open end to finish from, the button is left out, not greyed.
+        complete_->visible = view_.can_complete;
         complete_->icon_colour = view_.complete_dim ? hex("#606060") : kWhite;
         new_segment_->visible = view_.new_segment.has_value();
         new_segment_->enabled = view_.new_segment.value_or(false);
@@ -235,7 +235,6 @@ namespace rct3::ui::screens::build
         heights_->icon = view_.heights_shown || view_.heights_locked ? style_.heights_on : style_.heights;
         heights_->tooltip = view_.heights_locked ? heights_locked_help : heights_help;
         piece_->text = view_.piece;
-        cost_->text = view_.cost;
         list_->items.clear();
         list_->icons.clear();
         list_->greyed.clear();
@@ -258,11 +257,12 @@ namespace rct3::ui::screens::build
             b.visible = i < pictured_.size();
             if (!b.visible)
                 continue;
+            // One that cannot go on where the track ends is left out, its place kept.
             const NamedPiece& piece = view_.named[pictured_[i]];
+            b.visible = piece.offered;
             b.icon = piece.icon;
             b.tooltip = piece.name;
             b.on = view_.named_on == pictured_[i];
-            b.enabled = piece.offered;
             // With no face to light, the picked one shows by the others fading.
             b.icon_colour = b.on || !view_.named_on ? kWhite : hex("#ffffff66");
         }

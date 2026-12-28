@@ -62,7 +62,6 @@ namespace
         v.slopes.at(4) = IconState::Off;
         v.banks.at(3) = IconState::On;
         v.piece = u"Straight";
-        v.cost = u"Cost: 2";
         v.can_demolish = true;
         return v;
     }
@@ -127,7 +126,6 @@ TEST_CASE("each button shows the picture of its state, banks not offered left ou
     CHECK(f.panel->bank_button(3).visible);
     CHECK_FALSE(f.panel->bank_button(0).visible);
     CHECK(f.panel->piece_label().text == u"Straight");
-    CHECK(f.panel->cost_label().text == u"Cost: 2");
 }
 
 TEST_CASE("a toggle shows only when the track has pieces with it, and moves the dial on")
@@ -266,15 +264,17 @@ TEST_CASE("demolish is heard only while there is a piece to take down")
     CHECK_FALSE(f.panel->take_event());
 }
 
-TEST_CASE("finishing the track is heard only while it has an open end")
+TEST_CASE("finishing the track shows and is heard only while it has an open end")
 {
     Fixture f;
     ConstructionView v = straight();
     f.panel->show(v);
+    CHECK_FALSE(f.panel->complete_button().visible);
     f.press(&f.panel->complete_button());
     CHECK_FALSE(f.panel->take_event());
     v.can_complete = true;
     f.panel->show(v);
+    CHECK(f.panel->complete_button().visible);
     f.press(&f.panel->complete_button());
     CHECK(f.panel->take_event() == ConstructionEvent { ConstructionAction::Complete, 0 });
 }
@@ -304,7 +304,23 @@ TEST_CASE("named pieces with a picture stand as picture buttons, out of the list
     CHECK(f.panel->take_event() == ConstructionEvent { ConstructionAction::Build, 0 });
 }
 
-TEST_CASE("a setting shows only for a piece that has it, a step of its size is heard, and the boxes end at the price's row's end")
+TEST_CASE("a picture piece that cannot go on where the track ends is left out, the others keeping their places, filled row by row")
+{
+    Fixture f;
+    ConstructionView v = straight();
+    v.named = { { .name = u"Station", .icon = "StationIcon", .offered = false }, { .name = u"Brakes", .icon = "BrakesIcon" } };
+    f.panel->show(v);
+    f.desktop.update({ });
+    CHECK_FALSE(f.panel->special_button(0).visible);
+    CHECK(f.panel->special_button(1).visible);
+    CHECK(f.panel->special_button(1).icon == "BrakesIcon");
+    CHECK(f.panel->special_button(1).rect().y0 == f.panel->special_button(0).rect().y0);
+    CHECK(f.panel->special_button(1).rect().x0 > f.panel->special_button(0).rect().x0);
+    CHECK(f.panel->special_button(2).rect().x0 == f.panel->special_button(0).rect().x0);
+    CHECK(f.panel->special_button(2).rect().y0 > f.panel->special_button(0).rect().y0);
+}
+
+TEST_CASE("a setting shows only for a piece that has it, a step of its size is heard, and the boxes end at the name's row's end")
 {
     Fixture f;
     ConstructionView v = straight();
@@ -325,14 +341,14 @@ TEST_CASE("a setting shows only for a piece that has it, a step of its size is h
     f.desktop.update({ p, true });
     f.desktop.update({ p, false });
     CHECK(f.panel->take_event() == ConstructionEvent { ConstructionAction::Param, std::to_underlying(PieceParam::Speed), 500 }); // A step at a time
-    // A car turn goes before it and may go below nothing; the price's label stops short of both.
+    // A car turn goes before it and may go below nothing; the name's label stops short of both.
     v.params.at(std::to_underlying(PieceParam::CarTurn)) = ParamBox { .value = -90, .least = -720, .most = 720 };
     f.panel->show(v);
     f.desktop.update({ });
     Spinner& turn = f.panel->param_spinner(PieceParam::CarTurn);
     CHECK(turn.value() == -90);
     CHECK(turn.rect().x1 < speed.rect().x0);
-    CHECK(f.panel->cost_label().rect().x1 < turn.rect().x0);
+    CHECK(f.panel->piece_label().rect().x1 < turn.rect().x0);
 }
 
 TEST_CASE("the cars' facing takes the next toggle slot and is heard")

@@ -29,8 +29,8 @@
 namespace rct3::discord
 {
 
-    /// The project's Discord application. Empty: no activity is shown, unless RCT3PP_DISCORD_APP_ID gives one.
-    inline constexpr std::string_view kApplicationId = "";
+    /// The project's Discord application ("RCT3++"); RCT3PP_DISCORD_APP_ID shows the activity as another, for testing.
+    inline constexpr std::string_view kApplicationId = "1587162779293454340";
 
     /// The application to show the activity as: the environment's, else kApplicationId. Empty for none.
     [[nodiscard]] std::string_view application_id(const config::Environment* env);

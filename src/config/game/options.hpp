@@ -50,6 +50,8 @@ namespace rct3::config::game
         TumblingCrashes,        ///< A crashed train's cars tumble, roll and come to rest; off, they fly simple arcs
         OriginalFinances,       ///< The finances window keeps the original's two tabs, not our longer ledger and the rest
         Cheats,                 ///< Cheats may be used: guests' cheat names, the developer windows' park editors, a cheats menu
+        DiscordPresence,        ///< The player's Discord profile shows the park and what they are doing (discord/presence.hpp)
+        DiscordHidesParkName,   ///< That activity leaves the park's name out
 
         // Camera
         InvertRideCameraY,

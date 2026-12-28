@@ -19,6 +19,7 @@ namespace rct3::config
             { EnvVar::FallbackFont, "RCT3PP_FALLBACK_FONT", "TrueType font for characters the game fonts lack (default: the one `./nob fetch` downloads)" },
             { EnvVar::DataFolder, "RCT3PP_DATA", "Folder for the user's configuration, screenshots and music, instead of the default one" },
             { EnvVar::GameSaves, "RCT3PP_GAME_SAVES", "The original game's folder of the player's games (RCT3 in its Documents), when it is not found by itself" },
+            { EnvVar::DiscordAppId, "RCT3PP_DISCORD_APP_ID", "The Discord application id the player's activity is shown under, in place of the built-in one (none: Discord shows nothing)" },
             { EnvVar::DataHome, "XDG_DATA_HOME", "Holds rct3pp/, the user's data folder, on Linux and other free systems (default ~/.local/share)", true },
             { EnvVar::ConfigHome, "XDG_CONFIG_HOME", "Holds user-dirs.dirs, which names the user's music folder, on Linux and other free systems (default ~/.config)", true },
             { EnvVar::Home, "HOME", "The user's home folder, for the default data folder", true },
@@ -26,6 +27,8 @@ namespace rct3::config
             { EnvVar::LcAll, "LC_ALL", "The locale; picks the interface language when the settings do not", true },
             { EnvVar::LcMessages, "LC_MESSAGES", "The locale for messages, when LC_ALL is not set", true },
             { EnvVar::Lang, "LANG", "The locale, when neither LC_ALL nor LC_MESSAGES is set", true },
+            { EnvVar::RuntimeDir, "XDG_RUNTIME_DIR", "Where the Discord client's socket is looked for first, on Linux", true },
+            { EnvVar::TempDir, "TMPDIR", "Where the Discord client's socket is looked for when it is not in XDG_RUNTIME_DIR, on Linux", true },
         } };
 
         // The table is indexed by EnvVar, so its order must follow the enum.

@@ -224,6 +224,8 @@ namespace rct3::ui::screens::options
         rows.tick(O::TumblingCrashes, str(strings, "Rct3pp_TumblingCrashes"), str(strings, "Rct3pp_TumblingCrashesHelp"));
         rows.tick(O::OriginalFinances, str(strings, "Rct3pp_OriginalFinances"), str(strings, "Rct3pp_OriginalFinancesHelp"));
         rows.tick(O::Cheats, str(strings, "Rct3pp_Cheats"), str(strings, "Rct3pp_CheatsHelp"));
+        rows.tick(O::DiscordPresence, str(strings, "Rct3pp_DiscordPresence"), str(strings, "Rct3pp_DiscordPresenceHelp"));
+        rows.tick(O::DiscordHidesParkName, str(strings, "Rct3pp_DiscordHidesParkName"), str(strings, "Rct3pp_DiscordHidesParkNameHelp"));
         rows.section();
         rows.level(O::GameVolume, str(strings, "GameOptionsDialog_SetVolumeGame"));
         rows.level(O::MusicVolume, str(strings, "GameOptionsDialog_SetVolumeMusic"));

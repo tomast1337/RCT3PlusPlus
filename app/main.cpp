@@ -52,6 +52,8 @@
 #include "config/user_data.hpp"
 #include "core/types.hpp"
 #include "core/version.hpp"
+#include "discord/ipc.hpp"
+#include "discord/presence.hpp"
 #include "image/png_encoder.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
@@ -86,6 +88,7 @@
 #include "ui/key_map.hpp"
 #include "ui/language.hpp"
 #include "ui/scale.hpp"
+#include "ui/screens/management/pages.hpp"
 #include "ui/screens/park_view/tool_row.hpp"
 #include "units/units.hpp"
 #include "video/recording.hpp"
@@ -892,7 +895,14 @@ int main(int argc, char** argv)
     std::optional<rct3::scene::park::ParkScene> park; ///< Played over the front end, which lends it the interface
     std::optional<std::filesystem::path> park_to_load = park_file;
     rct3::scene::ParkGame park_game; ///< What that park is played as
-    u64 park_log_from = 0;           ///< The log's last entry before the park loading now began; 0 before ///< Asked for this frame; its loading screen shows first
+    std::optional<i64> park_opened;  ///< Unix seconds the park shown was opened at, for Discord's elapsed time
+    // The player's Discord activity, once the project has a Discord application or one is given to test with;
+    // headless, only with one given.
+    std::optional<rct3::discord::Presence> presence;
+    if (!rct3::discord::application_id(&env).empty() && (!headless || env.get(config::EnvVar::DiscordAppId)))
+        presence.emplace(rct3::discord::PresenceSetup { .application_id = std::string(rct3::discord::application_id(&env)), .paths = rct3::discord::ipc_paths(&env), .process_id = rct3::discord::process_id() });
+    f64 presence_at = 0;   ///< Window time the activity is looked at next
+    u64 park_log_from = 0; ///< The log's last entry before the park loading now began; 0 before ///< Asked for this frame; its loading screen shows first
     bool quit = false;
     bool screenshot = false;           ///< Asked for this frame; read from the screen as the frame ends. The player's show the park without its interface
     std::filesystem::path script_shot; ///< Where the screenshot a script asked for goes; empty for the user's folder
@@ -1095,6 +1105,7 @@ int main(int argc, char** argv)
         {
             log.info("park loading: {} took {:.2f} s; loaded in {:.2f} s", rct3::scene::park::park_load_name(shown), now - stage_started, now - started);
             park = std::move(*loaded);
+            park_opened = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
             // With Import My Music on, the player's own tunes follow the game's in the music lists, as a group.
             // shortcut: looked for as the park loads, so a change of the option or the folder shows in the next park.
             if (front->live->options.flag(config::game::GameOption::ImportMyMusic))
@@ -1309,6 +1320,40 @@ int main(int argc, char** argv)
             prof::update(now - last_time);
             const rct3::units::Seconds elapsed = rct3::video::frame_step(recorder ? std::optional(recorder->settings().fps) : std::nullopt, script ? rct3::video::FramePace::Script : rct3::video::FramePace::Wall, { static_cast<f32>(now - last_time) });
             last_time = now;
+            // The Discord activity, looked at every couple of seconds; it is sent only when it changed.
+            if (constexpr f64 kPresenceEvery = 2; presence && front && now >= presence_at)
+            {
+                presence_at = now + kPresenceEvery;
+                const config::game::GameOptions& options = front->live->options;
+                if (!options.flag(config::game::GameOption::DiscordPresence))
+                    presence->show(std::nullopt);
+                else
+                {
+                    using rct3::discord::Doing;
+                    rct3::discord::Situation situation;
+                    if (park)
+                    {
+                        const rct3::simulation::park::ParkState& state = park->park;
+                        situation = {
+                            .mode = !park_game.career.empty() ? rct3::discord::PlayMode::Scenario
+                                : park_game.sandbox           ? rct3::discord::PlayMode::Sandbox
+                                                              : rct3::discord::PlayMode::Park,
+                            .park_name = options.flag(config::game::GameOption::DiscordHidesParkName) ? std::u16string { } : rct3::ui::screens::management::park_name(&park->park_model.park, &*front->assets.strings),
+                            .rating = state.rating ? std::optional(static_cast<i32>(std::lround(*state.rating * rct3::save::model::kMaxParkRating))) : std::nullopt,
+                            .guests = state.guests,
+                            .month = state.date.month,
+                            .year = state.date.year + 1,
+                            .doing = recorder          ? Doing::Recording
+                                : park->riding_along() ? Doing::Riding
+                                : park->building.ride  ? Doing::BuildingTrack
+                                : state.speed.paused   ? Doing::Paused
+                                                       : Doing::Playing,
+                            .park_opened = park_opened,
+                        };
+                    }
+                    presence->show(rct3::discord::describe(&situation, &*front->assets.strings));
+                }
+            }
 
             prof::section("Frame", [&] {
                 prof::section("Ui", [&] {

@@ -32,6 +32,7 @@ namespace rct3::config
         FallbackFont, ///< RCT3PP_FALLBACK_FONT: TrueType font for characters the game fonts lack
         DataFolder,   ///< RCT3PP_DATA: the folder for the user's data, instead of the default one
         GameSaves,    ///< RCT3PP_GAME_SAVES: the original game's own folder of the player's games
+        DiscordAppId, ///< RCT3PP_DISCORD_APP_ID: the Discord application the player's activity is shown as
         DataHome,     ///< XDG_DATA_HOME: the user's data folder
         ConfigHome,   ///< XDG_CONFIG_HOME: the user's configuration folder, which says where their music folder is
         Home,         ///< HOME: the user's home folder
@@ -39,6 +40,8 @@ namespace rct3::config
         LcAll,        ///< LC_ALL: the locale for everything, before LC_MESSAGES and LANG
         LcMessages,   ///< LC_MESSAGES: the locale for messages, before LANG
         Lang,         ///< LANG: the user's locale, e.g. de_DE.UTF-8
+        RuntimeDir,   ///< XDG_RUNTIME_DIR: the user's folder for sockets, where Discord listens
+        TempDir,      ///< TMPDIR: the temporary folder, where Discord listens when there is no runtime folder
 
         Count_, ///< Number of variables; not a variable
     };

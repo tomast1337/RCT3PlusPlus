@@ -111,6 +111,7 @@ The command line wins over environment variables, which win over the file.
 | `RCT3PP_FALLBACK_FONT` | TrueType font for characters the game fonts lack (default `downloads/unifont-15.0.06.ttf`) |
 | `RCT3PP_DATA` | Folder for your settings, keys, screenshots and music, instead of the default one |
 | `RCT3PP_GAME_SAVES` | The original game's folder of your games (`RCT3` in its Documents), when it is not found by itself |
+| `RCT3PP_DISCORD_APP_ID` | The Discord application your activity is shown under, in place of the built-in one (for testing Rich Presence) |
 
 ```
 export RCT3PP_GAME_PATH="/path/to/RollerCoaster Tycoon 3"

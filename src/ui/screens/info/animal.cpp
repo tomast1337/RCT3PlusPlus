@@ -44,39 +44,6 @@ namespace rct3::ui::screens::info
             return { .label = text(strings, label), .value = strings::to_utf16(percent), .half = false, .name = std::string(label), .bar = fraction };
         }
 
-        /// What the animal is doing, as the game's states call it.
-        std::string_view doing(const simulation::Animal* a)
-        {
-            using simulation::AnimalJob;
-            if (a->escaped)
-                return "WildAnimalState_Escaped";
-            switch (a->job)
-            {
-                case AnimalJob::Crated:
-                    return "WildAnimalState_Crate";
-                case AnimalJob::Idle:
-                    return "WildAnimalState_Decision";
-                case AnimalJob::Strolling:
-                    return "WildAnimalState_Move";
-                case AnimalJob::Feeding:
-                    return a->hunger.value >= a->thirst.value ? "WildAnimalState_Eat" : "WildAnimalState_Drink";
-                case AnimalJob::Sleeping:
-                    return "WildAnimalState_Sleep";
-                case AnimalJob::Birthing:
-                    // Her wait for the next young starts only once she is where she gives birth.
-                    return a->busy.value < simulation::kAnimalRates.birth_gap.value ? "WildAnimalState_GiveBirth" : "WildAnimalState_GiveBirth_Move";
-                case AnimalJob::Playing:
-                    // Likewise their time together runs only once both stand.
-                    return a->busy.value < simulation::kAnimalRates.playing.value ? "WildAnimalState_Playing" : "WildAnimalState_PlayWithAnimals_MoveTo";
-                case AnimalJob::PlayingWithToy:
-                    return "WildAnimalState_Item_Play";
-                case AnimalJob::Tranquilised: // Escaped still, above, till carried home
-                case AnimalJob::AwaitingPickup:
-                    return "WildAnimalState_Escaped";
-            }
-            return { };
-        }
-
         void details(InfoPage* page, const AnimalFacts* f, const simulation::Animal* a, const StringTable* strings)
         {
             page->heading = text(strings, a->male ? "Male" : "Female") + u' ' + text(strings, a->adult ? "Adult" : "Baby");
@@ -93,7 +60,7 @@ namespace rct3::ui::screens::info
             }
             page->lines.push_back({ .label = text(strings, "WildAnimal_Species"), .value = std::u16string(strings->get_ignoring_case(f->species_text)), .name = "WildAnimal_Species" });
             page->controls.push_back({ .id = animal_control(AnimalControl::Name), .name = "AnimalName", .kind = InfoControlKind::Text, .maximum = kLongestName, .text = strings::to_utf16(a->name), .width = kNameWidth });
-            page->controls.push_back({ .name = "AnimalDoing", .kind = InfoControlKind::Words, .label = text(strings, doing(a)) });
+            page->controls.push_back({ .name = "AnimalDoing", .kind = InfoControlKind::Words, .label = text(strings, animal_doing(a)) });
             page->controls.push_back({ .id = animal_control(AnimalControl::Locate), .name = "CenterInViewIcon", .kind = InfoControlKind::Button, .icon = "CenterInViewIcon", .help = text(strings, "TT_AttractionDialogIconFocusCameraButton") });
             page->controls.push_back({ .id = animal_control(AnimalControl::Camera), .name = "AnimalCam", .kind = InfoControlKind::Button, .icon = "RideCamGUI_Enabled", .beside = true, .help = text(strings, "AnimalCamButtonTT") });
             page->controls.push_back({ .id = animal_control(AnimalControl::Release), .name = "ReleaseAnimalButtonIcon", .kind = InfoControlKind::Button, .icon = "ReleaseAnimalButtonIcon", .beside = true, .help = text(strings, "TT_ReleaseWildAnimalButton") });
@@ -134,6 +101,38 @@ namespace rct3::ui::screens::info
         }
 
     } // namespace
+
+    std::string_view animal_doing(const simulation::Animal* a)
+    {
+        using simulation::AnimalJob;
+        if (a->escaped)
+            return "WildAnimalState_Escaped";
+        switch (a->job)
+        {
+            case AnimalJob::Crated:
+                return "WildAnimalState_Crate";
+            case AnimalJob::Idle:
+                return "WildAnimalState_Decision";
+            case AnimalJob::Strolling:
+                return "WildAnimalState_Move";
+            case AnimalJob::Feeding:
+                return a->hunger.value >= a->thirst.value ? "WildAnimalState_Eat" : "WildAnimalState_Drink";
+            case AnimalJob::Sleeping:
+                return "WildAnimalState_Sleep";
+            case AnimalJob::Birthing:
+                // Her wait for the next young starts only once she is where she gives birth.
+                return a->busy.value < simulation::kAnimalRates.birth_gap.value ? "WildAnimalState_GiveBirth" : "WildAnimalState_GiveBirth_Move";
+            case AnimalJob::Playing:
+                // Likewise their time together runs only once both stand.
+                return a->busy.value < simulation::kAnimalRates.playing.value ? "WildAnimalState_Playing" : "WildAnimalState_PlayWithAnimals_MoveTo";
+            case AnimalJob::PlayingWithToy:
+                return "WildAnimalState_Item_Play";
+            case AnimalJob::Tranquilised: // Escaped still, above, till carried home
+            case AnimalJob::AwaitingPickup:
+                return "WildAnimalState_Escaped";
+        }
+        return { };
+    }
 
     InfoPage animal_page(AnimalTab tab, const AnimalFacts* facts, const StringTable* strings)
     {

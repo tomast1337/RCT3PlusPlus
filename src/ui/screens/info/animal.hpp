@@ -87,6 +87,9 @@ namespace rct3::ui::screens::info
 
     [[nodiscard]] InfoPage animal_page(AnimalTab tab, const AnimalFacts* facts, const StringTable* strings);
 
+    /// String key of what the animal is doing, as the game's states call it.
+    [[nodiscard]] std::string_view animal_doing(const simulation::Animal* a);
+
     /// A toy lying in an enclosure, as its window shows it.
     struct ToyFacts
     {

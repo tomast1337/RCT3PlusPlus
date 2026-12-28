@@ -482,18 +482,30 @@ TEST_CASE("the families tab lists the player's groups with their leader and memb
     CHECK(std::ranges::none_of(page.buttons, &ManagementButton::enabled)); // Families are made elsewhere
 }
 
-TEST_CASE("the attraction tabs split rides, stalls and facilities")
+TEST_CASE("the attraction tabs split rides, stalls, facilities, pools, galleries and animals")
 {
     const StringTable s = test_strings();
     save::model::RideModel rides;
-    rides.rides.resize(3);
+    rides.rides.resize(4);
     rides.rides[2].kind = save::model::RideKind::Special;
+    rides.rides[3].kind = save::model::RideKind::Gallery;
     rides.stalls.resize(2);
-    const ManagementFacts facts { .rides = &rides };
-    CHECK(management_page(ManagementTopic::Attractions, 0, &facts, &s, &kUnits).rows.size() == 2);
-    CHECK(management_page(ManagementTopic::Attractions, 1, &facts, &s, &kUnits).rows.size() == 2);
-    CHECK(management_page(ManagementTopic::Attractions, 2, &facts, &s, &kUnits).rows.size() == 1);
-    CHECK(management_page(ManagementTopic::Attractions, 3, &facts, &s, &kUnits).rows.size() == 5);
+    const ManagementFacts facts {
+        .rides = &rides,
+        .pools = [] { return std::vector<ListedPool> { { .name = { }, .open = true, .takings = { }, .room = 0 } }; },
+        .animals = [] { return std::vector<ListedAnimal> { { .name = u"Zeke", .doing = { }, .species = { }, .health = { }, .pregnant = false, .entity = 7 } }; },
+    };
+    const auto rows = [&](usize tab) { return management_page(ManagementTopic::Attractions, tab, &facts, &s, &kUnits).rows; };
+    CHECK(rows(0).size() == 2);
+    CHECK(rows(1).size() == 2);
+    CHECK(rows(2).size() == 1);
+    REQUIRE(rows(3).size() == 1);
+    CHECK(management_row(rows(3)[0].id) == ManagementRow { ManagementRow::Kind::Pool, 0 });
+    CHECK(rows(4).size() == 1);
+    REQUIRE(rows(5).size() == 1);
+    CHECK(management_row(rows(5)[0].id) == ManagementRow { ManagementRow::Kind::Animal, 7 });
+    CHECK(management_page(ManagementTopic::Attractions, 5, &facts, &s, &kUnits).buttons.empty()); // Animals are not opened or closed
+    CHECK(rows(6).size() == 7);                                                                   // All but the animals
 }
 
 TEST_CASE("an objective's condition says how long it must hold")

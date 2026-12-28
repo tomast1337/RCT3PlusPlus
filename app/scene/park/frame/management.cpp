@@ -30,6 +30,7 @@
 #include "scene/track/building.hpp"
 #include "scene/track/trains.hpp"
 #include "scene/zoo_animals.hpp"
+#include "simulation/actions/pools.hpp"
 #include "simulation/animals.hpp"
 #include "simulation/challenges.hpp"
 #include "simulation/components.hpp"
@@ -46,6 +47,7 @@
 #include "simulation/weather_cycle.hpp"
 #include "strings/ascii.hpp"
 #include "strings/unicode.hpp"
+#include "ui/screens/info/animal.hpp"
 #include "units/units.hpp"
 
 #include <algorithm>
@@ -142,6 +144,28 @@ namespace rct3::scene::park::frame
                             t = { .income = t.income + a.income, .customers = t.customers + a.customers };
                     return t;
                 },
+            .pools =
+                [scene]() {
+                    std::vector<ui::screens::management::ListedPool> pools;
+                    for (usize i = 0; i < scene->pools.rooms.size(); ++i)
+                    {
+                        const rct3::park::pools::PoolRoom& room = scene->pools.rooms[i];
+                        ui::screens::management::ListedPool& p = pools.emplace_back(ui::screens::management::ListedPool { .name = strings::to_utf16(room.complex_name), .open = room.open, .room = i });
+                        const entt::entity e = room_entity(scene, i);
+                        if (const auto* a = e != entt::null ? scene->sim.registry.try_get<simulation::Attraction>(e) : nullptr)
+                            p.takings = { .income = a->income, .customers = a->customers };
+                    }
+                    return pools;
+                },
+            .animals =
+                [scene]() {
+                    std::vector<ui::screens::management::ListedAnimal> animals;
+                    for (const auto [e, animal] : scene->sim.registry.view<const simulation::Animal>().each())
+                    {
+                        animals.push_back({ .name = strings::to_utf16(animal.name), .doing = ui::screens::info::animal_doing(&animal), .species = animal.species, .health = animal.health, .pregnant = animal.due.has_value() && animal.litter > 0, .entity = entt::to_integral(e) });
+                    }
+                    return animals;
+                },
             .campaign = scene->campaign,
         };
     }
@@ -225,6 +249,9 @@ namespace rct3::scene::park::frame
                 simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SetAttractionState { .attraction = scene->rides.rides[r.index].base.id, .state = *asks.state_all, .tell = false });
             else if (r.kind == ui::screens::management::ManagementRow::Kind::Stall && r.index < scene->rides.stalls.size())
                 simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SetAttractionState { .attraction = scene->rides.stalls[r.index].base.id, .state = *asks.state_all, .tell = false });
+            // A changing room opens or closes its whole complex, as its own flag does.
+            else if (r.kind == ui::screens::management::ManagementRow::Kind::Pool && r.index < scene->pools.rooms.size())
+                simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::ChangePoolComplex { .room = { scene->pools.rooms[r.index].col, scene->pools.rooms[r.index].row }, .edit = simulation::actions::PoolEdit::Open, .value = *asks.state_all == save::model::AttractionState::Open ? 1 : 0 });
         }
         if (asks.park_open)
             simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::OpenPark { .open = *asks.park_open });

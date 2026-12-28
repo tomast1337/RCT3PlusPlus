@@ -414,8 +414,10 @@ namespace rct3::scene
         if (panel && panel->take_closed())
             stop_ride_placing(scene);
         const bool whole = p.step == RidePlacing::Step::Ride || p.step == RidePlacing::Step::Scenery;
-        // The panel is lent to the looks of a ride's fence or of the door being placed (scene/ride_looks.hpp).
-        if (panel && panel->showing() && scene->ride_looks.shown.empty() && (!p.item || !whole))
+        // The panel is lent to the looks of a ride's fence or of the door being placed (scene/ride_looks.hpp). An animal
+        // house picked in the enclosure panel is turned from there.
+        const bool enclosure_panel = enclosure_panel_open(scene);
+        if (panel && panel->showing() && scene->ride_looks.shown.empty() && (!p.item || !whole || enclosure_panel))
             panel->hide();
         if (!p.item)
             return;
@@ -504,7 +506,7 @@ namespace rct3::scene
                 p.panel_item = alone.symbol;
                 p.colours = std::exchange(p.picked_colours, std::nullopt).value_or(scene->models.at(rct3::park::object::model_key(&alone)).default_colours);
                 show_alone();
-                if (panel)
+                if (panel && !enclosure_panel)
                     panel->show(placing_tabs(), placing_tabs().size());
             }
             if (panel && panel->showing() && p.panel_item == alone.symbol)

@@ -12,6 +12,7 @@
 #include "ui/panel_look.hpp"
 #include "ui/screens/build/delete_area.hpp"
 #include "ui/screens/build/designs.hpp"
+#include "ui/screens/build/enclosures.hpp"
 #include "ui/screens/build/land.hpp"
 #include "ui/screens/build/paths.hpp"
 #include "ui/screens/build/picker.hpp"
@@ -914,6 +915,21 @@ namespace rct3::ui::game_skins
         std::copy_n(paths.usable_icons.begin(), screens::build::kPoolPathControls, s.path_icons.begin());
         std::copy_n(paths.unusable_icons.begin(), screens::build::kPoolPathControls, s.path_unusable_icons.begin());
         std::copy_n(paths.control_help.begin(), screens::build::kPoolPathControls, s.path_help.begin());
+        return s;
+    }
+
+    [[nodiscard]] inline screens::build::EnclosurePanelStyle enclosure_panel_style(const Palette* p)
+    {
+        screens::build::EnclosurePanelStyle s;
+        s.text_colour = p->text_on_band;
+        s.coded = info_panel_style(p).coded;
+        s.tab_face = kMenuButtonSmall;
+        s.close_icon = kCloseIcon;
+        s.hide_icon = "WhiteArrow_Left";
+        s.walk_icon = "AnimalWalkingGridOff";
+        s.walk_on_icon = "AnimalWalkingGridOn";
+        s.turn_icon = "IconAttractionEditorRotate";
+        s.bottom = kOverToolRow;
         return s;
     }
 

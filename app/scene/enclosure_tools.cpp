@@ -24,7 +24,10 @@
 #include "strings/ascii.hpp"
 #include "strings/unicode.hpp"
 #include "ui/animal_names.hpp"
+#include "ui/game_style.hpp"
+#include "ui/screens/build/enclosures.hpp"
 #include "ui/screens/info/panel.hpp"
+#include "ui/screens/park_view/tool_row.hpp"
 
 #include <algorithm>
 #include <array>
@@ -93,6 +96,88 @@ namespace rct3::scene
         {
             return grid->contains(tile.col, tile.row) && rct3::park::owned_outright(&grid->at(tile.col, tile.row));
         }
+
+        constexpr std::string_view kPanelName = "enclosure_panel";
+
+        std::optional<ui::screens::build::EnclosurePanel&> panel_of(const park::ParkScene* scene)
+        {
+            return scene->desktop->root().find_as<ui::screens::build::EnclosurePanel>(kPanelName);
+        }
+
+        /// What the enclosure panel offers on each page, in its order; nothing while the build items are still read.
+        struct Offered
+        {
+            std::vector<const rct3::park::BuildItem*> fences; ///< Weakest first, the delete tool last
+            std::vector<const rct3::park::BuildItem*> houses;
+            std::vector<const rct3::park::BuildItem*> toys;
+        };
+
+        Offered offered(const BuildMenus* build)
+        {
+            Offered out;
+            if (!items_loaded(build))
+                return out;
+            const rct3::park::BuildItem* del = nullptr;
+            for (const rct3::park::BuildItem& i : build->items.get())
+            {
+                if (i.kind == rct3::park::BuildKind::EnclosureFence && i.symbol == rct3::park::kEnclosureDelete)
+                    del = &i;
+                else if (i.kind == rct3::park::BuildKind::EnclosureFence)
+                    out.fences.push_back(&i);
+                else if (i.kind == rct3::park::BuildKind::Shelter)
+                    out.houses.push_back(&i);
+                else if (i.kind == rct3::park::BuildKind::AnimalToy)
+                    out.toys.push_back(&i);
+            }
+            std::ranges::stable_sort(out.fences, { }, &rct3::park::BuildItem::strength);
+            if (del != nullptr)
+                out.fences.push_back(del);
+            return out;
+        }
+
+        /// Follows the enclosure panel: closed, it puts its tool away; a pick takes out the tool for it.
+        void follow_panel(park::ParkScene* scene)
+        {
+            auto panel = panel_of(scene);
+            if (!panel)
+                return;
+            if (panel->take_closed())
+            {
+                if (scene->placing.item && scene->placing.item->kind == rct3::park::BuildKind::Shelter)
+                    stop_ride_placing(scene);
+                return stop_enclosing(scene);
+            }
+            if (!panel->showing())
+                return;
+            if (panel->take_walking_tiles())
+            {
+                scene->show_animal_tiles = !scene->show_animal_tiles;
+                if (auto tools = scene->desktop->root().find_as<ui::screens::park_view::ToolRow>(park::kToolsName))
+                    tools->set_switch(ui::screens::park_view::ToolItem::AnimalTiles, scene->show_animal_tiles);
+            }
+            panel->set_walking_tiles(scene->show_animal_tiles);
+            if (panel->take_turn() && scene->placing.item)
+                scene->placing.turn = scene->placing.turn.turned(1);
+            const auto pick = panel->picked();
+            if (!panel->take_change() || !pick)
+                return;
+            const Offered offer = offered(&scene->build);
+            using enum ui::screens::build::EnclosurePage;
+            const auto& from = pick->page == Fences ? offer.fences : pick->page == Houses ? offer.houses : offer.toys;
+            if (pick->choice >= from.size())
+                return;
+            // A house is placed as scenery is; the others are this file's tools.
+            if (pick->page == Houses)
+            {
+                scene->enclosing = park::EnclosureTool { .drawn = scene->enclosing.drawn };
+                (void)start_ride_placing(scene, from[pick->choice]);
+            }
+            else
+            {
+                stop_ride_placing(scene);
+                (void)start_enclosing(scene, from[pick->choice]);
+            }
+        }
     } // namespace
 
     bool start_enclosing(park::ParkScene* scene, const rct3::park::BuildItem* item)
@@ -107,11 +192,38 @@ namespace rct3::scene
 
     void stop_enclosing(park::ParkScene* scene)
     {
+        if (auto panel = panel_of(scene))
+            panel->hide();
         scene->enclosing = park::EnclosureTool { .drawn = scene->enclosing.drawn }; // The marks go on the next frame
+    }
+
+    bool enclosure_panel_open(const park::ParkScene* scene)
+    {
+        const auto panel = panel_of(scene);
+        return panel && panel->showing();
+    }
+
+    void toggle_enclosure_panel(park::ParkScene* scene, const ui::InterfaceAssets* assets, const ui::Currency* currency)
+    {
+        auto panel = panel_of(scene);
+        if (panel && panel->showing())
+            return stop_enclosing(scene);
+        if (!panel)
+            panel = scene->desktop->root().add<ui::screens::build::EnclosurePanel>(std::string(kPanelName), ui::game_skins::enclosure_panel_style(&assets->palette), &*assets->strings);
+        const Offered offer = offered(&scene->build);
+        // Each choice's help is its name, and its price where it has one, as the game's tooltips have them.
+        const auto choices = [&](const std::vector<const rct3::park::BuildItem*>& items) {
+            std::vector<ui::screens::build::EnclosureChoice> out;
+            for (const rct3::park::BuildItem* i : items)
+                out.push_back({ i->icon, std::u16string(assets->strings->get(i->name_text)) + (i->price > units::Money { } ? u" : " + ui::money_text(currency, i->price) : std::u16string { }) });
+            return out;
+        };
+        panel->show(choices(offer.fences), choices(offer.houses), choices(offer.toys));
     }
 
     void update_enclosing(render::Device* device, park::ParkScene* scene, const ui::InterfaceAssets* assets, ui::Point at, ui::Point size, ToolInput input)
     {
+        follow_panel(scene);
         park::EnclosureTool& t = scene->enclosing;
         // An animal or a toy goes on the one tile clicked.
         const bool toy = t.item && t.item->kind == rct3::park::BuildKind::AnimalToy;

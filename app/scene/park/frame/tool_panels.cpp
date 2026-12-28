@@ -53,7 +53,7 @@ namespace rct3::scene::park::frame
     {
         const bool placing = scene->placing.item && (scene->placing.step == RidePlacing::Step::Ride || scene->placing.step == RidePlacing::Step::Scenery);
         const bool land = scene->land.tool == LandTools::Tool::Shape || scene->land.tool == LandTools::Tool::Paint || scene->land.tool == LandTools::Tool::Buy;
-        return scene->building.ride || placing || land || footpath_panel_open(scene) || pool_panel_open(scene) || scene->deleting.tool == DeleteTools::Tool::Area || scene->structures.tool != StructureTools::Tool::None;
+        return scene->building.ride || placing || land || footpath_panel_open(scene) || pool_panel_open(scene) || enclosure_panel_open(scene) || scene->deleting.tool == DeleteTools::Tool::Area || scene->structures.tool != StructureTools::Tool::None;
     }
 
     void hide_info(ParkScene* scene)
@@ -116,6 +116,7 @@ namespace rct3::scene::park::frame
                 stop_deleting(scene);
                 stop_structure_tools(scene);
                 stop_pooling(scene);
+                stop_enclosing(scene);
                 toggle_footpath_panel(device, scene, assets, options);
             }
             if (const auto item = tools->take_item())
@@ -128,6 +129,7 @@ namespace rct3::scene::park::frame
                     stop_deleting(scene);
                     stop_structure_tools(scene);
                     stop_pooling(scene);
+                    stop_enclosing(scene);
                     using enum LandTools::Tool;
                     toggle_land_tool(scene, *item == ui::screens::park_view::ToolItem::ShapeGround ? Shape : (*item == ui::screens::park_view::ToolItem::PaintGround ? Paint : (*item == ui::screens::park_view::ToolItem::Water ? Water : Waterfall)), assets);
                 }
@@ -139,6 +141,7 @@ namespace rct3::scene::park::frame
                     stop_land_tools(scene);
                     stop_structure_tools(scene);
                     stop_pooling(scene);
+                    stop_enclosing(scene);
                     const auto tool = *item == ui::screens::park_view::ToolItem::DeleteOne ? DeleteTools::Tool::One : DeleteTools::Tool::Area;
                     const bool out = scene->deleting.tool == tool;
                     stop_deleting(scene);
@@ -158,6 +161,7 @@ namespace rct3::scene::park::frame
                     stop_land_tools(scene);
                     stop_deleting(scene);
                     stop_pooling(scene);
+                    stop_enclosing(scene);
                     toggle_structure_tool(scene, *item == ui::screens::park_view::ToolItem::StructureGrab ? StructureTools::Tool::Grab : StructureTools::Tool::Place, assets);
                 }
                 else if (*item == ui::screens::park_view::ToolItem::Pools)
@@ -173,6 +177,20 @@ namespace rct3::scene::park::frame
                     close_build_list(&desktop.root());
                     const ui::Currency currency = ui::currency(&*assets->strings, options->choice(config::game::GameOption::Currency));
                     toggle_pool_panel(device, scene, assets, &currency);
+                }
+                else if (*item == ui::screens::park_view::ToolItem::Enclosures)
+                {
+                    // The enclosures button opens the enclosure panel, as in the game, not a list.
+                    track::close_track_building(scene);
+                    stop_ride_placing(scene);
+                    close_footpath_panel(scene);
+                    stop_land_tools(scene);
+                    stop_deleting(scene);
+                    stop_structure_tools(scene);
+                    stop_pooling(scene);
+                    close_build_list(&desktop.root());
+                    const ui::Currency currency = ui::currency(&*assets->strings, options->choice(config::game::GameOption::Currency));
+                    toggle_enclosure_panel(scene, assets, &currency);
                 }
                 else if (*item == ui::screens::park_view::ToolItem::People)
                     scene->show_people = tools->switched_on(*item);

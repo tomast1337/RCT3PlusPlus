@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "scene/ride_placing.hpp"
 
+#include "audio/ride_sounds.hpp"
 #include "core/types.hpp"
 #include "logging/log.hpp"
 #include "ovl/overlay.hpp"
@@ -40,7 +41,10 @@
 #include "simulation/import_park.hpp"
 #include "simulation/systems.hpp"
 #include "strings/ascii.hpp"
+#include "strings/unicode.hpp"
+#include "ui/screens/info/attraction.hpp"
 #include "ui/screens/info/scenery.hpp"
+#include "ui/widgets/label.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -99,6 +103,8 @@ namespace rct3::scene
         constexpr i32 kDigReach = 64;   ///< How far, in height units, a ride lowered with Shift goes under the ground. Chosen by eye
         /// The placing panel's tabs' places on its ring; the first is left for one that finds the item in its list.
         constexpr i32 kTurnSlot = 1;
+        constexpr i32 kRideTurnSlot = 0; ///< A ride's turn comes first, its details after it, as in the game
+        constexpr i32 kDetailsSlot = 1;
         constexpr i32 kColourSlot = 2;
         constexpr i32 kSmoothSlot = 3;
         constexpr i32 kSharpSlot = 4;
@@ -474,14 +480,21 @@ namespace rct3::scene
                     ui::screens::info::InfoTab& turn = tabs.emplace_back();
                     turn.icon = "IconAttractionEditorRotate";
                     turn.help = assets->strings->get("ATE_TT_Rotate");
-                    turn.slot = kTurnSlot;
+                    turn.slot = scenery ? kTurnSlot : kRideTurnSlot;
                     turn.action = true;
+                }
+                if (!scenery)
+                {
+                    // Its details' page, with its window's first page's picture.
+                    for (const ui::screens::info::AttractionTabInfo& t : ui::screens::info::attraction_tabs(ui::screens::info::AttractionKind::Flat, save::model::AttractionState::Closed))
+                        if (t.tab == ui::screens::info::AttractionTab::View)
+                            tabs.push_back({ .icon = std::string(t.icon), .help = std::u16string(assets->strings->get(t.help)), .slot = kDetailsSlot });
                 }
                 const ui::screens::info::SceneryFacts scenery_facts { .colour_slots = rct3::park::object::colour_slots(&scene->models.at(rct3::park::object::model_key(&alone))), .colours = p.colours };
                 for (const ui::screens::info::SceneryTabInfo& t : ui::screens::info::scenery_tabs(&scenery_facts))
                 {
-                    // A ride takes its own colours when placed.
-                    if (t.tab != ui::screens::info::SceneryTab::Colour || !scenery)
+                    // A stall or a facility keeps its own colours.
+                    if (t.tab != ui::screens::info::SceneryTab::Colour || p.item->kind == rct3::park::BuildKind::Shop)
                         continue;
                     ui::screens::info::InfoTab& colour = tabs.emplace_back();
                     colour.icon = t.icon;
@@ -500,14 +513,47 @@ namespace rct3::scene
                 }
                 return tabs;
             };
+            // A ride's details: its name to type, its tune and why it may not stand where it is.
+            const auto details = [&] {
+                ui::screens::info::InfoPage page;
+                page.controls.push_back({ .id = ui::screens::info::control_id(ui::screens::info::AttractionControl::Name), .name = "TT_AttractionDialogIconLabelButton", .kind = ui::screens::info::InfoControlKind::Text, .maximum = ui::screens::info::kLongestAttractionName, .text = p.title, .width = ui::screens::info::kNameWidth, .help = std::u16string(assets->strings->get("TT_AttractionDialogIconLabelButton")) });
+                // A stall or a facility plays no tune.
+                if (p.item->kind != rct3::park::BuildKind::FlatRide)
+                {
+                    page.controls.push_back({ .name = "status", .kind = ui::screens::info::InfoControlKind::Words });
+                    return page;
+                }
+                ui::screens::info::InfoControl music { .id = ui::screens::info::control_id(ui::screens::info::AttractionControl::Music), .name = "AttractionViewDialogMusicToolTip", .kind = ui::screens::info::InfoControlKind::Choice, .value = static_cast<i32>(p.tune), .beside = true, .width = ui::screens::info::kNameWidth, .help = std::u16string(assets->strings->get("AttractionViewDialogMusicToolTip")) };
+                music.items.emplace_back(assets->strings->get("AttractionViewDialogNoMusic"));
+                music.items.insert(music.items.end(), scene->tune_labels.begin(), scene->tune_labels.end());
+                page.controls.push_back(std::move(music));
+                page.controls.push_back({ .name = "status", .kind = ui::screens::info::InfoControlKind::Words });
+                return page;
+            };
+            // The tabs again, a ride's with its details open, as in the game.
+            const auto show_tabs = [&] {
+                std::vector<ui::screens::info::InfoTab> tabs = placing_tabs();
+                const auto open = std::ranges::find(tabs, kDetailsSlot, &ui::screens::info::InfoTab::slot);
+                const usize opened = !scenery && open != tabs.end() ? static_cast<usize>(open - tabs.begin()) : tabs.size();
+                panel->show(std::move(tabs), opened);
+                if (!scenery)
+                {
+                    const ui::screens::info::InfoPage page = details();
+                    panel->show_page(&page);
+                }
+            };
             if (p.panel_item != alone.symbol && load_object_model(scene, &p.models, assets, &alone))
             {
-                // A new pick starts in the item's own colours.
+                // A new pick starts in the item's own colours, with the name a new ride of its kind gets and no tune.
                 p.panel_item = alone.symbol;
                 p.colours = std::exchange(p.picked_colours, std::nullopt).value_or(scene->models.at(rct3::park::object::model_key(&alone)).default_colours);
+                save::model::AttractionCommon named { .symbol = std::format("{}:{}", p.item->symbol, p.item->stall ? "sta" : p.item->kind == rct3::park::BuildKind::Shop ? "sat" : "anr") };
+                named.name = p.item->stall ? rct3::park::ride::numbered_name(scene->rides.stalls, named.symbol) : rct3::park::ride::numbered_name(scene->rides.rides, named.symbol);
+                p.title = scenery ? std::u16string { } : ui::screens::info::attraction_name(&named, &*assets->strings);
+                p.tune = 0;
                 show_alone();
                 if (panel && !enclosure_panel)
-                    panel->show(placing_tabs(), placing_tabs().size());
+                    show_tabs();
             }
             if (panel && panel->showing() && p.panel_item == alone.symbol)
             {
@@ -517,19 +563,19 @@ namespace rct3::scene
                 {
                     const auto tabs = placing_tabs();
                     const i32 slot = *pressed < tabs.size() ? tabs[*pressed].slot : -1;
-                    if (slot == kTurnSlot)
+                    if (slot == (scenery ? kTurnSlot : kRideTurnSlot))
                         p.turn = p.turn.turned(1);
                     else if (slot == kScatterSlot && scenery)
                     {
                         // Off, close together, far apart, and off again.
                         p.scatter = static_cast<rct3::park::Scatter>((std::to_underlying(p.scatter) + 1) % kScatterHelp.size());
-                        panel->show(placing_tabs(), placing_tabs().size());
+                        show_tabs();
                     }
                     else if (slot == kSmoothSlot || slot == kSharpSlot)
                     {
                         const rct3::park::ride::Flatten picked = slot == kSmoothSlot ? rct3::park::ride::Flatten::Smooth : rct3::park::ride::Flatten::Sharp;
                         p.flatten = p.flatten == picked ? rct3::park::ride::Flatten::Off : picked;
-                        panel->show(placing_tabs(), placing_tabs().size());
+                        show_tabs();
                     }
                 }
                 if (const auto paint = panel->take_paint())
@@ -541,6 +587,25 @@ namespace rct3::scene
                         p.colours.at(slots[paint->pot]) = static_cast<i32>(paint->colour);
                         show_alone();
                     }
+                }
+                if (const auto change = panel->take_change())
+                {
+                    if (change->id == ui::screens::info::control_id(ui::screens::info::AttractionControl::Name))
+                        p.title = change->text;
+                    else if (change->id == ui::screens::info::control_id(ui::screens::info::AttractionControl::Music))
+                        p.tune = static_cast<usize>(std::max(change->value, 0));
+                }
+                if (const auto picked = panel->take_picked(); picked && !scenery && *picked < placing_tabs().size() && placing_tabs()[*picked].slot == kDetailsSlot)
+                {
+                    const ui::screens::info::InfoPage page = details();
+                    panel->show_page(&page);
+                }
+                if (auto status = panel->find_as<ui::widgets::Label>("body/status_label"); status && !scenery)
+                {
+                    using enum rct3::park::ride::SiteProblem;
+                    const std::string_view why = p.problem == NotOwned ? "PlaceObject_NotOwned" : p.problem == IntoGround ? "PlaceObject_IntersectsGround" : p.problem == OffWater ? "PlaceObject_MustBeOnWater" : p.problem != None ? "PlaceObject_Intersects" : !p.affordable ? "PlaceObject_NotEnoughMoney" : "";
+                    if (const std::u16string_view words = why.empty() ? std::u16string_view { } : assets->strings->get(why); status->text != words)
+                        status->text = words;
                 }
                 p.preview_camera = rct3::park::framed(rct3::park::object::object_corners(&alone, &scene->models, &scene->grid, &scene->fitted), kPreviewTurn * scene->clock, kPreviewPitch, kPreviewClosest);
                 // It moves as it will in the park, as scenery standing still does.
@@ -1070,6 +1135,9 @@ namespace rct3::scene
             logging::logger("park").info("placed {} at {},{} height {}", base->symbol, spot.col, spot.row, spot.height);
             // Its window opens at once: a stall's or a facility's as the tool goes away, a ride's while its doors are placed.
             scene->info_requested = ref;
+            // It takes the name typed in its panel.
+            if ((placing(rct3::park::BuildKind::FlatRide) || placing(rct3::park::BuildKind::Shop)) && p.title.find_first_not_of(u' ') != std::u16string::npos && p.title != ui::screens::info::attraction_name(base, &*assets->strings))
+                simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::RenameAttraction { .attraction = base->id, .name = strings::to_utf8(p.title) });
             if (built.kind == Kind::Stall)
             {
                 if (const auto o = std::ranges::find(scene->objects, spot.object, &save::model::PlacedObject::id); o != scene->objects.end())
@@ -1088,6 +1156,13 @@ namespace rct3::scene
                 fence_ride(scene, assets, &*ride);
                 if (placing(rct3::park::BuildKind::FlatRide))
                 {
+                    // It takes the tune and colours its panel was given.
+                    if (p.tune > 0)
+                        simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SetRideMusic { .ride = ride->base.id, .file = audio::tune_file(p.tune, scene->tunes) });
+                    if (const auto o = std::ranges::find(scene->objects, spot.object, &save::model::PlacedObject::id); o != scene->objects.end())
+                        for (usize slot = 0; slot < p.colours.size(); ++slot)
+                            if (o->colours.at(slot) != p.colours[slot])
+                                simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::PaintAttraction { .attraction = ride->base.id, .slot = slot, .colour = p.colours[slot] });
                     p.placed = ref;
                     p.step = RidePlacing::Step::Entrance;
                     p.door.reset();

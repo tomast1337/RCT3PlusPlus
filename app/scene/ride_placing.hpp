@@ -25,8 +25,10 @@
 // tool is out, the undo key takes back what was put down last, a whole run or stroke at once, and refunds it. A round
 // panel in the bottom-left corner shows the item alone, slowly turning, with a tab that turns it and, for
 // items that take colours, one that paints them; the colours start as the item's own each time it is picked.
-// A ride placed whole gets the same panel, without the colours, and rises with Shift the same way; raised, it
-// and its doors leave the ground under them as it is.
+// A ride placed whole gets the same panel, as in the game: turning it, its details (its name to type, its tune and
+// why it may not stand where it is, open at first), its colours and the levelling tabs; it takes the name, tune and
+// colours once placed. It rises with Shift the same way; raised, it and its doors leave the ground under them as it
+// is.
 //
 // A stall is placed as a ride placed whole is, but has no doors and no fence: it serves the tile it faces, and
 // a click places one, puts the tool away and opens its window. It sells everything its kind offers, and the
@@ -118,7 +120,12 @@ namespace rct3::scene
         units::Money levelling_cost;
         rct3::park::AttractionRef placed { }; ///< Once placed
         rct3::park::object::ObjectMesh ghost_mesh;
-        std::array<i32, 3> colours { }; ///< Of the scenery: its own when picked, then those the player paints
+        std::array<i32, 3> colours { }; ///< Of the scenery or ride: its own when picked, then those the player paints
+        /// Of a ride placed whole: the name typed in its panel, at first the one it would get, and the tune picked
+        /// there (0 none, else one past its place in the install's music). The ride takes them, and the colours,
+        /// once placed.
+        std::u16string title;
+        usize tune = 0;
         /// Of a prop copied or picked up: its colours, which the scenery takes in place of its item's own
         std::optional<std::array<i32, 3>> picked_colours;
         /// The prop picked up to move, which stands where it was until it is set down elsewhere, at no cost

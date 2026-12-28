@@ -739,7 +739,8 @@ namespace rct3::simulation
                     // not.
                     const auto at_station = standing_at(&train);
                     {
-                        const bool arrived = train.stops.empty() ? round : was_running && at_station.has_value();
+                        // Off a pool slide's open end, a run ends there as if back at its start.
+                        const bool arrived = train.splashed ? was_running : train.stops.empty() ? round : was_running && at_station.has_value();
                         const usize here = at_station.value_or(0);
                         const bool every = attraction.testing || train.stops.empty();
                         const bool has_exit = here == 0 ? ride.exit_placed || ride.exit : ride.stops[here - 1].exit_placed || ride.stops[here - 1].exit;

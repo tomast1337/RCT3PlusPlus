@@ -10,7 +10,7 @@
     "arm": { "value": 0.77, "note": "From the middle of the swing down to the car, where the car's shape gives none. A body slide's car's, matching one under way in a saved park (metres)" }
   },
   "jets": {
-    "pull": { "value": 15, "note": "Booster jets push a car over them by this while it is slower than their set speed. Chosen by eye (metres a second, each second)" }
+    "pull": { "value": 23, "note": "Booster jets push a car over them by this while it is slower than their set speed. Measured: an Aqua Blaster car in a park saved in the original game picks up speed over its jets at up to 22.8 (metres a second, each second)" }
   },
   "pool_return": {
     "wade": { "value": 2.9, "note": "A car is carried through the pool at this on its way back to its lift. Measured: a car of a tested slide in the original game (metres a second)" },

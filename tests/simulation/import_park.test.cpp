@@ -4,6 +4,7 @@
 #include "core/empty.hpp"
 #include "core/types.hpp"
 #include "simulation/animals.hpp"
+#include "simulation/coaster.hpp"
 #include "simulation/components.hpp"
 #include "simulation/crowds.hpp"
 #include "simulation/fireworks.hpp"
@@ -1611,4 +1612,38 @@ TEST_CASE("a shuttle along level track, as a tram's, runs no train yet")
     ride.mode = save::model::OperatingMode::Shuttle;
     ride.options.fixed_speed = units::Pace { 3 };
     CHECK_FALSE(simulation::coaster_of(&course, &ride));
+}
+
+TEST_CASE("a train a park kept standing at another station is set off from it as one that stopped there is")
+{
+    // A 100 m circuit: a 10 m station, 20 m level, a second 10 m station, then 60 m level back home.
+    simulation::Coaster coaster;
+    coaster.distance = { 0, 10, 30, 40, 100 };
+    coaster.height = { 0, 0, 0, 0, 0 };
+    coaster.kinds = { simulation::Stretch::Station, simulation::Stretch::Plain, simulation::Stretch::Station, simulation::Stretch::Plain, simulation::Stretch::Plain };
+    coaster.station_speed = 2;
+    coaster.train_length = 5;
+    coaster.start = 10;
+    coaster.at = 10;
+    coaster.stops = { 30 };
+    save::model::Ride ride;
+    ride.trains.resize(2);
+    ride.trains[0].distance = { 40 };
+    ride.trains[1].distance = { 25 };
+    ride.trains[1].speed = { 3 };
+    const simulation::Trains trains = trains_of(&coaster, &ride);
+    REQUIRE(trains.trains.size() == 2);
+    const simulation::Coaster& standing = trains.trains[0];
+    CHECK_FALSE(standing.running);
+    CHECK(standing.next_stop == 1);
+    CHECK_FALSE(standing.launched);
+    // Set off, the second station's tyres carry it away at their speed rather than leaving it to creep.
+    simulation::Coaster off = standing;
+    off.running = true;
+    for (i32 t = 0; t < 40; ++t)
+        simulation::drive(&off, 0.05f);
+    CHECK(off.speed == doctest::Approx(coaster.station_speed));
+    // One under way between the stations is past its launch.
+    CHECK(trains.trains[1].running);
+    CHECK(trains.trains[1].launched);
 }

@@ -797,9 +797,10 @@ namespace rct3::simulation
                         stall_at(c->crawl_at);
                     if (pace < kCrawl.value)
                         c->slow.value += dt;
-                    // Standing with its back still in the station, whatever the track past the platform, the station's
-                    // tyres send it off at once rather than after a stall's wait.
-                    if (pace < kCrawl.value && c->speed >= 0 && !open && !c->launched && !c->launch_speed && station_at(c->at - c->train_length))
+                    // Setting off with its back still in the station, whatever the track past the platform, the station's
+                    // tyres send it off at their speed at once rather than after a stall's wait: so too one that stopped
+                    // a hair short of the platform's end and was only started by them before its front came off it.
+                    if (pace < c->station_speed && c->speed >= 0 && !open && !c->launched && !c->launch_speed && station_at(c->at - c->train_length))
                         c->slow = std::max(c->slow, kStuck + units::Seconds { dt });
                     if (c->slow > kStuck)
                         c->speed = std::max(c->speed, c->station_speed);

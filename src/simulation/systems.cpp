@@ -7,6 +7,7 @@
 #include "profiling/profiler.hpp"
 #include "simulation/animal_looks.hpp"
 #include "simulation/animals.hpp"
+#include "simulation/balloons.hpp"
 #include "simulation/coaster.hpp"
 #include "simulation/components.hpp"
 #include "simulation/crowds.hpp"
@@ -683,6 +684,9 @@ namespace rct3::simulation
 
         // Those the player let go of, or a crash threw, fall and walk back to the paths (simulation/holding.cpp).
         step_let_go(world, &phase);
+
+        // Guests let their balloons go, and loose ones float off (simulation/balloons.cpp).
+        step_balloons(world, &phase);
 
         // Queues, riders and trains of the rides (simulation/rides.cpp).
         step_rides(world, weather, night, &phase);

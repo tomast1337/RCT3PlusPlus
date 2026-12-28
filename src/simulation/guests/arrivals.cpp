@@ -3,6 +3,7 @@
 // Step 11 of a tick of the guests: arriving where they headed.
 #include "core/types.hpp"
 #include "math/portable.hpp"
+#include "simulation/balloons.hpp"
 #include "simulation/components.hpp"
 #include "simulation/galleries.hpp"
 #include "simulation/guests.hpp"
@@ -208,7 +209,12 @@ namespace rct3::simulation::guests
             else if (umbrella)
                 r.emplace_or_replace<Umbrella>(guest);
             else if (souvenir)
+            {
                 ++r.get_or_emplace<Souvenirs>(guest).bought;
+                // A balloon they hold on its string, in place of any they had.
+                if (ware < shop->menu.size() && shop->menu[ware].balloon)
+                    r.emplace_or_replace<Balloon>(guest, Balloon { .symbol = shop->menu[ware].symbol, .colour = shop->menu[ware].colour });
+            }
             else if (cream)
                 r.emplace_or_replace<SunCream>(guest, SunCream { ware < shop->menu.size() ? shop->menu[ware].spf : 1 });
             else

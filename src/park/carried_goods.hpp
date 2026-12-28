@@ -31,6 +31,7 @@ namespace rct3::park
         bool empty = false;           ///< Of an item, what is left once eaten or drunk: a wrapper, a cup
         bool map = false;             ///< Of an item, a park map
         bool sun_cream = false;       ///< Of an item, sun cream, whose third effect is its protection factor
+        bool balloon = false;         ///< Of an item, a balloon, held on a string and let go of now and then
     };
 
     struct CarriedKinds

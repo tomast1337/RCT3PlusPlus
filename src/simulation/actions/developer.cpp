@@ -4,6 +4,7 @@
 #include "park/boundary_fence.hpp"
 #include "park/land_buying.hpp"
 #include "simulation/animals.hpp"
+#include "simulation/balloons.hpp"
 #include "simulation/components.hpp"
 #include "simulation/debug_tools.hpp"
 #include "simulation/fence_wear.hpp"
@@ -148,6 +149,14 @@ namespace rct3::simulation::actions
             case StopDisplay:
                 world->changed.display = action.tool == StartDisplay ? std::max<i64>(action.amount, 0) : -1;
                 return 1;
+            case LetBalloonsGo:
+            {
+                usize let_go = 0;
+                for (const entt::entity g : sorted(r.view<const Balloon>()))
+                    if (let_balloon_go(&world->sim, g))
+                        ++let_go;
+                return let_go;
+            }
             case CheerEveryone:
             {
                 usize cheered = 0;

@@ -455,6 +455,11 @@ namespace rct3::park::object
         /// looked for in `overlay` first. Nothing when it is missing.
         [[nodiscard]] std::optional<ObjectModel> load_shape(std::string_view shape, std::string_view overlay);
 
+        /// Gives the first part of `model`, a carried item's shape, the picture of texture `name`, looked for in
+        /// `overlay` first: an item that names a picture of its own wears it there. False, and nothing changed, when
+        /// the picture is missing.
+        bool retexture_first_part(ObjectModel* model, std::string_view name, std::string_view overlay);
+
         /// The pictures the loaded models' parts name, by key.
         [[nodiscard]] const ModelPictures& pictures() const
         {

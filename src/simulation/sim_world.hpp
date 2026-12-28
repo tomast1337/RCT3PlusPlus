@@ -8,6 +8,7 @@
 
 #include "core/types.hpp"
 #include "random/generator.hpp"
+#include "simulation/balloons.hpp"
 #include "simulation/bird_rates.hpp"
 #include "simulation/crash.hpp"
 #include "simulation/entt.hpp"
@@ -31,6 +32,7 @@ namespace rct3::simulation
         std::unordered_map<NodeId, std::vector<entt::entity>> items_at { };  ///< Path items on each tile, in entity order
         std::vector<bool> guarded { };                                       ///< By tile: guards keep vandals off it
         std::vector<NodeId> ring { }, next { };
+        std::vector<entt::entity> balloon_holders { }, loose_balloons { };
         std::vector<entt::entity> speakers { };                                        ///< The park's loudspeakers, in entity order
         std::vector<NodeId> free_benches { };                                          ///< Tiles with a whole bench that has a seat free, in entity order
         std::vector<entt::entity> sat_on { };                                          ///< The bench each sitter sits on, sorted
@@ -64,9 +66,10 @@ namespace rct3::simulation
         /// What the park rolls outside the entities' own dice (weather, research, awards, the player's hires); set with
         /// `seed`, as its Gameplay stream.
         random::RandomState gameplay = random::stream({ }, random::RandomStream::Gameplay);
-        RatingModel ratings = builtin_rating_model(); ///< How rides untested in the park get rated
-        BirdRates bird_rates = builtin_bird_rates();  ///< How the park's wild birds come and go
-        CrashTuning crashes = builtin_crash_tuning(); ///< How crashed trains fly and hurt people
+        RatingModel ratings = builtin_rating_model();      ///< How rides untested in the park get rated
+        BirdRates bird_rates = builtin_bird_rates();       ///< How the park's wild birds come and go
+        CrashTuning crashes = builtin_crash_tuning();      ///< How crashed trains fly and hurt people
+        BalloonTuning balloons = builtin_balloon_tuning(); ///< How guests' balloons are let go, float and pop
         StepBuffers buffers { };
         f32 guest_slowdown = 1;            ///< Developer switch: guests live this many times slower than the park
         bool parties_huddle_often = false; ///< Developer switch: a wandering party stands together at every rest

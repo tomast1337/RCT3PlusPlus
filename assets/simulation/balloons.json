@@ -1,0 +1,48 @@
+{
+  "about": "Balloons guests buy at stalls: how often they let them go, how a loose one floats off, and what popping one does. Edit or override freely; a file of this shape named balloons.json in the config folder replaces these value by value.",
+  "letting_go_every": {
+    "value": 1800,
+    "unit": "seconds",
+    "about": "On average, a guest walking with a balloon lets it go once in this long"
+  },
+  "hand": {
+    "value": 0.9,
+    "unit": "metres",
+    "about": "Above the ground, the height a balloon is let go at"
+  },
+  "rise": {
+    "value": 1.5,
+    "unit": "metres a second",
+    "about": "How fast a loose balloon goes up"
+  },
+  "drift": {
+    "value": 0.6,
+    "unit": "metres a second",
+    "about": "The fastest a loose balloon drifts across; each goes its own way at half this to all of it"
+  },
+  "sway": {
+    "value": 0.25,
+    "unit": "metres",
+    "about": "How far a loose balloon swings to either side of its way"
+  },
+  "sway_time": {
+    "value": 2.5,
+    "unit": "seconds",
+    "about": "How long one swing there and back takes"
+  },
+  "gone": {
+    "value": 40,
+    "unit": "metres",
+    "about": "Above where it was let go, a balloon is out of sight and gone"
+  },
+  "startled": {
+    "value": 8,
+    "unit": "metres",
+    "about": "Guests this near a balloon the player pops turn to look"
+  },
+  "look": {
+    "value": 2,
+    "unit": "seconds",
+    "about": "How long they look"
+  }
+}

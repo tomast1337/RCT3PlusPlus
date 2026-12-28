@@ -52,7 +52,7 @@ namespace rct3::ovl
         std::string_view remains;
 
         /// Bit mask, 21 distinct values seen: 0x1 on what is eaten, 0x2 on what is drunk, kCarriedEmpty,
-        /// kCarriedMap and kCarriedSunCream; the rest (on umbrellas, hats and other worn items) not explained.
+        /// kCarriedMap, kCarriedBalloon and kCarriedSunCream; the rest (on umbrellas, hats and other worn items) not explained.
         u32 flags = 0;
         i32 unknown_2c = 0; ///< -1 in most items, otherwise 3, 12 or 48
         u32 unknown_30 = 0; ///< 1, 2, 4, 6, 8, 16 or 36 seen
@@ -84,6 +84,7 @@ namespace rct3::ovl
     /// effect is then its sun protection factor: 4, 15 or 50 in the game's).
     inline constexpr u32 kCarriedEmpty = 0x4;
     inline constexpr u32 kCarriedMap = 0x8;
+    inline constexpr u32 kCarriedBalloon = 0x80; ///< On every balloon and on nothing else, in every file seen
     inline constexpr u32 kCarriedSunCream = 0x10000;
 
     struct CarriedItemEntry

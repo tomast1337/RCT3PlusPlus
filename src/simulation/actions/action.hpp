@@ -45,7 +45,7 @@ namespace rct3::simulation::actions
         // Zoo
         BuyAnimal, Enclose, SellAnimal, ReleaseAnimal, TranquiliseAnimal, OpenCrate, RenameAnimal, CallKeeper, FeedAnimals, PickUp, SetDown, PlaceToy, RemoveToy, SetAdoptionFee, SetFenceInspection, CallFenceMechanic,
         // Staff patrols, guests and what the park offers them
-        PaintPatrol, CopyPatrol, ChangeGuest, UseNameCheat, SetPassportRules, ReplaceBrokenItems, ShowQueueSigns,
+        PaintPatrol, CopyPatrol, ChangeGuest, UseNameCheat, SetPassportRules, ReplaceBrokenItems, ShowQueueSigns, PopBalloon,
         // Developer tools again
         CloseGate, EditGuest,
         // Photo spots and loudspeakers

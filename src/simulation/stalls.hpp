@@ -56,7 +56,9 @@ namespace rct3::simulation
         units::Money cost { }; ///< Of its stock, with the extras going on, to the park for each one sold
         /// Most a guest pays for it, with those extras, in mild weather, the cold and the heat; none when not known.
         std::array<units::Money, 3> worth { };
-        f32 spf = 1; ///< Of sun cream, how many times slower it makes its wearer burn
+        f32 spf = 1;          ///< Of sun cream, how many times slower it makes its wearer burn
+        bool balloon = false; ///< A balloon, which its buyer holds on a string (balloons.hpp)
+        u8 colour = 0;        ///< Its first colour as the stall sets it: a plain balloon's
     };
 
     struct Shop

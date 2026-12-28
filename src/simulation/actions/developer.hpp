@@ -44,6 +44,7 @@ namespace rct3::simulation::actions
         CheerEveryone,      ///< Everyone made happy and healthy
         StartDisplay,       ///< Display number `amount`, in the order the park lists them; the app puts it on (Changed::display)
         StopDisplay,        ///< The display going up
+        LetBalloonsGo,      ///< Every guest holding a balloon lets it go
     };
 
     struct UseDeveloperTool

@@ -132,6 +132,8 @@ namespace rct3::simulation
                 Ware& ware = menu.emplace_back(Ware { *product, serve_named(name), item.price, item.kind_symbol });
                 if (*product == Product::SunCream)
                     ware.spf = std::max(kind->effects[2], 1.0f);
+                ware.balloon = kind && kind->balloon;
+                ware.colour = item.colours[0];
                 // An extra goes on when the stall offers it and it is ticked on the item, or the guest picks.
                 if (kind)
                 {

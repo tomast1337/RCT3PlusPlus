@@ -959,6 +959,19 @@ namespace rct3::park::object
         return model;
     }
 
+    bool ModelLoader::retexture_first_part(ObjectModel* model, std::string_view name, std::string_view overlay)
+    {
+        if (model->levels.empty() || model->levels.front().parts.empty())
+            return false;
+        const std::string key = texture_key(name, index_.overlay(overlay).value_or(std::string(overlay)));
+        if (key.empty())
+            return false;
+        ModelPart& part = model->levels.front().parts.front();
+        part.texture = key;
+        part.slots = pictures_.at(key).slots;
+        return true;
+    }
+
     usize pieces_apart(const ObjectModel* model)
     {
         return model->car_part ? 1 : model->arm_joints.size();

@@ -11,6 +11,7 @@
 #include "simulation/animal_care.hpp"
 #include "simulation/animal_looks.hpp"
 #include "simulation/animals.hpp"
+#include "simulation/balloons.hpp"
 #include "simulation/boat.hpp"
 #include "simulation/components.hpp"
 #include "simulation/crash.hpp"
@@ -151,6 +152,8 @@ namespace rct3::simulation
         Tagged<staff::Jobs> { &("JOBS") },
         Tagged<staff::FenceMending> { &("FMND") },
         Tagged<Toy> { &("TOYS") },
+        Tagged<Balloon> { &("BALN") },
+        Tagged<LooseBalloon> { &("LBAL") },
         Tagged<ShowingOff> { &("SHOF") },
         Tagged<AnimalThoughts> { &("ATHT") },
         Tagged<Adoption> { &("ADPT") },

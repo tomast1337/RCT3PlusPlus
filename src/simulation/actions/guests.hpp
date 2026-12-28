@@ -8,6 +8,7 @@
 #include "save/model/people.hpp"
 #include "save/model/rides.hpp"
 #include "simulation/actions/world.hpp"
+#include "simulation/entt.hpp"
 #include "simulation/name_cheats.hpp"
 
 #include <optional>
@@ -59,6 +60,12 @@ namespace rct3::simulation::actions
         bool shown = true;
     };
 
+    /// Pops `balloon`, one a guest let go of, floating off (simulation::pop_balloon).
+    struct PopBalloon
+    {
+        entt::entity balloon = entt::null;
+    };
+
     [[nodiscard]] Outcome check(const World* world, const ChangeGuest* action);
     void apply(World* world, const ChangeGuest* action);
     [[nodiscard]] Outcome check(const World* world, UseNameCheat action);
@@ -69,5 +76,7 @@ namespace rct3::simulation::actions
     void apply(World* world, ReplaceBrokenItems action);
     [[nodiscard]] Outcome check(const World* world, ShowQueueSigns action);
     void apply(World* world, ShowQueueSigns action);
+    [[nodiscard]] Outcome check(const World* world, PopBalloon action);
+    void apply(World* world, PopBalloon action);
 
 } // namespace rct3::simulation::actions

@@ -96,7 +96,7 @@ await until(() => ui.find("land_panel/Land_Brush_Height_Mode") !== undefined, 60
 await ui.click("land_panel/Land_Brush_Height_Mode");
 await until(() => ui.find("land_panel/body/Land_Brush_Height_Mode_Drag") !== undefined, 60, "the mode tab");
 await ui.click("land_panel/body/Land_Brush_Height_Mode_Drag");
-await ui.click("land_panel/Land_Brush_Height_Raise");
+await ui.click("land_panel/Land_Brush_Height_Lower");
 await until(() => ui.find("land_panel/body/Land_Brush_Height_Lower_Crater") !== undefined, 60, "the crater brush");
 await ui.click("land_panel/body/Land_Brush_Height_Lower_Crater");
 const [px, py] = on_view(pond.col, pond.row);

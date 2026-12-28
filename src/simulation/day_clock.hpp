@@ -13,7 +13,7 @@
 //  - Cycle: the shown time runs on through the skipped hours, many times faster than the clock, until it
 //    reaches the clock again, so the night passes by in a moment.
 //
-// Every rate and window here is ours to tune.
+// The windows and the transitions' rates here are ours to tune.
 #pragma once
 
 #include "core/types.hpp"
@@ -25,8 +25,9 @@ namespace rct3::simulation
 {
 
     inline constexpr f32 kHoursPerDay = 24.0f;
-    /// Real seconds a game hour lasts at normal speed.
-    inline constexpr f32 kSecondsPerHour = 40.0f;
+    /// Real seconds a game hour lasts at normal speed: the game's own clock and date move on a calendar unit
+    /// (park::kCalendarUnitsPerHour) a second, so a calendar month lasts six minutes.
+    inline constexpr f32 kSecondsPerHour = 24.0f;
     /// Blend: real seconds the look of closing time takes to fade into the look of opening time.
     inline constexpr f32 kBlendSeconds = 4.0f;
     /// Cycle: game hours per real second the shown time runs through the skipped hours.

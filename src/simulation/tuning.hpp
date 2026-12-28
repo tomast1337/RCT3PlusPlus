@@ -296,7 +296,7 @@ namespace rct3::simulation::tuning
         // under in big ones, where some rides are not simulated yet; we give some room over on purpose: better too many
         // guests than too few.
         units::Factor room_to_spare { 1.1 };
-        units::Seconds fill { 400 };            ///< A park drawing guests at the plain rate fills its room in this long: ten game hours
+        units::Seconds fill { 400 };            ///< A park drawing guests at the plain rate fills its room in this long: about seventeen game hours
         units::Share plain_rating { 0.6f };     ///< Rating at which guests come at the plain rate; also when unrated
         units::Share unknown_rating { 0.25f };  ///< Rating at or under which a park is unknown
         units::Share unknown_draw { 2.0f / 9 }; ///< Of the plain rate, what an unknown park still draws: the curious
@@ -392,7 +392,7 @@ namespace rct3::simulation::tuning
         /// Guests for each guard at which guests drop their empties half as often; more guards, less still.
         /// Chosen by eye: a guard or two in a park of a few hundred tells.
         f32 guard_calm = 100;
-        units::Seconds old { 400 }; ///< Litter lying this long counts against the park's rating
+        units::Seconds old { 240 }; ///< Litter lying this long counts against the park's rating: 240 calendar units, as the fit below took it
     };
 
     /// Vandals and guards.

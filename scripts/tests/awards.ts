@@ -9,7 +9,7 @@ export {};
 
 const kWeek = 90; // Calendar units
 const kMonth = 360;
-const kWeekSeconds = 150; // Of park time
+const kWeekSeconds = 90; // Of park time
 const kNeglected = 30; // The fine for neglected animals, as park files number it
 
 await park.open("Campaigns/Base/Wild/RunDownZoo.dat", { sandbox: false });

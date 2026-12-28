@@ -49,7 +49,7 @@ park.setEntranceFee(100); // Low enough not to put guests off, so coupon holders
 await frames(30);
 
 // The park's own draw, for a while with no campaign.
-const kWeekSeconds = 150; // A calendar week of the park's time
+const kWeekSeconds = 90; // A calendar week of the park's time
 const kRun = kWeekSeconds * 10; // Inside the twelve weeks advertising runs
 const plain = await arrivals(kRun);
 log("guests in without a campaign", plain);
@@ -58,7 +58,9 @@ await campaigns_tab();
 await screenshot("campaigns_tab");
 expect(under(kWindow, "Campaign_NoActive_label") !== undefined, "no campaign running yet");
 
-// Advertising for the most weeks, started from the window: its first week paid at once.
+// Advertising for the most weeks, started from the window: its first week paid at once. Paused, so no guest
+// pays the entrance fee in between.
+await ui.click("bar/Top_Pause");
 const cash = park.cash()!;
 const marketing = park.ledger().marketing;
 await ui.click(must(under(kWindow, "Campaign_Advertising"), "Campaign_Advertising"));
@@ -74,6 +76,7 @@ expect(
     `its first week on the marketing line, ${park.ledger().marketing - marketing}`,
 );
 expect(cash - park.cash()! === kAdvertisingWeek, "paid from the cash");
+await ui.click("bar/Top_Pause");
 expect(under(kWindow, "Campaign_Park_Advertise_label") !== undefined, "the campaign listed as running");
 
 // Free entry coupons too, for as long.

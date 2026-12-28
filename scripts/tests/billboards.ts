@@ -46,7 +46,7 @@ expect(shown === ui.text("Rct3pp_AdvertNone"), `a new billboard shows its own pi
 await screenshot("billboard_advert");
 await ui.click("info/close");
 
-// Each board pays every 60 calendar units, 100 park seconds: within 120 every board has paid once. In a new month the
+// Each board pays every 60 calendar units, 60 park seconds: within 120 every board has paid once. In a new month the
 // line starts again from nought.
 const earned = () => park.history().billboards[0] ?? 0;
 const month = park.history().ledgerMonth;

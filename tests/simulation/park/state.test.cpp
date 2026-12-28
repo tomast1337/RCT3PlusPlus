@@ -71,6 +71,11 @@ TEST_CASE("the calendar runs on with game time, a whole day of the clock taking 
     CHECK(s.time - before > save::model::GameClock::kUnitsPerMonth);
     CHECK(s.time - before < 2 * save::model::GameClock::kUnitsPerMonth);
 
+    // At normal speed the calendar moves on a unit a second, as the game's date does: a month in six minutes.
+    const f32 second = s.time;
+    simulation::park::pass_time(&s, 1);
+    CHECK(s.time - second == doctest::Approx(1));
+
     // Paused, nothing moves.
     const f32 paused = s.time;
     CHECK(simulation::park::pass_time(&s, 0) == 0);

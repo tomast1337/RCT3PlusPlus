@@ -8,7 +8,7 @@
 export {};
 
 const kWindow = "PID_Title";
-const kWeekSeconds = 150; // Of park time
+const kWeekSeconds = 90; // Of park time
 
 await until(() => park.loaded(), 1200, "the park");
 await frames(10);

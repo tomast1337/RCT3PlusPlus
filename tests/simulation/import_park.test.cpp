@@ -821,7 +821,7 @@ TEST_CASE("saved litter, bins, benches, signs and staff come over onto the path 
     const auto& piece = world.registry.get<simulation::Litter>(pieces.front());
     CHECK(piece.node == tile);
     CHECK(piece.kind == 2);
-    CHECK(piece.age.value == doctest::Approx(40)); // A game hour of the calendar
+    CHECK(piece.age.value == doctest::Approx(24)); // A game hour of the calendar
 
     save::model::WorldModel w;
     for (u64 id = 1; id <= 4; ++id)

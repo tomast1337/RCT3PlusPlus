@@ -68,13 +68,13 @@ TEST_CASE("guests keep the thoughts the park lists for them, about the attractio
     CHECK(simulation::keep_saved_thoughts(&world, &people, guests, 124) == 2);
     const auto& thoughts = world.registry.get<simulation::Thoughts>(guests[0]);
     REQUIRE(thoughts.recent.size() == 2);
-    // Newest first; a calendar hour (24 units) is 40 seconds of the run, which starts at none.
+    // Newest first; a calendar unit is a second of the run, which starts at none.
     CHECK(thoughts.recent[0].kind == static_cast<simulation::ThoughtKind>(3));
     CHECK(thoughts.recent[0].about == entt::null);
-    CHECK(thoughts.recent[0].time.value == doctest::Approx(-4.0f / 24 * 40));
+    CHECK(thoughts.recent[0].time.value == doctest::Approx(-4.0f));
     CHECK(thoughts.recent[0].variant == 12);
     CHECK(thoughts.recent[1].about == ride);
-    CHECK(thoughts.recent[1].time.value == doctest::Approx(-40.0f));
+    CHECK(thoughts.recent[1].time.value == doctest::Approx(-24.0f));
     CHECK(thoughts.had == 0); // None new for the park's lists to take in
 }
 

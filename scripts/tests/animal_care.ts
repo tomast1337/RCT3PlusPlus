@@ -64,6 +64,15 @@ camera.look(
 await frames(10);
 await screenshot("animal_care_warning");
 
+// A challenge offered meanwhile is turned down, so it is not offered again while the park runs on.
+if (ui.find("challenge_offered") !== undefined) {
+    const answers = must(ui.children("challenge_offered/content"), "the challenge's answers").filter(
+        (n) => n !== "text" && n !== "hover",
+    );
+    await ui.click(`challenge_offered/content/${answers[2]}`);
+    await until(() => ui.find("challenge_offered") === undefined, 120, "the challenge turned down");
+}
+
 // Keepers for every house, hired from the staff window.
 await ui.click(`tools/Management/${must(ui.children("tools/Management"), "tools/Management shown")[0]}`);
 await until(() => ui.find("tools/Management/Man_Staff") !== undefined, 120, "the management menu");
@@ -89,7 +98,7 @@ log("keepers", keepers(), "for", animals.houses().length, "houses");
 // with a house of its kind is warned of or taken. One with no such house starves whatever the keepers do.
 await park.advance(300);
 const seen = park.messages().length;
-await park.advance(600);
+await park.advance(360);
 const end = animals.list();
 const kept = end.filter(housed);
 log("after", end.map((a) => `${a.species} ${a.health.toFixed(2)}${housed(a) ? "" : " (no house)"}`).join(", "));

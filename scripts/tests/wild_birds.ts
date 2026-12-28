@@ -83,42 +83,60 @@ await look_down(standing.col, standing.row, 10);
 await screenshot("a gull at litter");
 await ui.click("bar/Top_Pause");
 
-// A gull that has pecked at a few pieces goes for a guest: seen the moment it strikes.
+// A gull that has pecked at a few pieces goes for a guest: seen as it strikes, and the guest doubling over.
 debug.use("drop_litter", 200);
 for (let i = 0; i < 4; ++i) debug.use("add_gulls");
-// Followed till it strikes, then the park is held still on the guest it struck.
-const near = () => park.wildBirds().find((b) => b.attacking && typeof b.toGuest === "number" && b.toGuest < 6);
+// Height above the ground at a bird or fish, from the tile's corners, for the camera's map points.
+const ground = (b: { col: number; row: number }) => {
+    const corners = must(map.tile(Math.floor(b.col), Math.floor(b.row)), "the tile").corners;
+    return corners.reduce((sum, c) => sum + c, 0) / corners.length;
+};
+// The camera `back` metres off a bird or fish towards the map's left edge, its eye at world height `y`, looking
+// down at the ground `ahead` metres past it (the view always looks at a point on the ground); a tile is 4 m.
+const look_at = async (b: { col: number; row: number }, back: number, y: number, ahead: number) => {
+    const eye = { col: b.col - back / 4, row: b.row };
+    camera.look({ col: b.col + ahead / 4, row: b.row }, { ...eye, up: y - ground(eye) });
+    await frames(2);
+};
+// Followed from 6 m off, a shot every few frames, till it strikes and a little after, as the guest doubles over.
+const near = () => park.wildBirds().find((b) => b.attacking && typeof b.toGuest === "number" && b.toGuest < 10);
 await park.advanceUntil(() => near() !== undefined, 900, "a gull at a guest's head");
-let struck = must(near(), "a gull at a guest's head");
-for (
-    let i = 0;
-    i < 200 && park.wildBirds().some((b) => b.attacking && Math.hypot(b.col - struck.col, b.row - struck.row) < 1);
-    ++i
-) {
-    struck = must(
-        park.wildBirds().find((b) => b.attacking && Math.hypot(b.col - struck.col, b.row - struck.row) < 1),
-        "the gull",
-    );
-    await park.advance(0.25);
+let gull = must(near(), "a gull at a guest's head");
+// By day at noon from here on, so the birds and fish are seen in full light; held still while the light comes.
+await ui.click("bar/Top_Pause");
+park.setDayMode("day");
+park.setTime(0.5);
+await frames(150);
+await ui.click("bar/Top_Pause");
+const same = (b: { col: number; row: number }) => Math.hypot(b.col - gull.col, b.row - gull.row) < 1;
+// The camera follows the gull while it goes for the guest, then stays where it struck.
+let aim = gull;
+let after = 0;
+let shot = 0;
+for (let i = 0; i < 300 && after < 4; ++i) {
+    const close = after > 0 || (typeof gull.toGuest === "number" && gull.toGuest < 4);
+    if (close) {
+        await look_at(aim, 5, aim.height + 3, 1.6 * (aim.height - ground(aim)));
+        await screenshot(`a gull going for a guest ${++shot}`);
+    }
+    await park.advance(close ? 0.15 : 0.25);
+    const next = park.wildBirds().find((b) => b.kind === "gull" && same(b));
+    if (next === undefined) break;
+    if (next.attacking) aim = next;
+    else ++after;
+    gull = next;
 }
-expect(
-    !park.wildBirds().some((b) => b.attacking && Math.hypot(b.col - struck.col, b.row - struck.row) < 1),
-    "the gull struck",
-);
-await ui.click("bar/Top_Pause");
-await frames(3);
-await look_down(struck.col, struck.row, 10);
-await screenshot("a guest a gull flew at");
-await ui.click("bar/Top_Pause");
+expect(after > 0, "the gull struck");
 
-// Fish: a school in the lake, under the surface.
+// Fish: a school in the lake, seen from under the water just behind it.
 const school = () => park.wildBirds().find((b) => b.kind === "mackerel");
 for (let i = 0; i < 10 && !school(); ++i) debug.use("add_fish");
 const fish = must(school(), "a school of fish");
-expect(map.tile(Math.floor(fish.col), Math.floor(fish.row))?.water !== undefined, "the fish in water");
+const surface = map.tile(Math.floor(fish.col), Math.floor(fish.row))?.water;
+expect(surface !== undefined, "the fish in water");
 await park.advance(3);
 const swimming = must(school(), "the school still there");
-await look_down(swimming.col, swimming.row, 16);
+await look_at(swimming, 4, surface! - 1, 2);
 await screenshot("fish in the lake");
 
 expect(debug.use("remove_wild_birds") >= 3, "the birds taken out");

@@ -1176,7 +1176,9 @@ namespace rct3::scene::park
     namespace
     {
         /// The park's people read and handed to the simulation, with the rides, path items, animals and the rest it runs.
-        void start_simulation(render::Device* device, ParkScene* scene, const config::game::GameInstall* install, const save::SaveFile* file, const save::ObjectIndex* index, const std::optional<parkfile::SavedPark>* saved, const save::model::WorldModel* world, const std::expected<save::model::ParkModel, save::Error>* park_model, const ui::StringTable* strings, random::Seed seed, const simulation::RatingModel* ratings, const simulation::BirdRates* bird_rates, const simulation::CrashTuning* crashes, const simulation::BalloonTuning* balloons)
+        void start_simulation(
+            render::Device* device, ParkScene* scene, const config::game::GameInstall* install, const save::SaveFile* file, const save::ObjectIndex* index, const std::optional<parkfile::SavedPark>* saved, const save::model::WorldModel* world, const std::expected<save::model::ParkModel, save::Error>* park_model, const ui::StringTable* strings, random::Seed seed, const simulation::RatingModel* ratings, const simulation::BirdRates* bird_rates, const simulation::CrashTuning* crashes,
+            const simulation::BalloonTuning* balloons)
         {
             const auto log = logging::logger("park");
             auto people = profiling::section("ReadPeople", [&] { return save::model::load_people(file, index); });

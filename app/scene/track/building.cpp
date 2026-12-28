@@ -88,7 +88,6 @@ namespace rct3::scene::track
         constexpr std::string_view kNotOwned = "PlaceObject_NotOwned"; ///< A piece off land the park owns
         constexpr std::string_view kInGround = "PlaceObject_IntersectsGround";
         constexpr std::string_view kTooHigh = "PlaceObject_TooHigh";
-        constexpr std::string_view kCostLabel = "ShopItem_CostValue";
         /// The roles track files give pieces (ovl::TrackSection::role) that have a picture of their own in the
         /// construction panel, and the picture.
         struct RoleIcon
@@ -258,7 +257,7 @@ namespace rct3::scene::track
         }
 
         /// The panel's view of what the building offers now.
-        ui::screens::build::ConstructionView panel_view(const park::ParkScene* scene, const TrackBuilding* b, const ui::InterfaceAssets* assets, i32 currency, ui::screens::info::DistanceUnits units)
+        ui::screens::build::ConstructionView panel_view(const park::ParkScene* scene, const TrackBuilding* b, const ui::InterfaceAssets* assets, ui::screens::info::DistanceUnits units)
         {
             ui::screens::build::ConstructionView v;
             v.curves.fill(ui::screens::build::IconState::Dis);
@@ -320,8 +319,6 @@ namespace rct3::scene::track
                     if (const auto at = v.piece.find(kNameMark); at != std::u16string::npos)
                         v.piece.replace(at, kNameMark.size(), ui::screens::info::attraction_name(&scene->rides.rides.at(b->ride->value).base, &*assets->strings));
                 }
-                const auto shown_currency = ui::currency(&*assets->strings, currency);
-                v.cost = std::u16string(assets->strings->get(kCostLabel)) + u" " + ui::money_text(&shown_currency, b->ghost_cost);
                 // The settings the piece is built with. A brake's or block brake's speed is stored in whole m/s and
                 // shown in tenths of the player's unit, a step a metre a second; the ride's for its kind until set.
                 // shortcut: nothing holds a train for the time yet, upgrade with holding brakes.
@@ -1328,7 +1325,7 @@ namespace rct3::scene::track
         else if (!b.proposed.empty())
             show_way(scene, &b, assets, b.proposed);
         ghost_textures(device, scene, &b.ghost_mesh);
-        panel->show(panel_view(scene, &b, assets, currency, units));
+        panel->show(panel_view(scene, &b, assets, units));
         // The disc shows the piece to lay alone, turning, with its price across it.
         std::u16string price;
         if (b.ghost && b.picked && c != nullptr)

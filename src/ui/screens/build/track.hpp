@@ -8,11 +8,12 @@
 // water, wide channel, booster: those the track has pieces with; then which way the cars face, on rides where
 // the player sets it), two to a column, then the bank dial: eight small buttons
 // round a disc, upside down at the top, level at the bottom. A toggle the picked piece cannot have is hidden
-// in its place, not greyed. Under the rows go the picked piece's name and its price, and the buttons that finish the track
-// for the player and that pull down the last piece sit to the right of them. Between the dial and the list,
+// in its place, not greyed. Under the rows goes the picked piece's name (its price shows on the disc), and the buttons that
+// finish the track for the player and that pull down the last piece sit to the right of it. Between the dial and the list,
 // the pieces with a picture of their own (stations, photo sections, brakes) stand as picture buttons, two by
-// two, moving right with the dial when it moves. Boxes for the picked piece's settings (how far the cars turn,
-// how long a train is held, a brake's speed) stand right of its price, those it has. The right part lists the other pieces with a
+// two, filled row by row, moving right with the dial when it moves; one that cannot go on where the track ends is left out, its
+// place kept, as the finishing button is while there is no open end. Boxes for the picked piece's settings (how
+// far the cars turn, how long a train is held, a brake's speed) stand right of its name, those it has. The right part lists the other pieces with a
 // use of their own (loops, helices and the like) in a list of striped rows, each its name after two small
 // marks for the way it goes and its kind. Pieces that cannot go on where the track ends stay in their place,
 // greyed. A line divides the rows of buttons from the name below them.
@@ -63,8 +64,7 @@ namespace rct3::ui::screens::build
         inline constexpr f32 kDialSize = 60;
         inline constexpr f32 kBankSize = 17;
         inline constexpr f32 kLabelLeft = 40;
-        inline constexpr f32 kNameTop = 66;
-        inline constexpr f32 kCostTop = 81;
+        inline constexpr f32 kNameTop = 72;
         inline constexpr f32 kLabelWidth = 220;
         inline constexpr f32 kLabelHeight = 15;
         inline constexpr Point kDemolishAt { 322, 72 };
@@ -87,8 +87,8 @@ namespace rct3::ui::screens::build
         inline constexpr f32 kSpecialSize = 28;
         inline constexpr f32 kSpecialStep = 30;
         inline constexpr usize kSpecials = 4;
-        inline constexpr f32 kParamsRight = 272; ///< Where the last setting box ends, on the price's row
-        inline constexpr f32 kParamsTop = 80;
+        inline constexpr f32 kParamsRight = 272; ///< Where the last setting box ends, on the name's row
+        inline constexpr f32 kParamsTop = 71;
         inline constexpr f32 kParamIconSize = 18; ///< Of the picture before each box
         inline constexpr f32 kParamHeight = 18;
         inline constexpr f32 kParamGap = 6;
@@ -176,7 +176,7 @@ namespace rct3::ui::screens::build
         bool offered = true; ///< It can go on where the track ends; greyed otherwise
     };
 
-    /// What the panel shows: one state per button, the piece's name and price, the named pieces.
+    /// What the panel shows: one state per button, the piece's name, the named pieces.
     struct ConstructionView
     {
         std::array<IconState, construction_panel::kCurves> curves { };
@@ -192,7 +192,6 @@ namespace rct3::ui::screens::build
         bool heights_shown = false;
         bool heights_locked = false; ///< Shown for every ride, from the view menu, so the button cannot hide them
         std::u16string piece;        ///< Name of the piece picked, empty when nothing fits
-        std::u16string cost;
         std::vector<NamedPiece> named;
         std::optional<usize> named_on; ///< The one picked
         /// The picked piece's settings, in PieceParam order, those it has.
@@ -289,10 +288,6 @@ namespace rct3::ui::screens::build
         {
             return *piece_;
         }
-        [[nodiscard]] widgets::Label& cost_label() const
-        {
-            return *cost_;
-        }
         [[nodiscard]] widgets::Button& special_button(usize i) const
         {
             return *specials_.at(i);
@@ -337,7 +332,6 @@ namespace rct3::ui::screens::build
         std::vector<usize> listed_;   ///< The named pieces in the list, by index in the view
         std::vector<usize> pictured_; ///< Those with picture buttons, by index in the view
         widgets::Label* piece_ = nullptr;
-        widgets::Label* cost_ = nullptr;
         std::vector<ConstructionEvent> events_;
     };
 

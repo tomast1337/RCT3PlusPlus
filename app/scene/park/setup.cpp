@@ -394,16 +394,42 @@ namespace rct3::scene::park
             };
             for (const auto& [item, look] : items)
                 scene->carried_looks.emplace(std::format("{}:cid", item), CarriedLook { shape_of(item), look.remains.empty() ? std::nullopt : shape_of(look.remains) });
-            // Balloons share one shape, the one balloon in the main items, each wearing its own picture on the balloon, the
-            // plain one painted in the colour its stall gives it: one model for each colour, its picture painted under a name
-            // of its own.
+            // Balloons share one shape, the one balloon in the main items, whose ball takes a single colour: each is drawn
+            // as its item's picture on a flat card in place of the ball, a square as tall as the ball and centred on it,
+            // which the scene turns to face the eye, on the shape's string. The plain balloon names no picture and wears
+            // the recolourable one named for it, painted in the colour its stall gives it: one model for each colour, its
+            // picture painted under a name of its own.
             constexpr std::string_view kBalloonShape = "VanillaBalloon";
+            constexpr std::string_view kPlainBalloon = "Balloon";
             const std::string balloon_overlay = std::format("{}/MainCarriedItems", folder);
             for (const auto& [item, worn] : balloons)
             {
                 auto model = loader.load_shape(kBalloonShape, balloon_overlay);
-                if (!model || (!worn.first.empty() && !loader.retexture_first_part(&*model, worn.first, worn.second)))
+                if (!model || !loader.retexture_first_part(&*model, worn.first.empty() ? kPlainBalloon : worn.first, worn.second))
                     continue;
+                {
+                    rct3::park::object::ModelPart& ball = model->levels.front().parts.front();
+                    glm::vec3 low(std::numeric_limits<f32>::max());
+                    glm::vec3 high(-std::numeric_limits<f32>::max());
+                    for (const rct3::park::object::ModelVertex& v : ball.vertices)
+                    {
+                        low = glm::min(low, v.position);
+                        high = glm::max(high, v.position);
+                    }
+                    const glm::vec3 mid = (low + high) * 0.5f;
+                    const f32 half = (high.y - low.y) * 0.5f;
+                    // Lit as a top face is, whichever way it turns: the picture has its own shading. Its first row is
+                    // the bottom, where the knot is.
+                    ball.vertices = {
+                        { .position = mid + glm::vec3(-half, -half, 0.0f), .uv = { 0.0f, 0.0f } },
+                        { .position = mid + glm::vec3(half, -half, 0.0f), .uv = { 1.0f, 0.0f } },
+                        { .position = mid + glm::vec3(half, half, 0.0f), .uv = { 1.0f, 1.0f } },
+                        { .position = mid + glm::vec3(-half, half, 0.0f), .uv = { 0.0f, 1.0f } },
+                    };
+                    ball.indices = { 0, 1, 2, 0, 2, 3 };
+                    ball.blend = rct3::park::object::PartBlend::Cutout;
+                    ball.one_sided = false;
+                }
                 add_pictures(model);
                 auto& looks = scene->balloon_looks[std::format("{}:cid", item)];
                 const rct3::park::object::ModelPart& body = model->levels.front().parts.front();

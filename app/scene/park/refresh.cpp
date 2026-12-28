@@ -214,9 +214,13 @@ namespace rct3::scene::park
         /// Places the people near enough to see that stand still, or those that move and may be in `view`, as
         /// they are at `clock`, at `levels`. With `simulate`, the simulated guests count as moving and stand
         /// where the simulation has them. The still ones read only what is set when the park loads besides the
-        /// arguments, so they may be placed beside the frame; the moving ones only on it. Added to `placed`.
-        void place_people(std::vector<rct3::park::person::PlacedPerson>* placed, const ParkScene* scene, const rct3::park::object::ObjectLevels* levels, f32 clock, bool moving, glm::mat4 view, bool simulate)
+        /// arguments, so they may be placed beside the frame; the moving ones only on it. Balloons face `eye`. Added
+        /// to `placed`.
+        void place_people(std::vector<rct3::park::person::PlacedPerson>* placed, const ParkScene* scene, const rct3::park::object::ObjectLevels* levels, f32 clock, bool moving, glm::mat4 view, glm::vec3 eye, bool simulate)
         {
+            // A balloon's card at `at`, `size` times its own, turned round the upright to face the eye: from above it
+            // still stands, as a picture of a balloon does.
+            const auto facing_eye = [&](glm::vec3 at, f32 size) { return glm::scale(glm::rotate(glm::translate(glm::mat4(1.0f), at), std::atan2(eye.x - at.x, eye.z - at.z), glm::vec3(0.0f, 1.0f, 0.0f)), glm::vec3(size)); };
             // A balloon of item `symbol` in colour `colour`, or in the only one it has; none when its shape is missing.
             const auto balloon_look = [&](std::string_view symbol, u8 colour) -> const rct3::park::object::ObjectModel* {
                 const auto found = scene->balloon_looks.find(symbol);
@@ -241,15 +245,13 @@ namespace rct3::scene::park
                 // float of their own rides that instead.
                 if (scene->swim_ring && shown.guest != entt::null && scene->sim.registry.all_of<simulation::Floating>(shown.guest) && !own_float(&*scene->person_models, &*pose))
                     placed->push_back({ .world = pose->world, .held = &*scene->swim_ring });
-                // A balloon on its string, held up from the left hand: it turns and grows with them, but stays upright.
+                // A balloon on its string, held up from the left hand: it grows with them and stays upright.
                 const auto* balloon = shown.guest != entt::null ? scene->sim.registry.try_get<simulation::Balloon>(shown.guest) : nullptr;
                 const auto* balloon_model = balloon != nullptr ? balloon_look(balloon->symbol, balloon->colour) : nullptr;
                 if (balloon_model != nullptr && scene->person_models)
                     if (const auto hand = rct3::park::person::left_hand(&*scene->person_models, &*pose))
                     {
-                        glm::mat4 at = pose->world;
-                        at[3] = pose->world * glm::vec4(*hand, 1.0f);
-                        placed->push_back({ .world = at, .held = balloon_model });
+                        placed->push_back({ .world = facing_eye(glm::vec3(pose->world * glm::vec4(*hand, 1.0f)), glm::length(glm::vec3(pose->world[1]))), .held = balloon_model });
                     }
             }
             // Crazy golf balls out on their holes.
@@ -299,7 +301,7 @@ namespace rct3::scene::park
                 {
                     const glm::vec3 at = simulation::balloon_place(&scene->sim, e, scene->sim_time);
                     if (const auto* model = balloon_look(loose.symbol, loose.colour); model != nullptr && maybe_in_view(view, at))
-                        placed->push_back({ .world = glm::translate(glm::mat4(1.0f), at), .held = model });
+                        placed->push_back({ .world = facing_eye(at, 1.0f), .held = model });
                 }
                 // The animals' toys where they lie.
                 for (const auto [e, toy, pose] : scene->sim.registry.view<const simulation::Toy, const simulation::Pose>().each())
@@ -1321,8 +1323,8 @@ namespace rct3::scene::park
             return { };
         const rct3::park::object::ObjectLevels levels = person_levels(scene, eye);
         std::vector<rct3::park::person::PlacedPerson> placed;
-        place_people(&placed, scene, &levels, 0, false, view, scene->simulate);
-        place_people(&placed, scene, &levels, scene->people_clock, true, view, scene->simulate);
+        place_people(&placed, scene, &levels, 0, false, view, eye, scene->simulate);
+        place_people(&placed, scene, &levels, scene->people_clock, true, view, eye, scene->simulate);
         // Riders sit as the cars seat them, without the reactions the riders' own build gives them.
         for (usize i = 0; i < scene->shown_people.size(); ++i)
         {
@@ -1558,13 +1560,13 @@ namespace rct3::scene::park
             rct3::park::object::ObjectLevels levels = person_levels(scene, eye);
             if (levels != scene->people_levels)
             {
-                scene->people_build = std::async(std::launch::async, [scene, levels = std::move(levels), view, simulate = scene->simulate] {
+                scene->people_build = std::async(std::launch::async, [scene, levels = std::move(levels), view, eye, simulate = scene->simulate] {
                     profiling::register_thread("PeopleWorker");
                     PeopleBuild built;
                     rct3::park::person::PersonRuns runs;
                     built.mesh = profiling::section("Still", [&] {
                         std::vector<rct3::park::person::PlacedPerson> placed;
-                        place_people(&placed, scene, &levels, 0, false, view, simulate);
+                        place_people(&placed, scene, &levels, 0, false, view, eye, simulate);
                         return rct3::park::person::person_mesh(&*scene->person_models, placed, &runs);
                     });
                     built.levels = levels;
@@ -1656,7 +1658,7 @@ namespace rct3::scene::park
         {
             const profiling::Scope zone("Moving");
             scene->moving_placed.clear();
-            place_people(&scene->moving_placed, scene, &scene->people_levels, scene->people_clock, true, view, scene->simulate);
+            place_people(&scene->moving_placed, scene, &scene->people_levels, scene->people_clock, true, view, eye, scene->simulate);
             scene->moving_build = scene->moving_jobs->run([&library = *scene->person_models, &runs = scene->moving_runs, &placed = scene->moving_placed, spare = std::move(spare)] mutable { return rct3::park::person::person_mesh(&library, placed, &runs, std::move(spare)); });
         }
         // Likewise the riders' mesh it replaces.

@@ -14,7 +14,7 @@
 // car is not carried off its platform but eased off at a walk, the slope taking it from there. In its turns an open slide's car swings up the trough's wall, as far as the
 // turn's pull outweighs gravity and the wall's friction; swung up past the rims it flies out and crashes. On a shuttle the train runs back and forth between the
 // track's ends, counting its passes through the station. A train that runs off either end of a track with two
-// ends, a shuttle's or an unfinished circuit's, crashes. A tower's car ridden up and down is carried up and back at
+// ends, a shuttle's or an unfinished circuit's, crashes; a launched tower's stops at its top and falls. A tower's car ridden up and down is carried up and back at
 // the ride's speed (tower_car.hpp). The speeds are the ride's own, as its park keeps them.
 //
 // Units are metres and seconds.

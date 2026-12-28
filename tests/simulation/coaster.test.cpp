@@ -934,6 +934,24 @@ TEST_CASE("a launched tower's train is braked as it falls back, then pushed up a
     CHECK(top[1] < top[0]);
 }
 
+TEST_CASE("a tower's train launched harder than its tower is tall stops at the top and falls, round all its circuits")
+{
+    Coaster c = tower(Shuttle::Tower, 3);
+    c.launch_speed = 60; // Enough to rise far past the 60 m tower
+    f32 highest = 0;
+    bool back = false;
+    for (i32 i = 0; i < 4000 && !back; ++i)
+    {
+        back = drive(&c, 0.05f);
+        highest = std::max(highest, c.at);
+    }
+    CHECK(back);
+    CHECK_FALSE(c.crashed);
+    CHECK(c.passed == 3);
+    CHECK(c.at == 5);
+    CHECK(highest == doctest::Approx(65));
+}
+
 TEST_CASE("a drop tower's train is held at the top of its climb before it falls")
 {
     Coaster c = tower(Shuttle::Drop, 1);

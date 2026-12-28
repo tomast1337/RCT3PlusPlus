@@ -660,6 +660,7 @@ namespace rct3::simulation
             auto* race = fleet != nullptr ? r.try_get<Race>(e) : nullptr;
             auto& standing = world->buffers.standing; // The train standing at each station, ready to load
             standing.assign(1 + ride.stops.size(), std::nullopt);
+            bool crashed_now = false; // A train of the park's crashed this step, sending its queue away (7.)
             if (fleet != nullptr)
             {
                 if (!fleet->trains.empty() && !(upkeep.broken && upkeep.kind == Breakdown::EmergencyStop))
@@ -947,6 +948,7 @@ namespace rct3::simulation
                                 think(&r, g, ThoughtKind::Disaster, e, now);
                         attraction.open = false;
                         attraction.testing = false;
+                        crashed_now = true;
                     }
 
                     // 11. The first train standing at a station is the one there to load; in a race, the first kart
@@ -1186,7 +1188,7 @@ namespace rct3::simulation
                 }
             }
 
-            // 7. Each station's queue thins in the rain, and empties while the ride is broken.
+            // 7. Each station's queue thins in the rain, and empties while the ride is broken or once a train has crashed.
             for (usize station = 0; station <= ride.stops.size(); ++station)
             {
                 auto& queue = station == 0 ? ride.queue : ride.stops[station - 1].queue;
@@ -1202,15 +1204,18 @@ namespace rct3::simulation
                         return true;
                     });
                 }
-                // A broken ride's queue gives up, put out at the far end of the line.
-                if (upkeep.broken)
+                // A broken ride's queue gives up, put out at the far end of the line; so does a crashed one's, all at once.
+                if (upkeep.broken || crashed_now)
                 {
                     for (const entt::entity guest : queue)
                     {
                         if (!r.valid(guest))
                             continue;
-                        auto& mood = r.get<Mood>(guest);
-                        mood.happiness.value = clamp01(mood.happiness.value - kTuning.wear.breakdown_gloom.value);
+                        if (upkeep.broken)
+                        {
+                            auto& mood = r.get<Mood>(guest);
+                            mood.happiness.value = clamp01(mood.happiness.value - kTuning.wear.breakdown_gloom.value);
+                        }
                         leave_queue(guest, entrance);
                     }
                     queue.clear();

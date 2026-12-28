@@ -68,6 +68,27 @@ TEST_CASE("a train off the end of its track crashes: the ride closes and its rid
     CHECK(thought(&r, g, ThoughtKind::BeenInjured));
 }
 
+TEST_CASE("a crash sends the ride's whole queue away at once")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 4, 0 });
+    const auto ride = unfinished(&park);
+    auto& r = park.world().registry;
+    std::vector<entt::entity> guests;
+    for (i32 i = 0; i < 5; ++i)
+    {
+        guests.push_back(park.guest({ 4, 0 }, { .cash = { 1000 } }));
+        r.get<Errand>(guests.back()) = { ErrandKind::Heading, ride, 0 };
+    }
+    CHECK(park.run_until([&] { return !r.get<CycleRide>(ride).queue.empty() && !r.get<Trains>(ride).riders[0].empty(); }, 30));
+    CHECK(park.run_until([&] { return r.all_of<Wrecks>(ride); }, 30));
+    park.run(1);
+    CHECK(r.get<CycleRide>(ride).queue.empty());
+    for (const entt::entity g : guests)
+        if (const auto* errand = r.try_get<Errand>(g)) // The thrown riders have none till they are up again
+            CHECK(errand->kind != ErrandKind::Queueing);
+}
+
 TEST_CASE("riders thrown from a crashed train fly on the way it went, land knocked over, then walk back to the paths")
 {
     Sandbox park;

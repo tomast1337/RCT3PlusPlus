@@ -1,0 +1,27 @@
+{
+  "about": "How a pool slide's car rides its slide: setting off, swinging up the trough's wall in the turns, the booster jets, the way back through the pool and the flight off an open end. Each entry's value is the number the game uses; its note says what it does and in what unit. How fast a car swings, how its swing dies down and the friction and air that slow it come from each car's own file, not from here. To change these, copy this file into your config folder as pool_slides.json: entries you leave out there keep the values here.",
+  "setting_off": {
+    "leave": { "value": 1, "note": "A car is eased off its platform at this speed, the slope taking it from there. Measured: a car setting off in a saved park (metres a second)" },
+    "ease": { "value": 4, "note": "It is sped up to that by this. Chosen by eye (metres a second, each second)" }
+  },
+  "trough": {
+    "rim": { "value": 1.5708, "note": "A car swung this far up the wall of an open trough goes over its rim and flies out. The rims are the trough's rails, level with the line the car swings from; every trough is taken as railed level with it (radians)" },
+    "bend_reach": { "value": 2, "note": "A turn's pull on a car is worked out from the track this far either side of it, so the corners between the track's points do not jolt it. Chosen by eye (metres)" },
+    "arm": { "value": 0.77, "note": "From the middle of the swing down to the car, where the car's shape gives none. A body slide's car's, matching one under way in a saved park (metres)" }
+  },
+  "jets": {
+    "pull": { "value": 15, "note": "Booster jets push a car over them by this while it is slower than their set speed. Chosen by eye (metres a second, each second)" }
+  },
+  "pool_return": {
+    "wade": { "value": 2.9, "note": "A car is carried through the pool at this on its way back to its lift. Measured: a car of a tested slide in the original game (metres a second)" },
+    "wade_drag": { "value": 40, "note": "The water slows a faster car by this, down to that. Measured likewise: 13 metres a second down to 3 in 2 metres (metres a second, each second)" }
+  },
+  "off_the_end": {
+    "afloat_drag": { "value": 1.5, "note": "Of its speed, the share a car afloat loses each second. Chosen by eye (share a second)" },
+    "afloat": { "value": 10, "note": "A car run off an open end is gone this long after it left the track. Measured: in the original game such a car is back on its track ten seconds after it left it (seconds)" },
+    "sink": { "value": 1, "note": "In its last second it sinks this far, out of sight. Chosen by eye (metres)" },
+    "settle": { "value": 0.5, "note": "A car come down nose first takes this long to lie level afloat. Chosen by eye (seconds)" },
+    "wall_search": { "value": 100, "note": "How far ahead along its flight the pool's far wall is looked for: past any slide's throw. Chosen by eye (metres)" },
+    "nose": { "value": 1, "note": "A car stopped by the pool's wall stops with its middle this far short of it, from its middle to its nose. Chosen by eye (metres)" }
+  }
+}

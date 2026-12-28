@@ -3,6 +3,7 @@
 
 #include "core/types.hpp"
 #include "simulation/ratings.hpp"
+#include "simulation/slide_tuning.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -1355,7 +1356,7 @@ namespace
         c.speed = speed;
         c.running = true;
         c.launched = true;
-        c.trough = Trough { .damping = { 2 }, .centring = { 1 }, .friction = 0.5f };
+        c.trough = Trough { .damping = { 2 }, .centring = { 1 }, .friction = 0.5f, .length = { 0.77f } };
         return c;
     }
 } // namespace
@@ -1425,7 +1426,7 @@ TEST_CASE("a slide's car taken round onto its lift is not swung up the wall by t
 TEST_CASE("a slide's car on the straight stays in the middle of its trough")
 {
     Coaster c = hill();
-    c.trough = Trough { .damping = { 2 }, .centring = { 1 }, .friction = 0.5f };
+    c.trough = Trough { .damping = { 2 }, .centring = { 1 }, .friction = 0.5f, .length = { 0.77f } };
     c.points = { { 0, 0, 0 }, { 0, 0, 10 }, { 0, 15, 40 }, { 0, 0, 70 }, { 0, 0, 100 } };
     c.running = true;
     for (i32 i = 0; i < 200 && c.running; ++i)
@@ -1650,7 +1651,7 @@ TEST_CASE("a car off a slide's end flies on, comes down on its water ahead and f
     f32 t = 0;
     while (fly(&f, 0.1f) && t < 20)
         t += 0.1f;
-    CHECK(t == doctest::Approx(kGone.value - 1 - fall * 1.5f - 0.1f).epsilon(0.05));
+    CHECK(t == doctest::Approx(slide_tuning().afloat.value - 1 - fall * 1.5f - 0.1f).epsilon(0.05));
     CHECK(f.at.y < 1);
 }
 

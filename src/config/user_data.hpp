@@ -58,6 +58,7 @@ namespace rct3::config
         RideRatings,    ///< The user's own ride rating model, when they keep one (simulation/ratings.hpp)
         WildLife,       ///< The user's own numbers for the park's wild birds, when they keep them (simulation/bird_rates.hpp)
         CoasterCrashes, ///< The user's own numbers for coaster crashes, when they keep them (simulation/crash.hpp)
+        PoolSlides,     ///< The user's own numbers pool slides' cars ride by, when they keep them (simulation/slide_tuning.hpp)
         Count_,         ///< Number of files; not a file
     };
     inline constexpr usize kUserFileCount = static_cast<usize>(UserFile::Count_);

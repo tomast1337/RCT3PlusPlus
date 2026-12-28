@@ -6,6 +6,7 @@
 #include "simulation/import_park.hpp"
 #include "simulation/rides.hpp"
 #include "simulation/sandbox.hpp"
+#include "simulation/slide_tuning.hpp"
 #include "simulation/swimming.hpp"
 #include "simulation/systems.hpp"
 #include "simulation/tuning.hpp"
@@ -104,7 +105,7 @@ TEST_CASE("a swimmer goes up a slide ending in their pool, rides it free in thei
     CHECK(r.get<Attraction>(slide).open);
     const Coaster& train = r.get<Trains>(slide).trains.front();
     CHECK_FALSE(train.crashed);
-    CHECK(park.run_until([&] { return !train.splashed && standing_at(&train).has_value(); }, 10 + kGone.value));
+    CHECK(park.run_until([&] { return !train.splashed && standing_at(&train).has_value(); }, 10 + slide_tuning().afloat.value));
 }
 
 TEST_CASE("a fast slide's car and rider thrown at a small pool's far wall stop at it and come down in the water")

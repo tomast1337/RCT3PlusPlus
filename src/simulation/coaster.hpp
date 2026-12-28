@@ -147,9 +147,9 @@ namespace rct3::simulation
         units::PerSecond centring { }; ///< How fast it is drawn back to the trough's middle
         f32 friction = 0;              ///< Of the car on the wall, held back as it swings by this much of the weight pressing it there
         f32 pull = 1;                  ///< Of a turn's pull, the share that swings it up the wall
-        /// From the middle of its swing, on the track's line, down to the car: its shape's pivot height. A body
-        /// slide's car's, matching one under way in a saved park, unless the car's shape gives its own.
-        units::Distance length { 0.77f };
+        /// From the middle of its swing, on the track's line, down to the car: its shape's pivot height, or the
+        /// slides' arm where the shape gives none.
+        units::Distance length { };
         units::Distance pivot { }; ///< Up from where the car is drawn to the middle of its swing on the car's shape
     };
 
@@ -170,12 +170,8 @@ namespace rct3::simulation
         units::Distance reach { std::numeric_limits<f32>::infinity() };
     };
 
-    /// After it left the track, a car off a slide's end is gone. Measured: a capture of the original game, where
-    /// such a car is back on its track ten seconds after it left it.
-    inline constexpr units::Seconds kGone { 10 };
-
     /// Moves `flight` on by `seconds`: flying it falls, and comes down on its water; afloat it drifts on slowing
-    /// and sinks in its last second. False once kGone seconds have passed since it left the track and it is gone.
+    /// and sinks in its last second. False once it is gone, the slides' afloat time after it left the track.
     /// Where it is comes out the same however its time is cut into steps, so a flight can be flown again from its
     /// start to any moment of it.
     bool fly(Flight* flight, f32 seconds);

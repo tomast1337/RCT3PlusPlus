@@ -79,6 +79,7 @@
 #include "simulation/game_speed.hpp"
 #include "simulation/park/messages.hpp"
 #include "simulation/ratings.hpp"
+#include "simulation/slide_tuning.hpp"
 #include "simulation/systems.hpp"
 #include "simulation/weather_cycle.hpp"
 #include "strings/unicode.hpp"
@@ -813,6 +814,20 @@ int main(int argc, char** argv)
         {
             if (auto parsed = rct3::simulation::parse_crash_tuning(**text, &crash_tuning))
                 crash_tuning = *parsed;
+            else
+                log.warning("{}: {}", path->string(), parsed.error());
+        }
+    }
+    // How pool slides' cars ride: the user's own numbers where they set them, else those built in.
+    if (const auto path = user_file(config::UserFile::PoolSlides))
+    {
+        const auto text = config::read_text_file(&*path);
+        if (!text)
+            log.warning("{}", text.error());
+        else if (*text)
+        {
+            if (const auto parsed = rct3::simulation::parse_slide_tuning(**text, &rct3::simulation::slide_tuning()))
+                rct3::simulation::use_slide_tuning(&*parsed);
             else
                 log.warning("{}: {}", path->string(), parsed.error());
         }

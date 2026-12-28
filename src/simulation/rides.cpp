@@ -20,6 +20,7 @@
 #include "simulation/race.hpp"
 #include "simulation/ratings.hpp"
 #include "simulation/ride_walks.hpp"
+#include "simulation/slide_tuning.hpp"
 #include "simulation/swimming.hpp"
 #include "simulation/systems.hpp"
 #include "simulation/tuning.hpp"
@@ -867,14 +868,12 @@ namespace rct3::simulation
                         const glm::vec3 way = track_way(&train, train.at);
                         train.flight = Flight { .from = at, .way = way, .at = at, .velocity = way * train.speed, .water = std::min(water, at.y), .speed = { train.speed } };
                         // A pool's far wall stops it, its middle half a car short of it, however far it would fly.
-                        constexpr units::Distance kFar { 100 };   ///< On it looks for the wall. Chosen by eye: past any slide's throw
-                        constexpr units::Distance kHalfCar { 1 }; ///< From a slide car's middle to its nose. Chosen by eye
                         if (const glm::vec2 level { way.x, way.z }; pool != nullptr && glm::length(level) > 1e-3f)
                         {
                             const glm::vec2 from { at.x, at.z };
-                            const glm::vec2 far = from + glm::normalize(level) * kFar.value;
+                            const glm::vec2 far = from + glm::normalize(level) * slide_tuning().wall_search.value;
                             if (const glm::vec2 stop = pool_stop(pool, from, far, world->paths.tile_size); stop != far)
-                                train.flight->reach.value = std::max(glm::distance(from, stop) - kHalfCar.value, 0.0f);
+                                train.flight->reach.value = std::max(glm::distance(from, stop) - slide_tuning().nose.value, 0.0f);
                         }
                         // It flies the rest of the step it ran off in.
                         fly(&*train.flight, off_for(train));

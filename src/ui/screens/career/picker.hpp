@@ -54,9 +54,9 @@ namespace rct3::ui::screens::career
         std::string no_picture; ///< Shown for a career without a picture
         std::string name_box_focused;
         font::FontRole font = font::FontRole::Small;
-        Color text_colour = hex("#000000");
-        Color hover_colour = hex("#2484be");
-        std::array<Color, 2> row_colours { hex("#efe8ef"), hex("#ffffff") };
+        Color text_colour { };
+        Color hover_colour { };
+        std::array<Color, 2> row_colours { };
 
         f32 width = 380;
         f32 subtitle_height = 21; ///< Band above the list for the line saying what to do

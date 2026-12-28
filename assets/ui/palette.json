@@ -1,0 +1,116 @@
+{
+  "about": "The interface's colours by role: the game's own look. Each colour is { value, about }, the value \"#rrggbb\" or \"#rrggbbaa\" (the last pair the opacity). Edit freely, or put a file of the same shape in the config folder as palette.json; colours left out keep these, and a file with a colour name the interface does not know, or a value it cannot read, is set aside for this look.",
+  "ink": {
+    "text": { "value": "#000000", "about": "Text on paper" },
+    "text_disabled": { "value": "#7f7f7f", "about": "Text of what cannot be used, and a hint" },
+    "text_on_band": { "value": "#ffffff", "about": "Text on the blue strips, panels and bars" },
+    "accent": { "value": "#2484be", "about": "Window bands, captions, headings and hovered names" },
+    "selection": { "value": "#5aa8e6", "about": "Behind a highlighted row or menu item" },
+    "rule": { "value": "#000000", "about": "Title rules, the drawer's grip, the slider arrows' edges, where a dragged item drops" },
+    "text_faint": { "value": "#00000080", "about": "The loading screen's waiting stages and detail" },
+    "text_warning": { "value": "#7a1c00", "about": "The loading screen's warnings" },
+    "text_selection": { "value": "#007fff50", "about": "Behind selected text" },
+    "text_composition": { "value": "#007fff33", "about": "Behind text being composed" },
+    "band_selection": { "value": "#ffffff60", "about": "Behind selected text on a blue band" },
+    "section_text": { "value": "#b8d8f0", "about": "The info panel's section buttons but the shown one" }
+  },
+  "paper": {
+    "paper": { "value": "#ffffff", "about": "What content sits on" },
+    "paper_tint": { "value": "#fffbff", "about": "Where the game's pictures turn faintly pink" },
+    "paper_line": { "value": "#fff7ff", "about": "The fine lines across a window's body, in pairs" },
+    "paper_line_deep": { "value": "#fff4ff", "about": "The second line of each pair" },
+    "stripe": { "value": "#efe8ef", "about": "Behind every other row, or the chosen one" },
+    "side": { "value": "#c8c5c2", "about": "The thin sides of windows and the drawer" },
+    "panel_edge": { "value": "#cdcdcd", "about": "Round the small window's panel, between the track panel's parts" },
+    "box_line": { "value": "#bea9a9", "about": "Round boxes, lists and page arrows" },
+    "button_rim": { "value": "#c8c1c1", "about": "Round buttons" },
+    "tick_line": { "value": "#6b696b", "about": "Round tick boxes" },
+    "message_stripe": { "value": "#e5e5e5", "about": "Behind the older messages but every second one" },
+    "table_stripe": { "value": "#00000010", "about": "Over every other row of a table" },
+    "box_rule": { "value": "#d6d6d6", "about": "The info panel's page box, two lines on its margin's side" },
+    "divider": { "value": "#a3a3a3", "about": "Between the parts of a page of tools" },
+    "view_back": { "value": "#7f7f7f", "about": "In a round view that shows nothing" },
+    "separator": { "value": "#0000003c", "about": "Between groups of menu items and toolbar buttons" },
+    "window_grip": { "value": "#00000060", "about": "Marks in the bottom-right corner of a resizable window" },
+    "chosen_shade": { "value": "#00000040", "about": "Behind the chosen tool or buttons on a round panel" },
+    "chosen_ring": { "value": "#000000c0", "about": "Round the button picked on a round panel" }
+  },
+  "blues": {
+    "border": { "value": "#085fa2", "about": "Round lozenges; the face of scroll arrows and riders" },
+    "patch": { "value": "#56abe5", "about": "Selected rows, the park bar, discs, the land brush" },
+    "patch_border": { "value": "#4099d6", "about": "Round the patch" },
+    "disc_border": { "value": "#2a79af", "about": "Round discs" },
+    "icon": { "value": "#44c7ff", "about": "The window's icon disc, the light on button faces, level bars" },
+    "face_top": { "value": "#3a94c4", "about": "The top of the round buttons' discs" },
+    "face_rim": { "value": "#2072b0", "about": "Round the round buttons' discs" },
+    "line": { "value": "#52aae7", "about": "Round the front screen's disc, across its strip; the loading screen below its split" },
+    "spinner": { "value": "#1f70ae", "about": "The face of the spinner arrows" },
+    "strip": { "value": "#4babe4", "about": "The round panels' strips, the title button" },
+    "backdrop": { "value": "#2979ad", "about": "Behind the front screen; the loading screen above its split" },
+    "heading_band": { "value": "#2384bf", "about": "Behind a table's or a list's headings" },
+    "slider_rail": { "value": "#1464a0", "about": "The line a slider's arrows run along" },
+    "brush_dot": { "value": "#1d5f8a", "about": "In the middle of the land brush" }
+  },
+  "disabled": {
+    "disabled_light": { "value": "#ededed", "about": "The face of arrows that cannot be used, and their mark" },
+    "disabled_fill": { "value": "#c1c1c1", "about": "Their fill, and the rim of a lozenge that cannot be used" },
+    "disabled_rim": { "value": "#dedede", "about": "The rim of square arrows that cannot be used" },
+    "disabled_spinner": { "value": "#c7c7c7", "about": "Spinner arrows that cannot be used" }
+  },
+  "small_parts": {
+    "heading_box": { "value": "#d5d8d4", "about": "The box before a heading that opens and closes" },
+    "heading_sign": { "value": "#535b5d", "about": "The plus or minus in it" },
+    "slider_arrow": { "value": "#36ca4a", "about": "A slider's double arrow" },
+    "colour_ring": { "value": "#504f8c", "about": "Behind a colour in the colour picker" },
+    "colour_current": { "value": "#ffffff", "about": "Round the colour in use" },
+    "colour_back": { "value": "#74c0ea", "about": "Behind the colour picker" },
+    "colour_back_line": { "value": "#1f73b0", "about": "Round it" }
+  },
+  "front_screen": {
+    "veil": { "value": "#fbf9f8c0", "about": "Round the menu's disc" },
+    "under_ring": { "value": "#ffffffee", "about": "Under the disc's ring" },
+    "ring": { "value": "#f7f3f7", "about": "The disc's ring" },
+    "title_paper": { "value": "#fbf8f5", "about": "Behind the front screen's title" },
+    "label_band": { "value": "#f7f2f2", "about": "Behind the front screen buttons' names" }
+  },
+  "bars": {
+    "level_back": { "value": "#ece8f0", "about": "A level bar set by pressing along it, past its value" },
+    "bar_shade": { "value": "#00000040", "about": "Behind the filled part of a line's bar, or of the research bar" },
+    "research_bar": { "value": "#40b840", "about": "The filled part of the research bar" },
+    "plot_paper": { "value": "#ffffffa0", "about": "Behind a management window's graph" },
+    "plot_back": { "value": "#00000030", "about": "Behind a graph on a panel" },
+    "plot_rule": { "value": "#7f7f7f60", "about": "A graph's level lines and ticks" },
+    "plot_marker": { "value": "#202020c0", "about": "The line on a graph that marks a moment, as where a train is" },
+    "progress_track": { "value": "#a5d0f2", "about": "The loading screen's bar" },
+    "progress_fill": { "value": "#70abf1", "about": "Its filled part" },
+    "progress_edge": { "value": "#3578ac", "about": "Round the bar, and the stages' markers" }
+  },
+  "build_lists": {
+    "hover_wash": { "value": "#2484be30", "about": "Over the item under the pointer" },
+    "picked_wash": { "value": "#2484be60", "about": "Over the item picked" },
+    "pack_on": { "value": "#2484be90", "about": "Behind a pack filter that is on" },
+    "locked_veil": { "value": "#f4f0f8b0", "about": "Over items not invented yet" }
+  },
+  "overlays": {
+    "modal_shade": { "value": "#00000060", "about": "Over what a modal window shuts out" },
+    "limit_shade": { "value": "#00000066", "about": "Over what a tutorial step shuts out" },
+    "usable_light": { "value": "#ffffff66", "about": "Under what a tutorial step leaves usable" },
+    "focus_mark": { "value": "#000000a0", "about": "Round the widget with the keyboard focus" },
+    "world_label": { "value": "#000000a0", "about": "Behind labels over the park" }
+  },
+  "map": {
+    "map_text": { "value": "#1b1b1b", "about": "The legend's names" },
+    "map_text_off": { "value": "#1b1b1b70", "about": "The name of a kind of thing hidden on the map" },
+    "map_hover": { "value": "#3c78d830", "about": "Behind the row under the pointer" },
+    "swatch_line": { "value": "#00000060", "about": "Round each kind's colour" }
+  },
+  "sequencer": {
+    "sequencer_back": { "value": "#1e2a36", "about": "Behind the timeline" },
+    "sequencer_stripe": { "value": "#ffffff0d", "about": "Behind every other lane" },
+    "sequencer_rule": { "value": "#ffffff40", "about": "The ruler's marks" },
+    "sequencer_rule_text": { "value": "#d0dce8", "about": "The ruler's times" },
+    "sequencer_wave": { "value": "#4f7fa860", "about": "The music's loudness" },
+    "sequencer_marker": { "value": "#ffe14a", "about": "Where the display has got to" },
+    "sequencer_picked": { "value": "#ffffff", "about": "Round the picked bar" }
+  }
+}

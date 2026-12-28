@@ -105,7 +105,7 @@ namespace rct3::ui::widgets
         if (context.list.push_clip(r))
         {
             const Rect box { r.x0 + text_inset.x0 + nudge, r.y0 + text_inset.y0 + nudge, r.x1 - text_inset.x1 + nudge, r.y1 - text_inset.y1 + nudge };
-            draw_text(&context.list, &*f, text, box, { enabled ? text_colour : disabled_text_colour, Align::Centre, Align::Centre, false });
+            draw_text(&context.list, &*f, text, box, { enabled ? text_colour.value_or(context.palette.text) : disabled_text_colour.value_or(context.palette.text_disabled), Align::Centre, Align::Centre, false });
         }
         context.list.pop_clip();
     }

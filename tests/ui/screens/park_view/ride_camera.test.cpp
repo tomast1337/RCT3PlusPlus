@@ -27,7 +27,7 @@ namespace
             strings.add("RidecamGUI_DisabledTrain", u"Nur ein #");
             strings.add("RidecamGUI_NextRide", u"Nächster #");
             strings.add("RidecamGUI_Type", u"Zur #-Kamera");
-            panel = &desktop.root().add<RideCameraPanel>("ride_camera", game_skins::ride_camera_panel_style(&kGamePalette), &strings);
+            panel = &desktop.root().add<RideCameraPanel>("ride_camera", game_skins::ride_camera_panel_style(&builtin_palette()), &strings);
             frame();
         }
 

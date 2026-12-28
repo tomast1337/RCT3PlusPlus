@@ -68,10 +68,10 @@ namespace rct3::ui::screens::dialogs
         std::string name_box;
         std::string name_box_focused;
         font::FontRole font = font::FontRole::Small;
-        Color text_colour = hex("#000000");
-        Color line_colour = hex("#2484be"); ///< Of a row's lines and the hovered button's name
-        Color selected_colour = hex("#efe8ef");
-        Color faded_colour = hex("#ffffff"); ///< What the end of the reading fades to
+        Color text_colour { };
+        Color line_colour { }; ///< Of a row's lines and the hovered button's name
+        Color selected_colour { };
+        Color faded_colour { }; ///< What the end of the reading fades to
 
         f32 width = 410;
         f32 height = 296;

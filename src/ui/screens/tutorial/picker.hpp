@@ -76,7 +76,7 @@ namespace rct3::ui::screens::tutorial
         std::string start_icon;
         /// The disc's quarters round the buttons' centre: top left, top right, bottom left, bottom right.
         std::array<std::string, 4> quarters;
-        Color text_colour = hex("#000000");
+        Color text_colour { };
         bool round = false; ///< The front screen's design at one scale, as the screen under it is laid out
     };
 

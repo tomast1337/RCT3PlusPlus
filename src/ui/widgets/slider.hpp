@@ -25,14 +25,14 @@ namespace rct3::ui::widgets
     {
         std::string rail;  ///< Stretched along the track; a line of `rail_colour` when empty
         std::string thumb; ///< Family base name (see SkinLibrary), drawn at thumb_size
-        Color rail_colour = hex("#286eaa");
-        Color thumb_colour = hex("#3caa3c"); ///< When there is no thumb skin
+        Color rail_colour { };
+        Color thumb_colour { }; ///< When there is no thumb skin
         f32 rail_thickness = 3;
         f32 thumb_width = 18;
         f32 thumb_height = 13;
         bool bar = false; ///< A filled bar with no thumb, over the slider's whole rectangle; give thumb_width 0
-        Color bar_colour = hex("#44c7ff");
-        Color bar_back_colour = hex("#7f7f7f");
+        Color bar_colour { };
+        Color bar_back_colour { };
     };
 
     class Slider : public Widget

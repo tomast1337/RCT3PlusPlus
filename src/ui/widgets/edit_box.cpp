@@ -377,6 +377,8 @@ namespace rct3::ui::widgets
         if (!f)
             return;
         const Rect box = text_box();
+        const Palette& p = context.palette;
+        const Color ink = text_colour.value_or(p.text);
         if (context.list.push_clip(box))
         {
             // Text being composed is shown in place at the caret, as if typed.
@@ -390,19 +392,19 @@ namespace rct3::ui::widgets
             {
                 const f32 x0 = x_of(caret_);
                 const f32 x1 = x_of(caret_ + composition_.text.size());
-                context.list.fill({ x0, top, x1, bottom }, composition_colour);
-                context.list.fill({ x0, bottom - 1, x1, bottom }, text_colour);
+                context.list.fill({ x0, top, x1, bottom }, composition_colour.value_or(p.text_composition));
+                context.list.fill({ x0, bottom - 1, x1, bottom }, ink);
             }
             else if (has_selection() && has_keyboard_focus()) // As other programs do, only where keys go
             {
-                context.list.fill({ x_of(std::min(caret_, anchor_)), top, x_of(std::max(caret_, anchor_)), bottom }, selection_colour);
+                context.list.fill({ x_of(std::min(caret_, anchor_)), top, x_of(std::max(caret_, anchor_)), bottom }, selection_colour.value_or(p.text_selection));
             }
             const Rect line { origin, top, origin + text_width(&*f, shown) + 1, bottom };
-            draw_text(&context.list, &*f, shown, line, { enabled ? text_colour : disabled_text_colour, Align::Start, Align::Start, false });
+            draw_text(&context.list, &*f, shown, line, { enabled ? ink : disabled_text_colour.value_or(p.text_disabled), Align::Start, Align::Start, false });
             if (has_keyboard_focus() && blink_time_.value < kBlinkPeriod.value / 2)
             {
                 const f32 x = x_of(caret_ + composition_.caret);
-                context.list.fill({ x - kCaretHalfWidth, top, x + kCaretHalfWidth, bottom }, caret_colour);
+                context.list.fill({ x - kCaretHalfWidth, top, x + kCaretHalfWidth, bottom }, caret_colour.value_or(p.text));
             }
         }
         context.list.pop_clip();

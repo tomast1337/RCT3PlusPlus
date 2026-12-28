@@ -84,6 +84,10 @@ namespace rct3::scene::park
         {
             ui::screens::map::MapPanelStyle s;
             s.window = ui::game_skins::window_style(palette);
+            s.text = palette->map_text;
+            s.text_off = palette->map_text_off;
+            s.hover = palette->map_hover;
+            s.swatch_line = palette->swatch_line;
             return s;
         }
 

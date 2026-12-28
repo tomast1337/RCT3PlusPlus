@@ -83,10 +83,11 @@ namespace rct3::scene
 
     } // namespace
 
-    std::expected<FindGameScene, std::string> create_find_game_scene(render::Device* device, const config::game::InstallPlaces* places, std::optional<config::game::InstallProblem> problem, const std::filesystem::path* folder, std::string_view language, std::optional<f32> scale)
+    std::expected<FindGameScene, std::string> create_find_game_scene(render::Device* device, const config::game::InstallPlaces* places, std::optional<config::game::InstallProblem> problem, const std::filesystem::path* folder, std::string_view language, std::optional<f32> scale, const ui::Palette* palette)
     {
         FindGameScene scene;
         scene.scale = scale;
+        scene.palette = *palette;
         auto strings = ui::own_strings(language);
         if (!strings)
             return std::unexpected(std::format("strings: {}", strings.error()));

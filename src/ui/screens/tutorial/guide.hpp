@@ -56,7 +56,7 @@ namespace rct3::ui::screens::tutorial
         std::string button; ///< Skin family of Quit and Continue
         Rect button_inset;  ///< See Button::text_inset
         font::FontRole font = font::FontRole::Small;
-        Color text_colour = hex("#000000");
+        Color text_colour { };
         Rect step_line { 67, 46, 13, 21 }; ///< Left inset, top from the window's top, right inset, height
         f32 min_width = 282;               ///< Of the window
         f32 min_page_width = 281;          ///< A step may ask for a wider page, not a narrower one

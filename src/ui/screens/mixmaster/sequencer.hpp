@@ -52,16 +52,16 @@ namespace rct3::ui::screens::mixmaster
         usize least_lanes = 8; ///< Shown even while the display uses fewer
         f32 bar_shortest = 6;  ///< Of a shot's bar, so a short one can still be picked
         f32 label_room = 30;   ///< A bar narrower than this goes without its name
-        Color back = hex("#1e2a36");
-        Color stripe = hex("#ffffff0d"); ///< Behind every other lane
-        Color rule = hex("#ffffff40");   ///< The ruler's marks
-        Color rule_text = hex("#d0dce8");
-        Color wave = hex("#4f7fa860");
-        Color marker = hex("#ffe14a");
+        Color back { };
+        Color stripe { }; ///< Behind every other lane
+        Color rule { };   ///< The ruler's marks
+        Color rule_text { };
+        Color wave { };
+        Color marker { };
         std::array<Color, 3> kinds { hex("#e8743b"), hex("#3bd16f"), hex("#3b9ee8") }; ///< Of the bars, by particles::ShotKind
         Color untied = hex("#8a8a8a");                                                 ///< A shot tied to no base placed in the park, which fires nothing
-        Color picked = hex("#ffffff");                                                 ///< Round the picked bar
-        Color label = hex("#000000");
+        Color picked { };                                                              ///< Round the picked bar
+        Color label { };
         font::FontRole font = font::FontRole::Small;
         widgets::TabsStyle tabs; ///< Of the effect palette
         widgets::ListBoxStyle list;

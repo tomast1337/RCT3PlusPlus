@@ -29,8 +29,8 @@ namespace
 
         Fixture()
         {
-            drawer = &desktop.root().add<MessageDrawer>("messages", game_skins::message_drawer_style(&kGamePalette), &strings);
-            bar = &desktop.root().add<ParkBar>("bar", game_skins::park_bar_style(&kGamePalette), &strings);
+            drawer = &desktop.root().add<MessageDrawer>("messages", game_skins::message_drawer_style(&builtin_palette()), &strings);
+            bar = &desktop.root().add<ParkBar>("bar", game_skins::park_bar_style(&builtin_palette()), &strings);
             desktop.layout({ 0, 0, 1000, 700 });
             desktop.update({ });
         }
@@ -160,7 +160,7 @@ TEST_CASE("an award's message is named by the award, a fine's too")
 TEST_CASE("every message has an icon for its kind; only an award's leads somewhere by itself")
 {
     StringTable strings;
-    const MessageDrawerStyle style = game_skins::message_drawer_style(&kGamePalette);
+    const MessageDrawerStyle style = game_skins::message_drawer_style(&builtin_palette());
     simulation::park::ParkMessages messages;
     simulation::park::post(&messages, { .text_key = "Award_Award", .award = 11 });
     simulation::park::post(&messages, { .text_key = "ObjectiveMessage_WeekWarning" });
@@ -180,7 +180,7 @@ TEST_CASE("every message has an icon for its kind; only an award's leads somewhe
 TEST_CASE("a message telling a thought has the thought's face; others have none")
 {
     StringTable strings;
-    const MessageDrawerStyle style = game_skins::message_drawer_style(&kGamePalette);
+    const MessageDrawerStyle style = game_skins::message_drawer_style(&builtin_palette());
     simulation::park::ParkMessages messages;
     simulation::park::post(&messages, { .text_key = "Thought_PI_Stall_TooExpensive1", .subject = 3 });
     simulation::park::post(&messages, { .text_key = "RideFixedMessage", .subject = 7 });

@@ -32,7 +32,7 @@ namespace
                 s.kind = kind;
                 people.staff.push_back(s);
             }
-            const auto roster_style = game_skins::staff_roster_style(&kGamePalette);
+            const auto roster_style = game_skins::staff_roster_style(&builtin_palette());
             window = &desktop.root().add<StaffRoster>("Staff_Title", &roster_style, &strings, 520, 420);
             show();
         }

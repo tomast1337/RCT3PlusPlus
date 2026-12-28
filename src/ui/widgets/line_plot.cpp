@@ -94,12 +94,13 @@ namespace rct3::ui::widgets
 
     void LinePlot::draw(DrawContext& context) const
     {
+        const Color rule = rule_colour.value_or(context.palette.plot_rule);
         const Rect r = rect();
-        context.list.fill(r, background);
+        context.list.fill(r, background.value_or(context.palette.plot_back));
         for (i32 i = 1; i < rules; ++i)
         {
             const f32 y = std::round(r.y0 + r.height() * static_cast<f32>(i) / static_cast<f32>(rules));
-            context.list.fill({ r.x0, y, r.x1, y + 1 }, rule_colour);
+            context.list.fill({ r.x0, y, r.x1, y + 1 }, rule);
         }
         const usize across = span();
         for (const PlotTick& t : ticks)
@@ -108,7 +109,7 @@ namespace rct3::ui::widgets
             if (t.back + 1 > static_cast<f32>(across))
                 continue;
             const f32 x = std::round(r.x0 + plot_x(t.back, across, r.width()));
-            context.list.fill({ x, r.y1 - (t.major ? 2 * tick : tick), x + 1, r.y1 }, rule_colour);
+            context.list.fill({ x, r.y1 - (t.major ? 2 * tick : tick), x + 1, r.y1 }, rule);
         }
         if (!context.list.push_clip(r))
         {
@@ -149,12 +150,12 @@ namespace rct3::ui::widgets
         if (marker && *marker + 1 <= static_cast<f32>(across))
         {
             const f32 x = std::round(r.x0 + plot_x(*marker, across, r.width()));
-            context.list.fill({ x - 1, r.y0, x + 1, r.y1 }, marker_colour);
+            context.list.fill({ x - 1, r.y0, x + 1, r.y1 }, marker_colour.value_or(context.palette.plot_marker));
         }
         if (const auto back = pointed())
         {
             const f32 x = std::round(r.x0 + plot_x(static_cast<f32>(*back), across, r.width()));
-            context.list.fill({ x, r.y0, x + 1, r.y1 }, rule_colour);
+            context.list.fill({ x, r.y0, x + 1, r.y1 }, rule);
         }
         context.list.pop_clip();
     }

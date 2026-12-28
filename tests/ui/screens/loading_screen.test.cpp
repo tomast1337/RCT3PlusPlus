@@ -135,7 +135,7 @@ TEST_CASE("the screen draws the logo, its text, the bar and a marker per stage")
 
     SUBCASE("everything")
     {
-        const Look look { Picture { 5, 512, 256 }, &font, &font, &font };
+        const Look look { &builtin_palette(), Picture { 5, 512, 256 }, &font, &font, &font };
         DrawList list;
         const Content content { u"aa", stages, u"a", u"aa", 0.5f };
         draw(&list, screen, &look, &content);
@@ -147,7 +147,7 @@ TEST_CASE("the screen draws the logo, its text, the bar and a marker per stage")
     }
     SUBCASE("before the fonts, only the backdrop and the logo")
     {
-        const Look look { Picture { 5, 512, 256 } };
+        const Look look { &builtin_palette(), Picture { 5, 512, 256 } };
         DrawList list;
         const Content no_content;
         draw(&list, screen, &look, &no_content);
@@ -157,7 +157,7 @@ TEST_CASE("the screen draws the logo, its text, the bar and a marker per stage")
     }
     SUBCASE("nothing done yet: an empty track")
     {
-        const Look look { std::nullopt, &font, &font, &font };
+        const Look look { &builtin_palette(), std::nullopt, &font, &font, &font };
         DrawList list;
         const Content short_text { u"aa", { }, { }, { }, 0.0f };
         draw(&list, screen, &look, &short_text);

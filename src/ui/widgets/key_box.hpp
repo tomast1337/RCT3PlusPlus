@@ -15,6 +15,7 @@
 #include "ui/widget.hpp"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -32,10 +33,10 @@ namespace rct3::ui::widgets
         std::u16string prompt;    ///< Shown while waiting for keys
         std::u16string none;      ///< Shown when there are no combinations
         font::FontRole font = font::FontRole::Small;
-        Color text_colour = hex("#000000");
-        Color disabled_text_colour = hex("#7f7f7f");
-        Rect padding { 3, 2, 3, 2 }; ///< Between the edges and the text
-        bool game_key = false;       ///< Takes a game key (see key_combo.hpp)
+        std::optional<Color> text_colour { };          ///< The palette's text when unset
+        std::optional<Color> disabled_text_colour { }; ///< The palette's text_disabled when unset
+        Rect padding { 3, 2, 3, 2 };                   ///< Between the edges and the text
+        bool game_key = false;                         ///< Takes a game key (see key_combo.hpp)
 
         [[nodiscard]] bool waiting() const
         {

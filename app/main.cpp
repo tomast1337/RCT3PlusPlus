@@ -88,6 +88,7 @@
 #include "ui/inspect.hpp"
 #include "ui/key_map.hpp"
 #include "ui/language.hpp"
+#include "ui/palette.hpp"
 #include "ui/scale.hpp"
 #include "ui/screens/management/pages.hpp"
 #include "ui/screens/park_view/tool_row.hpp"
@@ -835,6 +836,21 @@ int main(int argc, char** argv)
                 log.warning("{}: {}", path->string(), parsed.error());
         }
     }
+    // The interface's colours: the user's own over the built-in ones, when they keep a file of them.
+    rct3::ui::Palette palette = rct3::ui::builtin_palette();
+    if (const auto path = user_file(config::UserFile::Palette))
+    {
+        const auto text = config::read_text_file(&*path);
+        if (!text)
+            log.warning("{}", text.error());
+        else if (*text)
+        {
+            if (auto parsed = rct3::ui::parse_palette(**text, palette))
+                palette = *parsed;
+            else
+                log.warning("{}: {}; the interface keeps its own colours", path->string(), parsed.error());
+        }
+    }
     // The developer windows start hidden; a command shows and hides them.
     bool developer_windows = false;
 
@@ -999,7 +1015,7 @@ int main(int argc, char** argv)
         const auto fallback_font = env.path(config::EnvVar::FallbackFont).value_or(rct3::scene::kDefaultFallbackFont);
         if (widget_demo)
         {
-            auto loaded = rct3::scene::create_widget_demo(&*device, &*install, &language, &fallback_font);
+            auto loaded = rct3::scene::create_widget_demo(&*device, &*install, &language, &fallback_font, &palette);
             if (loaded)
             {
                 widgets = std::move(*loaded);
@@ -1013,6 +1029,7 @@ int main(int argc, char** argv)
         setup.languages = installed;
         setup.language = language;
         setup.fallback_font = fallback_font;
+        setup.palette = palette;
         setup.options_file = user_file(config::UserFile::GameOptions);
         setup.data = data;
         if (install)
@@ -1198,7 +1215,7 @@ int main(int argc, char** argv)
         const auto places = config::game::usual_install_places(&env);
         const std::filesystem::path folder = install ? install->root() : settings.path(config::Setting::GamePath).value_or(std::filesystem::path { });
         const std::string_view language = settings.get(config::Setting::Language).value_or(rct3::ui::kDefaultLanguage);
-        auto created = rct3::scene::create_find_game_scene(&*device, &places, install ? std::nullopt : std::optional(install.error()), &folder, language, scale);
+        auto created = rct3::scene::create_find_game_scene(&*device, &places, install ? std::nullopt : std::optional(install.error()), &folder, language, scale, &palette);
         if (!created)
         {
             log.critical("first-run screen: {}", created.error());
@@ -1682,7 +1699,7 @@ int main(int argc, char** argv)
                     }
                     else if (phase == Phase::Loading)
                     {
-                        rct3::scene::draw_loading_screen(&*device, &*startup);
+                        rct3::scene::draw_loading_screen(&*device, &*startup, &palette);
                     }
                     else
                     {

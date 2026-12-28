@@ -43,6 +43,14 @@ namespace rct3::scene::park
             s.tabs = ui::game_skins::tabs_style(palette);
             s.list = ui::game_skins::list_box_style(palette);
             s.list_bar = ui::game_skins::scroll_bar_style(palette, ui::widgets::Orientation::Vertical);
+            s.back = palette->sequencer_back;
+            s.stripe = palette->sequencer_stripe;
+            s.rule = palette->sequencer_rule;
+            s.rule_text = palette->sequencer_rule_text;
+            s.wave = palette->sequencer_wave;
+            s.marker = palette->sequencer_marker;
+            s.picked = palette->sequencer_picked;
+            s.label = palette->text;
             return s;
         }
 

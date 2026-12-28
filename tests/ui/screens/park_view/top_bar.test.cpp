@@ -26,7 +26,7 @@ namespace
             strings.add("Playing_PauseHelp", u"Halt");
             strings.add("WeatherType_Cloudy_TT", u"Wolken");
             strings.add("Toolbar_TT_DayNight", u"Tag und Nacht");
-            bar = &desktop.root().add<ParkBar>("bar", game_skins::park_bar_style(&kGamePalette), &strings);
+            bar = &desktop.root().add<ParkBar>("bar", game_skins::park_bar_style(&builtin_palette()), &strings);
             desktop.layout({ 0, 0, 1000, 700 });
             desktop.update({ });
         }

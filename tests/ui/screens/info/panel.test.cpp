@@ -28,7 +28,7 @@ namespace
 
         Fixture()
         {
-            panel = &desktop.root().add<InfoPanel>("info", game_skins::info_panel_style(&kGamePalette));
+            panel = &desktop.root().add<InfoPanel>("info", game_skins::info_panel_style(&builtin_palette()));
             desktop.layout({ 0, 0, 1000, 700 });
             desktop.update({ });
         }
@@ -128,7 +128,7 @@ TEST_CASE("the arrow in the band puts the strip away until a tab is picked, and 
     page.lines = { { u"One", u"1", false, "one" } };
     f.panel->show_page(&page);
     f.desktop.update({ });
-    CHECK(static_cast<Label&>(*f.panel->body().find("one_label")).style.colour == kGamePalette.text);
+    CHECK(static_cast<Label&>(*f.panel->body().find("one_label")).style.colour == builtin_palette().text);
     const Rect strip = f.panel->strip();
     const Point beside { strip.x0 + 40, (strip.y0 + strip.y1) / 2 };
     CHECK(f.panel->covers(beside));
@@ -379,7 +379,7 @@ TEST_CASE("a page of only controls sits on paper too, in dark text")
     page.controls.push_back(words);
     f.panel->show_page(&page);
     f.desktop.update({ });
-    CHECK(static_cast<Label&>(*f.panel->body().find("status_label")).style.colour == kGamePalette.text);
+    CHECK(static_cast<Label&>(*f.panel->body().find("status_label")).style.colour == builtin_palette().text);
 }
 
 TEST_CASE("the round view sits in the middle of the disc")
@@ -409,7 +409,7 @@ TEST_CASE("a paint tab opens colours above itself for the pot pressed, and tells
     REQUIRE(f.panel->painting() == 1);
     REQUIRE(f.panel->palette());
     ColourPalette& palette = *rct3::core::as_pointer(f.panel->palette());
-    CHECK(palette.count() == game_skins::info_panel_style(&kGamePalette).palette_count);
+    CHECK(palette.count() == game_skins::info_panel_style(&builtin_palette()).palette_count);
     CHECK(palette.rect().y1 < f.panel->tab(1).rect().y0);
     CHECK(palette.rect().x1 <= 1000);
     const usize pot = palette.current() == 4 ? 0 : 1;
@@ -459,7 +459,7 @@ TEST_CASE("the frame is drawn either from the skins or as shapes in code")
 
     SUBCASE("in code, only shapes, all within the strip and the disc and their shadows")
     {
-        InfoPanelStyle style = game_skins::info_panel_style(&kGamePalette);
+        InfoPanelStyle style = game_skins::info_panel_style(&builtin_palette());
         style.look = PanelLook::Coded;
         InfoPanel& coded = f.desktop.root().add<InfoPanel>("coded", style);
         coded.show(three(), 0);
@@ -484,7 +484,7 @@ TEST_CASE("the frame is drawn either from the skins or as shapes in code")
     }
     SUBCASE("from the skins, no shapes")
     {
-        InfoPanelStyle style = game_skins::info_panel_style(&kGamePalette);
+        InfoPanelStyle style = game_skins::info_panel_style(&builtin_palette());
         style.look = PanelLook::Texture;
         InfoPanel& textured = f.desktop.root().add<InfoPanel>("textured", style);
         textured.show(three(), 0);
@@ -543,7 +543,7 @@ TEST_CASE("an info widget is named by its string key and part, or by its place w
 TEST_CASE("turned the other way, the panel stands in the bottom-left corner with its tabs mirrored")
 {
     Desktop desktop;
-    InfoPanelStyle style = game_skins::info_panel_style(&kGamePalette);
+    InfoPanelStyle style = game_skins::info_panel_style(&builtin_palette());
     style.left = true;
     style.raise = 50;
     auto& panel = desktop.root().add<InfoPanel>("placing", style);

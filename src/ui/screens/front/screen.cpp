@@ -95,8 +95,6 @@ namespace rct3::ui::screens::front
 
         constexpr f32 kDisabledAlpha = 0.6f;
         constexpr f32 kDisabledBoxAlpha = 0.5f; // A disabled button's box and name
-        constexpr Color kLabelColour = hex("#000000");
-        constexpr Color kHelpColour = hex("#000000");
 
         class FrontBadge : public Widget
         {
@@ -213,9 +211,9 @@ namespace rct3::ui::screens::front
     void draw_front_help(DrawContext* context, const fs::Frame* frame, std::u16string_view title, std::u16string_view text)
     {
         if (const auto f = context->fonts.get(font::FontRole::ScaledLarge))
-            draw_text(&context->list, &*f, title, frame->strip(fs::kHelpTitle), { kHelpColour, Align::Centre, Align::Centre, false });
+            draw_text(&context->list, &*f, title, frame->strip(fs::kHelpTitle), { context->palette.text, Align::Centre, Align::Centre, false });
         if (const auto f = context->fonts.get(font::FontRole::ScaledSmall))
-            draw_text(&context->list, &*f, text, frame->strip(fs::kHelpText), { kHelpColour, Align::Centre, Align::Centre, false });
+            draw_text(&context->list, &*f, text, frame->strip(fs::kHelpText), { context->palette.text, Align::Centre, Align::Centre, false });
     }
 
     std::string front_logo(std::string_view language)
@@ -454,7 +452,7 @@ namespace rct3::ui::screens::front
             skin::draw_skin(&context.list, context.skins.find(kBandEndSkin), box.end, faded(kWhite, alpha));
             skin::draw_skin(&context.list, context.skins.find(kPatchSkin), box.patch, faded(kWhite, alpha));
             if (label_font)
-                draw_text(&context.list, &*label_font, labels_[i], box.text, { faded(kLabelColour, alpha), Align::Centre, Align::Centre, true });
+                draw_text(&context.list, &*label_font, labels_[i], box.text, { faded(context.palette.text, alpha), Align::Centre, Align::Centre, true });
         }
         draw_front_arc(&context, &frame, logo_);
         if (current_ == FrontMenu::Main)

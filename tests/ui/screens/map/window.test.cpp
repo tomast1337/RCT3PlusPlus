@@ -29,7 +29,7 @@ TEST_CASE("legend rows stack, with a gap above each that starts a group")
 TEST_CASE("the legend fits in the smallest window")
 {
     MapPanelStyle style;
-    style.window = game_skins::window_style(&kGamePalette);
+    style.window = game_skins::window_style(&builtin_palette());
     std::vector<MapLegendEntry> entries(16);
     for (const usize i : { 4, 6, 14 })
         entries[i].starts_group = true;

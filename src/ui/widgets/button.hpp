@@ -16,6 +16,7 @@
 #include "ui/widget.hpp"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 
 namespace rct3::ui::widgets
@@ -33,9 +34,9 @@ namespace rct3::ui::widgets
         Color icon_colour = hex("#ffffff"); ///< Multiplies the icon while enabled
         std::u16string text;
         font::FontRole font = font::FontRole::Small;
-        Color text_colour = hex("#000000");
-        Color disabled_text_colour = hex("#7f7f7f");
-        Rect text_inset; ///< Taken off each side before centring the text, e.g. to leave out a skin's shadow
+        std::optional<Color> text_colour { };          ///< The palette's text when unset
+        std::optional<Color> disabled_text_colour { }; ///< The palette's text_disabled when unset
+        Rect text_inset;                               ///< Taken off each side before centring the text, e.g. to leave out a skin's shadow
         bool toggle = false;
         bool on = false;        ///< Toggles only
         bool kept_down = false; ///< Drawn held down, as while pressed: what it starts is under way

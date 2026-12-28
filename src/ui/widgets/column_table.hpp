@@ -45,11 +45,11 @@ namespace rct3::ui::widgets
     {
         std::string background;     ///< Stretched behind the rows; none when empty
         std::string selection_skin; ///< Stretched behind the selected row; the colour is filled when empty
-        Color selection_colour = hex("#5aa8e6");
-        Color heading_colour = hex("#2384bf");
-        Color heading_text_colour = hex("#ffffff");
-        Color text_colour = hex("#000000");
-        Color stripe_colour = hex("#00000010"); ///< Over every other row
+        Color selection_colour { };
+        Color heading_colour { };
+        Color heading_text_colour { };
+        Color text_colour { };
+        Color stripe_colour { }; ///< Over every other row
         font::FontRole font = font::FontRole::Small;
         font::FontRole heading_font = font::FontRole::Small;
         f32 heading_height = 18;

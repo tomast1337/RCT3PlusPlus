@@ -45,7 +45,7 @@ namespace rct3::ui::screens::find_game
         std::string folder_box;
         std::string folder_box_focused;
         font::FontRole font = font::FontRole::Small;
-        Color text_colour = hex("#000000");
+        Color text_colour { };
         Color found_colour = hex("#1e8c3a");   ///< The tick's disc and the text beside it
         Color problem_colour = hex("#c8321e"); ///< The cross's disc and the text beside it
         Color backdrop = hex("#200814");       ///< Behind everything: the banner's own edge colour

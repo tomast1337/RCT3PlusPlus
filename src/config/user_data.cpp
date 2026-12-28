@@ -48,6 +48,7 @@ namespace rct3::config
             { UserFile::WildLife, UserFolder::Config, "wild_life.json" },
             { UserFile::CoasterCrashes, UserFolder::Config, "coaster_crashes.json" },
             { UserFile::PoolSlides, UserFolder::Config, "pool_slides.json" },
+            { UserFile::Palette, UserFolder::Config, "palette.json" },
         } };
 
         // The tables are indexed by their ids, so their order must follow the enums.

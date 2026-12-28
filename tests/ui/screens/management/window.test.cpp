@@ -23,7 +23,7 @@ namespace
         Fixture()
         {
             std::vector<ManagementTab> tabs { { "IconA", u"Lists" }, { "IconB", u"Sums" } };
-            const auto window_style = game_skins::management_window_style(&kGamePalette);
+            const auto window_style = game_skins::management_window_style(&builtin_palette());
             window = &desktop.root().add<ManagementWindow>("window", &window_style, 400, 300, std::move(tabs), 0);
             desktop.layout({ 0, 0, 1024, 768 });
             desktop.update({ });

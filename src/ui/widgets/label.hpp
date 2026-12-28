@@ -24,7 +24,7 @@ namespace rct3::ui::widgets
         font::FontRole font;
         TextStyle style;
         bool copyable = false;
-        Color selection_colour = hex("#007fff50"); ///< Behind the text while selected, as in an edit box
+        std::optional<Color> selection_colour { }; ///< Behind the text while selected; the palette's text_selection, as in an edit box, when unset
 
         [[nodiscard]] bool takes_pointer() const override
         {

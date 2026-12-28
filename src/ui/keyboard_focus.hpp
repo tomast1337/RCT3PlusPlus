@@ -15,7 +15,7 @@ namespace rct3::ui
 
     struct FocusMarkStyle
     {
-        Color colour = hex("#000000a0");
+        Color colour { }; ///< The desktop draws it in its palette's focus_mark
         f32 thickness = 1;
         f32 outset = 2; ///< From the widget's edges outwards
     };

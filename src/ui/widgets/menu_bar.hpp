@@ -27,8 +27,8 @@ namespace rct3::ui::widgets
     {
         std::string background;     ///< Stretched behind the titles; none when empty
         std::string highlight_skin; ///< Behind the open or marked title; the colour is filled when empty
-        Color highlight_colour = hex("#5aa8e6");
-        Color text_colour = hex("#000000");
+        Color highlight_colour { };
+        Color text_colour { };
         font::FontRole font = font::FontRole::Small;
         f32 title_padding = 10; ///< Each side of a title's text
         f32 first_indent = 4;

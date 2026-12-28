@@ -41,7 +41,7 @@ namespace rct3::ui::screens::build
         std::string previous; ///< Skins of the train's arrows
         std::string next;
         std::string border; ///< Around the picture
-        Color text_colour = hex("#000000");
+        Color text_colour { };
         // Our own layout, in units.
         f32 width = 780;
         f32 height = 560;

@@ -65,9 +65,9 @@ namespace rct3::ui::screens::build
         std::string cut_on_icon;
         std::string cut_off_icon;
         std::array<std::string, kFootpathControls> control_help; ///< Strings keys
-        Color text_colour = hex("#ffffff");                      ///< In the band
-        Color page_text_colour = hex("#000000");                 ///< On the page's paper
-        Color chosen = hex("#efe8ef");                           ///< Behind the chosen style on a style page
+        Color text_colour { };                                   ///< In the band
+        Color page_text_colour { };                              ///< On the page's paper
+        Color chosen { };                                        ///< Behind the chosen style on a style page
     };
 
     namespace footpath_panel

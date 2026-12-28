@@ -123,7 +123,6 @@ namespace rct3::ui
         void draw(DrawContext* context) const;
 
         TooltipStyle tooltip_style;
-        Color modal_shade = hex("#00000060"); ///< Over what a modal widget shuts out
         [[nodiscard]] const Tooltip& tooltip() const
         {
             return tooltip_;
@@ -135,8 +134,6 @@ namespace rct3::ui
             bool park_view = false; ///< Presses on the park get through
         };
         std::optional<Limit> limit;
-        Color limit_shade = hex("#00000066");  ///< What a limit shuts takes it where it draws
-        Color usable_light = hex("#ffffff66"); ///< Under what a limit leaves usable
 
         /// The widget a new press went to at the last update; nothing when there was none or it was shut out.
         [[nodiscard]] std::optional<Widget&> pressed_now() const;

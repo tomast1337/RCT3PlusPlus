@@ -51,7 +51,7 @@ namespace rct3::scene
 
     /// The screen for `places`, the folder box filled with `folder` (the one the settings name, or empty) and
     /// checked, its text in `language` (our own strings, English where they lack one).
-    [[nodiscard]] std::expected<FindGameScene, std::string> create_find_game_scene(render::Device* device, const config::game::InstallPlaces* places, std::optional<config::game::InstallProblem> problem, const std::filesystem::path* folder, std::string_view language, std::optional<f32> scale);
+    [[nodiscard]] std::expected<FindGameScene, std::string> create_find_game_scene(render::Device* device, const config::game::InstallPlaces* places, std::optional<config::game::InstallProblem> problem, const std::filesystem::path* folder, std::string_view language, std::optional<f32> scale, const ui::Palette* palette);
 
     /// The interface scale the screen is drawn at on `device`.
     [[nodiscard]] f32 find_game_scale(const render::Device* device, const FindGameScene* scene);

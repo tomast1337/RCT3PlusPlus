@@ -51,7 +51,7 @@ namespace rct3::ui::screens::info
         title_->style.colour = style_.text_colour;
         title_->style.vertical = Align::Centre;
         title_->copyable = true;
-        title_->selection_colour = hex("#ffffff60"); // The band is blue, as the usual tint is
+        title_->selection_colour = style_.title_selection; // The band is blue, as the usual tint is
         view_text_ = &add<widgets::Label>("view_text", std::u16string { }, font::FontRole::Medium);
         view_text_->style.colour = style_.text_colour;
         view_text_->style.horizontal = Align::Centre;

@@ -46,16 +46,16 @@ namespace rct3::ui::widgets
 
         std::vector<PlotSeries> series;
         std::vector<PlotTick> ticks;
-        usize slots = 0; ///< Samples across the plot; 0 to stretch the longest series over it
-        Color background = hex("#00000030");
-        Color rule_colour = hex("#7f7f7f60"); ///< Of the level lines and the ticks
-        i32 rules = 8;                        ///< Spaces between level lines, top to bottom
-        f32 line = 1.5f;                      ///< Width of the series' lines
-        f32 tick = 4;                         ///< Height of a tick; a major one is twice as tall
-        usize most_slots = 0;                 ///< The wheel zooms out to this many slots at most; 0 for no zooming
-        usize fewest_slots = 4;               ///< And in to this many at least
-        std::optional<f32> marker { };        ///< A line at this many samples before the newest, as where a train is
-        Color marker_colour = hex("#202020c0");
+        usize slots = 0;                        ///< Samples across the plot; 0 to stretch the longest series over it
+        std::optional<Color> background { };    ///< The palette's plot_back when unset
+        std::optional<Color> rule_colour { };   ///< Of the level lines and the ticks; the palette's plot_rule when unset
+        i32 rules = 8;                          ///< Spaces between level lines, top to bottom
+        f32 line = 1.5f;                        ///< Width of the series' lines
+        f32 tick = 4;                           ///< Height of a tick; a major one is twice as tall
+        usize most_slots = 0;                   ///< The wheel zooms out to this many slots at most; 0 for no zooming
+        usize fewest_slots = 4;                 ///< And in to this many at least
+        std::optional<f32> marker { };          ///< A line at this many samples before the newest, as where a train is
+        std::optional<Color> marker_colour { }; ///< The palette's plot_marker when unset
 
         [[nodiscard]] bool takes_pointer() const override
         {

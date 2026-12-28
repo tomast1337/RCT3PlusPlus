@@ -21,7 +21,7 @@ namespace rct3::ui
     {
         std::string skin; ///< Stretched behind the text
         font::FontRole font = font::FontRole::Small;
-        Color colour = hex("#000000");
+        Color colour { };
         units::Seconds delay { 0.5f }; ///< The pointer rests this long before the tooltip shows
         f32 still_distance = 0.1f;     ///< Movement up to this many units still counts as resting
         Rect padding { 4, 4, 4, 4 };   ///< Between the box edges and the text

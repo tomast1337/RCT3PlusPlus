@@ -40,10 +40,10 @@ namespace rct3::ui::screens::info
     /// round the view. Both cast a hard shadow down and to the right.
     struct CodedInfoPanel
     {
-        Color body = hex("#4babe4");      ///< Of the strip below its band
-        Color band = hex("#2484be");      ///< Along the top of the strip and the disc
-        Color disc = hex("#56abe5");      ///< Of the disc and its rim
-        Color view_back = hex("#7f7f7f"); ///< In the round view when it shows nothing
+        Color body { };      ///< Of the strip below its band
+        Color band { };      ///< Along the top of the strip and the disc
+        Color disc { };      ///< Of the disc and its rim
+        Color view_back { }; ///< In the round view when it shows nothing
         Color shadow = hex("#00000080");
         f32 band_height = 18;
         f32 corner = 11;      ///< Of the strip's top corners
@@ -52,11 +52,11 @@ namespace rct3::ui::screens::info
         /// Behind a page of lines, a line below the band and from the strip's open end to the ring's tabs: a
         /// notebook's margin at the open end, then the lines in a box ruled on its margin side and below, every other
         /// one striped.
-        Color paper = hex("#ffffff");
-        Color stripe = hex("#efe8ef");
-        Color margin = hex("#fff7ff");
-        Color rule = hex("#d6d6d6");    ///< The box's lines, two on the margin's side
-        Color divider = hex("#a3a3a3"); ///< Between the parts of a page of tools
+        Color paper { };
+        Color stripe { };
+        Color margin { };
+        Color rule { };    ///< The box's lines, two on the margin's side
+        Color divider { }; ///< Between the parts of a page of tools
         f32 paper_margin = 16;
         f32 paper_bottom = 9;  ///< Of the strip left below the paper
         f32 paper_corner = 16; ///< Of its bottom corner by the tabs
@@ -78,24 +78,25 @@ namespace rct3::ui::screens::info
         widgets::ColourPaletteStyle palette; ///< Of the colours a paint tab opens
         usize palette_count = 32;
         usize palette_columns = 8;
-        widgets::SpinnerStyle spinner;                                                                                            ///< Of a page's number controls
-        widgets::SliderStyle bar { .rail = { }, .thumb = { }, .thumb_width = 0, .bar = true, .bar_back_colour = hex("#ece8f0") }; ///< Of its bars set by pressing along them; colours chosen by eye
-        std::string stamp;                                                                                                        ///< A passport stamp's skin, tinted in its ink
-        StallMenuStyle menu;                                                                                                      ///< Of a stall's menu
-        widgets::DropdownStyle dropdown;                                                                                          ///< Of its lists
-        std::string tick_box;                                                                                                     ///< Of its ticks
+        widgets::SpinnerStyle spinner;                                                         ///< Of a page's number controls
+        widgets::SliderStyle bar { .rail = { }, .thumb = { }, .thumb_width = 0, .bar = true }; ///< Of its bars set by pressing along them
+        std::string stamp;                                                                     ///< A passport stamp's skin, tinted in its ink
+        StallMenuStyle menu;                                                                   ///< Of a stall's menu
+        widgets::DropdownStyle dropdown;                                                       ///< Of its lists
+        std::string tick_box;                                                                  ///< Of its ticks
         std::string tick;
-        std::string button;                           ///< Behind its buttons' text
-        Color section_colour = hex("#b8d8f0");        ///< Of a section button's text
-        Color picked_section_colour = hex("#ffffff"); ///< Of the shown section's
-        Color bar_back = hex("#00000040");            ///< Of a line's bar, behind its filled part
+        std::string button;              ///< Behind its buttons' text
+        Color section_colour { };        ///< Of a section button's text
+        Color picked_section_colour { }; ///< Of the shown section's
+        Color bar_back { };              ///< Of a line's bar, behind its filled part
+        Color title_selection { };       ///< Behind the title's text while selected, on the band
         f32 glass_alpha = 0.15f;
         /// In the bottom-left corner instead, turned the other way: tabs mirrored, the strip on the right.
         /// Drawn only in code.
         bool left = false;
         f32 raise = 0; ///< Of the disc and its close button, clear of what stands below them
-        Color text_colour = hex("#ffffff");
-        Color paper_text_colour = hex("#000000"); ///< Of a page on paper
+        Color text_colour { };
+        Color paper_text_colour { }; ///< Of a page on paper
         /// On the button in the band that puts the strip away, pointing at the disc: the right-hand panel's and the
         /// left-hand one's.
         std::string hide_icon;

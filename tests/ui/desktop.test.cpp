@@ -471,7 +471,7 @@ TEST_CASE("a modal widget shuts out the widgets below it")
         DrawContext context { list, skins, fonts };
         f.desktop.draw(&context);
         REQUIRE(list.vertices().size() == 4);
-        CHECK(list.vertices()[0].color[3] == f.desktop.modal_shade.a);
+        CHECK(list.vertices()[0].color[3] == builtin_palette().modal_shade.a);
     }
     SUBCASE("once it closes, the rest takes input again")
     {
@@ -664,7 +664,7 @@ TEST_CASE("under a limit, what is shut is darkened where it draws, once, and wha
     REQUIRE(list.vertices().size() == 4);
     CHECK(list.vertices()[0].x == shut.rect().x0);
     CHECK(list.vertices()[1].x == shut.rect().x0 + 10);
-    const Color shade = desktop.limit_shade;
+    const Color shade = builtin_palette().limit_shade;
     const auto toward = [&](u8 c, u8 to) { return static_cast<u8>((c * (255 - shade.a) + to * shade.a) / 255); };
     CHECK(list.vertices()[0].color == std::array<u8, 4> { toward(200, shade.r), toward(100, shade.g), toward(50, shade.b), 128 });
     CHECK_FALSE(list.shape_vertices().empty()); // The light under the usable one

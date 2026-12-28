@@ -44,11 +44,12 @@ namespace rct3::ui::widgets
         std::string skin;         ///< Stretched behind the text, over the palette's paper; neither when empty
         std::string focused_skin; ///< Instead of `skin` while the box has the keyboard focus
         font::FontRole font = font::FontRole::Small;
-        Color text_colour = hex("#000000");
-        Color disabled_text_colour = hex("#7f7f7f");
-        Color caret_colour = hex("#000000");
-        Color selection_colour = hex("#007fff50");
-        Color composition_colour = hex("#007fff33"); ///< Behind text being composed
+        // Unset, each is the palette's: text, text_disabled, text, text_selection and text_composition.
+        std::optional<Color> text_colour { };
+        std::optional<Color> disabled_text_colour { };
+        std::optional<Color> caret_colour { };
+        std::optional<Color> selection_colour { };
+        std::optional<Color> composition_colour { }; ///< Behind text being composed
         Rect padding { 3, 2, 3, 2 };                 ///< Between the edges and the text
         usize max_length = 0;                        ///< In characters; 0 for no limit
         std::u16string allowed;                      ///< Characters that may be typed; any printable one when empty

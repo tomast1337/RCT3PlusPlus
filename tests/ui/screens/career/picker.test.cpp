@@ -27,7 +27,7 @@ namespace
             strings.add("ProfileWindow_Title", u"Pick a run");
             strings.add("ProfileWindow_New_TT", u"Start one");
             strings.add("ProfileWindow_ConfirmDeleteMessage", u"Really?");
-            const auto dialog_style = game_skins::career_dialog_style(&kGamePalette);
+            const auto dialog_style = game_skins::career_dialog_style(&builtin_palette());
             dialog = &desktop.root().add<CareerDialog>("careers", &dialog_style, &strings);
             desktop.layout({ 0, 0, 1024, 768 });
             desktop.update({ });

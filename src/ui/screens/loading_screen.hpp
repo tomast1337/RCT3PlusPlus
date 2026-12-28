@@ -15,6 +15,7 @@
 #include "core/types.hpp"
 #include "ui/draw_list.hpp"
 #include "ui/font/font.hpp"
+#include "ui/palette.hpp"
 
 #include <cstddef>
 #include <optional>
@@ -29,18 +30,6 @@ namespace rct3::ui::screens::loading_screen
     inline constexpr std::string_view kLogoFile = "gui/Banner/Banner.common.ovl";
     inline constexpr std::string_view kLogo = "RCT3Logo";
     inline constexpr std::string_view kHeadingText = "LoadingScreen_NowLoading";
-
-    // Flat colours, as the game's screen has.
-    inline constexpr Color kDark = hex("#2979ad");  ///< Above the split
-    inline constexpr Color kLight = hex("#52aae7"); ///< Below it
-    inline constexpr Color kBand = hex("#ffffff");  ///< Behind the logo
-    inline constexpr Color kLine = kLight;          ///< The thin line above the band
-    inline constexpr Color kText = hex("#000000");
-    inline constexpr Color kFaint = hex("#00000080"); ///< Stages waiting, and the detail
-    inline constexpr Color kWarning = hex("#7a1c00");
-    inline constexpr Color kTrack = hex("#a5d0f2");
-    inline constexpr Color kFill = hex("#70abf1");
-    inline constexpr Color kEdge = hex("#3578ac"); ///< Round the bar, and the stages' markers
 
     // Our own measures, in screen units at a scale of 1 (a 1280 by 720 screen).
     inline constexpr f32 kColumn = 560;     ///< The column's width, at most
@@ -77,6 +66,9 @@ namespace rct3::ui::screens::loading_screen
 
     struct Look
     {
+        /// Flat colours, as the game's screen has: the backdrop above the split and the line below it, paper
+        /// behind the logo, the line's colour again just above it, and the progress bar's.
+        const Palette* palette = nullptr;
         std::optional<Picture> logo;
         const font::Font* heading_font = nullptr; ///< Without a font, its text is left out
         const font::Font* stage_font = nullptr;

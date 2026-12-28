@@ -39,10 +39,10 @@ namespace rct3::ui::screens::build
         widgets::SpinnerStyle size; ///< The brush's size at the disc's foot
         /// From the screen's bottom edge to the disc's: the tool row and its open menu stay clear below.
         f32 bottom = info::info_panel::kDiscMargin;
-        Color text_colour = hex("#ffffff");
-        Color chosen = hex("#00000040"); ///< Behind the chosen tool
-        Color brush = hex("#56abe5");    ///< The brush's circle on the disc's grey
-        Color brush_dot = hex("#1d5f8a");
+        Color text_colour { };
+        Color chosen { }; ///< Behind the chosen tool
+        Color brush { };  ///< The brush's circle on the disc's grey
+        Color brush_dot { };
     };
 
     namespace land_panel

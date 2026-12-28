@@ -20,7 +20,7 @@ namespace rct3::ui::widgets
     {
         std::string background; ///< Stretched behind the buttons; none when empty
         std::string button;     ///< Family base name for the buttons (see SkinLibrary)
-        Color separator_colour = hex("#0000003c");
+        Color separator_colour { };
         Rect padding { 4, 4, 4, 4 }; ///< Between the edges and the buttons
         f32 button_size = 30;        ///< Buttons are squares
         f32 gap = 4;                 ///< Between buttons

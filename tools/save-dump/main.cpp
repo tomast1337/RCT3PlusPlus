@@ -3,6 +3,7 @@
 // save-dump: print the container structure of a park or scenario save file.
 //
 //   save-dump --people PATH...   (people and animals model: counts and validation summary)
+//   save-dump --people --animals PATH...   (and every wild animal: duck, gull, fish)
 //   save-dump --fences PATH...   (each ride's kind and the fence it has)
 //   save-dump --music PATH...    (the tune each ride and loudspeaker plays, by file name)
 //   save-dump --trains PATH...   (saved trains and cars grouped by state number, with what each shows)
@@ -957,6 +958,12 @@ int main(int argc, char** argv)
                 ++kinds[to_string(s.kind)];
             for (const auto& a : model->animals)
                 ++kinds[to_string(a.kind)];
+            // With --animals too: every wild animal on a line, to see where flocks are and what they do.
+            if (has_flag(argc, argv, "--animals"))
+                for (const auto& a : model->animals)
+                    out.info(
+                        "  {} {:d} at ({:.1f} {:.1f} {:.1f}) to ({:.1f} {:.1f} {:.1f}) state {:d}/{:d} timer {:.1f} in park {:.1f} motion {:d} palette {:d} leader {} left {:d} right {:d} route {:d} pecked {:d} attacked {:d} fish {:d}", to_string(a.kind), static_cast<u64>(a.id), static_cast<f64>(a.position.x), static_cast<f64>(a.position.y), static_cast<f64>(a.position.z), static_cast<f64>(a.target.x), static_cast<f64>(a.target.y), static_cast<f64>(a.target.z), a.state, a.sub_state,
+                        static_cast<f64>(a.state_timer), static_cast<f64>(a.time_in_park), a.anim_type, a.palette, a.leader, static_cast<u64>(a.left.id), static_cast<u64>(a.right.id), static_cast<u64>(a.flight_route.id), a.litter_pecked, a.guests_attacked, a.fish_type);
             if (shown < 2 && !model->guests.empty())
             {
                 const auto& g = model->guests.front();

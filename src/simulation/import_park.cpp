@@ -1299,7 +1299,8 @@ namespace rct3::simulation
                 train.next_stop = static_cast<usize>(stop - train.stops.begin()) + 1;
                 train.running = false;
             }
-            train.launched = train.travelled >= train.train_length;
+            // Standing at a station, it has yet to set off from it.
+            train.launched = train.running && train.travelled >= train.train_length;
             train.speed = train.running ? saved.speed.value : 0;
             // No park kept a train on a lift's car, nor the car's place: one found on a lift starts again where the
             // track before the lift ends, its car waiting at the bottom.

@@ -247,6 +247,32 @@ TEST_CASE("a train setting off onto level track past the platform is carried off
     CHECK(c.speed < c.station_speed - 0.5f);
 }
 
+TEST_CASE("a train stopped a hair short of another station's end is carried off by its tyres at their speed")
+{
+    // A 120 m circuit: a 10 m station, 10 m level, a second 10 m station, then 90 m level back home.
+    Coaster c;
+    c.distance = { 0, 10, 20, 30, 120 };
+    c.height = { 0, 0, 0, 0, 0 };
+    c.kinds = { Stretch::Station, Stretch::Plain, Stretch::Station, Stretch::Plain, Stretch::Plain };
+    c.station_speed = 2;
+    c.train_length = 5;
+    c.start = 10;
+    c.stops = { 20 };
+    c.at = 10;
+    c.running = true;
+    for (i32 t = 0; t < 400 && c.running; ++t)
+        drive(&c, 0.05f);
+    REQUIRE_FALSE(c.running);
+    REQUIRE(c.next_stop == 1);
+    // Set off from a hair short of where it stops, as rounding can leave it.
+    c.travelled -= 0.005f;
+    c.at -= 0.005f;
+    c.running = true;
+    for (i32 t = 0; t < 40; ++t)
+        drive(&c, 0.05f);
+    CHECK(c.speed == doctest::Approx(c.station_speed).epsilon(0.05));
+}
+
 TEST_CASE("a slide's car down in the pool on its way back is slowed in the water and carried on to the lift")
 {
     // The drop's foot to the lift's foot is the pool, the level 30 m back from 70 m.

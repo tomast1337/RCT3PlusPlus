@@ -1090,8 +1090,17 @@ namespace rct3::simulation
             c.splash_out = course->splash_end && ride->mode == ContinuousCircuit;
             switch (ride->mode)
             {
-                case ContinuousCircuit:
                 case PoweredLaunch:
+                    // Run more than once, it goes on through the station each time it comes back, launched again the
+                    // way it is going, up one end and then the other: a circuit is one end's climb and fall. Fits the
+                    // runs saved in parks of two, four and five circuits.
+                    if (circuits > 1)
+                    {
+                        c.shuttle = Shuttle::Impulse;
+                        c.passes = circuits;
+                    }
+                    break;
+                case ContinuousCircuit:
                 case Race:
                     break;
                 case ReverseCableLiftHill:

@@ -504,6 +504,8 @@ namespace rct3::simulation
                     return pass == 0 ? -c->launch_speed.value_or(c->station_speed) : 0.0f;
                 case Shuttle::Swing:
                     return std::copysign(full * std::min({ 1.0f, (k + 1) / kBuildUp, (static_cast<f32>(c->passes) - k) / kBuildUp }), way);
+                case Shuttle::Impulse:
+                    return std::copysign(full, way);
                 case Shuttle::Tower:
                 case Shuttle::Drop:
                     return full * math::pow(kBounce, k);

@@ -129,11 +129,12 @@ namespace rct3::simulation
     /// How a train on a track with two ends runs back and forth through its station.
     enum class Shuttle : u8
     {
-        None,  ///< The track is a circuit, gone round once
-        Back,  ///< Pushed off backwards, through the station and back to it
-        Swing, ///< Pushed on each time through the station, the way it is going, harder and then softer
-        Tower, ///< Pushed up, braked as it falls back into the station and pushed up again, softer
-        Drop,  ///< As a tower, but held at the top of its first climb before it falls
+        None,    ///< The track is a circuit, gone round once
+        Back,    ///< Pushed off backwards, through the station and back to it
+        Swing,   ///< Pushed on each time through the station, the way it is going, harder and then softer
+        Impulse, ///< Launched to its full speed each time through the station, the way it is going
+        Tower,   ///< Pushed up, braked as it falls back into the station and pushed up again, softer
+        Drop,    ///< As a tower, but held at the top of its first climb before it falls
         /// Carried up its tower at the ride's speed and back down, waiting at the top or stopping at a station there
         UpAndDown,
     };

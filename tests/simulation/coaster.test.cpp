@@ -899,6 +899,24 @@ TEST_CASE("a swinging shuttle is pushed each pass, building up and dying down, a
     CHECK(fastest[3] == doctest::Approx(fastest[4]).epsilon(0.15));
 }
 
+TEST_CASE("a launched shuttle run twice goes up one end, back through the station up the other, and stops in it")
+{
+    Coaster c = spikes(Shuttle::Impulse, 2);
+    f32 lowest = 100;
+    f32 highest = 0;
+    bool back = false;
+    for (i32 i = 0; i < 20000 && !back; ++i)
+    {
+        back = drive(&c, 0.05f);
+        lowest = std::min(lowest, c.at);
+        highest = std::max(highest, c.at);
+    }
+    CHECK(back);
+    CHECK(c.at == 60);
+    CHECK(highest > 72); // Up the far spike, past the 70 m where it starts
+    CHECK(lowest < 33);  // Launched again the other way through the station, its back end up the near one too
+}
+
 TEST_CASE("a launched tower's train is braked as it falls back, then pushed up again but less high")
 {
     Coaster c = tower(Shuttle::Tower, 2);

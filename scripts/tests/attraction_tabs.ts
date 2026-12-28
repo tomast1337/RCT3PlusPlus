@@ -70,6 +70,9 @@ if (park.loaded()) {
     await park.advance(5);
     await open_list();
     for (const icon of kTabs) expect(under(kWindow, icon) !== undefined, `the ${icon} tab`);
+    // Every heading and status fits its column: the rides' seven figures beside the name.
+    await tab("AttractionListDialogIconRides");
+    await screenshot("zoo_rides");
     const facilities = await tab("AttractionListDialogIconToiletsKiosks");
     await screenshot("zoo_facilities");
     const galleries = await tab("EnclosureMaster_GalleryIcon");

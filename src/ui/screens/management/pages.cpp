@@ -859,21 +859,22 @@ namespace rct3::ui::screens::management
             const bool rides = tab == AttractionListTab::Rides;
             page->columns = {
                 { text(strings, "AttractionListDialogName"), 0, Align::Start, true },
-                { text(strings, "AttractionListDialogParameterStatus"), 76, Align::Start, true },
-                { text(strings, "AttractionListDialogParameterPopularity"), 76, Align::End, true },
-                { text(strings, "AttractionListDialogParameterSatisfaction"), 84, Align::End, true },
+                { text(strings, "AttractionListDialogParameterStatus"), 100, Align::Start, true },
+                { text(strings, "AttractionListDialogParameterPopularity"), 88, Align::End, true },
+                { text(strings, "AttractionListDialogParameterSatisfaction"), 100, Align::End, true },
             };
+            // Chosen by eye: each heading fits beside the sort mark, with a gap before the next one.
             if (rides)
             {
-                page->columns.push_back({ text(strings, "AttractionListDialogParameterQueueLength"), 100, Align::End, true });
-                page->columns.push_back({ text(strings, "AttractionListDialogParameterQueueTime"), 82, Align::End, true });
-                page->columns.push_back({ text(strings, "AttractionListDialogParameterReliability"), 78, Align::End, true });
-                page->columns.push_back({ text(strings, "AttractionListDialogParameterDownTime"), 76, Align::End, true });
+                page->columns.push_back({ text(strings, "AttractionListDialogParameterQueueLength"), 104, Align::End, true });
+                page->columns.push_back({ text(strings, "AttractionListDialogParameterQueueTime"), 92, Align::End, true });
+                page->columns.push_back({ text(strings, "AttractionListDialogParameterReliability"), 92, Align::End, true });
+                page->columns.push_back({ text(strings, "AttractionListDialogParameterDownTime"), 88, Align::End, true });
             }
             else
             {
-                page->columns.push_back({ text(strings, "AttractionCustomersDialogLabel_TotalCustomers"), 112, Align::End, true });
-                page->columns.push_back({ text(strings, "AttractionFinancesDialogLabel_TotalProfit"), 92, Align::End, true });
+                page->columns.push_back({ text(strings, "AttractionCustomersDialogLabel_TotalCustomers"), 128, Align::End, true });
+                page->columns.push_back({ text(strings, "AttractionFinancesDialogLabel_TotalProfit"), 100, Align::End, true });
             }
             page->sort = 0;
             // Fans out open and close, for every attraction the page lists.
@@ -1283,7 +1284,8 @@ namespace rct3::ui::screens::management
             case ManagementTopic::Guests:
                 return { "Man_Guests", "Man_GuestsHelp", 480, 500 };
             case ManagementTopic::Attractions:
-                return { "Man_Rides", "AttractionListDialog_Title", 800, 420 };
+                // Chosen by eye: room for the rides' seven figures beside a long ride name.
+                return { "Man_Rides", "AttractionListDialog_Title", 960, 420 };
             case ManagementTopic::Objectives:
                 return { "Man_Objectives", "Objectives_DialogTitle", 480, 420 };
             case ManagementTopic::Research:

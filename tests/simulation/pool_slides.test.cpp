@@ -285,3 +285,15 @@ TEST_CASE("a slide that throws its rider onto the path is a danger: it is shut, 
     REQUIRE(findings != nullptr);
     CHECK(std::ranges::contains(findings->found, Findings::Found { Finding::DangerousFlume, slide }));
 }
+
+TEST_CASE("a pool slide's test run ends where its car leaves the open end, and is timed")
+{
+    Sandbox park;
+    const auto slide = slide_by_pool(&park);
+    auto& r = park.world().registry;
+    r.get<Attraction>(slide).testing = true;
+    const Trains& trains = r.get<Trains>(slide);
+    REQUIRE(park.run_until([&] { return trains.lap_time.value > 0; }, 60));
+    // From the platform's end down the slope to the water: well under the time it takes to come back.
+    CHECK(trains.lap_time.value < 5);
+}

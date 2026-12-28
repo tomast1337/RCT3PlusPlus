@@ -28,6 +28,8 @@ namespace rct3::ui::screens::park_view
         constexpr std::string_view kHighlightHelp = "Toolbar_TT_AvatarHighlight";
         constexpr std::string_view kEscapedHelp = "DartCam_DoTheDartCam";
         constexpr std::string_view kNoneEscapedHelp = "DartCam_NoAnimalsEscaped";
+        constexpr std::string_view kDisplayHelp = "FireworkDisplay_WatchDisplay";
+        constexpr std::string_view kNoDisplayHelp = "FireworkDisplay_NoDisplayPlaying";
         constexpr std::array<std::string_view, 7> kWeatherHelp = { "WeatherType_Sunny_TT", "WeatherType_SunnyCloudy_TT", "WeatherType_Cloudy_TT", "WeatherType_LightRain_TT", "WeatherType_HeavyRain_TT", "WeatherType_Thunderstorm_TT", "WeatherType_Snowstorm_TT" };
 
         // Where things sit in the bar, left to right: each item's size and the room before it.
@@ -56,6 +58,7 @@ namespace rct3::ui::screens::park_view
         constexpr f32 kDateWidth = 210;
         constexpr f32 kEndGap = 7;         ///< After the highlights button, at the bar's right end
         constexpr f32 kEscapedBefore = 36; ///< From the escaped animals button's left edge to the highlights button's
+        constexpr f32 kDisplayBefore = 18; ///< And the fireworks button's, between them
 
         constexpr f32 kRightStart = park_bar::kLeftWidth + park_bar::kDividerWidth;
 
@@ -207,14 +210,17 @@ namespace rct3::ui::screens::park_view
         x = put(forecast_, x, kWeatherSize, kWeatherSize);
         date_ = &label("date", Align::Centre);
         put(date_, x, kDateWidth, park_bar::kHeight - park_bar::kLowerEdge);
-        // shortcut: no fireworks button between the escaped animals and highlights buttons, as the park has no
-        // firework display to watch from it yet; add it when it does.
         escaped_ = &add<widgets::Button>("escaped_animals", std::string { }, style_.escaped_icon);
         put(escaped_, park_bar::kWidth - kEndGap - kSmallIcon - kEscapedBefore, kSmallIcon, kSmallIcon);
+        display_ = &add<widgets::Button>("watch_display", std::string { }, style_.display_icon);
+        put(display_, park_bar::kWidth - kEndGap - kSmallIcon - kDisplayBefore, kSmallIcon, kSmallIcon);
         highlight_ = &add<widgets::Button>("highlight", std::string { }, style_.highlight_icons[0]);
         highlight_->toggle = true;
         highlight_->tooltip = strings_.get(kHighlightHelp);
         put(highlight_, park_bar::kWidth - kEndGap - kSmallIcon, kSmallIcon, kSmallIcon);
+        // Their pictures are drawn for big buttons; these three are small.
+        for (widgets::Button* b : { escaped_, display_, highlight_ })
+            b->icon_fit = kSmallIcon;
 
         show_speed();
         const ParkBarValues no_values;
@@ -252,6 +258,8 @@ namespace rct3::ui::screens::park_view
             day_mode_->icon = style_.day_mode_icons[static_cast<usize>(*values->day_mode)];
         escaped_->enabled = values->animals_loose;
         escaped_->tooltip = strings_.get(values->animals_loose ? kEscapedHelp : kNoneEscapedHelp);
+        display_->enabled = values->display_playing;
+        display_->tooltip = strings_.get(values->display_playing ? kDisplayHelp : kNoDisplayHelp);
         speed_ = values->speed;
         show_speed();
         money_->text = values->money;

@@ -668,6 +668,7 @@ namespace rct3::ui::game_skins
         s.day_mode_icons = { "GUI2_DayNightCycle_DayNight", "GUI2_DayNightCycle_Day", "GUI2_DayNightCycle_Night" };
         s.highlight_icons = { "Guest_Group_Disabled", "Guest_Group" };
         s.escaped_icon = "DartCam_TopButton";
+        s.display_icon = "Firework_Icon";
         return s;
     }
 

@@ -38,6 +38,8 @@ namespace rct3::config::game
             { O::TumblingCrashes, "tumbling_crashes", 0, 1, 1, 1 }, // On, as in the game
             { O::OriginalFinances, "original_finances", 0, 1, 1, 0 },
             { O::Cheats, "cheats", 0, 1, 1, 1 }, // On, as in the game
+            { O::DiscordPresence, "discord_presence", 0, 1, 1, 1 },
+            { O::DiscordHidesParkName, "discord_hides_park_name", 0, 1, 1, 0 },
 
             { O::InvertRideCameraY, "invert_ride_camera_y", 0, 1, 1, 0 },
             { O::AllPhotos, "all_photos", 0, 1, 1, 1 },

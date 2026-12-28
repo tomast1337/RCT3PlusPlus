@@ -2,8 +2,9 @@
 //
 // A firework display the park saved, put on at its time: a little before it a message tells the player, and
 // nothing goes up yet; at it, shells rise from the launchers and burst over them, and guests near it stop to watch. When
-// it is over they walk on. Pictured from below the bursts, at night. Then the Debug tab's buttons start it at
-// once and stop it. Give it a park the game saved with a display scheduled in its current month:
+// it is over they walk on. Pictured from below the bursts, at night. Then the Debug tab's buttons start it at once and
+// stop it; the park bar's fireworks button is greyed out until a display plays, and then takes the camera there. Give
+// it a park the game saved with a display scheduled in its current month:
 //
 //   ./nob script scripts/tests/firework_display.ts -- --no-intro --no-audio --seed 1 --park PARK
 
@@ -28,6 +29,10 @@ park.stopDisplay();
 park.setTime(1 / 24);
 await frames(5);
 expect(!park.displays()[0].playing, "not before its time");
+expect(
+    ui.find("bar/watch_display")?.disabled === true,
+    "the bar's fireworks button greyed out with no display playing",
+);
 const watching = () =>
     people.list().filter((p) => !p.staff && "state" in p && (p as WalkedPerson).lingering === "sight").length;
 const before = watching();
@@ -72,6 +77,12 @@ expect(watching() < during, "the watchers walk on");
 // The Debug tab starts it at once, out of its time, and stops it.
 expect(debug.use("start_display", 0) === 1, "the Debug tab starts the display");
 expect(park.displays()[0].playing, "playing at once");
+// The bar's fireworks button lights up while it plays and takes the camera to the show.
+await frames(2);
+expect(ui.find("bar/watch_display")?.disabled !== true, "the bar's fireworks button lit while the display plays");
+await ui.click("bar/watch_display");
+await frames(30);
+await screenshot("display_watched");
 expect(debug.use("start_display", shows.length) === 0, "no display past the park's last");
 expect(debug.use("stop_display") === 1, "the Debug tab stops it");
 expect(!park.displays()[0].playing, "stopped");

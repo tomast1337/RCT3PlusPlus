@@ -7,6 +7,7 @@
 #include "scene/park/camera_controls.hpp"
 #include "scene/park/debug_tab.hpp"
 #include "scene/park/deleting.hpp"
+#include "scene/park/fireworks.hpp"
 #include "scene/park/footpaths.hpp"
 #include "scene/park/frame/steps.hpp"
 #include "scene/park/ground.hpp"
@@ -64,6 +65,8 @@ namespace rct3::scene::park::frame
         }
         if (const std::vector<entt::entity> loose = loose_animals(scene); bar->escaped_button().take_click() && !loose.empty())
             ride_animal(scene, assets, loose.front(), AnimalEye::DartCam);
+        if (const auto show = bar->display_button().take_click() ? park_display_view(scene, scene->camera.yaw) : std::nullopt)
+            scene->camera = *show;
     }
 
     void show_park_bar(ParkScene* scene, const ui::InterfaceAssets* assets, const config::game::GameOptions* options, ui::screens::park_view::ParkBar* bar)
@@ -79,6 +82,7 @@ namespace rct3::scene::park::frame
         if (scene->game.sandbox)
             values.day_mode = scene->day_clock.mode;
         values.animals_loose = !loose_animals(scene).empty();
+        values.display_playing = !scene->fireworks.playing.empty();
         bar->show(&values);
     }
 

@@ -5,6 +5,7 @@
 #include "core/types.hpp"
 #include "ui/desktop.hpp"
 #include "ui/game_style.hpp"
+#include "ui/layout.hpp"
 #include "ui/screens/park_view/tool_menus.hpp"
 
 #include <algorithm>
@@ -24,12 +25,14 @@ namespace
         Desktop desktop;
         ToolRow* row = nullptr;
 
-        Fixture(f32 width, f32 height)
+        Fixture(f32 width, f32 height, ToolRowEdge edge = ToolRowEdge::Bottom)
         {
+            ToolRowLayout layout = builtin_layout().tool_row;
+            layout.edge = edge;
             strings.add("MapHelp", u"Karten");
             strings.add("File_QuitHelp", u"Ende");
             strings.add("File_CareerMapHelp", u"Karriere");
-            row = &desktop.root().add<ToolRow>("tools", game_skins::tool_row_style(&builtin_palette()), &strings);
+            row = &desktop.root().add<ToolRow>("tools", game_skins::tool_row_style(&builtin_palette()), &layout, &strings);
             desktop.layout({ 0, 0, width, height });
             desktop.update({ });
         }
@@ -46,11 +49,12 @@ namespace
 
 TEST_CASE("the row's step is fixed on wide screens and shrinks on narrow ones")
 {
-    CHECK(tool_row_step(1920) == tool_row::kButtonSize);
-    CHECK(tool_row_step(640) == tool_row::kButtonSize);
-    CHECK(tool_row_step(400) < tool_row::kButtonSize);
-    CHECK(tool_row_step(300) < tool_row_step(350));
-    CHECK(tool_row_step(10) == 16);
+    constexpr f32 kSteps = 11.5f;
+    CHECK(tool_row_step(1920, kSteps) == tool_row::kButtonSize);
+    CHECK(tool_row_step(640, kSteps) == tool_row::kButtonSize);
+    CHECK(tool_row_step(400, kSteps) < tool_row::kButtonSize);
+    CHECK(tool_row_step(300, kSteps) < tool_row_step(350, kSteps));
+    CHECK(tool_row_step(10, kSteps) == 16);
 }
 
 TEST_CASE("the buttons sit in a row in the middle of the bottom edge, with a gap before the leave button")
@@ -73,6 +77,35 @@ TEST_CASE("the buttons sit in a row in the middle of the bottom edge, with a gap
     f.desktop.layout({ 0, 0, 1600, 800 });
     f.desktop.update({ });
     CHECK(f.row->button(ParkTool::Delete).rect().x0 + f.row->button(ParkTool::Map).rect().x1 == doctest::Approx(1600).epsilon(0.002));
+}
+
+TEST_CASE("on the left edge the buttons stack from the top, and menus open in a row to the right")
+{
+    Fixture f(1000, 800, ToolRowEdge::Left);
+    const Rect first = f.row->button(ParkTool::Delete).rect();
+    const Rect management = f.row->button(ParkTool::Management).rect();
+    const Rect leave = f.row->button(ParkTool::Leave).rect();
+    CHECK(first.x0 == tool_row::kMargin);
+    CHECK(first.y0 == tool_row::kMargin);
+    CHECK(leave.x0 == first.x0);
+    CHECK(leave.y0 - management.y0 == tool_row::kButtonSize * 1.5f);
+
+    f.press(&f.row->button(ParkTool::Scenery));
+    const Rect button = f.row->button(ParkTool::Scenery).rect();
+    const Rect item = f.row->item(tool_menu(ParkTool::Scenery).front().item).rect();
+    const Rect last = f.row->item(tool_menu(ParkTool::Scenery).back().item).rect();
+    CHECK(item.x0 == button.x1 + tool_row::kItemGap);
+    CHECK(last.y0 == item.y0);
+    CHECK((item.y0 + item.y1) / 2 == doctest::Approx((button.y0 + button.y1) / 2).epsilon(0.02));
+    // The smaller menu goes below, clear of the row's own column.
+    f.press(&f.row->item(ToolItem::SavedStructures));
+    const Rect grab = f.row->item(ToolItem::StructureGrab).rect();
+    CHECK(grab.y0 == doctest::Approx(f.row->item(ToolItem::SavedStructures).rect().y0 + tool_row::kItemStep));
+    CHECK(grab.x0 >= button.x1 + tool_row::kItemGap);
+
+    // A short screen packs the column closer.
+    Fixture low(1000, 300, ToolRowEdge::Left);
+    CHECK(low.row->button(ParkTool::Map).rect().y1 <= 300);
 }
 
 TEST_CASE("all buttons fit on a narrow screen")

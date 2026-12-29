@@ -1,0 +1,8 @@
+{
+  "about": "Where the interface's parts lie. Edit freely, or put a file of the same shape in the config folder as layout.json; settings left out keep these, and a file with a part, a setting or a button name the interface does not know, or a value it cannot take, is set aside for the built-in arrangement.",
+  "tool_row": {
+    "about": "The park view's large buttons. edge: \"bottom\" for a row in the middle of the bottom edge with menus opening above, or \"left\" for a column down the left edge with menus opening to the right. buttons: every button once, from the left or from the top; \"gap\" leaves half a button of room before the next.",
+    "edge": "bottom",
+    "buttons": ["Delete", "Land", "Paths", "Scenery", "Shops", "Rides", "Management", "gap", "Leave", "Files", "View", "Map"]
+  }
+}

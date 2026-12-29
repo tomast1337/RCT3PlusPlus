@@ -89,6 +89,7 @@
 #include "ui/inspect.hpp"
 #include "ui/key_map.hpp"
 #include "ui/language.hpp"
+#include "ui/layout.hpp"
 #include "ui/palette.hpp"
 #include "ui/scale.hpp"
 #include "ui/screens/management/pages.hpp"
@@ -852,6 +853,21 @@ int main(int argc, char** argv)
                 log.warning("{}: {}; the interface keeps its own colours", path->string(), parsed.error());
         }
     }
+    // Where the interface's parts lie: the user's own arrangement over the built-in one, when they keep a file of it.
+    rct3::ui::InterfaceLayout layout = rct3::ui::builtin_layout();
+    if (const auto path = user_file(config::UserFile::Layout))
+    {
+        const auto text = config::read_text_file(&*path);
+        if (!text)
+            log.warning("{}", text.error());
+        else if (*text)
+        {
+            if (auto parsed = rct3::ui::parse_layout(**text, layout))
+                layout = *parsed;
+            else
+                log.warning("{}: {}; the interface keeps its own arrangement", path->string(), parsed.error());
+        }
+    }
     // How balloons float off: the user's own values over those built in, when they keep a file of them.
     rct3::simulation::BalloonTuning balloons = rct3::simulation::builtin_balloon_tuning();
     if (const auto path = user_file(config::UserFile::Balloons))
@@ -1147,7 +1163,7 @@ int main(int argc, char** argv)
             device->end_pass();
             device->end_frame();
         };
-        auto loaded = rct3::scene::park::create_park_scene(&*device, &*install, &*front->assets.strings, &front->assets.palette, &front->live->options, &path, seed.value_or(rct3::random::fresh_seed()), &ride_ratings, &bird_rates, &crash_tuning, &balloons, report);
+        auto loaded = rct3::scene::park::create_park_scene(&*device, &*install, &*front->assets.strings, &front->assets.palette, &layout, &front->live->options, &path, seed.value_or(rct3::random::fresh_seed()), &ride_ratings, &bird_rates, &crash_tuning, &balloons, report);
         const f64 now = window->time();
         if (loaded)
         {

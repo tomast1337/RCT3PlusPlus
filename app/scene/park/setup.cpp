@@ -1553,7 +1553,7 @@ namespace rct3::scene::park
         }
     } // namespace
 
-    std::expected<ParkScene, std::string> create_park_scene(render::Device* device, const config::game::GameInstall* install, const ui::StringTable* strings, const ui::Palette* palette, const config::game::GameOptions* options, const std::filesystem::path* path, random::Seed seed, const simulation::RatingModel* ratings, const simulation::BirdRates* bird_rates, const simulation::CrashTuning* crashes, const simulation::BalloonTuning* balloons, const ParkLoadReport& report)
+    std::expected<ParkScene, std::string> create_park_scene(render::Device* device, const config::game::GameInstall* install, const ui::StringTable* strings, const ui::Palette* palette, const ui::InterfaceLayout* layout, const config::game::GameOptions* options, const std::filesystem::path* path, random::Seed seed, const simulation::RatingModel* ratings, const simulation::BirdRates* bird_rates, const simulation::CrashTuning* crashes, const simulation::BalloonTuning* balloons, const ParkLoadReport& report)
     {
         const profiling::Scope zone("LoadPark");
         const auto log = logging::logger("park");
@@ -2106,7 +2106,7 @@ namespace rct3::scene::park
             // Behind the bar, which it hangs from.
             // Under the bar, even while it is dragged.
             scene.desktop->root().add<ui::screens::park_view::MessageDrawer>(std::string(kMessagesName), skins::message_drawer_style(palette), strings).stays_behind = true;
-            auto& tools = scene.desktop->root().add<ui::screens::park_view::ToolRow>(std::string(kToolsName), skins::tool_row_style(palette), strings);
+            auto& tools = scene.desktop->root().add<ui::screens::park_view::ToolRow>(std::string(kToolsName), skins::tool_row_style(palette), &layout->tool_row, strings);
             // Only these menu items do anything yet; the rest show faded until their tools exist.
             for (usize t = 0; t < ui::screens::park_view::kParkToolCount; ++t)
             {

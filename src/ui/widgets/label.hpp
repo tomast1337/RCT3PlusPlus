@@ -5,8 +5,10 @@
 // the box's width, so a scroll area can tell how far wrapped text runs below the box.
 #pragma once
 
+#include "core/types.hpp"
 #include "ui/font/set.hpp"
 #include "ui/text_layout.hpp"
+#include "ui/values.hpp"
 #include "ui/widget.hpp"
 
 #include <optional>
@@ -21,6 +23,9 @@ namespace rct3::ui::widgets
         Label(std::string name, std::u16string text, font::FontRole font = font::FontRole::Small);
 
         std::u16string text;
+        /// Set: the label shows this table's text at `slot` instead of `text` (see ui/values.hpp).
+        const ValueTable* values = nullptr;
+        usize slot = 0;
         font::FontRole font;
         TextStyle style;
         bool copyable = false;
@@ -40,6 +45,15 @@ namespace rct3::ui::widgets
         }
         bool on_key(const KeyPress& key) override;
         [[nodiscard]] std::optional<std::u16string> take_copied() override;
+        [[nodiscard]] const std::u16string& shown() const
+        {
+            return values ? values->texts[slot] : text;
+        }
+        /// A label without text takes no room.
+        [[nodiscard]] Point fitted(Point room) const override
+        {
+            return shown().empty() ? Point { } : room;
+        }
         void update(const UpdateContext& context) override;
         [[nodiscard]] Rect extent() const override;
         void draw(DrawContext& context) const override;

@@ -122,6 +122,8 @@ namespace rct3::ui
             adopt(std::move(child));
             return ref;
         }
+        /// Appends a child made elsewhere, as add() does.
+        void adopt(std::unique_ptr<Widget> child);
         /// Detaches `child`; nothing when it is not a direct child.
         std::unique_ptr<Widget> remove(const Widget* child);
         /// Moves `child` to the end, above its siblings.
@@ -261,6 +263,13 @@ namespace rct3::ui
             return rect_;
         }
 
+        /// The size the widget takes of the `room` offered by a parent that sizes its children by what they
+        /// hold (see widgets::Stack): all of it by default, nothing for a widget with nothing to show.
+        [[nodiscard]] virtual Point fitted(Point room) const
+        {
+            return room;
+        }
+
         /// Once per frame after input, parents before children. May add widgets anywhere in the tree;
         /// removing goes through close().
         virtual void update(const UpdateContext&)
@@ -273,8 +282,6 @@ namespace rct3::ui
 
     private:
         friend struct DesktopAccess; // Layout and interaction state are written by the desktop only
-
-        void adopt(std::unique_ptr<Widget> child);
 
         std::string name_;
         Rect rect_;

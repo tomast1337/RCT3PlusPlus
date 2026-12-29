@@ -13,6 +13,7 @@
 #pragma once
 
 #include "core/types.hpp"
+#include "ui/actions.hpp"
 #include "ui/widget.hpp"
 
 #include <cstdint>
@@ -42,6 +43,7 @@ namespace rct3::ui::widgets
         bool kept_down = false; ///< Drawn held down, as while pressed: what it starts is under way
         /// Clicking does nothing now, though the face, whose picture shows it, stays as it is: the pointer says so.
         bool inert = false;
+        Behaviour on_press { };             ///< Noted in its table at each click, for the table's owner to run
         units::Pixels swell { };            ///< The face grows by on each side while the pointer is over it
         units::Seconds swell_time { 0.1f }; ///< To grow or shrink fully
 

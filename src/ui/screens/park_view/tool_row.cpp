@@ -19,7 +19,6 @@ namespace rct3::ui::screens::park_view
         constexpr std::string_view kCareerHelp = "File_CareerMapHelp";
 
         constexpr f32 kSmallestStep = 16;
-        constexpr usize kGapAfter = static_cast<usize>(ParkTool::Management); ///< Half a step after it
 
         std::u16string help(const StringTable* strings, std::string_view icon)
         {
@@ -38,27 +37,25 @@ namespace rct3::ui::screens::park_view
         }
     } // namespace
 
-    f32 tool_row_step(f32 width)
+    f32 tool_row_step(f32 room, f32 steps)
     {
-        // The buttons and the half step's gap, inside the margins.
-        const f32 steps = static_cast<f32>(kParkToolCount) + 0.5f;
-        return std::clamp((width - 2 * tool_row::kMargin) / steps, kSmallestStep, tool_row::kButtonSize);
+        return std::clamp((room - 2 * tool_row::kMargin) / steps, kSmallestStep, tool_row::kButtonSize);
     }
 
-    ToolRow::ToolRow(std::string name, ToolRowStyle style, const StringTable* strings)
+    ToolRow::ToolRow(std::string name, ToolRowStyle style, const ToolRowLayout* layout, const StringTable* strings)
         : Widget(std::move(name))
         , style_(std::move(style))
+        , layout_(*layout)
         , strings_(*strings)
     {
         // The row itself is only a frame for its buttons: it covers the screen and lets the pointer through.
         placement = fill();
         // Each tool holds its button and its menu's items, named by their icons, so a widget path such as
         // "tools/View/Land_People" leads to the tool and to the item's line in its menu table.
-        static constexpr std::array<std::string_view, kParkToolCount> kToolNames = { "Delete", "Land", "Paths", "Scenery", "Shops", "Rides", "Management", "Leave", "Files", "View", "Map" };
         for (usize i = 0; i < buttons_.size(); ++i)
         {
             // Covers the row and lets the pointer through, as the row does.
-            Widget& group = add<Widget>(std::string(kToolNames[i]));
+            Widget& group = add<Widget>(std::string(kParkToolNames[i]));
             group.placement = fill();
             widgets::Button& b = group.add<widgets::Button>(style_.icons[i], std::string { }, style_.icons[i]);
             b.swell = style_.swell;
@@ -146,9 +143,13 @@ namespace rct3::ui::screens::park_view
         const f32 middle = (under.placement.offsets.x0 + under.placement.offsets.x1) / 2;
         const f32 first = tool_row::kMargin + step + tool_row::kItemGap;
         const f32 width = rect().width();
+        const bool along_bottom = layout_.edge == ToolRowEdge::Bottom;
         const auto count = static_cast<usize>(std::ranges::count_if(items_, [&](const MenuItem& m) { return m.tool == tool && !m.under; }));
-        // A row centred over the button and kept on the screen; one too wide for it goes on in another row above.
-        const f32 room = width - 2 * tool_row::kMargin - (tool_row::kItemStep - tool_row::kItemWidth);
+        // Along the bottom, a row centred over the button and kept on the screen; one too wide for it goes on in
+        // another row above. On the left edge, a row from beside the button, going on in another row below.
+        f32 room = width - 2 * tool_row::kMargin - (tool_row::kItemStep - tool_row::kItemWidth);
+        if (!along_bottom)
+            room -= step + tool_row::kItemGap;
         const usize fit = std::max<usize>(1, static_cast<usize>(std::floor(room / tool_row::kItemStep)));
         usize i = 0;
         for (MenuItem& m : items_)
@@ -159,11 +160,18 @@ namespace rct3::ui::screens::park_view
             const usize in_line = std::min(fit, count - line * fit);
             const f32 span = tool_row::kItemStep * static_cast<f32>(in_line - 1) + tool_row::kItemWidth;
             const f32 left = std::clamp(middle - span / 2, tool_row::kMargin, std::max(tool_row::kMargin, width - tool_row::kMargin - span));
-            const f32 x = left + tool_row::kItemStep * static_cast<f32>(i % fit);
-            const f32 y = first + tool_row::kItemStep * static_cast<f32>(line);
-            m.x = std::floor(x);
-            m.bottom = y;
-            m.button->placement = bottom_left(m.x, y, tool_row::kItemWidth, tool_row::kItemHeight);
+            if (along_bottom)
+            {
+                m.x = std::floor(left + tool_row::kItemStep * static_cast<f32>(i % fit));
+                m.bottom = first + tool_row::kItemStep * static_cast<f32>(line);
+            }
+            else
+            {
+                const f32 button_middle = (under.placement.offsets.y0 + under.placement.offsets.y1) / 2;
+                m.x = std::floor(first + tool_row::kItemStep * static_cast<f32>(i % fit));
+                m.bottom = std::floor(rect().height() - button_middle - tool_row::kItemHeight / 2 - tool_row::kItemStep * static_cast<f32>(line));
+            }
+            m.button->placement = bottom_left(m.x, m.bottom, tool_row::kItemWidth, tool_row::kItemHeight);
             m.button->visible = true;
             ++i;
         }
@@ -171,18 +179,28 @@ namespace rct3::ui::screens::park_view
 
     void ToolRow::place_submenu(ToolItem item)
     {
-        // A row centred over the item, a step above it, kept on the screen.
+        // A row centred over the item, kept on the screen, a step from it on the side away from the tool row's
+        // edge and from the menu's further rows.
         const MenuItem& over = find(item);
         const f32 middle = over.x + tool_row::kItemWidth / 2;
         const auto count = static_cast<usize>(std::ranges::count(items_, std::optional(item), &MenuItem::under));
         const f32 span = tool_row::kItemStep * static_cast<f32>(count - 1) + tool_row::kItemWidth;
-        const f32 left = std::clamp(middle - span / 2, tool_row::kMargin, std::max(tool_row::kMargin, rect().width() - tool_row::kMargin - span));
+        f32 least_left = tool_row::kMargin;
+        f32 bottom = over.bottom + tool_row::kItemStep;
+        if (layout_.edge == ToolRowEdge::Left)
+        {
+            // Clear of the tool row's own column.
+            const Rect& tool = button(over.tool).placement.offsets;
+            least_left = tool.x1 + tool_row::kItemGap;
+            bottom = over.bottom - tool_row::kItemStep;
+        }
+        const f32 left = std::clamp(middle - span / 2, least_left, std::max(least_left, rect().width() - tool_row::kMargin - span));
         usize i = 0;
         for (MenuItem& m : items_)
         {
             if (m.under != item)
                 continue;
-            m.button->placement = bottom_left(std::floor(left + tool_row::kItemStep * static_cast<f32>(i++)), over.bottom + tool_row::kItemStep, tool_row::kItemWidth, tool_row::kItemHeight);
+            m.button->placement = bottom_left(std::floor(left + tool_row::kItemStep * static_cast<f32>(i++)), bottom, tool_row::kItemWidth, tool_row::kItemHeight);
             m.button->visible = true;
         }
     }
@@ -194,27 +212,38 @@ namespace rct3::ui::screens::park_view
         leave.tooltip = strings_.get(career ? kCareerHelp : kQuitHelp);
     }
 
-    void ToolRow::place(f32 width)
+    void ToolRow::place()
     {
-        const f32 step = tool_row_step(width);
-        const f32 span = step * (static_cast<f32>(kParkToolCount) + 0.5f);
-        f32 x = std::floor((width - span) / 2);
-        for (usize i = 0; i < buttons_.size(); ++i)
+        const bool along_bottom = layout_.edge == ToolRowEdge::Bottom;
+        f32 steps = static_cast<f32>(kParkToolCount);
+        for (const f32 gap : layout_.gap_before)
+            steps += gap;
+        f32 room = rect().height();
+        if (along_bottom)
+            room = rect().width();
+        const f32 step = tool_row_step(room, steps);
+        f32 along = tool_row::kMargin;
+        if (along_bottom)
+            along = std::floor((room - step * steps) / 2);
+        for (usize i = 0; i < layout_.order.size(); ++i)
         {
-            buttons_[i]->placement = bottom_left(x, tool_row::kMargin, step, step);
-            buttons_[i]->icon_scale = step / tool_row::kButtonSize;
-            x += step;
-            if (i == kGapAfter)
-                x += step / 2;
+            along += layout_.gap_before[i] * step;
+            widgets::Button& b = button(layout_.order[i]);
+            if (along_bottom)
+                b.placement = bottom_left(along, tool_row::kMargin, step, step);
+            else
+                b.placement = top_left(tool_row::kMargin, along, step, step);
+            b.icon_scale = step / tool_row::kButtonSize;
+            along += step;
         }
-        placed_for_ = width;
+        placed_for_ = rect();
     }
 
     void ToolRow::update(const UpdateContext&)
     {
-        if (const f32 width = rect().width(); width != placed_for_)
+        if (rect() != placed_for_)
         {
-            place(width);
+            place();
             if (open_)
                 place_menu(*open_);
             if (sub_open_)

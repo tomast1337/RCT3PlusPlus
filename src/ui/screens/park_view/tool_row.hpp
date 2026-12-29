@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The row of large buttons along the bottom of the park view. Unlike the game, which stacks them up the left
-// edge, the row sits in the middle of the bottom edge and stays there as the window changes size. From the
-// left: delete, land, paths, scenery, shops, rides and park management, then after half a step's gap the
-// button to leave, files and options, the view controls and the maps. Each shows its icon and, as help, the
-// string named after the icon with "Help" added.
+// The row of large buttons of the park view. Where it lies and the order of its buttons are data
+// (ToolRowLayout, from ui/layout.hpp): in the middle of the bottom edge, or down the left edge from the top as
+// the game stacks them, and it stays there as the window changes size. Built in, from the left: delete, land,
+// paths, scenery, shops, rides and park management, then after half a step's gap the button to leave, files
+// and options, the view controls and the maps. Each shows its icon and, as help, the string named after the
+// icon with "Help" added.
 //
-// The row keeps a fixed step between buttons and packs them closer on narrow screens, so all of them always
-// fit. Most buttons open a menu in a row above them (see tool_menus.hpp): one menu is open at a time, pressing its
-// button again closes it, and pressing another button opens that one's instead. Picking an item leaves the
-// menu open. An item with a smaller menu of its own (tool_submenu) opens it in a row above itself instead of
-// being picked, and closes it when pressed again. The owner hears of a press of a button without a menu through take_pressed(), of an item
+// The row keeps a fixed step between buttons and packs them closer on small screens, so all of them always
+// fit. Most buttons open a menu in a row above them, or to their right on the left edge (see tool_menus.hpp):
+// one menu is open at a time, pressing its button again closes it, and pressing another button opens that
+// one's instead. Picking an item leaves the menu open. An item with a smaller menu of its own (tool_submenu)
+// opens it in a row above itself, or below on the left edge, instead of being picked, and closes it when
+// pressed again. The owner hears of a press of a button without a menu through take_pressed(), of an item
 // picked through take_item(), and decides what they do.
 #pragma once
 
@@ -24,6 +26,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -32,7 +35,6 @@ namespace rct3::ui::screens::park_view
 
     enum class ToolItem : u8;
 
-    /// The row's buttons, left to right.
     enum class ParkTool : u8
     {
         Delete,
@@ -48,6 +50,22 @@ namespace rct3::ui::screens::park_view
         Map,
     };
     inline constexpr usize kParkToolCount = 11;
+    /// What each tool is called in a layout file and in widget paths, in the order of ParkTool.
+    inline constexpr std::array<std::string_view, kParkToolCount> kParkToolNames = { "Delete", "Land", "Paths", "Scenery", "Shops", "Rides", "Management", "Leave", "Files", "View", "Map" };
+
+    enum class ToolRowEdge : u8
+    {
+        Bottom, ///< A row in the middle of the bottom edge; menus open above
+        Left,   ///< A column down the left edge from the top; menus open to the right
+    };
+
+    struct ToolRowLayout
+    {
+        ToolRowEdge edge = ToolRowEdge::Bottom;
+        /// Every tool once, from the left or from the top.
+        std::array<ParkTool, kParkToolCount> order = { ParkTool::Delete, ParkTool::Land, ParkTool::Paths, ParkTool::Scenery, ParkTool::Shops, ParkTool::Rides, ParkTool::Management, ParkTool::Leave, ParkTool::Files, ParkTool::View, ParkTool::Map };
+        std::array<f32, kParkToolCount> gap_before { }; ///< Room before each button of `order`, in steps
+    };
 
     struct ToolRowStyle
     {
@@ -61,7 +79,7 @@ namespace rct3::ui::screens::park_view
 
     namespace tool_row
     {
-        inline constexpr f32 kMargin = 8;      ///< From the screen's bottom edge, and the least from its sides
+        inline constexpr f32 kMargin = 8;      ///< From the screen's edge the row lies along, and the least from the others
         inline constexpr f32 kButtonSize = 40; ///< And the step between buttons on wide screens
         inline constexpr f32 kItemWidth = 32;  ///< Of a menu item's face
         inline constexpr f32 kItemHeight = 33;
@@ -70,13 +88,13 @@ namespace rct3::ui::screens::park_view
         inline constexpr f32 kItemIconScale = 0.7f;
     } // namespace tool_row
 
-    /// The step between buttons on a screen `width` units wide.
-    [[nodiscard]] f32 tool_row_step(f32 width);
+    /// The step between buttons when the row has `room` units along its edge for `steps` steps, gaps counted.
+    [[nodiscard]] f32 tool_row_step(f32 room, f32 steps);
 
     class ToolRow : public Widget
     {
     public:
-        ToolRow(std::string name, ToolRowStyle style, const StringTable* strings);
+        ToolRow(std::string name, ToolRowStyle style, const ToolRowLayout* layout, const StringTable* strings);
 
         /// In a career the leave button goes back to the career screen instead of the main menu.
         void set_career(bool career);
@@ -121,7 +139,7 @@ namespace rct3::ui::screens::park_view
             f32 bottom = 0;                    ///< And its bottom, up from the screen's
         };
 
-        void place(f32 width);
+        void place();
         void place_menu(ParkTool tool);
         void place_submenu(ToolItem item);
         void show_switch(MenuItem* item);
@@ -129,6 +147,7 @@ namespace rct3::ui::screens::park_view
         [[nodiscard]] const MenuItem& find(ToolItem item) const;
 
         ToolRowStyle style_;
+        ToolRowLayout layout_;
         const StringTable& strings_;
         std::array<widgets::Button*, kParkToolCount> buttons_ { };
         std::vector<MenuItem> items_;
@@ -136,7 +155,7 @@ namespace rct3::ui::screens::park_view
         std::optional<ToolItem> sub_open_;
         std::optional<ParkTool> pressed_;
         std::optional<ToolItem> picked_;
-        std::optional<f32> placed_for_ { }; ///< The width the buttons were last placed for; none before the first time
+        std::optional<Rect> placed_for_ { }; ///< Where the row was when its buttons were last placed; none before the first time
     };
 
 } // namespace rct3::ui::screens::park_view

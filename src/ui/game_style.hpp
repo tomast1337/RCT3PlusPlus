@@ -842,6 +842,9 @@ namespace rct3::ui::game_skins
     }
 
     /// From the screen's bottom edge to the bottom-left panels: over the tool row and its open menu.
+    /// shortcut: kept when the layout stacks the tool row down the left edge, so the panels stand over empty room
+    /// and meet the column on a screen under about 700 units high; take it from the layout once the panels'
+    /// places move there too.
     inline constexpr f32 kOverToolRow = screens::park_view::tool_row::kMargin + screens::park_view::tool_row::kButtonSize + screens::park_view::tool_row::kItemGap + screens::park_view::tool_row::kItemHeight + 4;
 
     /// The area delete tool's panel, over the tool row at the left.

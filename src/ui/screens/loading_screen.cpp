@@ -67,12 +67,12 @@ namespace rct3::ui::screens::loading_screen
 
     } // namespace
 
-    Layout layout_for(Rect screen, const Parts* parts)
+    Layout layout_for(Rect screen, const Parts* parts, const Measures* m)
     {
         Layout l;
         l.scale = std::clamp(screen.height() / kReference, kSmallest, kLargest);
         const f32 s = l.scale;
-        const f32 width = std::max(0.0f, std::min(kColumn * s, screen.width() - 2 * kMargin * s));
+        const f32 width = std::max(0.0f, std::min(m->column * s, screen.width() - 2 * m->margin * s));
         const f32 x0 = std::round((screen.x0 + screen.x1 - width) / 2);
         const f32 x1 = x0 + width;
 
@@ -81,18 +81,18 @@ namespace rct3::ui::screens::loading_screen
         f32 logo_h = 0;
         if (parts->logo_width > 0 && parts->logo_height > 0)
         {
-            const f32 fit = std::min(width / parts->logo_width, kLogoHeight * s / parts->logo_height);
+            const f32 fit = std::min(width / parts->logo_width, m->logo_height * s / parts->logo_height);
             logo_w = std::round(parts->logo_width * fit);
             logo_h = std::round(parts->logo_height * fit);
         }
 
         // Heights of the parts shown, top to bottom, with a gap between each two.
-        const f32 heading = parts->heading ? std::round(kHeadingHeight * s) : 0;
-        const f32 bar = parts->bar ? std::round(kBarHeight * s) : 0;
-        l.row = std::round(kRowHeight * s);
+        const f32 heading = parts->heading ? std::round(m->heading_height * s) : 0;
+        const f32 bar = parts->bar ? std::round(m->bar_height * s) : 0;
+        l.row = std::round(m->row_height * s);
         const f32 stages = static_cast<f32>(parts->stages) * l.row;
-        const f32 detail = static_cast<f32>(parts->detail_lines) * std::round(kDetailHeight * s);
-        const f32 gap = std::round(kGap * s);
+        const f32 detail = static_cast<f32>(parts->detail_lines) * std::round(m->detail_height * s);
+        const f32 gap = std::round(m->gap * s);
         f32 total = 0;
         i32 shown = 0;
         for (const f32 h : { logo_h, heading, bar, stages, detail })
@@ -130,8 +130,8 @@ namespace rct3::ui::screens::loading_screen
         l.light = { screen.x0, split, screen.x1, screen.y1 };
         if (!l.logo.empty())
             l.band = { screen.x0, l.logo.y0, screen.x1, l.logo.y1 };
-        const f32 line_bottom = (l.band.empty() ? split : l.band.y0) - std::round(kLineAbove * s);
-        l.line = { screen.x0, line_bottom - std::max(1.0f, std::round(kLineHeight * s)), screen.x1, line_bottom };
+        const f32 line_bottom = (l.band.empty() ? split : l.band.y0) - std::round(m->line_above * s);
+        l.line = { screen.x0, line_bottom - std::max(1.0f, std::round(m->line_height * s)), screen.x1, line_bottom };
         return l;
     }
 
@@ -170,7 +170,7 @@ namespace rct3::ui::screens::loading_screen
             .stages = stages,
             .detail_lines = detail_lines,
         };
-        const Layout l = layout_for(screen, &parts);
+        const Layout l = layout_for(screen, &parts, look->measures);
         const Palette* p = look->palette;
 
         list->fill(l.dark, p->backdrop);
@@ -204,7 +204,7 @@ namespace rct3::ui::screens::loading_screen
             }
         }
 
-        const f32 marker = std::round(kMarker * l.scale);
+        const f32 marker = std::round(look->measures->marker * l.scale);
         for (usize i = 0; i < stages; ++i)
         {
             const Stage& stage = content->stages[i];

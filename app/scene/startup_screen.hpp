@@ -17,6 +17,7 @@
 #include "render/device.hpp"
 #include "ui/draw_list.hpp"
 #include "ui/palette.hpp"
+#include "ui/screens/loading_screen.hpp"
 #include "ui/skin/set.hpp"
 #include "ui/startup_sequence.hpp"
 #include "ui/ui_renderer.hpp"
@@ -66,7 +67,7 @@ namespace rct3::scene
     void draw_startup_logo(render::Device* device, StartupScreen* screen);
 
     /// Records the loading screen into the current pass.
-    void draw_loading_screen(render::Device* device, StartupScreen* screen, const ui::Palette* palette);
+    void draw_loading_screen(render::Device* device, StartupScreen* screen, const ui::Palette* palette, const ui::screens::loading_screen::Measures* measures);
 
     void destroy_startup_screen(render::Device* device, StartupScreen* screen);
 

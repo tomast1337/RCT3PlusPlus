@@ -1159,7 +1159,7 @@ int main(int argc, char** argv)
             shown = stage;
             device->begin_frame();
             device->begin_pass({ .clear_color = kBackground });
-            rct3::scene::park::draw_park_loading(&*device, &front->assets, &front->list, stage, log_from);
+            rct3::scene::park::draw_park_loading(&*device, &front->assets, &front->list, &layout.loading, stage, log_from);
             device->end_pass();
             device->end_frame();
         };
@@ -1731,7 +1731,7 @@ int main(int argc, char** argv)
                     }
                     else if (phase == Phase::Loading)
                     {
-                        rct3::scene::draw_loading_screen(&*device, &*startup, &palette);
+                        rct3::scene::draw_loading_screen(&*device, &*startup, &palette, &layout.loading);
                     }
                     else
                     {
@@ -1745,7 +1745,7 @@ int main(int argc, char** argv)
                             // Warnings from here on are this load's.
                             if (park_log_from == 0)
                                 park_log_from = rct3::logging::global().latest_sequence();
-                            rct3::scene::park::draw_park_loading(&*device, &front->assets, &front->list, rct3::scene::park::ParkLoadStage::ReadFile, park_log_from);
+                            rct3::scene::park::draw_park_loading(&*device, &front->assets, &front->list, &layout.loading, rct3::scene::park::ParkLoadStage::ReadFile, park_log_from);
                         }
                         else if (front)
                             rct3::scene::draw_front_end_scene(&*device, &*front);

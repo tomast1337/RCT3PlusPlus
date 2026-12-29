@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <format>
 
 namespace rct3::ui
@@ -27,7 +28,7 @@ namespace rct3::ui
             if (section == "about")
                 continue;
             // A name the layout lacks is an error, so a misspelt one is not quietly left out.
-            if (section != "tool_row")
+            if (section != "tool_row" && section != "loading")
                 return std::unexpected(std::format("no part named {}", section));
             if (!part.is_object())
                 return std::unexpected(std::format("{} is not a group of settings", section));
@@ -35,7 +36,24 @@ namespace rct3::ui
             {
                 if (name == "about")
                     continue;
-                if (name == "edge")
+                if (section == "loading")
+                {
+                    f32* into = nullptr;
+                    screens::loading_screen::each_measure(&base.loading, [&](std::string_view n, f32* measure) {
+                        if (n == name)
+                            into = measure;
+                    });
+                    if (into == nullptr)
+                        return std::unexpected(std::format("no setting named {}.{}", section, name));
+                    // Each measure is written { "value": 16, "about": ... }, or as the bare number.
+                    const config::Json* number = &value;
+                    if (value.is_object() && value.contains("value"))
+                        number = &value["value"];
+                    if (!number->is_number() || !(number->get<f32>() >= 0) || !std::isfinite(number->get<f32>()))
+                        return std::unexpected(std::format("{}.{} is not a number of 0 or more", section, name));
+                    *into = number->get<f32>();
+                }
+                else if (name == "edge")
                 {
                     if (value == "bottom")
                         base.tool_row.edge = ToolRowEdge::Bottom;

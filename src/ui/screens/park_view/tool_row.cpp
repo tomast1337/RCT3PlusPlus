@@ -138,18 +138,24 @@ namespace rct3::ui::screens::park_view
 
     void ToolRow::place_menu(ParkTool tool)
     {
-        const widgets::Button& under = button(tool);
-        const f32 step = under.placement.offsets.x1 - under.placement.offsets.x0;
-        const f32 middle = (under.placement.offsets.x0 + under.placement.offsets.x1) / 2;
-        const f32 first = tool_row::kMargin + step + tool_row::kItemGap;
-        const f32 width = rect().width();
-        const bool along_bottom = layout_.edge == ToolRowEdge::Bottom;
-        const auto count = static_cast<usize>(std::ranges::count_if(items_, [&](const MenuItem& m) { return m.tool == tool && !m.under; }));
         // Along the bottom, a row centred over the button and kept on the screen; one too wide for it goes on in
-        // another row above. On the left edge, a row from beside the button, going on in another row below.
-        f32 room = width - 2 * tool_row::kMargin - (tool_row::kItemStep - tool_row::kItemWidth);
-        if (!along_bottom)
-            room -= step + tool_row::kItemGap;
+        // another row above. On the left edge the same turned round: a column beside the button, going on in
+        // another column to the right.
+        const bool along_bottom = layout_.edge == ToolRowEdge::Bottom;
+        const Rect& under = button(tool).placement.offsets;
+        const f32 step = under.x1 - under.x0;
+        f32 middle = (under.y0 + under.y1) / 2;
+        f32 length = rect().height();
+        f32 item_length = tool_row::kItemHeight;
+        if (along_bottom)
+        {
+            middle = (under.x0 + under.x1) / 2;
+            length = rect().width();
+            item_length = tool_row::kItemWidth;
+        }
+        const f32 first = tool_row::kMargin + step + tool_row::kItemGap;
+        const auto count = static_cast<usize>(std::ranges::count_if(items_, [&](const MenuItem& m) { return m.tool == tool && !m.under; }));
+        const f32 room = length - 2 * tool_row::kMargin - (tool_row::kItemStep - item_length);
         const usize fit = std::max<usize>(1, static_cast<usize>(std::floor(room / tool_row::kItemStep)));
         usize i = 0;
         for (MenuItem& m : items_)
@@ -158,51 +164,48 @@ namespace rct3::ui::screens::park_view
                 continue;
             const usize line = i / fit;
             const usize in_line = std::min(fit, count - line * fit);
-            const f32 span = tool_row::kItemStep * static_cast<f32>(in_line - 1) + tool_row::kItemWidth;
-            const f32 left = std::clamp(middle - span / 2, tool_row::kMargin, std::max(tool_row::kMargin, width - tool_row::kMargin - span));
-            if (along_bottom)
-            {
-                m.x = std::floor(left + tool_row::kItemStep * static_cast<f32>(i % fit));
-                m.bottom = first + tool_row::kItemStep * static_cast<f32>(line);
-            }
-            else
-            {
-                const f32 button_middle = (under.placement.offsets.y0 + under.placement.offsets.y1) / 2;
-                m.x = std::floor(first + tool_row::kItemStep * static_cast<f32>(i % fit));
-                m.bottom = std::floor(rect().height() - button_middle - tool_row::kItemHeight / 2 - tool_row::kItemStep * static_cast<f32>(line));
-            }
-            m.button->placement = bottom_left(m.x, m.bottom, tool_row::kItemWidth, tool_row::kItemHeight);
-            m.button->visible = true;
+            const f32 span = tool_row::kItemStep * static_cast<f32>(in_line - 1) + item_length;
+            const f32 start = std::clamp(middle - span / 2, tool_row::kMargin, std::max(tool_row::kMargin, length - tool_row::kMargin - span));
+            m.along = std::floor(start + tool_row::kItemStep * static_cast<f32>(i % fit));
+            m.across = first + tool_row::kItemStep * static_cast<f32>(line);
+            show_placed(&m);
             ++i;
         }
     }
 
     void ToolRow::place_submenu(ToolItem item)
     {
-        // A row centred over the item, kept on the screen, a step from it on the side away from the tool row's
-        // edge and from the menu's further rows.
+        // Centred on the item and kept on the screen, a step further from the tool row's edge.
         const MenuItem& over = find(item);
-        const f32 middle = over.x + tool_row::kItemWidth / 2;
-        const auto count = static_cast<usize>(std::ranges::count(items_, std::optional(item), &MenuItem::under));
-        const f32 span = tool_row::kItemStep * static_cast<f32>(count - 1) + tool_row::kItemWidth;
-        f32 least_left = tool_row::kMargin;
-        f32 bottom = over.bottom + tool_row::kItemStep;
-        if (layout_.edge == ToolRowEdge::Left)
+        f32 length = rect().height();
+        f32 item_length = tool_row::kItemHeight;
+        if (layout_.edge == ToolRowEdge::Bottom)
         {
-            // Clear of the tool row's own column.
-            const Rect& tool = button(over.tool).placement.offsets;
-            least_left = tool.x1 + tool_row::kItemGap;
-            bottom = over.bottom - tool_row::kItemStep;
+            length = rect().width();
+            item_length = tool_row::kItemWidth;
         }
-        const f32 left = std::clamp(middle - span / 2, least_left, std::max(least_left, rect().width() - tool_row::kMargin - span));
+        const f32 middle = over.along + item_length / 2;
+        const auto count = static_cast<usize>(std::ranges::count(items_, std::optional(item), &MenuItem::under));
+        const f32 span = tool_row::kItemStep * static_cast<f32>(count - 1) + item_length;
+        const f32 start = std::clamp(middle - span / 2, tool_row::kMargin, std::max(tool_row::kMargin, length - tool_row::kMargin - span));
         usize i = 0;
         for (MenuItem& m : items_)
         {
             if (m.under != item)
                 continue;
-            m.button->placement = bottom_left(std::floor(left + tool_row::kItemStep * static_cast<f32>(i++)), bottom, tool_row::kItemWidth, tool_row::kItemHeight);
-            m.button->visible = true;
+            m.along = std::floor(start + tool_row::kItemStep * static_cast<f32>(i++));
+            m.across = over.across + tool_row::kItemStep;
+            show_placed(&m);
         }
+    }
+
+    void ToolRow::show_placed(MenuItem* item)
+    {
+        if (layout_.edge == ToolRowEdge::Bottom)
+            item->button->placement = bottom_left(item->along, item->across, tool_row::kItemWidth, tool_row::kItemHeight);
+        else
+            item->button->placement = top_left(item->across, item->along, tool_row::kItemWidth, tool_row::kItemHeight);
+        item->button->visible = true;
     }
 
     void ToolRow::set_career(bool career)

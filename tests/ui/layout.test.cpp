@@ -2,9 +2,12 @@
 #include "ui/layout.hpp"
 
 #include "assets/embedded_files.hpp"
+#include "config/json_text.hpp"
+#include "core/types.hpp"
 
 #include <doctest/doctest.h>
 #include <string>
+#include <string_view>
 
 using namespace rct3;
 using namespace rct3::ui;
@@ -60,4 +63,40 @@ TEST_CASE("a layout file changes only the settings it names")
         CHECK_FALSE(parse_layout(R"({ "tool_row": { "buttons": ["Delete", "Land", "Paths", "Scenery", "Shops", "Rides", "Management", "Leave", "Files", "View", "Maps"] } })", base));
         CHECK_FALSE(parse_layout(R"({ "tool_row": { "buttons": ["Delete", "Land", "Paths", "Scenery", "Shops", "Rides", "Management", "Leave", "Files", "View", "Map", "gap"] } })", base));
     }
+}
+
+TEST_CASE("the built-in layout file sets every measure of the loading screen")
+{
+    const auto file = assets::embedded_file("ui/layout.json");
+    REQUIRE(file);
+    const auto root = config::parse_json_object(assets::as_text(*file));
+    REQUIRE(root);
+    screens::loading_screen::Measures measures;
+    screens::loading_screen::each_measure(&measures, [&](std::string_view name, f32*) {
+        INFO(name);
+        CHECK((*root)["loading"].contains(name));
+    });
+    CHECK(builtin_layout().loading.column == 560);
+    CHECK(builtin_layout().loading.bar_height == 16);
+    CHECK(builtin_layout().loading.line_above == 5);
+}
+
+TEST_CASE("a layout file changes only the loading measures it names")
+{
+    const InterfaceLayout base = builtin_layout();
+    const auto wide = parse_layout(R"({ "loading": { "column": { "value": 900, "about": "wider" }, "bar_height": 40 } })", base);
+    REQUIRE(wide);
+    CHECK(wide->loading.column == 900);
+    CHECK(wide->loading.bar_height == 40);
+    CHECK(wide->loading.gap == base.loading.gap);
+    CHECK(wide->tool_row.edge == base.tool_row.edge);
+
+    const auto wrong = parse_layout(R"({ "loading": { "colum": 900 } })", base);
+    REQUIRE_FALSE(wrong);
+    CHECK(wrong.error().find("loading.colum") != std::string::npos);
+    CHECK_FALSE(parse_layout(R"({ "loading": { "column": "wide" } })", base));
+    CHECK_FALSE(parse_layout(R"({ "loading": { "column": -1 } })", base));
+    CHECK_FALSE(parse_layout(R"({ "loading": { "column": { "about": "no value" } } })", base));
+    CHECK_FALSE(parse_layout(R"({ "loading": { "column": 1e999 } })", base));
+    CHECK_FALSE(parse_layout(R"({ "loading": 900 })", base));
 }

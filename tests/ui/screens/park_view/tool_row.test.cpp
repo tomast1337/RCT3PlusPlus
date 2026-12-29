@@ -79,7 +79,7 @@ TEST_CASE("the buttons sit in a row in the middle of the bottom edge, with a gap
     CHECK(f.row->button(ParkTool::Delete).rect().x0 + f.row->button(ParkTool::Map).rect().x1 == doctest::Approx(1600).epsilon(0.002));
 }
 
-TEST_CASE("on the left edge the buttons stack from the top, and menus open in a row to the right")
+TEST_CASE("on the left edge the buttons stack from the top, and menus open in columns to the right")
 {
     Fixture f(1000, 800, ToolRowEdge::Left);
     const Rect first = f.row->button(ParkTool::Delete).rect();
@@ -95,17 +95,26 @@ TEST_CASE("on the left edge the buttons stack from the top, and menus open in a 
     const Rect item = f.row->item(tool_menu(ParkTool::Scenery).front().item).rect();
     const Rect last = f.row->item(tool_menu(ParkTool::Scenery).back().item).rect();
     CHECK(item.x0 == button.x1 + tool_row::kItemGap);
-    CHECK(last.y0 == item.y0);
-    CHECK((item.y0 + item.y1) / 2 == doctest::Approx((button.y0 + button.y1) / 2).epsilon(0.02));
-    // The smaller menu goes below, clear of the row's own column.
+    CHECK(last.x0 == item.x0);
+    CHECK(last.y0 - item.y0 == tool_row::kItemStep * static_cast<f32>(tool_menu(ParkTool::Scenery).size() - 1));
+    CHECK(item.y0 >= tool_row::kMargin); // Kept on the screen, though the button is near the top
+    // The smaller menu is a column too, a step further right, about its item.
     f.press(&f.row->item(ToolItem::SavedStructures));
+    const Rect saved = f.row->item(ToolItem::SavedStructures).rect();
     const Rect grab = f.row->item(ToolItem::StructureGrab).rect();
-    CHECK(grab.y0 == doctest::Approx(f.row->item(ToolItem::SavedStructures).rect().y0 + tool_row::kItemStep));
-    CHECK(grab.x0 >= button.x1 + tool_row::kItemGap);
+    const Rect list = f.row->item(ToolItem::StructureList).rect();
+    CHECK(grab.x0 == saved.x0 + tool_row::kItemStep);
+    CHECK(list.x0 == grab.x0);
+    CHECK((grab.y0 + list.y1) / 2 == doctest::Approx((saved.y0 + saved.y1) / 2).epsilon(0.02));
 
-    // A short screen packs the column closer.
+    // A short screen packs the column closer, and a menu too tall for it goes on in another column.
     Fixture low(1000, 300, ToolRowEdge::Left);
     CHECK(low.row->button(ParkTool::Map).rect().y1 <= 300);
+    low.press(&low.row->button(ParkTool::Rides));
+    const Rect ride_first = low.row->item(tool_menu(ParkTool::Rides).front().item).rect();
+    const Rect ride_last = low.row->item(ToolItem::Coasters).rect();
+    CHECK(ride_last.x0 > ride_first.x1);
+    CHECK(ride_last.y1 <= 300);
 }
 
 TEST_CASE("all buttons fit on a narrow screen")

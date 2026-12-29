@@ -1604,6 +1604,7 @@ namespace rct3::scene::park
             return std::unexpected("the park has no ground");
 
         ParkScene scene;
+        scene.layout = *layout;
         scene.base = *bytes;
         scene.surface_detail = options->choice(config::game::GameOption::SurfaceDetail);
         scene.relief_maps = scene.surface_detail >= 2;
@@ -2120,13 +2121,13 @@ namespace rct3::scene::park
             scene.desktop->root().add<ui::screens::park_view::ParkBar>(std::string(kBarName), skins::park_bar_style(palette), strings);
             // Both round panels stand over the tool row, as the path and land panels do.
             ui::screens::info::InfoPanelStyle info = skins::info_panel_style(palette);
-            info.raise = skins::kOverToolRow - ui::screens::info::info_panel::kDiscMargin;
+            info.raise = skins::over_tool_row(layout->tool_row.edge) - ui::screens::info::info_panel::kDiscMargin;
             scene.desktop->root().add<ui::screens::info::InfoPanel>(std::string(kInfoName), info);
             ui::screens::info::InfoPanelStyle placing = std::move(info);
             placing.left = true;
             scene.desktop->root().add<ui::screens::info::InfoPanel>(std::string(kDesignPlacingName), placing);
             scene.desktop->root().add<ui::screens::info::InfoPanel>(std::string(kPlacingName), std::move(placing));
-            scene.desktop->root().add<ui::screens::build::FootpathPanel>(std::string(kFootpathPanelName), skins::footpath_panel_style(palette), strings);
+            scene.desktop->root().add<ui::screens::build::FootpathPanel>(std::string(kFootpathPanelName), skins::footpath_panel_style(palette, layout->tool_row.edge), strings);
         }
 
         // ── 9. People and simulation ──

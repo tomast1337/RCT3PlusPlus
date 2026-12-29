@@ -548,6 +548,7 @@ namespace rct3::scene::park
     // NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): one per scene, fields grouped by the tool they serve
     struct ParkScene
     {
+        ui::InterfaceLayout layout; ///< Where the interface's parts lie; windows opened later ask it
         save::model::TerrainGrid grid;
         random::Seed seed;
         rct3::park::ParkCamera camera;

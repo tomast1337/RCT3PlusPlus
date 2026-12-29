@@ -23,7 +23,7 @@ namespace
         Fixture()
         {
             strings.add("Path_Left", u"Turn left");
-            panel = &desktop.root().add<FootpathPanel>("paths", game_skins::footpath_panel_style(&builtin_palette()), &strings);
+            panel = &desktop.root().add<FootpathPanel>("paths", game_skins::footpath_panel_style(&builtin_palette(), park_view::ToolRowEdge::Bottom), &strings);
             desktop.layout({ 0, 0, 1000, 700 });
             desktop.update({ });
         }
@@ -84,7 +84,7 @@ TEST_CASE("the panel sits in the bottom-left corner with its controls out")
     CHECK(f.panel->page() == FootpathPage::Controls);
     const Rect disc = f.panel->disc();
     CHECK(disc.x0 == info_panel::kDiscMargin);
-    CHECK(disc.y1 == 700 - game_skins::kOverToolRow); // Over the tool row, as the land panel stands
+    CHECK(disc.y1 == 700 - game_skins::over_tool_row(park_view::ToolRowEdge::Bottom)); // Over the tool row, as the land panel stands
     const Rect strip = f.panel->strip();
     CHECK(strip.x0 < disc.x1);
     CHECK(strip.x1 > disc.x1);
@@ -177,7 +177,7 @@ TEST_CASE("the open page's tab folds the strip away, and the close button hides 
     CHECK(f.panel->routing());
     CHECK_FALSE(f.panel->removing());
 
-    f.click({ footpath_panel::kCloseLeft + info_panel::kCloseSize / 2, 700 - (game_skins::kOverToolRow - info_panel::kDiscMargin) - footpath_panel::kCloseBottom - info_panel::kCloseSize / 2 });
+    f.click({ footpath_panel::kCloseLeft + info_panel::kCloseSize / 2, 700 - (game_skins::over_tool_row(park_view::ToolRowEdge::Bottom) - info_panel::kDiscMargin) - footpath_panel::kCloseBottom - info_panel::kCloseSize / 2 });
     CHECK_FALSE(f.panel->showing());
     CHECK(f.panel->take_closed());
     CHECK_FALSE(f.panel->take_closed());

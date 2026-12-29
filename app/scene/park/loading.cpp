@@ -82,7 +82,7 @@ namespace rct3::scene::park
         ui::destroy_textures(device, &*uploaded); // Left over only where the name was taken already
     }
 
-    void draw_park_loading(render::Device* device, ui::InterfaceAssets* assets, ui::DrawList* list, ParkLoadStage stage, u64 log_from)
+    void draw_park_loading(render::Device* device, ui::InterfaceAssets* assets, ui::DrawList* list, const ui::screens::loading_screen::Measures* measures, ParkLoadStage stage, u64 log_from)
     {
         namespace loading = ui::screens::loading_screen;
         const render::Extent extent = device->extent();
@@ -96,6 +96,7 @@ namespace rct3::scene::park
             .heading_font = core::as_pointer(fonts.get(ui::font::FontRole::Large)),
             .stage_font = core::as_pointer(fonts.get(ui::font::FontRole::Medium)),
             .detail_font = core::as_pointer(fonts.get(ui::font::FontRole::Small)),
+            .measures = measures,
         };
         if (const auto logo = assets->textures.find(loading::kLogo); logo != assets->textures.end())
             look.logo = loading::Picture { ui::texture_id(logo->second.handle), logo->second.width, logo->second.height };

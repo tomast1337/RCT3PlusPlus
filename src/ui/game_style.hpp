@@ -841,27 +841,32 @@ namespace rct3::ui::game_skins
         return s;
     }
 
-    /// From the screen's bottom edge to the bottom-left panels: over the tool row and its open menu.
-    /// shortcut: kept when the layout stacks the tool row down the left edge, so the panels stand over empty room
-    /// and meet the column on a screen under about 700 units high; take it from the layout once the panels'
-    /// places move there too.
-    inline constexpr f32 kOverToolRow = screens::park_view::tool_row::kMargin + screens::park_view::tool_row::kButtonSize + screens::park_view::tool_row::kItemGap + screens::park_view::tool_row::kItemHeight + 4;
+    /// From the screen's bottom edge to the corner panels. With the tool row along the bottom they stand over it
+    /// and its open menu, and `menus_above` further for each smaller menu open over that; with the row on the
+    /// left edge nothing lies below them, and they keep only the round panels' own margin.
+    [[nodiscard]] inline f32 over_tool_row(screens::park_view::ToolRowEdge edge, f32 menus_above = 0)
+    {
+        namespace row = screens::park_view::tool_row;
+        if (edge == screens::park_view::ToolRowEdge::Left)
+            return screens::info::info_panel::kDiscMargin;
+        return row::kMargin + row::kButtonSize + row::kItemGap + row::kItemHeight + 4 + menus_above * row::kItemStep;
+    }
 
     /// The area delete tool's panel, over the tool row at the left.
-    [[nodiscard]] inline screens::build::DeleteAreaPanelStyle delete_area_panel_style()
+    [[nodiscard]] inline screens::build::DeleteAreaPanelStyle delete_area_panel_style(screens::park_view::ToolRowEdge edge)
     {
         return {
             .back = "CircularPanelDialog",
             .button = std::string(kMenuButtonSmall),
             .clear = "GUI2_DeleteSelection_ClearIcon",
             .remove = "GUI2_DeleteSelection_DeleteIcon",
-            .bottom = kOverToolRow,
+            .bottom = over_tool_row(edge),
         };
     }
 
     /// The structure tools' panels, over the tool row and the scenery menu's smaller menu: picking one out, with
     /// buttons that clear the marks and save what stands on them, and placing one, with a button that turns it.
-    [[nodiscard]] inline screens::build::DeleteAreaPanelStyle structure_grab_panel_style()
+    [[nodiscard]] inline screens::build::DeleteAreaPanelStyle structure_grab_panel_style(screens::park_view::ToolRowEdge edge)
     {
         return {
             .back = "CircularPanelDialog",
@@ -870,12 +875,12 @@ namespace rct3::ui::game_skins
             .remove = "SavedSelectionGrabber_SaveIcon",
             .clear_help = "SavedSelectionGrabber_TT_Clear",
             .remove_help = "SavedSelectionGrabber_TT_Save",
-            .bottom = kOverToolRow + screens::park_view::tool_row::kItemStep,
+            .bottom = over_tool_row(edge, 1),
         };
     }
     /// shortcut: turning only, without the game's button that recolours the structure; add it once it is known
     /// whether that recolours every item or only those with colours of their own.
-    [[nodiscard]] inline screens::build::DeleteAreaPanelStyle structure_place_panel_style()
+    [[nodiscard]] inline screens::build::DeleteAreaPanelStyle structure_place_panel_style(screens::park_view::ToolRowEdge edge)
     {
         return {
             .back = "CircularPanelDialog",
@@ -883,14 +888,14 @@ namespace rct3::ui::game_skins
             .clear = "IconAttractionEditorRotate",
             .remove = { },
             .clear_help = "SavedSelectionPlacer_TT_Rotate",
-            .bottom = kOverToolRow + screens::park_view::tool_row::kItemStep,
+            .bottom = over_tool_row(edge, 1),
         };
     }
 
     /// The round panel in the bottom-left corner that lays paths, drawn in code like the info panel. The
     /// controls use the attraction editor's turn and slope pictures, which come in a usable and an unusable
     /// look.
-    [[nodiscard]] inline screens::build::FootpathPanelStyle footpath_panel_style(const Palette* p)
+    [[nodiscard]] inline screens::build::FootpathPanelStyle footpath_panel_style(const Palette* p, screens::park_view::ToolRowEdge edge)
     {
         screens::build::FootpathPanelStyle s;
         s.text_colour = p->text_on_band;
@@ -901,7 +906,7 @@ namespace rct3::ui::game_skins
         s.tab_face = kMenuButtonSmall;
         s.close_icon = kCloseIcon;
         s.hide_icon = "WhiteArrow_Left";
-        s.bottom = kOverToolRow;
+        s.bottom = over_tool_row(edge);
         s.controls_icon = "RideCamGUI_Pin";
         s.follow_icon = "Guest_Camera";
         s.route_icon = "Map";
@@ -930,7 +935,7 @@ namespace rct3::ui::game_skins
 
     /// The round panel in the bottom-left corner that shapes and paints the ground, drawn in code like the path
     /// panel.
-    [[nodiscard]] inline screens::build::LandPanelStyle land_panel_style(const Palette* p)
+    [[nodiscard]] inline screens::build::LandPanelStyle land_panel_style(const Palette* p, screens::park_view::ToolRowEdge edge)
     {
         screens::build::LandPanelStyle s;
         s.text_colour = p->text_on_band;
@@ -942,12 +947,12 @@ namespace rct3::ui::game_skins
         s.close_icon = kCloseIcon;
         s.hide_icon = "WhiteArrow_Left";
         s.size = spinner_style(p);
-        s.bottom = kOverToolRow;
+        s.bottom = over_tool_row(edge);
         return s;
     }
 
     /// The round panel in the bottom-left corner that builds swimming pools, drawn like the land panel.
-    [[nodiscard]] inline screens::build::PoolPanelStyle pool_panel_style(const Palette* p)
+    [[nodiscard]] inline screens::build::PoolPanelStyle pool_panel_style(const Palette* p, screens::park_view::ToolRowEdge edge)
     {
         screens::build::PoolPanelStyle s;
         s.text_colour = p->text_on_band;
@@ -956,16 +961,16 @@ namespace rct3::ui::game_skins
         s.tab_face = kMenuButtonSmall;
         s.close_icon = kCloseIcon;
         s.height = spinner_style(p);
-        s.bottom = kOverToolRow;
+        s.bottom = over_tool_row(edge);
         // The paths page has the path panel's controls but its cut switch.
-        const screens::build::FootpathPanelStyle paths = footpath_panel_style(p);
+        const screens::build::FootpathPanelStyle paths = footpath_panel_style(p, edge);
         std::copy_n(paths.usable_icons.begin(), screens::build::kPoolPathControls, s.path_icons.begin());
         std::copy_n(paths.unusable_icons.begin(), screens::build::kPoolPathControls, s.path_unusable_icons.begin());
         std::copy_n(paths.control_help.begin(), screens::build::kPoolPathControls, s.path_help.begin());
         return s;
     }
 
-    [[nodiscard]] inline screens::build::EnclosurePanelStyle enclosure_panel_style(const Palette* p)
+    [[nodiscard]] inline screens::build::EnclosurePanelStyle enclosure_panel_style(const Palette* p, screens::park_view::ToolRowEdge edge)
     {
         screens::build::EnclosurePanelStyle s;
         s.text_colour = p->text_on_band;
@@ -977,7 +982,7 @@ namespace rct3::ui::game_skins
         s.walk_icon = "AnimalWalkingGridOff";
         s.walk_on_icon = "AnimalWalkingGridOn";
         s.turn_icon = "IconAttractionEditorRotate";
-        s.bottom = kOverToolRow;
+        s.bottom = over_tool_row(edge);
         return s;
     }
 

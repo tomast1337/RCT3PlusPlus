@@ -115,7 +115,7 @@ namespace rct3::scene
             t.tool = tool;
             t.marks.assign(static_cast<usize>(scene->grid.width) * static_cast<usize>(scene->grid.height), 0);
             t.marks_changed = true;
-            const auto delete_area_panel_style = skins::structure_grab_panel_style();
+            const auto delete_area_panel_style = skins::structure_grab_panel_style(scene->layout.tool_row.edge);
             scene->desktop->root().add<ui::screens::build::DeleteAreaPanel>(std::string(kGrabName), &delete_area_panel_style, &*assets->strings);
         }
         else if (tool == StructureTools::Tool::Place)
@@ -146,7 +146,7 @@ namespace rct3::scene
         t.tool = StructureTools::Tool::Place;
         t.structure = std::move(read);
         t.turn = { };
-        const auto panel_style = skins::structure_place_panel_style();
+        const auto panel_style = skins::structure_place_panel_style(scene->layout.tool_row.edge);
         auto& panel = scene->desktop->root().add<ui::screens::build::DeleteAreaPanel>(std::string(kPlaceName), &panel_style, &*assets->strings);
         panel.set_marked(true);
         logging::logger("park").info("structures: placing {} ({} items)", t.structure->name, t.structure->pieces.size());

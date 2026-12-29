@@ -117,9 +117,6 @@ namespace rct3::scene::track
         constexpr units::Seconds kFlash { 0.4f };          ///< The found way's button is lit, then dim, this long
         constexpr units::Seconds kTestWait { 3 };          ///< A test train stands stuck this long before it sets off again
         constexpr std::string_view kPieceNames = "Track_"; ///< Followed by the section's name
-        /// Above the tool row, so the two never overlap.
-        /// Of the round panel's top, from the screen's bottom edge: its disc stands as the path panel does.
-        constexpr f32 kPanelTop = ui::game_skins::kOverToolRow + ui::screens::info::info_panel::kDisc;
         /// The controls' room in the strip: from a little left of their rows to a little right of their pager,
         /// as high as the strip holds.
         constexpr f32 kControlsLeft = ui::screens::build::construction_panel::kRowLeft - 8;
@@ -777,8 +774,10 @@ namespace rct3::scene::track
             constexpr f32 kSpinner = 64;
             if (!strip)
             {
+                // Its bottom on the round panel's top, whose disc stands as the path panel's does.
+                const f32 panel_top = skins::over_tool_row(scene->layout.tool_row.edge) + ui::screens::info::info_panel::kDisc;
                 strip = scene->desktop->root().add<ui::widgets::Panel>(std::string(kArmName), std::string(skins::kCurvedStrip));
-                strip->placement = ui::bottom_left(ui::screens::build::construction_panel::kStripLeft, kPanelTop, 540, kRow + 8);
+                strip->placement = ui::bottom_left(ui::screens::build::construction_panel::kStripLeft, panel_top, 540, kRow + 8);
                 auto& enable = strip->add<ui::widgets::Tickbox>("enable", std::string(skins::kTickbox), std::string(skins::kTick));
                 enable.tooltip = assets->strings->get(kArmEnableHelp);
                 enable.placement = ui::top_left(8, 6, 20, 20);

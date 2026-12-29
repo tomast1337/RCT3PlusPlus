@@ -4,5 +4,19 @@
     "about": "The park view's large buttons. edge: \"bottom\" for a row in the middle of the bottom edge with menus opening above, or \"left\" for a column down the left edge with menus opening to the right. buttons: every button once, from the left or from the top; \"gap\" leaves half a button of room before the next.",
     "edge": "bottom",
     "buttons": ["Delete", "Land", "Paths", "Scenery", "Shops", "Rides", "Management", "gap", "Leave", "Files", "View", "Map"]
+  },
+  "loading": {
+    "about": "The screen shown while the game starts and while a park loads: one column in the middle of the screen. Each measure is { value, about }, in screen units on a screen 720 high; the whole column grows and shrinks with the screen's height.",
+    "column": { "value": 560, "about": "The column's width, at most" },
+    "margin": { "value": 24, "about": "Kept clear round the column" },
+    "logo_height": { "value": 220, "about": "The logo's height, at most" },
+    "heading_height": { "value": 34, "about": "Of the heading and the share done" },
+    "bar_height": { "value": 16, "about": "Of the progress bar" },
+    "row_height": { "value": 26, "about": "Of each stage's row" },
+    "marker": { "value": 10, "about": "Across each stage's disc" },
+    "detail_height": { "value": 22, "about": "Of the detail line, and of the warning line" },
+    "gap": { "value": 14, "about": "Between the parts" },
+    "line_height": { "value": 2, "about": "Of the pale line above the logo's band" },
+    "line_above": { "value": 5, "about": "From that line's bottom to the band" }
   }
 }

@@ -2,6 +2,7 @@
 #include "ui/screens/loading_screen.hpp"
 
 #include "core/types.hpp"
+#include "ui/layout.hpp"
 
 #include <array>
 #include <doctest/doctest.h>
@@ -52,7 +53,7 @@ TEST_CASE("the column stands in the middle, on screens of every shape, its parts
     for (const Rect screen : { Rect { 0, 0, 1280, 720 }, Rect { 0, 0, 640, 480 }, Rect { 0, 0, 3840, 2160 }, Rect { 0, 0, 480, 900 } })
     {
         CAPTURE(screen.x1);
-        const Layout l = layout_for(screen, &kAll);
+        const Layout l = layout_for(screen, &kAll, &builtin_layout().loading);
         for (const Rect& part : { l.logo, l.heading, l.bar, l.stages, l.detail })
         {
             CHECK_FALSE(part.empty());
@@ -74,7 +75,7 @@ TEST_CASE("the column stands in the middle, on screens of every shape, its parts
 TEST_CASE("the backdrop splits through the logo's middle, a band behind it, the line just above")
 {
     const Rect screen { 0, 0, 1280, 720 };
-    const Layout l = layout_for(screen, &kAll);
+    const Layout l = layout_for(screen, &kAll, &builtin_layout().loading);
     const f32 middle = (l.logo.y0 + l.logo.y1) / 2;
     CHECK(l.dark.y1 == doctest::Approx(middle).epsilon(0.01));
     CHECK(l.light.y0 == l.dark.y1);
@@ -87,22 +88,22 @@ TEST_CASE("the backdrop splits through the logo's middle, a band behind it, the 
     CHECK(l.line.width() == 1280);
     // Without a logo, through the screen's middle.
     const Parts parts;
-    CHECK(layout_for(screen, &parts).dark.y1 == 360);
-    CHECK(layout_for(screen, &parts).band.empty());
+    CHECK(layout_for(screen, &parts, &builtin_layout().loading).dark.y1 == 360);
+    CHECK(layout_for(screen, &parts, &builtin_layout().loading).band.empty());
 }
 
 TEST_CASE("parts left out take no room")
 {
     const Rect screen { 0, 0, 1280, 720 };
     const Parts logo { .logo_width = 512, .logo_height = 256 };
-    const Layout l = layout_for(screen, &logo);
+    const Layout l = layout_for(screen, &logo, &builtin_layout().loading);
     CHECK(l.heading.empty());
     CHECK(l.bar.empty());
     CHECK(l.stages.empty());
     CHECK(l.detail.empty());
     CHECK((l.logo.y0 + l.logo.y1) / 2 == doctest::Approx(360).epsilon(0.01));
     const Parts no_parts;
-    CHECK(layout_for(screen, &no_parts).logo.empty());
+    CHECK(layout_for(screen, &no_parts, &builtin_layout().loading).logo.empty());
 }
 
 TEST_CASE("the bar fills from the left, its ends round however little is done")
@@ -135,7 +136,7 @@ TEST_CASE("the screen draws the logo, its text, the bar and a marker per stage")
 
     SUBCASE("everything")
     {
-        const Look look { &builtin_palette(), Picture { 5, 512, 256 }, &font, &font, &font };
+        const Look look { &builtin_palette(), Picture { 5, 512, 256 }, &font, &font, &font, &builtin_layout().loading };
         DrawList list;
         const Content content { u"aa", stages, u"a", u"aa", 0.5f };
         draw(&list, screen, &look, &content);
@@ -147,7 +148,7 @@ TEST_CASE("the screen draws the logo, its text, the bar and a marker per stage")
     }
     SUBCASE("before the fonts, only the backdrop and the logo")
     {
-        const Look look { &builtin_palette(), Picture { 5, 512, 256 } };
+        const Look look { .palette = &builtin_palette(), .logo = Picture { 5, 512, 256 }, .measures = &builtin_layout().loading };
         DrawList list;
         const Content no_content;
         draw(&list, screen, &look, &no_content);
@@ -157,10 +158,28 @@ TEST_CASE("the screen draws the logo, its text, the bar and a marker per stage")
     }
     SUBCASE("nothing done yet: an empty track")
     {
-        const Look look { &builtin_palette(), std::nullopt, &font, &font, &font };
+        const Look look { &builtin_palette(), std::nullopt, &font, &font, &font, &builtin_layout().loading };
         DrawList list;
         const Content short_text { u"aa", { }, { }, { }, 0.0f };
         draw(&list, screen, &look, &short_text);
         CHECK(shapes(&list) == 1);
     }
+}
+
+TEST_CASE("the measures size the column's parts")
+{
+    const Rect screen { 0, 0, 1280, 720 };
+    Measures measures = builtin_layout().loading;
+    const Layout built_in = layout_for(screen, &kAll, &measures);
+    CHECK(built_in.bar.width() == 560);
+    CHECK(built_in.bar.height() == 16);
+    CHECK(built_in.row == 26);
+    measures.column = 900;
+    measures.bar_height = 40;
+    measures.row_height = 30;
+    const Layout changed = layout_for(screen, &kAll, &measures);
+    CHECK(changed.bar.width() == 900);
+    CHECK(changed.bar.height() == 40);
+    CHECK(changed.row == 30);
+    CHECK(changed.heading.height() == built_in.heading.height());
 }

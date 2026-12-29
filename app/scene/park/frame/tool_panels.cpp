@@ -149,7 +149,7 @@ namespace rct3::scene::park::frame
                         scene->deleting.tool = tool;
                     if (!out && tool == DeleteTools::Tool::Area)
                     {
-                        const auto style = skins::delete_area_panel_style();
+                        const auto style = skins::delete_area_panel_style(scene->layout.tool_row.edge);
                         desktop.root().add<ui::screens::build::DeleteAreaPanel>(std::string(kDeleteAreaName), &style, &*assets->strings);
                     }
                 }

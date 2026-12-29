@@ -31,18 +31,38 @@ namespace rct3::ui::screens::loading_screen
     inline constexpr std::string_view kLogo = "RCT3Logo";
     inline constexpr std::string_view kHeadingText = "LoadingScreen_NowLoading";
 
-    // Our own measures, in screen units at a scale of 1 (a 1280 by 720 screen).
-    inline constexpr f32 kColumn = 560;     ///< The column's width, at most
-    inline constexpr f32 kMargin = 24;      ///< Kept clear round the column
-    inline constexpr f32 kLogoHeight = 220; ///< The logo's height, at most
-    inline constexpr f32 kHeadingHeight = 34;
-    inline constexpr f32 kBarHeight = 16;
-    inline constexpr f32 kRowHeight = 26; ///< A stage's row
-    inline constexpr f32 kMarker = 10;    ///< A stage's disc
-    inline constexpr f32 kDetailHeight = 22;
-    inline constexpr f32 kGap = 14; ///< Between the parts
-    inline constexpr f32 kLineHeight = 2;
-    inline constexpr f32 kLineAbove = 5; ///< From the line's bottom to the band
+    /// The screen's measures, in screen units at a scale of 1 (a 1280 by 720 screen). They are data: the
+    /// "loading" part of the layout file (ui/layout.hpp) holds the built-in ones.
+    struct Measures
+    {
+        f32 column { };      ///< The column's width, at most
+        f32 margin { };      ///< Kept clear round the column
+        f32 logo_height { }; ///< The logo's height, at most
+        f32 heading_height { };
+        f32 bar_height { };
+        f32 row_height { }; ///< A stage's row
+        f32 marker { };     ///< A stage's disc
+        f32 detail_height { };
+        f32 gap { }; ///< Between the parts
+        f32 line_height { };
+        f32 line_above { }; ///< From the line's bottom to the band
+    };
+
+    /// Calls `visit(name, measure)` for every measure of `measures`, by its name in the layout file.
+    template<typename M, typename Visit> void each_measure(M* measures, Visit visit)
+    {
+        visit("column", &measures->column);
+        visit("margin", &measures->margin);
+        visit("logo_height", &measures->logo_height);
+        visit("heading_height", &measures->heading_height);
+        visit("bar_height", &measures->bar_height);
+        visit("row_height", &measures->row_height);
+        visit("marker", &measures->marker);
+        visit("detail_height", &measures->detail_height);
+        visit("gap", &measures->gap);
+        visit("line_height", &measures->line_height);
+        visit("line_above", &measures->line_above);
+    }
 
     enum class StageState : u8
     {
@@ -73,6 +93,7 @@ namespace rct3::ui::screens::loading_screen
         const font::Font* heading_font = nullptr; ///< Without a font, its text is left out
         const font::Font* stage_font = nullptr;
         const font::Font* detail_font = nullptr;
+        const Measures* measures = nullptr;
     };
 
     struct Content
@@ -87,7 +108,7 @@ namespace rct3::ui::screens::loading_screen
     /// Where everything goes on one screen, in the screen's units. Parts that are left out are empty.
     struct Layout
     {
-        f32 scale = 1; ///< Of the measures above
+        f32 scale = 1; ///< Of the measures
         Rect dark;     ///< The backdrop above the split
         Rect light;    ///< And below
         Rect band;     ///< Across the screen behind the logo; empty without one
@@ -111,7 +132,7 @@ namespace rct3::ui::screens::loading_screen
         usize stages = 0;
         usize detail_lines = 0;
     };
-    [[nodiscard]] Layout layout_for(Rect screen, const Parts* parts);
+    [[nodiscard]] Layout layout_for(Rect screen, const Parts* parts, const Measures* measures);
 
     /// The bar's filled part for `progress`: from its left end, never narrower than it is tall, so both ends
     /// stay round; empty at 0.

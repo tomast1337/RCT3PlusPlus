@@ -9,6 +9,8 @@
 #include "strings/unicode.hpp"
 #include "ui/game_style.hpp"
 #include "ui/screens/build/rows.hpp"
+#include "ui/screens/park_view/tool_row.hpp"
+#include "ui/screens/park_view/top_bar.hpp"
 #include "ui/widgets/button.hpp"
 
 #include <algorithm>
@@ -117,7 +119,7 @@ namespace rct3::scene
         }
     } // namespace
 
-    bool open_build_list(const BuildMenus* menus, ui::Widget* root, ui::screens::park_view::ToolItem item, const ui::Widget* button, const ui::Widget* bar, const ui::StringTable* strings, const ui::Palette* palette, const ui::Currency* currency, std::optional<usize> marked)
+    bool open_build_list(const BuildMenus* menus, ui::Widget* root, ui::screens::park_view::ToolItem item, const ui::Widget* button, const ui::screens::park_view::ToolRow* bar, const ui::StringTable* strings, const ui::Palette* palette, const ui::Currency* currency, std::optional<usize> marked)
     {
         const auto list = ui::screens::build::build_list(item);
         if (!list || !menus->items.valid())
@@ -138,14 +140,20 @@ namespace rct3::scene
             picker.note = std::u16string(strings->get(kAllShown));
         if (marked)
             picker.show_item(*marked);
-        // Above the tool bar and its open menu, so it hides none of their buttons, and in the middle of them;
-        // layout keeps it on the screen.
+        // Beside the tool bar and its open menu, so it hides none of their buttons: above them and in their
+        // middle along the bottom; on the left edge to their right, level with the button that asked for it and
+        // below the park bar. Layout keeps it on the screen.
         const ui::Rect& r = root->rect();
         ui::Rect shown = button->rect();
         take_in_shown(bar, &shown);
         const ui::Point size = menus->size.value_or(ui::Point { ui::screens::build::build_picker::kWidth, ui::screens::build::build_picker::kHeight });
-        const f32 x = (shown.x0 + shown.x1) / 2 - size.x / 2 - r.x0;
-        const f32 y = shown.y0 - ui::screens::build::build_picker::kGap - size.y - r.y0;
+        f32 x = (shown.x0 + shown.x1) / 2 - size.x / 2 - r.x0;
+        f32 y = shown.y0 - ui::screens::build::build_picker::kGap - size.y - r.y0;
+        if (bar->edge() == ui::screens::park_view::ToolRowEdge::Left)
+        {
+            x = shown.x1 + ui::screens::build::build_picker::kGap - r.x0;
+            y = std::max(button->rect().y0 - r.y0, ui::screens::park_view::park_bar::kHeight + ui::screens::build::build_picker::kGap);
+        }
         picker.placement = ui::top_left(x, y, size.x, size.y);
         return true;
     }

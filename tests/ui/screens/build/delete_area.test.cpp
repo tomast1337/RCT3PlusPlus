@@ -22,7 +22,7 @@ namespace
 
         Fixture()
         {
-            const auto panel_style = game_skins::delete_area_panel_style();
+            const auto panel_style = game_skins::delete_area_panel_style(park_view::ToolRowEdge::Bottom);
             panel = &desktop.root().add<DeleteAreaPanel>("delete_area", &panel_style, &strings);
             frame();
         }

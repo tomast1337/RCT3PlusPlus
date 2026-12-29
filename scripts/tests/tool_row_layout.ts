@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The park view's tool row as the layout file arranges it: a row along the bottom edge with menus opening
-// above, as built in, or, with a layout.json in the data folder's config/ that sets tool_row.edge to "left",
-// a column down the left edge with menus opening to the right. Either way a menu's items stay clear of the
-// buttons, and the path panel in the bottom-left corner opens clear of the last button.
+// The park view's tool row as the layout file arranges it: a row along the bottom edge with menus opening in
+// rows above and the corner panels standing over it, as built in, or, with a layout.json in the data folder's
+// config/ that sets tool_row.edge to "left", a column down the left edge with menus opening in columns to the
+// right, the lists of things to build opening beside them, and the corner panels down on the bottom edge.
 //
 //   ./nob script scripts/tests/tool_row_layout.ts -- --no-intro --no-audio --seed 1
 //   RCT3PP_DATA=<a folder holding config/layout.json> ./nob script scripts/tests/tool_row_layout.ts -- ...
@@ -24,9 +24,20 @@ await click_tool("Rides");
 await until(() => ui.find("tools/Rides/Obj_Rides_RollerCoasters") !== undefined, 60, "the rides menu");
 const rides = must(ui.find("tools/Rides/Obj_Rides"), "the rides button");
 const coasters = must(ui.find("tools/Rides/Obj_Rides_RollerCoasters"), "the coasters item");
-if (column) expect(coasters.left >= rides.right, "the menu to the right of its button");
-else expect(coasters.bottom <= rides.top, "the menu above its button");
+const other = must(ui.find("tools/Rides/Obj_Rides_OtherRides"), "the other rides item");
+if (column)
+    expect(coasters.left >= rides.right && other.left === coasters.left, "the menu a column right of its button");
+else expect(coasters.bottom <= rides.top && other.top === coasters.top, "the menu a row above its button");
 await screenshot("rides_menu");
+
+await ui.click("tools/Rides/Obj_Rides_RollerCoasters");
+await until(() => ui.find("build_list") !== undefined, 600, "the list of coasters");
+await frames(3);
+const list = must(ui.find("build_list"), "the list of coasters");
+if (column)
+    expect(list.left >= coasters.right && list.top <= coasters.top, "the list right of the menu, by the column's top");
+else expect(list.bottom <= coasters.top, "the list above the menu");
+await screenshot("coaster_list");
 
 await click_tool("Scenery");
 await until(() => ui.find("tools/Scenery/SavedSelection_SubMenu") !== undefined, 60, "the scenery menu");
@@ -34,7 +45,7 @@ await ui.click("tools/Scenery/SavedSelection_SubMenu");
 await until(() => ui.find("tools/Scenery/SavedSelection_Grab") !== undefined, 60, "the smaller menu");
 const saved = must(ui.find("tools/Scenery/SavedSelection_SubMenu"), "the saved structures item");
 const grab = must(ui.find("tools/Scenery/SavedSelection_Grab"), "the grab item");
-if (column) expect(grab.top >= saved.bottom, "the smaller menu below its item");
+if (column) expect(grab.left >= saved.right, "the smaller menu right of its item");
 else expect(grab.bottom <= saved.top, "the smaller menu above its item");
 await screenshot("scenery_submenu");
 await click_tool("Scenery");
@@ -47,4 +58,8 @@ expect(
     tab.top >= last.bottom || tab.bottom <= last.top || tab.left >= last.right,
     "the path panel clear of the tool row",
 );
+const close = must(ui.find("footpaths/close"), "the path panel's close button");
+const down = must(ui.find("tools"), "the tool row's frame").bottom - close.bottom;
+if (column) expect(down < 20, `the path panel down on the bottom edge, not ${down} above it`);
+else expect(down > rides.bottom - rides.top, `the path panel over the tool row, not ${down} above the edge`);
 await screenshot("paths_panel");

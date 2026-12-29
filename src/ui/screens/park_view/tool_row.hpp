@@ -8,11 +8,11 @@
 // icon with "Help" added.
 //
 // The row keeps a fixed step between buttons and packs them closer on small screens, so all of them always
-// fit. Most buttons open a menu in a row above them, or to their right on the left edge (see tool_menus.hpp):
-// one menu is open at a time, pressing its button again closes it, and pressing another button opens that
-// one's instead. Picking an item leaves the menu open. An item with a smaller menu of its own (tool_submenu)
-// opens it in a row above itself, or below on the left edge, instead of being picked, and closes it when
-// pressed again. The owner hears of a press of a button without a menu through take_pressed(), of an item
+// fit. Most buttons open a menu in a row above them, or in a column to their right on the left edge (see
+// tool_menus.hpp): one menu is open at a time, pressing its button again closes it, and pressing another button
+// opens that one's instead. Picking an item leaves the menu open. An item with a smaller menu of its own
+// (tool_submenu) opens it in a row above itself, or in a column to its right on the left edge, instead of being
+// picked, and closes it when pressed again. The owner hears of a press of a button without a menu through take_pressed(), of an item
 // picked through take_item(), and decides what they do.
 #pragma once
 
@@ -56,7 +56,7 @@ namespace rct3::ui::screens::park_view
     enum class ToolRowEdge : u8
     {
         Bottom, ///< A row in the middle of the bottom edge; menus open above
-        Left,   ///< A column down the left edge from the top; menus open to the right
+        Left,   ///< A column down the left edge from the top; menus open in columns to the right
     };
 
     struct ToolRowLayout
@@ -118,6 +118,10 @@ namespace rct3::ui::screens::park_view
             return open_;
         }
         void close_menu();
+        [[nodiscard]] ToolRowEdge edge() const
+        {
+            return layout_.edge;
+        }
         [[nodiscard]] widgets::Button& item(ToolItem item) const;
         /// Whether `item` can be picked; one that cannot is shown faded.
         void set_available(ToolItem item, bool available);
@@ -135,13 +139,14 @@ namespace rct3::ui::screens::park_view
             ParkTool tool;
             bool on = false;                   ///< Switches only
             std::optional<ToolItem> under { }; ///< The item whose smaller menu it is in
-            f32 x = 0;                         ///< Where it was last placed: its left edge
-            f32 bottom = 0;                    ///< And its bottom, up from the screen's
+            f32 along = 0;                     ///< Where it was last placed: from the screen's left along the bottom, from its top on the left edge
+            f32 across = 0;                    ///< And in from the tool row's edge
         };
 
         void place();
         void place_menu(ParkTool tool);
         void place_submenu(ToolItem item);
+        void show_placed(MenuItem* item);
         void show_switch(MenuItem* item);
         [[nodiscard]] MenuItem& find(ToolItem item);
         [[nodiscard]] const MenuItem& find(ToolItem item) const;

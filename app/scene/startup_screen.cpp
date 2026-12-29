@@ -188,14 +188,14 @@ namespace rct3::scene
         ui::render_draw_list(device, screen->renderer, &screen->list);
     }
 
-    void draw_loading_screen(render::Device* device, StartupScreen* screen, const ui::Palette* palette)
+    void draw_loading_screen(render::Device* device, StartupScreen* screen, const ui::Palette* palette, const ui::screens::loading_screen::Measures* measures)
     {
         // In pixels, like the park's loading screen. Only the logo: the strings and fonts are what is loading.
         namespace loading = ui::screens::loading_screen;
         const render::Extent extent = device->extent();
         screen->list.clear();
         screen->list.set_scale(1);
-        loading::Look look { .palette = palette };
+        loading::Look look { .palette = palette, .measures = measures };
         if (const auto logo = screen->logos.find(loading::kLogo); logo != screen->logos.end())
             look.logo = loading::Picture { ui::texture_id(logo->second.handle), logo->second.width, logo->second.height };
         const ui::screens::loading_screen::Content content;

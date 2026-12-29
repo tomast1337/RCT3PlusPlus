@@ -53,6 +53,8 @@ namespace rct3::ui::widgets
     void Button::click()
     {
         ++clicks_;
+        if (on_press.run && on_press.table)
+            on_press.table->pressed.push_back(&on_press);
         if (toggle)
             on = !on;
     }

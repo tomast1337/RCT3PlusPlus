@@ -33,6 +33,6 @@ namespace rct3::scene::park
     /// Records the loading screen with `stage` under way into the current pass, over the whole target. Its
     /// detail comes from the log's entries after `log_from` (logging::global().latest_sequence() when the
     /// load began).
-    void draw_park_loading(render::Device* device, ui::InterfaceAssets* assets, ui::DrawList* list, const ui::screens::loading_screen::Measures* measures, ParkLoadStage stage, u64 log_from);
+    void draw_park_loading(render::Device* device, ui::InterfaceAssets* assets, ui::DrawList* list, ui::screens::loading_screen::View* view, ParkLoadStage stage, u64 log_from);
 
 } // namespace rct3::scene::park

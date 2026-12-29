@@ -188,18 +188,22 @@ namespace rct3::scene
         ui::render_draw_list(device, screen->renderer, &screen->list);
     }
 
-    void draw_loading_screen(render::Device* device, StartupScreen* screen, const ui::Palette* palette, const ui::screens::loading_screen::Measures* measures)
+    void draw_loading_screen(render::Device* device, StartupScreen* screen, const ui::Palette* palette, ui::screens::loading_screen::View* view)
     {
         // In pixels, like the park's loading screen. Only the logo: the strings and fonts are what is loading.
         namespace loading = ui::screens::loading_screen;
         const render::Extent extent = device->extent();
         screen->list.clear();
         screen->list.set_scale(1);
-        loading::Look look { .palette = palette, .measures = measures };
-        if (const auto logo = screen->logos.find(loading::kLogo); logo != screen->logos.end())
-            look.logo = loading::Picture { ui::texture_id(logo->second.handle), logo->second.width, logo->second.height };
+        if (view->logo)
+        {
+            view->logo->picture.reset();
+            if (const auto logo = screen->logos.find(view->logo->image); logo != screen->logos.end())
+                view->logo->picture = loading::Picture { ui::texture_id(logo->second.handle), logo->second.width, logo->second.height };
+        }
+        static const ui::font::FontSet no_fonts;
         const ui::screens::loading_screen::Content content;
-        loading::draw(&screen->list, { 0, 0, static_cast<f32>(extent.width), static_cast<f32>(extent.height) }, &look, &content);
+        loading::draw(&screen->list, { 0, 0, static_cast<f32>(extent.width), static_cast<f32>(extent.height) }, view, palette, &no_fonts, &content);
         ui::render_draw_list(device, screen->renderer, &screen->list);
     }
 

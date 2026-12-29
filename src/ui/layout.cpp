@@ -2,108 +2,466 @@
 #include "ui/layout.hpp"
 
 #include "assets/embedded_files.hpp"
-#include "config/json_text.hpp"
+#include "core/maybe.hpp"
 #include "core/types.hpp"
 #include "logging/log.hpp"
+#include "strings/unicode.hpp"
+#include "ui/font/set.hpp"
+#include "ui/placement.hpp"
+#include "ui/screens/loading_screen.hpp"
+#include "ui/screens/park_view/tool_menus.hpp"
+#include "ui/screens/park_view/tool_row.hpp"
+#include "ui/text_layout.hpp"
+#include "ui/widgets/button.hpp"
+#include "ui/widgets/label.hpp"
+#include "ui/widgets/stack.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <format>
+#include <optional>
+#include <ranges>
+#include <utility>
 
 namespace rct3::ui
 {
 
+    namespace
+    {
+        enum class Kind : u8
+        {
+            Stack,
+            ImageButton,
+            Spacer,
+            Image,
+            Label,
+            ProgressBar,
+            StageList,
+        };
+        struct KindName
+        {
+            std::string_view name;
+            Kind kind;
+            std::string_view settings; ///< Its own, beside those every kind takes
+        };
+        constexpr std::array kKinds {
+            KindName { "stack", Kind::Stack, "direction gap margin children" }, KindName { "image_button", Kind::ImageButton, "icon skin on" }, KindName { "spacer", Kind::Spacer, "" }, KindName { "image", Kind::Image, "image" }, KindName { "label", Kind::Label, "text font align colour" }, KindName { "progress_bar", Kind::ProgressBar, "value" }, KindName { "stage_list", Kind::StageList, "font marker" },
+        };
+        constexpr std::string_view kEveryKindsSettings = "about use kind name size place clip";
+
+        struct AnchorName
+        {
+            std::string_view name;
+            Align horizontal;
+            Align vertical;
+        };
+        constexpr std::array kAnchors {
+            AnchorName { "top_left", Align::Start, Align::Start }, AnchorName { "top", Align::Centre, Align::Start }, AnchorName { "top_right", Align::End, Align::Start }, AnchorName { "left", Align::Start, Align::Centre }, AnchorName { "centre", Align::Centre, Align::Centre }, AnchorName { "right", Align::End, Align::Centre }, AnchorName { "bottom_left", Align::Start, Align::End }, AnchorName { "bottom", Align::Centre, Align::End }, AnchorName { "bottom_right", Align::End, Align::End },
+        };
+
+        constexpr std::array<std::pair<std::string_view, font::FontRole>, 4> kFonts { { { "tiny", font::FontRole::Tiny }, { "small", font::FontRole::Small }, { "medium", font::FontRole::Medium }, { "large", font::FontRole::Large } } };
+        constexpr std::array<std::pair<std::string_view, Align>, 3> kAligns { { { "start", Align::Start }, { "centre", Align::Centre }, { "end", Align::End } } };
+
+        constexpr std::array kParts { kToolRowPart, kLoadingPart };
+        constexpr std::string_view kTemplates = "templates";
+    } // namespace
+
+    std::expected<std::unique_ptr<Widget>, std::string> build_widget(const config::Json* given, const BuildContext* context, std::string_view path)
+    {
+        // The first thing wrong with the node; the readers below note it and go on with a value that harms nothing.
+        std::string problem;
+        const auto wrong = [&](std::string what) {
+            if (problem.empty())
+                problem = std::format("{}: {}", path, what);
+        };
+        const auto failed = [&] { return std::unexpected(problem); };
+
+        // ── 1. Merge the template: the node's own settings win ──
+        if (!given->is_object())
+            return std::unexpected(std::format("{}: not a group of settings", path));
+        config::Json node = *given;
+        if (const auto use = given->find("use"); use != given->end())
+        {
+            const config::Json* found = nullptr;
+            if (use->is_string() && context->templates)
+            {
+                if (const auto held = context->templates->find(use->get_ref<const std::string&>()); held != context->templates->end() && held->is_object())
+                    found = &*held;
+            }
+            if (found == nullptr)
+                return std::unexpected(std::format("{}: no template named {}", path, use->dump()));
+            node = *found;
+            for (const auto& [name, value] : given->items())
+                node[name] = value;
+        }
+        const auto text = [&](const config::Json* from, const char* name) -> std::string {
+            const auto found = from->find(name);
+            if (found == from->end())
+                return { };
+            if (!found->is_string())
+            {
+                wrong(std::format("{} is not text", name));
+                return { };
+            }
+            return found->get<std::string>();
+        };
+        const auto number = [&](const config::Json* from, const char* name, f32 without) -> f32 {
+            const auto found = from->find(name);
+            if (found == from->end())
+                return without;
+            if (!found->is_number() || !std::isfinite(found->get<f32>()))
+            {
+                wrong(std::format("{} is not a number", name));
+                return without;
+            }
+            return found->get<f32>();
+        };
+        // [x, y], or one number for both.
+        const auto pair = [&](const config::Json* from, const char* name) -> std::optional<Point> {
+            const auto found = from->find(name);
+            if (found == from->end())
+                return std::nullopt;
+            if (found->is_number() && std::isfinite(found->get<f32>()))
+                return Point { found->get<f32>(), found->get<f32>() };
+            if (found->is_array() && found->size() == 2 && (*found)[0].is_number() && (*found)[1].is_number() && std::isfinite((*found)[0].get<f32>()) && std::isfinite((*found)[1].get<f32>()))
+                return Point { (*found)[0].get<f32>(), (*found)[1].get<f32>() };
+            wrong(std::format("{} is not a number or a pair of numbers", name));
+            return std::nullopt;
+        };
+        // One of `names` by the text at `name`, or `without` when the node has none.
+        const auto named = [&](const char* name, const auto& names, auto without) {
+            const std::string chosen = text(&node, name);
+            if (chosen.empty())
+                return without;
+            for (const auto& [key, value] : names)
+            {
+                if (key == chosen)
+                    return value;
+            }
+            wrong(std::format("no {} named \"{}\"", name, chosen));
+            return without;
+        };
+        // The slot of the value the node binds at `name`, as in "value": { "bind": "loading.progress" }.
+        const auto bound = [&](const char* name) -> std::optional<usize> {
+            const auto found = node.find(name);
+            if (found == node.end())
+                return std::nullopt;
+            const std::string value = found->is_object() ? text(&*found, "bind") : std::string { };
+            const auto slot = context->values ? context->values->find(value) : std::nullopt;
+            if (!slot)
+                wrong(std::format("{}: no value named \"{}\" to bind", name, value));
+            return slot;
+        };
+
+        // ── 2. Make the widget by its kind ──
+        const std::string kind_name = text(&node, "kind");
+        const auto kind = std::ranges::find(kKinds, kind_name, &KindName::name);
+        if (kind == kKinds.end())
+            wrong(std::format("no kind named \"{}\"", kind_name));
+        if (!problem.empty())
+            return failed();
+        for (const auto& [name, _] : node.items())
+        {
+            const auto listed = [&](std::string_view settings) { return std::ranges::any_of(std::views::split(settings, ' '), [&](auto word) { return std::string_view(word) == name; }); };
+            if (!listed(kEveryKindsSettings) && !listed(kind->settings))
+                wrong(std::format("a {} has no setting named {}", kind->name, name));
+        }
+        const std::string name = text(&node, "name");
+        std::unique_ptr<Widget> made;
+        widgets::Stack* stack = nullptr;
+        widgets::Button* button = nullptr;
+        widgets::Label* label = nullptr;
+        screens::loading_screen::ProgressBar* bar = nullptr;
+        switch (kind->kind)
+        {
+            case Kind::Stack:
+            {
+                auto widget = std::make_unique<widgets::Stack>(name);
+                stack = widget.get();
+                const std::string direction = text(&node, "direction");
+                if (direction == "column")
+                    stack->direction = widgets::StackDirection::Column;
+                else if (direction != "row")
+                    wrong("direction is not \"row\" or \"column\"");
+                stack->gap = number(&node, "gap", 0);
+                stack->margin = number(&node, "margin", 0);
+                made = std::move(widget);
+                break;
+            }
+            case Kind::ImageButton:
+            {
+                const std::string icon = text(&node, "icon");
+                if (icon.empty())
+                    wrong("an image_button needs an icon");
+                made = std::make_unique<Widget>(name);
+                button = &made->add<widgets::Button>(icon, text(&node, "skin"), icon);
+                break;
+            }
+            case Kind::Spacer:
+                made = std::make_unique<Widget>(name);
+                break;
+            case Kind::Image:
+                made = std::make_unique<screens::loading_screen::Image>(name, text(&node, "image"));
+                break;
+            case Kind::Label:
+            {
+                auto widget = std::make_unique<widgets::Label>(name, std::u16string { }, named("font", kFonts, font::FontRole::Small));
+                label = widget.get();
+                const Palette* palette = context->palette;
+                if (palette == nullptr)
+                    palette = &builtin_palette();
+                label->style = { .colour = palette->text, .horizontal = named("align", kAligns, Align::Start), .vertical = Align::Centre };
+                if (const std::string colour = text(&node, "colour"); !colour.empty())
+                {
+                    bool known = false;
+                    each_palette_colour(palette, [&](std::string_view, std::string_view key, const Color* value) {
+                        if (key == colour)
+                        {
+                            label->style.colour = *value;
+                            known = true;
+                        }
+                    });
+                    if (!known)
+                        wrong(std::format("the palette has no colour named {}", colour));
+                }
+                made = std::move(widget);
+                break;
+            }
+            case Kind::ProgressBar:
+            {
+                auto widget = std::make_unique<screens::loading_screen::ProgressBar>(name);
+                bar = widget.get();
+                made = std::move(widget);
+                break;
+            }
+            case Kind::StageList:
+            {
+                auto list = std::make_unique<screens::loading_screen::StageList>(name);
+                list->font = named("font", kFonts, font::FontRole::Medium);
+                list->marker = number(&node, "marker", list->marker);
+                made = std::move(list);
+                break;
+            }
+        }
+
+        // ── 3. Size and place ──
+        std::optional<Point> size = pair(&node, "size");
+        if (const auto clip = node.find("clip"); clip != node.end())
+        {
+            if (clip->is_boolean())
+                made->clip_children = clip->get<bool>();
+            else
+                wrong("clip is not true or false");
+        }
+        if (const auto place = node.find("place"); place == node.end())
+        {
+            // Only a size: the slot the widget asks of the stack that holds it.
+            if (size)
+                made->placement = top_left(0, 0, size->x, size->y);
+        }
+        else
+        {
+            if (!place->is_object())
+                wrong("place is not a group of settings");
+            else
+            {
+                for (const auto& [setting, _] : place->items())
+                {
+                    if (setting != "anchor" && setting != "offset" && setting != "size" && setting != "about")
+                        wrong(std::format("place has no setting named {}", setting));
+                }
+                const std::string anchor_name = text(&*place, "anchor");
+                const auto anchor = std::ranges::find(kAnchors, anchor_name, &AnchorName::name);
+                const Point offset = pair(&*place, "offset").value_or(Point { });
+                if (const auto placed_size = pair(&*place, "size"))
+                {
+                    if (stack)
+                        wrong("place.size: a stack is as large as what it holds");
+                    size = placed_size;
+                }
+                if (size)
+                    made->placement = top_left(0, 0, size->x, size->y);
+                if (anchor == kAnchors.end())
+                    wrong(std::format("place has no anchor named \"{}\"", anchor_name));
+                else if (stack)
+                {
+                    stack->horizontal = anchor->horizontal;
+                    stack->vertical = anchor->vertical;
+                    stack->offset = offset;
+                }
+                else if (!size)
+                    wrong("a place needs a size");
+                else
+                {
+                    // An edge tied to the parent's start, middle or end, as the placement helpers tie it.
+                    const auto tie = [](Align align, f32 in, f32 length, f32* fraction0, f32* fraction1, f32* edge0, f32* edge1) {
+                        f32 fraction = 0;
+                        f32 from = in;
+                        if (align == Align::Centre)
+                        {
+                            fraction = 0.5f;
+                            from = in - length / 2;
+                        }
+                        else if (align == Align::End)
+                        {
+                            fraction = 1;
+                            from = -in - length;
+                        }
+                        *fraction0 = *fraction1 = fraction;
+                        *edge0 = from;
+                        *edge1 = from + length;
+                    };
+                    Placement placed;
+                    tie(anchor->horizontal, offset.x, size->x, &placed.anchors.x0, &placed.anchors.x1, &placed.offsets.x0, &placed.offsets.x1);
+                    tie(anchor->vertical, offset.y, size->y, &placed.anchors.y0, &placed.anchors.y1, &placed.offsets.y0, &placed.offsets.y1);
+                    made->placement = placed;
+                }
+            }
+        }
+
+        // ── 4. Behaviour: the action a press runs, found now ──
+        if (const auto on = node.find("on"); on != node.end() && button)
+        {
+            if (!on->is_object())
+                wrong("on is not a group of events");
+            else
+            {
+                for (const auto& [event, call] : on->items())
+                {
+                    if (event != "press")
+                        wrong(std::format("on has no event named {}", event));
+                    else if (!call.is_object())
+                        wrong("on.press is not { do, with }");
+                    else if (call.contains("script") || call.contains("call"))
+                        // shortcut: only actions the code names run; hand { script, call } to the script engine
+                        // (Behaviour::Kind::Script) once layout files may carry scripts.
+                        wrong("on.press: scripts are not supported yet, name an action with \"do\"");
+                    else
+                    {
+                        const std::string action = text(&call, "do");
+                        const NativeAction run = context->actions ? context->actions->find(action) : nullptr;
+                        if (run == nullptr)
+                            wrong(std::format("on.press: no action named \"{}\"", action));
+                        button->on_press = { .kind = Behaviour::Kind::Native, .run = run, .table = context->actions, .arg = text(&call, "with") };
+                    }
+                }
+            }
+        }
+
+        // ── 5. Bind: the value a label or a bar shows, found now ──
+        if (label)
+        {
+            if (const auto own = node.find("text"); own != node.end() && own->is_string())
+                label->text = strings::to_utf16(own->get_ref<const std::string&>());
+            else if (const auto slot = bound("text"))
+            {
+                label->values = context->values;
+                label->slot = *slot;
+            }
+        }
+        if (bar)
+        {
+            if (const auto slot = bound("value"))
+            {
+                bar->values = context->values;
+                bar->slot = *slot;
+            }
+        }
+        if (!problem.empty())
+            return failed();
+
+        // ── 6. Children ──
+        if (const auto children = node.find("children"); children != node.end() && stack)
+        {
+            if (!children->is_array())
+                return std::unexpected(std::format("{}: children is not a list", path));
+            usize place = 0;
+            for (const config::Json& child : *children)
+            {
+                std::string called = std::to_string(place++);
+                if (child.is_object() && child.contains("name") && child["name"].is_string())
+                    called = child["name"].get<std::string>();
+                auto built = build_widget(&child, context, std::format("{}/{}", path, called));
+                if (!built)
+                    return built;
+                stack->add_slot(std::move(*built));
+            }
+        }
+        return made;
+    }
+
+    std::expected<std::unique_ptr<Widget>, std::string> build_part(const InterfaceLayout* layout, std::string_view part, const BuildContext* context)
+    {
+        const auto node = layout->parts.find(std::string(part));
+        if (!layout->parts.is_object() || node == layout->parts.end())
+            return std::unexpected(std::format("no part named {}", part));
+        BuildContext with_templates = *context;
+        if (const auto templates = layout->parts.find(std::string(kTemplates)); templates != layout->parts.end())
+            with_templates.templates = &*templates;
+        return build_widget(&*node, &with_templates, part);
+    }
+
     std::expected<InterfaceLayout, std::string> parse_layout(std::string_view json, InterfaceLayout base)
     {
-        using namespace screens::park_view;
-        constexpr std::string_view kGap = "gap";
-        constexpr f32 kGapSteps = 0.5f;
-
         const auto root = config::parse_json_object(json);
         if (!root)
             return std::unexpected("not a JSON object");
-        for (const auto& [section, part] : root->items())
+        if (!base.parts.is_object())
+            base.parts = config::Json::object();
+        for (const auto& [name, part] : root->items())
         {
-            if (section == "about")
+            if (name == "about")
                 continue;
-            // A name the layout lacks is an error, so a misspelt one is not quietly left out.
-            if (section != "tool_row" && section != "loading")
-                return std::unexpected(std::format("no part named {}", section));
             if (!part.is_object())
-                return std::unexpected(std::format("{} is not a group of settings", section));
-            for (const auto& [name, value] : part.items())
+                return std::unexpected(std::format("{} is not a group of settings", name));
+            if (name == kTemplates)
             {
-                if (name == "about")
-                    continue;
-                if (section == "loading")
-                {
-                    f32* into = nullptr;
-                    screens::loading_screen::each_measure(&base.loading, [&](std::string_view n, f32* measure) {
-                        if (n == name)
-                            into = measure;
-                    });
-                    if (into == nullptr)
-                        return std::unexpected(std::format("no setting named {}.{}", section, name));
-                    // Each measure is written { "value": 16, "about": ... }, or as the bare number.
-                    const config::Json* number = &value;
-                    if (value.is_object() && value.contains("value"))
-                        number = &value["value"];
-                    if (!number->is_number() || !(number->get<f32>() >= 0) || !std::isfinite(number->get<f32>()))
-                        return std::unexpected(std::format("{}.{} is not a number of 0 or more", section, name));
-                    *into = number->get<f32>();
-                }
-                else if (name == "edge")
-                {
-                    if (value == "bottom")
-                        base.tool_row.edge = ToolRowEdge::Bottom;
-                    else if (value == "left")
-                        base.tool_row.edge = ToolRowEdge::Left;
-                    else
-                        return std::unexpected("tool_row.edge is not \"bottom\" or \"left\"");
-                }
-                else if (name == "buttons")
-                {
-                    if (!value.is_array())
-                        return std::unexpected("tool_row.buttons is not a list of names");
-                    ToolRowLayout row { .edge = base.tool_row.edge };
-                    std::array<bool, kParkToolCount> listed { };
-                    usize count = 0;
-                    f32 gap = 0;
-                    for (const auto& entry : value)
-                    {
-                        if (!entry.is_string())
-                            return std::unexpected("tool_row.buttons is not a list of names");
-                        const std::string& button = entry.get_ref<const std::string&>();
-                        if (button == kGap)
-                        {
-                            gap += kGapSteps;
-                            continue;
-                        }
-                        const auto found = std::ranges::find(kParkToolNames, button);
-                        if (found == kParkToolNames.end())
-                            return std::unexpected(std::format("tool_row.buttons: no button named {}", button));
-                        const auto tool = static_cast<usize>(found - kParkToolNames.begin());
-                        if (listed[tool])
-                            return std::unexpected(std::format("tool_row.buttons names {} twice", button));
-                        listed[tool] = true;
-                        row.order[count] = static_cast<ParkTool>(tool);
-                        row.gap_before[count] = gap;
-                        gap = 0;
-                        ++count;
-                    }
-                    // Every tool stays reachable: a row without one would lock its windows away.
-                    if (count != kParkToolCount)
-                        return std::unexpected(std::format("tool_row.buttons leaves out {}", kParkToolNames[static_cast<usize>(std::ranges::find(listed, false) - listed.begin())]));
-                    if (gap != 0)
-                        return std::unexpected("tool_row.buttons ends with a gap");
-                    base.tool_row = row;
-                }
-                else
-                    return std::unexpected(std::format("no setting named {}.{}", section, name));
+                for (const auto& [called, body] : part.items())
+                    base.parts[std::string(kTemplates)][called] = body;
+                continue;
             }
+            // A name the interface lacks is an error, so a misspelt one is not quietly left out.
+            if (!std::ranges::contains(kParts, std::string_view(name)))
+                return std::unexpected(std::format("no part named {}", name));
+            base.parts[name] = part;
         }
         return base;
+    }
+
+    std::expected<void, std::string> check_layout(const InterfaceLayout* layout, ActionTable* actions)
+    {
+        using namespace screens::park_view;
+
+        // ── 1. The tool row: every tool stays reachable, a row without one would lock its windows away ──
+        const BuildContext context { .actions = actions };
+        const auto row = build_part(layout, kToolRowPart, &context);
+        if (!row)
+            return std::unexpected(row.error());
+        if (dynamic_cast<const widgets::Stack*>(row->get()) == nullptr)
+            return std::unexpected(std::format("{} is not a stack", kToolRowPart));
+        for (usize i = 0; i < kParkToolCount; ++i)
+        {
+            const std::string_view tool = kParkToolNames[i];
+            const auto held = std::ranges::count_if((*row)->children(), [&](const auto& child) { return child->name() == tool; });
+            if (held == 0)
+                return std::unexpected(std::format("{} leaves out {}", kToolRowPart, tool));
+            if (held > 1)
+                return std::unexpected(std::format("{} names {} twice", kToolRowPart, tool));
+            const Widget& slot = *core::as_pointer((*row)->find(tool));
+            const widgets::Button* button = nullptr;
+            if (!slot.children().empty())
+                button = dynamic_cast<const widgets::Button*>(slot.children().front().get());
+            if (button == nullptr)
+                return std::unexpected(std::format("{}/{} is not an image_button", kToolRowPart, tool));
+            if (tool_menu(static_cast<ParkTool>(i)).empty() && button->on_press.run == nullptr)
+                return std::unexpected(std::format("{}/{} has no menu, and no on.press says what it does", kToolRowPart, tool));
+        }
+
+        // ── 2. The loading screen ──
+        if (const auto view = screens::loading_screen::build_view(layout, &builtin_palette()); !view)
+            return std::unexpected(view.error());
+        return { };
     }
 
     const InterfaceLayout& builtin_layout()

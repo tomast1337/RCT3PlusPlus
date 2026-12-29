@@ -1553,7 +1553,8 @@ namespace rct3::scene::park
         }
     } // namespace
 
-    std::expected<ParkScene, std::string> create_park_scene(render::Device* device, const config::game::GameInstall* install, const ui::StringTable* strings, const ui::Palette* palette, const ui::InterfaceLayout* layout, const config::game::GameOptions* options, const std::filesystem::path* path, random::Seed seed, const simulation::RatingModel* ratings, const simulation::BirdRates* bird_rates, const simulation::CrashTuning* crashes, const simulation::BalloonTuning* balloons, const ParkLoadReport& report)
+    std::expected<ParkScene, std::string>
+        create_park_scene(render::Device* device, const config::game::GameInstall* install, const ui::StringTable* strings, const ui::Palette* palette, const ui::InterfaceLayout* layout, ui::ActionTable* interface_actions, const config::game::GameOptions* options, const std::filesystem::path* path, random::Seed seed, const simulation::RatingModel* ratings, const simulation::BirdRates* bird_rates, const simulation::CrashTuning* crashes, const simulation::BalloonTuning* balloons, const ParkLoadReport& report)
     {
         const profiling::Scope zone("LoadPark");
         const auto log = logging::logger("park");
@@ -1604,7 +1605,8 @@ namespace rct3::scene::park
             return std::unexpected("the park has no ground");
 
         ParkScene scene;
-        scene.layout = *layout;
+        scene.interface_actions = interface_actions;
+        interface_actions->pressed.clear();
         scene.base = *bytes;
         scene.surface_detail = options->choice(config::game::GameOption::SurfaceDetail);
         scene.relief_maps = scene.surface_detail >= 2;
@@ -2107,7 +2109,12 @@ namespace rct3::scene::park
             // Behind the bar, which it hangs from.
             // Under the bar, even while it is dragged.
             scene.desktop->root().add<ui::screens::park_view::MessageDrawer>(std::string(kMessagesName), skins::message_drawer_style(palette), strings).stays_behind = true;
-            auto& tools = scene.desktop->root().add<ui::screens::park_view::ToolRow>(std::string(kToolsName), skins::tool_row_style(palette), &layout->tool_row, strings);
+            const ui::BuildContext with { .actions = interface_actions, .palette = palette };
+            auto row = ui::build_part(layout, ui::kToolRowPart, &with);
+            if (!row)
+                return std::unexpected(std::format("layout: {}", row.error()));
+            auto& tools = scene.desktop->root().add<ui::screens::park_view::ToolRow>(std::string(kToolsName), skins::tool_row_style(palette), std::move(*row), strings);
+            scene.tool_row_edge = tools.edge();
             // Only these menu items do anything yet; the rest show faded until their tools exist.
             for (usize t = 0; t < ui::screens::park_view::kParkToolCount; ++t)
             {
@@ -2121,13 +2128,13 @@ namespace rct3::scene::park
             scene.desktop->root().add<ui::screens::park_view::ParkBar>(std::string(kBarName), skins::park_bar_style(palette), strings);
             // Both round panels stand over the tool row, as the path and land panels do.
             ui::screens::info::InfoPanelStyle info = skins::info_panel_style(palette);
-            info.raise = skins::over_tool_row(layout->tool_row.edge) - ui::screens::info::info_panel::kDiscMargin;
+            info.raise = skins::over_tool_row(scene.tool_row_edge) - ui::screens::info::info_panel::kDiscMargin;
             scene.desktop->root().add<ui::screens::info::InfoPanel>(std::string(kInfoName), info);
             ui::screens::info::InfoPanelStyle placing = std::move(info);
             placing.left = true;
             scene.desktop->root().add<ui::screens::info::InfoPanel>(std::string(kDesignPlacingName), placing);
             scene.desktop->root().add<ui::screens::info::InfoPanel>(std::string(kPlacingName), std::move(placing));
-            scene.desktop->root().add<ui::screens::build::FootpathPanel>(std::string(kFootpathPanelName), skins::footpath_panel_style(palette, layout->tool_row.edge), strings);
+            scene.desktop->root().add<ui::screens::build::FootpathPanel>(std::string(kFootpathPanelName), skins::footpath_panel_style(palette, scene.tool_row_edge), strings);
         }
 
         // ── 9. People and simulation ──

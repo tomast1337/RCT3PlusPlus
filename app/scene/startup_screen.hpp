@@ -67,7 +67,7 @@ namespace rct3::scene
     void draw_startup_logo(render::Device* device, StartupScreen* screen);
 
     /// Records the loading screen into the current pass.
-    void draw_loading_screen(render::Device* device, StartupScreen* screen, const ui::Palette* palette, const ui::screens::loading_screen::Measures* measures);
+    void draw_loading_screen(render::Device* device, StartupScreen* screen, const ui::Palette* palette, ui::screens::loading_screen::View* view);
 
     void destroy_startup_screen(render::Device* device, StartupScreen* screen);
 

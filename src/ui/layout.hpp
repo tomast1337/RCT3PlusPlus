@@ -1,34 +1,72 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Where the interface's parts lie, as data: assets/ui/layout.json holds the built-in arrangement, and a file of
-// the same shape in the user's config folder changes the parts it names. What a part does stays in code; the
-// file names widgets by the keys their paths use (ToolRow's "Delete", "Land", ...).
+// The interface's parts as data: assets/ui/layout.json describes each part as a tree of widgets, and a file of
+// the same shape in the user's config folder replaces the parts it names, whole. A node says what it is ("kind"),
+// what it is called in widget paths ("name"), how large ("size") and where ("place") it is, what it holds
+// ("children"), which action a press runs ("on": the code names its actions, see ui/actions.hpp), and which
+// value the code keeps up to date it shows ("bind", see ui/values.hpp). "use" starts a node from a template of
+// the file's "templates"; the node's own settings win. Names are looked up when the widgets are built, never
+// while they are used.
 //
-// shortcut: only the park view's tool row and the loading screen are laid out from the file; move the next
-// screen over when its arrangement is wanted as data, one section of the file per screen.
+// shortcut: only the park view's tool row and the loading screen are built from the file, and the kinds are
+// the ones those two need; give the next screen a part, and add its kinds to build_widget, when its
+// arrangement is wanted as data.
 #pragma once
 
-#include "ui/screens/loading_screen.hpp"
-#include "ui/screens/park_view/tool_row.hpp"
+#include "config/json_text.hpp"
+#include "ui/actions.hpp"
+#include "ui/palette.hpp"
+#include "ui/values.hpp"
+#include "ui/widget.hpp"
 
 #include <expected>
+#include <memory>
 #include <string>
 #include <string_view>
 
 namespace rct3::ui
 {
 
+    inline constexpr std::string_view kToolRowPart = "park.tool_row";
+    inline constexpr std::string_view kLoadingPart = "loading";
+
     struct InterfaceLayout
     {
-        screens::park_view::ToolRowLayout tool_row { };
-        screens::loading_screen::Measures loading { };
+        config::Json parts; ///< Each part's tree by its name, and "templates"
     };
 
-    /// What `json` names over `base`; an error when it is not a JSON object, names a part or a setting the layout
-    /// lacks, or gives one a value it cannot take. The tool row's "edge" is "bottom" or "left"; its "buttons"
-    /// lists every tool once by name, with "gap" for half a step of room before the next. The loading screen's
-    /// measures are numbers, none below 0.
+    /// What a tree is built with. Anything left out is not there to be named: a tree that asks for it is an error.
+    struct BuildContext
+    {
+        const config::Json* templates = nullptr;
+        ActionTable* actions = nullptr;
+        const ValueTable* values = nullptr; ///< Must outlive the widgets
+        const Palette* palette = nullptr;   ///< For colours named in the tree; the built-in one without
+    };
+
+    /// The widget `node` describes, with all it holds. `path` says where the node is, for errors: a kind, a
+    /// setting, a template, an action or a value the node names and nothing knows is one, as is a value of the
+    /// wrong shape.
+    ///
+    /// Kinds: "stack" (direction "row" or "column", gap, margin, children, see widgets/stack.hpp), "image_button"
+    /// (icon; the widget named `name` holds the button, named by its icon, so what the button opens can live
+    /// beside it), "spacer", "image" (image), "label" (text, font, align, colour), "progress_bar" (value) and
+    /// "stage_list" (font, marker). "size" is [width, height] or one number for both. "place" is an anchor
+    /// ("top_left", "top", "top_right", "left", "centre", "right", "bottom_left", "bottom", "bottom_right") with
+    /// an "offset" in from it: for a stack, where its run lies; for another widget with a "size", where it lies
+    /// in its parent.
+    [[nodiscard]] std::expected<std::unique_ptr<Widget>, std::string> build_widget(const config::Json* node, const BuildContext* context, std::string_view path);
+
+    /// build_widget for the part of `layout` called `part`, with the layout's templates.
+    [[nodiscard]] std::expected<std::unique_ptr<Widget>, std::string> build_part(const InterfaceLayout* layout, std::string_view part, const BuildContext* context);
+
+    /// `base` with the parts `json` names replaced whole, and its templates added by name; an error when it is
+    /// not a JSON object or names a part the interface lacks.
     [[nodiscard]] std::expected<InterfaceLayout, std::string> parse_layout(std::string_view json, InterfaceLayout base);
+
+    /// Whether every part of `layout` can be built, with `actions` to name, and the tool row holds each park
+    /// tool once, as an image button that opens a menu or runs an action.
+    [[nodiscard]] std::expected<void, std::string> check_layout(const InterfaceLayout* layout, ActionTable* actions);
 
     /// The built-in arrangement (assets/ui/layout.json), read once.
     [[nodiscard]] const InterfaceLayout& builtin_layout();

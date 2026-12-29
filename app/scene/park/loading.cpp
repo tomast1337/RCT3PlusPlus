@@ -82,7 +82,7 @@ namespace rct3::scene::park
         ui::destroy_textures(device, &*uploaded); // Left over only where the name was taken already
     }
 
-    void draw_park_loading(render::Device* device, ui::InterfaceAssets* assets, ui::DrawList* list, const ui::screens::loading_screen::Measures* measures, ParkLoadStage stage, u64 log_from)
+    void draw_park_loading(render::Device* device, ui::InterfaceAssets* assets, ui::DrawList* list, ui::screens::loading_screen::View* view, ParkLoadStage stage, u64 log_from)
     {
         namespace loading = ui::screens::loading_screen;
         const render::Extent extent = device->extent();
@@ -91,15 +91,12 @@ namespace rct3::scene::park
         // In pixels: the column is sized from the window, and text keeps its font's size, as in the game's menus.
         list->set_scale(1);
         const ui::font::FontSet& fonts = ui::fonts_for(device, assets, screen.width());
-        loading::Look look {
-            .palette = &assets->palette,
-            .heading_font = core::as_pointer(fonts.get(ui::font::FontRole::Large)),
-            .stage_font = core::as_pointer(fonts.get(ui::font::FontRole::Medium)),
-            .detail_font = core::as_pointer(fonts.get(ui::font::FontRole::Small)),
-            .measures = measures,
-        };
-        if (const auto logo = assets->textures.find(loading::kLogo); logo != assets->textures.end())
-            look.logo = loading::Picture { ui::texture_id(logo->second.handle), logo->second.width, logo->second.height };
+        if (view->logo)
+        {
+            view->logo->picture.reset();
+            if (const auto logo = assets->textures.find(view->logo->image); logo != assets->textures.end())
+                view->logo->picture = loading::Picture { ui::texture_id(logo->second.handle), logo->second.width, logo->second.height };
+        }
 
         std::array<loading::Stage, kParkLoadStages> stages;
         for (usize i = 0; i < kStages.size(); ++i)
@@ -123,7 +120,7 @@ namespace rct3::scene::park
 
         const f32 progress = loading::stage_progress(static_cast<usize>(stage), kParkLoadStages);
         const ui::screens::loading_screen::Content content { assets->strings->get(loading::kHeadingText), stages, detail, warning, progress };
-        loading::draw(list, screen, &look, &content);
+        loading::draw(list, screen, view, &assets->palette, &fonts, &content);
         ui::render_draw_list(device, assets->renderer, list);
     }
 

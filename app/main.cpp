@@ -68,6 +68,7 @@
 #include "scene/find_game.hpp"
 #include "scene/front_end_scene.hpp"
 #include "scene/menu_audio.hpp"
+#include "scene/park/actions.hpp"
 #include "scene/park/debug_tab.hpp"
 #include "scene/park/files_menu.hpp"
 #include "scene/park/loading.hpp"
@@ -854,6 +855,8 @@ int main(int argc, char** argv)
         }
     }
     // Where the interface's parts lie: the user's own arrangement over the built-in one, when they keep a file of it.
+    rct3::ui::ActionTable interface_actions;
+    rct3::scene::park::add_park_actions(&interface_actions);
     rct3::ui::InterfaceLayout layout = rct3::ui::builtin_layout();
     if (const auto path = user_file(config::UserFile::Layout))
     {
@@ -862,11 +865,22 @@ int main(int argc, char** argv)
             log.warning("{}", text.error());
         else if (*text)
         {
-            if (auto parsed = rct3::ui::parse_layout(**text, layout))
-                layout = *parsed;
+            std::string problem;
+            if (auto parsed = rct3::ui::parse_layout(**text, layout); !parsed)
+                problem = parsed.error();
+            else if (const auto built = rct3::ui::check_layout(&*parsed, &interface_actions); !built)
+                problem = built.error();
             else
-                log.warning("{}: {}; the interface keeps its own arrangement", path->string(), parsed.error());
+                layout = *parsed;
+            if (!problem.empty())
+                log.warning("{}: {}; the interface keeps its own arrangement", path->string(), problem);
         }
+    }
+    auto loading_view = rct3::ui::screens::loading_screen::build_view(&layout, &palette);
+    if (!loading_view)
+    {
+        log.error("layout: {}", loading_view.error());
+        return 1;
     }
     // How balloons float off: the user's own values over those built in, when they keep a file of them.
     rct3::simulation::BalloonTuning balloons = rct3::simulation::builtin_balloon_tuning();
@@ -1159,11 +1173,11 @@ int main(int argc, char** argv)
             shown = stage;
             device->begin_frame();
             device->begin_pass({ .clear_color = kBackground });
-            rct3::scene::park::draw_park_loading(&*device, &front->assets, &front->list, &layout.loading, stage, log_from);
+            rct3::scene::park::draw_park_loading(&*device, &front->assets, &front->list, &*loading_view, stage, log_from);
             device->end_pass();
             device->end_frame();
         };
-        auto loaded = rct3::scene::park::create_park_scene(&*device, &*install, &*front->assets.strings, &front->assets.palette, &layout, &front->live->options, &path, seed.value_or(rct3::random::fresh_seed()), &ride_ratings, &bird_rates, &crash_tuning, &balloons, report);
+        auto loaded = rct3::scene::park::create_park_scene(&*device, &*install, &*front->assets.strings, &front->assets.palette, &layout, &interface_actions, &front->live->options, &path, seed.value_or(rct3::random::fresh_seed()), &ride_ratings, &bird_rates, &crash_tuning, &balloons, report);
         const f64 now = window->time();
         if (loaded)
         {
@@ -1731,7 +1745,7 @@ int main(int argc, char** argv)
                     }
                     else if (phase == Phase::Loading)
                     {
-                        rct3::scene::draw_loading_screen(&*device, &*startup, &palette, &layout.loading);
+                        rct3::scene::draw_loading_screen(&*device, &*startup, &palette, &*loading_view);
                     }
                     else
                     {
@@ -1745,7 +1759,7 @@ int main(int argc, char** argv)
                             // Warnings from here on are this load's.
                             if (park_log_from == 0)
                                 park_log_from = rct3::logging::global().latest_sequence();
-                            rct3::scene::park::draw_park_loading(&*device, &front->assets, &front->list, &layout.loading, rct3::scene::park::ParkLoadStage::ReadFile, park_log_from);
+                            rct3::scene::park::draw_park_loading(&*device, &front->assets, &front->list, &*loading_view, rct3::scene::park::ParkLoadStage::ReadFile, park_log_from);
                         }
                         else if (front)
                             rct3::scene::draw_front_end_scene(&*device, &*front);

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "config/game/saves.hpp"
 #include "scene/enclosure_tools.hpp"
+#include "scene/park/actions.hpp"
 #include "scene/park/animal_sale.hpp"
 #include "scene/park/attraction_state.hpp"
 #include "scene/park/camera_controls.hpp"
@@ -98,27 +99,12 @@ namespace rct3::scene::park::frame
                 }
                 scene->menu_shown = menu;
             }
-            const std::optional<ui::screens::park_view::ParkTool> pressed = tools->take_pressed();
-            if (pressed == ui::screens::park_view::ParkTool::Leave)
-                ask_leave(scene, &*assets->strings, &assets->palette);
-            else if (pressed == ui::screens::park_view::ParkTool::Map)
-            {
-                put_tools_away(scene);
-                hide_info(scene);
-                toggle_park_map(&scene->map, &desktop, &*assets->strings, &assets->palette);
-            }
-            else if (pressed == ui::screens::park_view::ParkTool::Paths)
-            {
-                tools->close_menu();
-                track::close_track_building(scene); // One tool panel at the bottom left at a time
-                stop_ride_placing(scene);
-                stop_land_tools(scene);
-                stop_deleting(scene);
-                stop_structure_tools(scene);
-                stop_pooling(scene);
-                stop_enclosing(scene);
-                toggle_footpath_panel(device, scene, assets, options);
-            }
+            // What the interface's buttons asked for since the last frame, done here, between the interface's
+            // update and the frame's own use of it, where windows may open and close.
+            ActionContext context { device, scene, assets, options };
+            scene->interface_actions->context = &context;
+            scene->interface_actions->run_pressed();
+            scene->interface_actions->context = nullptr;
             if (const auto item = tools->take_item())
             {
                 if (*item == ui::screens::park_view::ToolItem::ShapeGround || *item == ui::screens::park_view::ToolItem::PaintGround || *item == ui::screens::park_view::ToolItem::Water || *item == ui::screens::park_view::ToolItem::Waterfalls)
@@ -149,7 +135,7 @@ namespace rct3::scene::park::frame
                         scene->deleting.tool = tool;
                     if (!out && tool == DeleteTools::Tool::Area)
                     {
-                        const auto style = skins::delete_area_panel_style(scene->layout.tool_row.edge);
+                        const auto style = skins::delete_area_panel_style(scene->tool_row_edge);
                         desktop.root().add<ui::screens::build::DeleteAreaPanel>(std::string(kDeleteAreaName), &style, &*assets->strings);
                     }
                 }

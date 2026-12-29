@@ -1,102 +1,250 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/layout.hpp"
 
-#include "assets/embedded_files.hpp"
-#include "config/json_text.hpp"
+#include "core/maybe.hpp"
 #include "core/types.hpp"
+#include "ui/desktop.hpp"
+#include "ui/game_style.hpp"
+#include "ui/screens/loading_screen.hpp"
+#include "ui/screens/park_view/tool_row.hpp"
+#include "ui/widgets/button.hpp"
+#include "ui/widgets/label.hpp"
+#include "ui/widgets/stack.hpp"
 
 #include <doctest/doctest.h>
 #include <string>
-#include <string_view>
 
-using namespace rct3;
 using namespace rct3::ui;
+using namespace rct3::ui::screens;
 using namespace rct3::ui::screens::park_view;
 
-TEST_CASE("the built-in layout file puts the tool row along the bottom, with a gap before the leave button")
+namespace
 {
-    const auto file = assets::embedded_file("ui/layout.json");
-    REQUIRE(file);
-    REQUIRE(parse_layout(assets::as_text(*file), InterfaceLayout { }));
-    const ToolRowLayout& row = builtin_layout().tool_row;
-    CHECK(row.edge == ToolRowEdge::Bottom);
-    CHECK(row.order.front() == ParkTool::Delete);
-    CHECK(row.order[7] == ParkTool::Leave);
-    CHECK(row.gap_before[7] == 0.5f);
-    CHECK(row.gap_before[6] == 0);
-}
+    i32 runs = 0;
+    std::string last_arg;
 
-TEST_CASE("a layout file changes only the settings it names")
-{
-    const InterfaceLayout base = builtin_layout();
-    const auto left = parse_layout(R"({ "tool_row": { "about": "as the game has it", "edge": "left" } })", base);
-    REQUIRE(left);
-    CHECK(left->tool_row.edge == ToolRowEdge::Left);
-    CHECK(left->tool_row.order == base.tool_row.order);
-    CHECK(left->tool_row.gap_before == base.tool_row.gap_before);
-
-    const auto reordered = parse_layout(R"({ "tool_row": { "buttons": ["Map", "gap", "gap", "View", "Files", "Leave", "Management", "Rides", "Shops", "Scenery", "Paths", "Land", "Delete"] } })", *left);
-    REQUIRE(reordered);
-    CHECK(reordered->tool_row.edge == ToolRowEdge::Left);
-    CHECK(reordered->tool_row.order.front() == ParkTool::Map);
-    CHECK(reordered->tool_row.order.back() == ParkTool::Delete);
-    CHECK(reordered->tool_row.gap_before[1] == 1);
-    CHECK(reordered->tool_row.gap_before[4] == 0);
-
-    SUBCASE("a file the layout cannot take sets nothing")
+    // The park's actions by name, each counting its runs.
+    ActionTable park_actions()
     {
-        CHECK_FALSE(parse_layout("[]", base));
-        CHECK_FALSE(parse_layout(R"({ "tool_bar": { "edge": "left" } })", base));
-        CHECK_FALSE(parse_layout(R"({ "tool_row": "left" })", base));
-        CHECK_FALSE(parse_layout(R"({ "tool_row": { "side": "left" } })", base));
-        CHECK_FALSE(parse_layout(R"({ "tool_row": { "edge": "top" } })", base));
-        CHECK_FALSE(parse_layout(R"({ "tool_row": { "edge": 1 } })", base));
-        CHECK_FALSE(parse_layout(R"({ "tool_row": { "buttons": "Map" } })", base));
-        CHECK_FALSE(parse_layout(R"({ "tool_row": { "buttons": [1] } })", base));
+        ActionTable table;
+        for (const char* name : { "park.leave", "park.toggle_map", "park.toggle_paths" })
+            table.add(name, [](ActionCall* call) {
+                ++runs;
+                last_arg = call->arg;
+                *static_cast<i32*>(call->context) += 1;
+            });
+        return table;
     }
-    SUBCASE("the buttons are every tool once")
+
+    rct3::config::Json json(std::string_view text)
     {
-        const auto missing = parse_layout(R"({ "tool_row": { "buttons": ["Delete", "Land", "Paths", "Scenery", "Shops", "Rides", "Management", "Leave", "Files", "View"] } })", base);
-        REQUIRE_FALSE(missing);
-        CHECK(missing.error().find("Map") != std::string::npos);
-        CHECK_FALSE(parse_layout(R"({ "tool_row": { "buttons": ["Delete", "Delete", "Land", "Paths", "Scenery", "Shops", "Rides", "Management", "Leave", "Files", "View"] } })", base));
-        CHECK_FALSE(parse_layout(R"({ "tool_row": { "buttons": ["Delete", "Land", "Paths", "Scenery", "Shops", "Rides", "Management", "Leave", "Files", "View", "Maps"] } })", base));
-        CHECK_FALSE(parse_layout(R"({ "tool_row": { "buttons": ["Delete", "Land", "Paths", "Scenery", "Shops", "Rides", "Management", "Leave", "Files", "View", "Map", "gap"] } })", base));
+        return *rct3::config::parse_json_object(text);
+    }
+
+    std::string error_of(std::string_view node, const BuildContext* context = nullptr)
+    {
+        const BuildContext none;
+        const rct3::config::Json parsed = json(node);
+        const auto built = build_widget(&parsed, context ? context : &none, "part");
+        return built ? std::string { } : built.error();
+    }
+
+    bool mentions(const std::string& error, std::string_view what)
+    {
+        return error.find(what) != std::string::npos;
+    }
+} // namespace
+
+TEST_CASE("the built-in layout file builds, and its trees put everything where it was laid out in code")
+{
+    ActionTable actions = park_actions();
+    const auto checked = check_layout(&builtin_layout(), &actions);
+    CHECK_MESSAGE(checked, checked.error());
+
+    SUBCASE("the tool row: in the middle of the bottom edge, half a button's gap before the leave button")
+    {
+        rct3::ui::StringTable strings;
+        Desktop desktop;
+        const BuildContext with { .actions = &actions };
+        auto built = build_part(&builtin_layout(), kToolRowPart, &with);
+        REQUIRE(built);
+        auto& row = desktop.root().add<ToolRow>("tools", game_skins::tool_row_style(&builtin_palette()), std::move(*built), &strings);
+        desktop.layout({ 0, 0, 1280, 720 });
+        desktop.update({ });
+        CHECK(row.button(ParkTool::Delete).rect() == Rect { 410, 672, 450, 712 });
+        CHECK(row.button(ParkTool::Management).rect() == Rect { 650, 672, 690, 712 });
+        CHECK(row.button(ParkTool::Leave).rect() == Rect { 710, 672, 750, 712 });
+        CHECK(row.button(ParkTool::Map).rect() == Rect { 830, 672, 870, 712 });
+        CHECK(row.button(ParkTool::Rides).icon == "Obj_Rides");
+        CHECK(row.edge() == ToolRowEdge::Bottom);
+    }
+    SUBCASE("the loading screen: one column in the middle, its parts 14 apart")
+    {
+        auto view = loading_screen::build_view(&builtin_layout(), &builtin_palette());
+        REQUIRE(view);
+        REQUIRE(view->logo);
+        REQUIRE(view->stages);
+        view->logo->picture = loading_screen::Picture { 5, 512, 256 };
+        const std::array<loading_screen::Stage, 4> stages { };
+        const loading_screen::Content content { u"a", stages, u"a", u"a", 0.5f };
+        const rct3::ui::font::FontSet fonts;
+        DrawList list;
+        loading_screen::draw(&list, { 0, 0, 1280, 720 }, &*view, &builtin_palette(), &fonts, &content);
+        const Widget& column = *view->column;
+        CHECK(view->logo->rect() == Rect { 420, 123, 860, 343 });
+        CHECK(rct3::core::as_pointer(column.find("heading"))->rect() == Rect { 360, 357, 920, 391 });
+        CHECK(rct3::core::as_pointer(column.find("heading/share"))->rect() == Rect { 640, 357, 920, 391 });
+        CHECK(rct3::core::as_pointer(column.find("bar"))->rect() == Rect { 360, 405, 920, 421 });
+        CHECK(view->stages->rect() == Rect { 360, 435, 920, 539 });
+        CHECK(rct3::core::as_pointer(column.find("details"))->rect() == Rect { 360, 553, 920, 597 });
+        CHECK(rct3::core::as_pointer(column.find("details/warning"))->rect() == Rect { 360, 575, 920, 597 });
     }
 }
 
-TEST_CASE("the built-in layout file sets every measure of the loading screen")
+TEST_CASE("a node starts from the template it uses, and its own settings win")
 {
-    const auto file = assets::embedded_file("ui/layout.json");
-    REQUIRE(file);
-    const auto root = config::parse_json_object(assets::as_text(*file));
-    REQUIRE(root);
-    screens::loading_screen::Measures measures;
-    screens::loading_screen::each_measure(&measures, [&](std::string_view name, f32*) {
-        INFO(name);
-        CHECK((*root)["loading"].contains(name));
-    });
-    CHECK(builtin_layout().loading.column == 560);
-    CHECK(builtin_layout().loading.bar_height == 16);
-    CHECK(builtin_layout().loading.line_above == 5);
+    const rct3::config::Json templates = json(R"({ "wide": { "kind": "spacer", "size": [80, 10], "name": "from_template" } })");
+    const BuildContext with { .templates = &templates };
+    const rct3::config::Json node = json(R"({ "use": "wide", "name": "own", "size": [30, 10] })");
+    const auto built = build_widget(&node, &with, "part");
+    REQUIRE(built);
+    CHECK((*built)->name() == "own");
+    CHECK((*built)->placement.offsets.width() == 30);
+    CHECK((*built)->placement.offsets.height() == 10);
+
+    CHECK(mentions(error_of(R"({ "use": "narrow" })", &with), "part: no template named \"narrow\""));
+    CHECK(mentions(error_of(R"({ "use": "wide" })"), "no template named"));
 }
 
-TEST_CASE("a layout file changes only the loading measures it names")
+TEST_CASE("a kind, a setting or a shape the builder does not know is an error that says where")
 {
-    const InterfaceLayout base = builtin_layout();
-    const auto wide = parse_layout(R"({ "loading": { "column": { "value": 900, "about": "wider" }, "bar_height": 40 } })", base);
-    REQUIRE(wide);
-    CHECK(wide->loading.column == 900);
-    CHECK(wide->loading.bar_height == 40);
-    CHECK(wide->loading.gap == base.loading.gap);
-    CHECK(wide->tool_row.edge == base.tool_row.edge);
+    CHECK(mentions(error_of(R"({ "kind": "carousel" })"), "part: no kind named \"carousel\""));
+    CHECK(mentions(error_of(R"({ "name": "a" })"), "no kind named"));
+    CHECK(mentions(error_of(R"({ "kind": "spacer", "icon": "Map" })"), "a spacer has no setting named icon"));
+    CHECK(mentions(error_of(R"({ "kind": "spacer", "size": "big" })"), "size is not a number or a pair of numbers"));
+    CHECK(mentions(error_of(R"({ "kind": "stack", "direction": "diagonal" })"), "direction"));
+    CHECK(mentions(error_of(R"({ "kind": "stack", "direction": "row", "place": { "anchor": "middle" } })"), "no anchor named \"middle\""));
+    CHECK(mentions(error_of(R"({ "kind": "label", "colour": "mauve" })"), "no colour named mauve"));
+    // The path leads to the child at fault, by its name or its place.
+    CHECK(mentions(error_of(R"({ "kind": "stack", "direction": "row", "children": [ { "kind": "spacer" }, { "kind": "wheel", "name": "big" } ] })"), "part/big: no kind"));
+    CHECK(mentions(error_of(R"({ "kind": "stack", "direction": "row", "children": [ { "kind": "spacer" }, { "kind": "wheel" } ] })"), "part/1: no kind"));
+}
 
-    const auto wrong = parse_layout(R"({ "loading": { "colum": 900 } })", base);
-    REQUIRE_FALSE(wrong);
-    CHECK(wrong.error().find("loading.colum") != std::string::npos);
-    CHECK_FALSE(parse_layout(R"({ "loading": { "column": "wide" } })", base));
-    CHECK_FALSE(parse_layout(R"({ "loading": { "column": -1 } })", base));
-    CHECK_FALSE(parse_layout(R"({ "loading": { "column": { "about": "no value" } } })", base));
-    CHECK_FALSE(parse_layout(R"({ "loading": { "column": 1e999 } })", base));
-    CHECK_FALSE(parse_layout(R"({ "loading": 900 })", base));
+TEST_CASE("a place ties a widget to its parent as the placement helpers do")
+{
+    const BuildContext none;
+    const rct3::config::Json middle = json(R"({ "kind": "spacer", "size": [100, 40], "place": { "anchor": "centre", "offset": [5, -5] } })");
+    const Placement centre = (*build_widget(&middle, &none, "part"))->placement;
+    CHECK(centre.anchors == centred(100, 40, 5, -5).anchors);
+    CHECK(centre.offsets == centred(100, 40, 5, -5).offsets);
+    const rct3::config::Json corner = json(R"({ "kind": "spacer", "place": { "anchor": "bottom_right", "offset": [8, 12], "size": [100, 40] } })");
+    const Placement low = (*build_widget(&corner, &none, "part"))->placement;
+    CHECK(low.anchors == bottom_right(8, 12, 100, 40).anchors);
+    CHECK(low.offsets == bottom_right(8, 12, 100, 40).offsets);
+    CHECK(mentions(error_of(R"({ "kind": "spacer", "place": { "anchor": "top" } })"), "a place needs a size"));
+}
+
+TEST_CASE("a press runs the action its button names, found when the button is built")
+{
+    ActionTable actions = park_actions();
+    const BuildContext with { .actions = &actions };
+    const rct3::config::Json node = json(R"({ "kind": "image_button", "name": "Map", "icon": "Map", "on": { "press": { "do": "park.toggle_map", "with": "rides" } } })");
+    auto built = build_widget(&node, &with, "part");
+    REQUIRE(built);
+    // The widget named in the file holds the button, named by its icon.
+    auto& button = *rct3::core::as_pointer((*built)->find_as<widgets::Button>("Map"));
+    CHECK(button.on_press.run != nullptr);
+
+    runs = 0;
+    i32 context = 0;
+    actions.context = &context;
+    button.click();
+    CHECK(runs == 0); // Noted, and run when the table's owner says
+    actions.run_pressed();
+    CHECK(runs == 1);
+    CHECK(context == 1);
+    CHECK(last_arg == "rides");
+    actions.run_pressed();
+    CHECK(runs == 1);
+
+    CHECK(mentions(error_of(R"({ "kind": "image_button", "name": "Map", "icon": "Map", "on": { "press": { "do": "park.fly" } } })", &with), "part: on.press: no action named \"park.fly\""));
+    CHECK(mentions(error_of(R"({ "kind": "image_button", "icon": "Map", "on": { "hover": { "do": "park.leave" } } })", &with), "no event named hover"));
+    CHECK(mentions(error_of(R"({ "kind": "image_button", "icon": "Map", "on": { "press": { "script": "mod.js", "call": "open" } } })", &with), "scripts are not supported yet"));
+    CHECK(mentions(error_of(R"({ "kind": "image_button", "name": "Map" })", &with), "needs an icon"));
+}
+
+TEST_CASE("a bound widget shows the value the code writes, found when the widget is built")
+{
+    ValueTable values;
+    values.add("other");
+    const usize stage = values.add("loading.stage_text");
+    const usize done = values.add("loading.progress");
+    const BuildContext with { .values = &values };
+
+    const rct3::config::Json node = json(R"({ "kind": "label", "name": "stage", "text": { "bind": "loading.stage_text" } })");
+    auto built = build_widget(&node, &with, "part");
+    REQUIRE(built);
+    const auto& label = static_cast<const widgets::Label&>(**built);
+    CHECK(label.slot == stage);
+    CHECK(label.fitted({ 100, 20 }).x == 0); // Nothing to show yet: no room taken
+    values.texts[stage] = u"Terrain";
+    CHECK(label.shown() == u"Terrain");
+    CHECK(label.fitted({ 100, 20 }).x == 100);
+
+    const rct3::config::Json bar_node = json(R"({ "kind": "progress_bar", "value": { "bind": "loading.progress" } })");
+    auto bar = build_widget(&bar_node, &with, "part");
+    REQUIRE(bar);
+    values.numbers[done] = 0.25f;
+    CHECK(static_cast<const loading_screen::ProgressBar&>(**bar).progress() == 0.25f);
+    values.numbers[done] = -1;
+    CHECK_FALSE(static_cast<const loading_screen::ProgressBar&>(**bar).progress());
+
+    // Text of its own needs no table.
+    const rct3::config::Json plain = json(R"({ "kind": "label", "text": "Hello" })");
+    CHECK(static_cast<const widgets::Label&>(**build_widget(&plain, &with, "part")).shown() == u"Hello");
+    CHECK(mentions(error_of(R"({ "kind": "label", "text": { "bind": "loading.mood" } })", &with), "part: text: no value named \"loading.mood\""));
+    CHECK(mentions(error_of(R"({ "kind": "label", "text": { "bind": "loading.progress" } })"), "no value named"));
+}
+
+TEST_CASE("a layout file replaces the parts it names whole, and adds its templates by name")
+{
+    ActionTable actions = park_actions();
+    const auto loading = parse_layout(
+        R"({ "about": "mine", "templates": { "big": { "kind": "spacer", "size": 90 } },
+        "loading": { "kind": "stack", "direction": "column", "children": [ { "use": "big" }, { "use": "loading_line", "text": "Wait" } ] } })",
+        builtin_layout());
+    REQUIRE(loading);
+    CHECK(loading->parts["loading"]["children"].size() == 2);
+    CHECK(loading->parts["templates"].contains("tool_button")); // The built-in templates stay
+    CHECK(loading->parts[std::string(kToolRowPart)] == builtin_layout().parts[std::string(kToolRowPart)]);
+    CHECK(check_layout(&*loading, &actions));
+
+    CHECK(parse_layout("{}", builtin_layout())->parts == builtin_layout().parts);
+    CHECK(parse_layout(R"({ "front.menu": { "kind": "stack" } })", builtin_layout()).error() == "no part named front.menu");
+    CHECK(parse_layout(R"({ "loading": 4 })", builtin_layout()).error() == "loading is not a group of settings");
+    CHECK_FALSE(parse_layout("[]", builtin_layout()));
+}
+
+TEST_CASE("a tool row must hold every tool once, each one doing something")
+{
+    ActionTable actions = park_actions();
+    const auto checked_with = [&](auto change) {
+        InterfaceLayout layout = builtin_layout();
+        change(&layout.parts[std::string(kToolRowPart)]);
+        const auto checked = check_layout(&layout, &actions);
+        return checked ? std::string { } : checked.error();
+    };
+    CHECK(checked_with([](rct3::config::Json*) { }).empty());
+    CHECK(checked_with([](rct3::config::Json* row) { (*row)["children"].erase(11); }) == "park.tool_row leaves out Map");
+    CHECK(checked_with([](rct3::config::Json* row) { (*row)["children"].push_back((*row)["children"][0]); }) == "park.tool_row names Delete twice");
+    CHECK(checked_with([](rct3::config::Json* row) { (*row)["children"][11].erase("on"); }) == "park.tool_row/Map has no menu, and no on.press says what it does");
+    CHECK(checked_with([](rct3::config::Json* row) { (*row)["children"][11]["on"]["press"]["do"] = "park.fly"; }) == "park.tool_row/Map: on.press: no action named \"park.fly\"");
+    CHECK(checked_with([](rct3::config::Json* row) { (*row)["children"][0] = { { "kind", "spacer" }, { "name", "Delete" } }; }) == "park.tool_row/Delete is not an image_button");
+    CHECK(checked_with([](rct3::config::Json* row) { *row = { { "kind", "spacer" } }; }) == "park.tool_row is not a stack");
+    // Any order, any gaps, a column: still every tool.
+    CHECK(checked_with([](rct3::config::Json* row) {
+              (*row)["direction"] = "column";
+              (*row)["place"] = { { "anchor", "top_left" }, { "offset", { 8, 8 } } };
+              std::swap((*row)["children"][0], (*row)["children"][11]);
+          }).empty());
 }

@@ -10,6 +10,8 @@
 
 #include <algorithm>
 #include <doctest/doctest.h>
+#include <string>
+#include <utility>
 #include <vector>
 
 using namespace rct3::ui;
@@ -23,16 +25,26 @@ namespace
     {
         StringTable strings;
         Desktop desktop;
+        ActionTable actions;
         ToolRow* row = nullptr;
 
         Fixture(f32 width, f32 height, ToolRowEdge edge = ToolRowEdge::Bottom)
         {
-            ToolRowLayout layout = builtin_layout().tool_row;
-            layout.edge = edge;
+            for (const char* name : { "park.leave", "park.toggle_map", "park.toggle_paths" })
+                actions.add(name, [](ActionCall* call) { *static_cast<std::string*>(call->context) += "ran;"; });
+            // Down the left edge: the built-in row as a column from the top-left corner.
+            InterfaceLayout layout = builtin_layout();
+            if (edge == ToolRowEdge::Left)
+            {
+                layout.parts[std::string(kToolRowPart)]["direction"] = "column";
+                layout.parts[std::string(kToolRowPart)]["place"] = { { "anchor", "top_left" }, { "offset", { 8, 8 } } };
+            }
+            const BuildContext with { .actions = &actions };
+            auto built = build_part(&layout, kToolRowPart, &with);
             strings.add("MapHelp", u"Karten");
             strings.add("File_QuitHelp", u"Ende");
             strings.add("File_CareerMapHelp", u"Karriere");
-            row = &desktop.root().add<ToolRow>("tools", game_skins::tool_row_style(&builtin_palette()), &layout, &strings);
+            row = &desktop.root().add<ToolRow>("tools", game_skins::tool_row_style(&builtin_palette()), std::move(*built), &strings);
             desktop.layout({ 0, 0, width, height });
             desktop.update({ });
         }
@@ -47,14 +59,19 @@ namespace
     };
 } // namespace
 
-TEST_CASE("the row's step is fixed on wide screens and shrinks on narrow ones")
+TEST_CASE("the row's step is fixed on wide screens and shrinks on narrow ones, never below two fifths")
 {
-    constexpr f32 kSteps = 11.5f;
-    CHECK(tool_row_step(1920, kSteps) == tool_row::kButtonSize);
-    CHECK(tool_row_step(640, kSteps) == tool_row::kButtonSize);
-    CHECK(tool_row_step(400, kSteps) < tool_row::kButtonSize);
-    CHECK(tool_row_step(300, kSteps) < tool_row_step(350, kSteps));
-    CHECK(tool_row_step(10, kSteps) == 16);
+    const auto step = [](f32 width) {
+        Fixture f(width, 600);
+        return f.row->button(ParkTool::Land).rect().x0 - f.row->button(ParkTool::Delete).rect().x0;
+    };
+    CHECK(step(1920) == tool_row::kButtonSize);
+    CHECK(step(640) == tool_row::kButtonSize);
+    CHECK(step(400) < tool_row::kButtonSize);
+    CHECK(step(300) < step(350));
+    CHECK(step(10) == doctest::Approx(16));
+    Fixture narrow(300, 600);
+    CHECK(narrow.row->button(ParkTool::Delete).icon_scale == doctest::Approx(step(300) / tool_row::kButtonSize));
 }
 
 TEST_CASE("the buttons sit in a row in the middle of the bottom edge, with a gap before the leave button")
@@ -125,12 +142,15 @@ TEST_CASE("all buttons fit on a narrow screen")
     CHECK(f.row->button(ParkTool::Map).rect().width() < tool_row::kButtonSize);
 }
 
-TEST_CASE("a press of a button without a menu is reported once, and the leave button follows the career")
+TEST_CASE("a press of a button without a menu runs its action once, and the leave button follows the career")
 {
     Fixture f(1000, 800);
+    std::string heard;
+    f.actions.context = &heard;
     f.press(&f.row->button(ParkTool::Map));
-    CHECK(f.row->take_pressed() == ParkTool::Map);
-    CHECK_FALSE(f.row->take_pressed());
+    f.actions.run_pressed();
+    f.actions.run_pressed();
+    CHECK(heard == "ran;");
     CHECK_FALSE(f.row->open_menu());
 
     CHECK(f.row->button(ParkTool::Leave).icon == "File_Quit");
@@ -146,7 +166,7 @@ TEST_CASE("a tool's menu opens in a row above its button, one at a time, and clo
     CHECK_FALSE(f.row->item(ToolItem::Coasters).visible);
     f.press(&f.row->button(ParkTool::Rides));
     CHECK(f.row->open_menu() == ParkTool::Rides);
-    CHECK_FALSE(f.row->take_pressed()); // Opening a menu is not a press for the owner
+    CHECK(f.actions.pressed.empty()); // Opening a menu is the row's own doing
     const Rect button = f.row->button(ParkTool::Rides).rect();
     const Rect first = f.row->item(tool_menu(ParkTool::Rides).front().item).rect();
     const Rect last = f.row->item(ToolItem::Coasters).rect();

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/screens/park_view/tool_row.hpp"
 
+#include "core/maybe.hpp"
 #include "core/types.hpp"
 #include "ui/screens/park_view/tool_menus.hpp"
 
@@ -17,8 +18,6 @@ namespace rct3::ui::screens::park_view
         constexpr std::string_view kHelpSuffix = "Help"; ///< After an icon's name: its help string
         constexpr std::string_view kQuitHelp = "File_QuitHelp";
         constexpr std::string_view kCareerHelp = "File_CareerMapHelp";
-
-        constexpr f32 kSmallestStep = 16;
 
         std::u16string help(const StringTable* strings, std::string_view icon)
         {
@@ -37,29 +36,23 @@ namespace rct3::ui::screens::park_view
         }
     } // namespace
 
-    f32 tool_row_step(f32 room, f32 steps)
-    {
-        return std::clamp((room - 2 * tool_row::kMargin) / steps, kSmallestStep, tool_row::kButtonSize);
-    }
-
-    ToolRow::ToolRow(std::string name, ToolRowStyle style, const ToolRowLayout* layout, const StringTable* strings)
-        : Widget(std::move(name))
+    ToolRow::ToolRow(std::string name, ToolRowStyle style, std::unique_ptr<Widget> row, const StringTable* strings)
+        : Stack(std::move(name))
         , style_(std::move(style))
-        , layout_(*layout)
         , strings_(*strings)
     {
         // The row itself is only a frame for its buttons: it covers the screen and lets the pointer through.
         placement = fill();
+        take(static_cast<Stack*>(row.get()));
         // Each tool holds its button and its menu's items, named by their icons, so a widget path such as
-        // "tools/View/Land_People" leads to the tool and to the item's line in its menu table.
+        // "tools/View/Land_People" leads to the tool and to the item's line in its menu table. The tool is where
+        // its button is; the items lie outside it.
         for (usize i = 0; i < buttons_.size(); ++i)
         {
-            // Covers the row and lets the pointer through, as the row does.
-            Widget& group = add<Widget>(std::string(kParkToolNames[i]));
-            group.placement = fill();
-            widgets::Button& b = group.add<widgets::Button>(style_.icons[i], std::string { }, style_.icons[i]);
+            Widget& group = *core::as_pointer(Widget::find(kParkToolNames[i]));
+            auto& b = static_cast<widgets::Button&>(*group.children().front());
             b.swell = style_.swell;
-            b.tooltip = help(&strings_, style_.icons[i]);
+            b.tooltip = help(&strings_, b.icon);
             buttons_[i] = &b;
             const auto tool = static_cast<ParkTool>(i);
             for (const ToolMenuItem& entry : tool_menu(tool))
@@ -82,6 +75,7 @@ namespace rct3::ui::screens::park_view
                 }
             }
         }
+        leave_icon_ = button(ParkTool::Leave).icon;
         set_career(false);
     }
 
@@ -141,19 +135,19 @@ namespace rct3::ui::screens::park_view
         // Along the bottom, a row centred over the button and kept on the screen; one too wide for it goes on in
         // another row above. On the left edge the same turned round: a column beside the button, going on in
         // another column to the right.
-        const bool along_bottom = layout_.edge == ToolRowEdge::Bottom;
-        const Rect& under = button(tool).placement.offsets;
-        const f32 step = under.x1 - under.x0;
+        // Where the tool is, in the row's own units.
+        const Rect& under = button(tool).parent()->placement.offsets;
         f32 middle = (under.y0 + under.y1) / 2;
         f32 length = rect().height();
         f32 item_length = tool_row::kItemHeight;
-        if (along_bottom)
+        f32 first = under.x1 + tool_row::kItemGap;
+        if (direction == widgets::StackDirection::Row)
         {
             middle = (under.x0 + under.x1) / 2;
             length = rect().width();
             item_length = tool_row::kItemWidth;
+            first = rect().height() - under.y0 + tool_row::kItemGap;
         }
-        const f32 first = tool_row::kMargin + step + tool_row::kItemGap;
         const auto count = static_cast<usize>(std::ranges::count_if(items_, [&](const MenuItem& m) { return m.tool == tool && !m.under; }));
         const f32 room = length - 2 * tool_row::kMargin - (tool_row::kItemStep - item_length);
         const usize fit = std::max<usize>(1, static_cast<usize>(std::floor(room / tool_row::kItemStep)));
@@ -179,7 +173,7 @@ namespace rct3::ui::screens::park_view
         const MenuItem& over = find(item);
         f32 length = rect().height();
         f32 item_length = tool_row::kItemHeight;
-        if (layout_.edge == ToolRowEdge::Bottom)
+        if (direction == widgets::StackDirection::Row)
         {
             length = rect().width();
             item_length = tool_row::kItemWidth;
@@ -201,52 +195,34 @@ namespace rct3::ui::screens::park_view
 
     void ToolRow::show_placed(MenuItem* item)
     {
-        if (layout_.edge == ToolRowEdge::Bottom)
-            item->button->placement = bottom_left(item->along, item->across, tool_row::kItemWidth, tool_row::kItemHeight);
-        else
-            item->button->placement = top_left(item->across, item->along, tool_row::kItemWidth, tool_row::kItemHeight);
+        // An item lies in its tool, which is where the tool's button is.
+        const Rect& tool = item->button->parent()->placement.offsets;
+        f32 x = item->across;
+        f32 y = item->along;
+        if (direction == widgets::StackDirection::Row)
+        {
+            x = item->along;
+            y = rect().height() - item->across - tool_row::kItemHeight;
+        }
+        item->button->placement = top_left(x - tool.x0, y - tool.y0, tool_row::kItemWidth, tool_row::kItemHeight);
         item->button->visible = true;
     }
 
     void ToolRow::set_career(bool career)
     {
         widgets::Button& leave = button(ParkTool::Leave);
-        leave.icon = career ? style_.career_leave_icon : style_.icons[static_cast<usize>(ParkTool::Leave)];
+        leave.icon = career ? style_.career_leave_icon : leave_icon_;
         leave.tooltip = strings_.get(career ? kCareerHelp : kQuitHelp);
-    }
-
-    void ToolRow::place()
-    {
-        const bool along_bottom = layout_.edge == ToolRowEdge::Bottom;
-        f32 steps = static_cast<f32>(kParkToolCount);
-        for (const f32 gap : layout_.gap_before)
-            steps += gap;
-        f32 room = rect().height();
-        if (along_bottom)
-            room = rect().width();
-        const f32 step = tool_row_step(room, steps);
-        f32 along = tool_row::kMargin;
-        if (along_bottom)
-            along = std::floor((room - step * steps) / 2);
-        for (usize i = 0; i < layout_.order.size(); ++i)
-        {
-            along += layout_.gap_before[i] * step;
-            widgets::Button& b = button(layout_.order[i]);
-            if (along_bottom)
-                b.placement = bottom_left(along, tool_row::kMargin, step, step);
-            else
-                b.placement = top_left(tool_row::kMargin, along, step, step);
-            b.icon_scale = step / tool_row::kButtonSize;
-            along += step;
-        }
-        placed_for_ = rect();
     }
 
     void ToolRow::update(const UpdateContext&)
     {
         if (rect() != placed_for_)
         {
-            place();
+            arrange({ rect().width(), rect().height() });
+            for (widgets::Button* b : buttons_)
+                b->icon_scale = b->parent()->placement.offsets.width() / tool_row::kButtonSize;
+            placed_for_ = rect();
             if (open_)
                 place_menu(*open_);
             if (sub_open_)
@@ -257,11 +233,9 @@ namespace rct3::ui::screens::park_view
             if (!buttons_[i]->take_click())
                 continue;
             const auto tool = static_cast<ParkTool>(i);
+            // A button without a menu runs its action, which its click noted (ui/actions.hpp).
             if (tool_menu(tool).empty())
-            {
-                pressed_ = tool;
                 continue;
-            }
             const bool again = open_ == tool;
             close_menu();
             if (!again)

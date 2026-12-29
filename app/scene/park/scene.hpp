@@ -548,7 +548,8 @@ namespace rct3::scene::park
     // NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): one per scene, fields grouped by the tool they serve
     struct ParkScene
     {
-        ui::InterfaceLayout layout; ///< Where the interface's parts lie; windows opened later ask it
+        ui::screens::park_view::ToolRowEdge tool_row_edge { }; ///< Where the tool row lies; windows opened later keep clear of it
+        ui::ActionTable* interface_actions = nullptr;          ///< What the interface's widgets asked for, run once a frame (see scene/park/actions.hpp)
         save::model::TerrainGrid grid;
         random::Seed seed;
         rct3::park::ParkCamera camera;
@@ -1199,8 +1200,8 @@ namespace rct3::scene::park
 
     /// Loads the park file at `path`, its objects as the game options ask. The strings must outlive the scene.
     /// Its random numbers come from `seed`: the same park and seed give the same park.
-    [[nodiscard]] std::expected<ParkScene, std::string>
-        create_park_scene(render::Device* device, const config::game::GameInstall* install, const ui::StringTable* strings, const ui::Palette* palette, const ui::InterfaceLayout* layout, const config::game::GameOptions* options, const std::filesystem::path* path, random::Seed seed, const simulation::RatingModel* ratings, const simulation::BirdRates* bird_rates, const simulation::CrashTuning* crashes, const simulation::BalloonTuning* balloons, const ParkLoadReport& report = { });
+    [[nodiscard]] std::expected<ParkScene, std::string> create_park_scene(
+        render::Device* device, const config::game::GameInstall* install, const ui::StringTable* strings, const ui::Palette* palette, const ui::InterfaceLayout* layout, ui::ActionTable* interface_actions, const config::game::GameOptions* options, const std::filesystem::path* path, random::Seed seed, const simulation::RatingModel* ratings, const simulation::BirdRates* bird_rates, const simulation::CrashTuning* crashes, const simulation::BalloonTuning* balloons, const ParkLoadReport& report = { });
 
     /// The parts of `scene` actions read and change, lent for applying them.
     [[nodiscard]] simulation::actions::World action_world(ParkScene* scene);

@@ -775,7 +775,7 @@ namespace rct3::scene::track
             if (!strip)
             {
                 // Its bottom on the round panel's top, whose disc stands as the path panel's does.
-                const f32 panel_top = skins::over_tool_row(scene->layout.tool_row.edge) + ui::screens::info::info_panel::kDisc;
+                const f32 panel_top = skins::over_tool_row(scene->tool_row_edge) + ui::screens::info::info_panel::kDisc;
                 strip = scene->desktop->root().add<ui::widgets::Panel>(std::string(kArmName), std::string(skins::kCurvedStrip));
                 strip->placement = ui::bottom_left(ui::screens::build::construction_panel::kStripLeft, panel_top, 540, kRow + 8);
                 auto& enable = strip->add<ui::widgets::Tickbox>("enable", std::string(skins::kTickbox), std::string(skins::kTick));

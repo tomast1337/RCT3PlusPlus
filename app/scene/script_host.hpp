@@ -174,7 +174,8 @@ namespace rct3::scene
         /// Moves the script on a frame, seeing `park` (none while no park is open) and the front end `front`
         /// drawn by `device`.
         void tick(render::Device* device, park::ParkScene* park, FrontEndScene* front);
-        /// The first-run screen's widgets, drawn at `scale`, for ui.find and ui.click; nullptr once it is gone.
+        /// The widgets of a screen shown without the front end (the first-run screen, the layout inspector), drawn at
+        /// `scale`, for ui.find and ui.click; nullptr once it is gone.
         void show_first_run(ui::Desktop* desktop, f32 scale)
         {
             first_run_ = desktop;

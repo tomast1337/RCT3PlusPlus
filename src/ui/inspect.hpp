@@ -20,6 +20,11 @@ namespace rct3::ui
     /// else is there.
     [[nodiscard]] std::optional<const Widget&> widget_at(const Widget* root, Point p);
 
+    /// The deepest visible widget whose rectangle holds `p`, of those side by side the one drawn last: whatever
+    /// it is, a frame that only holds others and `root` included, as a layout is looked at rather than used.
+    /// What a hidden widget holds is passed over, as is what lies outside a widget that cuts its children.
+    [[nodiscard]] std::optional<const Widget&> laid_out_at(const Widget* root, Point p);
+
     /// The part of the widget's rectangle that stops the pointer, to within `step` units: all of it, unless the
     /// widget has gaps (Widget::covers), as panels spanning the screen to sit by its corner do. Empty when it
     /// stops the pointer nowhere.

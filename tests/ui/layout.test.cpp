@@ -15,6 +15,7 @@
 #include "ui/widgets/stack.hpp"
 #include "ui/widgets/tickbox.hpp"
 
+#include <algorithm>
 #include <array>
 #include <doctest/doctest.h>
 #include <filesystem>
@@ -107,6 +108,18 @@ TEST_CASE("the built-in layout file builds, and its trees put everything where i
         CHECK(view->stages->rect() == Rect { 360, 435, 920, 539 });
         CHECK(rct3::core::as_pointer(column.find("details"))->rect() == Rect { 360, 553, 920, 597 });
         CHECK(rct3::core::as_pointer(column.find("details/warning"))->rect() == Rect { 360, 575, 920, 597 });
+    }
+}
+
+TEST_CASE("every part the code lists is in the built-in files, each once")
+{
+    const auto parts = layout_parts();
+    CHECK(std::ranges::contains(parts, kToolRowPart));
+    for (usize i = 0; i < parts.size(); ++i)
+    {
+        CAPTURE(parts[i]);
+        CHECK(builtin_layout().parts.contains(std::string(parts[i])));
+        CHECK(std::ranges::count(parts, parts[i]) == 1);
     }
 }
 

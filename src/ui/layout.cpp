@@ -987,6 +987,11 @@ namespace rct3::ui
         return stamp;
     }
 
+    std::span<const std::string_view> layout_parts()
+    {
+        return kParts;
+    }
+
     const InterfaceLayout& builtin_layout()
     {
         // Parsed once: the embedded files never change while the program runs.

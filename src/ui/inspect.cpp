@@ -58,6 +58,21 @@ namespace rct3::ui
         return std::nullopt;
     }
 
+    std::optional<const Widget&> laid_out_at(const Widget* root, Point p)
+    {
+        const bool inside = contains(root->rect(), p);
+        if (!root->visible || (root->clip_children && !inside))
+            return std::nullopt;
+        for (auto it = root->children().rbegin(); it != root->children().rend(); ++it)
+        {
+            if (const auto found = laid_out_at(&(**it), p))
+                return found;
+        }
+        if (!inside)
+            return std::nullopt;
+        return *root;
+    }
+
     Rect covered_bounds(const Widget* w, f32 step)
     {
         const Rect r = w->rect();

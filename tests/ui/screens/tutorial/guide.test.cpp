@@ -63,7 +63,7 @@ namespace
             strings.add("TutorialText_Lessons_Step1_Text", u"Regardez.");
             strings.add("TutorialWindow_Continue", u"On");
             const auto guide_style = game_skins::tutorial_guide_style(&builtin_palette());
-            window = &desktop.root().add<TutorialGuide>("tutorial", &guide_style, &strings, std::move(script));
+            window = &desktop.root().add<TutorialGuide>("tutorial", &guide_style, *build_tutorial_guide(&rct3::ui::builtin_layout(), &builtin_palette()), &strings, std::move(script));
             desktop.layout(kView);
             update();
         }
@@ -114,13 +114,12 @@ TEST_CASE("the page is at least the floor wide and tall, and grows with the text
     style.min_page_height = 220;
     style.text_top = 5;
     style.text_gap = 15;
-    style.button_size = { 90, 30 };
 
     SUBCASE("no stored width, or a nonsense one, gives the floor")
     {
         for (const f32 stored : { 0.0f, -1000.0f, 100.0f })
         {
-            const TutorialGuideSize s = tutorial_guide_size(&style, stored, 20);
+            const TutorialGuideSize s = tutorial_guide_size(&style, stored, 20, 30);
             CHECK(s.page.x == doctest::Approx(281));
             CHECK(s.page.y == doctest::Approx(220));
             CHECK(s.window.x == doctest::Approx(281 + 21));
@@ -129,7 +128,7 @@ TEST_CASE("the page is at least the floor wide and tall, and grows with the text
     }
     SUBCASE("a wider page and longer text")
     {
-        const TutorialGuideSize s = tutorial_guide_size(&style, 400, 300);
+        const TutorialGuideSize s = tutorial_guide_size(&style, 400, 300, 30);
         CHECK(s.page.x == doctest::Approx(400));
         CHECK(s.page.y == doctest::Approx(5 + 300 + 15 + 30));
         CHECK(s.window.x == doctest::Approx(421));
@@ -138,7 +137,7 @@ TEST_CASE("the page is at least the floor wide and tall, and grows with the text
     SUBCASE("the window never gets narrower than its own floor")
     {
         style.min_page_width = 200;
-        CHECK(tutorial_guide_size(&style, 0, 0).window.x == doctest::Approx(282));
+        CHECK(tutorial_guide_size(&style, 0, 0, 30).window.x == doctest::Approx(282));
     }
     const TutorialGuideStyle tutorial_guide_style;
     CHECK(tutorial_guide_text_width(&tutorial_guide_style, 281) == doctest::Approx(275));
@@ -186,7 +185,7 @@ TEST_CASE("each step goes to its own place, and stays put within the step")
     const TutorialGuideStyle style = game_skins::tutorial_guide_style(&builtin_palette());
 
     // Step one goes in the middle at the floor size.
-    const TutorialGuideSize first = tutorial_guide_size(&style, 0, 20);
+    const TutorialGuideSize first = tutorial_guide_size(&style, 0, 20, 30);
     Rect r = f.window->rect();
     CHECK(r.width() == doctest::Approx(first.window.x));
     CHECK(r.height() == doctest::Approx(first.window.y));
@@ -236,7 +235,7 @@ TEST_CASE("a long text makes the window taller, keeping it in its place")
     Fixture f(std::move(s));
     const Rect r = f.window->rect();
     const auto guide_style = game_skins::tutorial_guide_style(&builtin_palette());
-    CHECK(r.height() > tutorial_guide_size(&guide_style, 0, 0).window.y);
+    CHECK(r.height() > tutorial_guide_size(&guide_style, 0, 0, 30).window.y);
     CHECK(r.y0 + r.y1 == doctest::Approx(768));
 }
 
@@ -494,4 +493,30 @@ TEST_CASE("a step whose awaited control shows only greyed out offers Continue, t
     raise.enabled = false;
     f.window->lead(&f.desktop, 0);
     CHECK(f.window->continue_button().visible);
+}
+
+TEST_CASE("the layout file's tutorial guide puts the text and the buttons where the window has them on a 1280 by 720 screen")
+{
+    Fixture f;
+    f.desktop.layout({ 0, 0, 1280, 720 });
+    const TutorialGuideStyle style = game_skins::tutorial_guide_style(&builtin_palette());
+    const Rect in = style.window.content_inset;
+    const Rect window = f.window->rect();
+    CHECK(window.x0 + window.x1 == doctest::Approx(1280));
+    CHECK(window.y0 + window.y1 == doctest::Approx(720));
+    const Rect page = f.window->content().rect();
+    CHECK(page == Rect { window.x0 + in.x0, window.y0 + in.y0, window.x1 - in.x1, window.y1 - in.y1 });
+    CHECK(page.width() == doctest::Approx(281));
+    CHECK(f.window->content().find("quit")->rect() == Rect { page.x0, page.y1 - 30, page.x0 + 90, page.y1 });
+    CHECK(f.window->content().find("continue")->rect() == Rect { page.x1 - 90, page.y1 - 30, page.x1, page.y1 });
+    CHECK(f.window->content().find("text")->rect() == Rect { page.x0 + 3, page.y0 + 5, page.x0 + 278, page.y1 - 30 });
+}
+
+TEST_CASE("a tutorial guide part without a button is an error")
+{
+    const auto without = rct3::ui::parse_layout(R"({ "tutorial.guide": { "kind": "group", "children": [ { "kind": "label", "name": "text" }, { "kind": "button", "name": "quit" } ] } })", rct3::ui::builtin_layout());
+    REQUIRE(without);
+    const auto held = build_tutorial_guide(&*without, &builtin_palette());
+    REQUIRE(!held);
+    CHECK(held.error() == "tutorial.guide needs a button named continue");
 }

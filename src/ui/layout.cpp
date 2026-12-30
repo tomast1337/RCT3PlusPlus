@@ -25,6 +25,7 @@
 #include "ui/screens/park_view/tool_menus.hpp"
 #include "ui/screens/park_view/tool_row.hpp"
 #include "ui/screens/park_view/top_bar.hpp"
+#include "ui/screens/tutorial/guide.hpp"
 #include "ui/text_layout.hpp"
 #include "ui/widgets/button.hpp"
 #include "ui/widgets/edit_box.hpp"
@@ -136,6 +137,7 @@ namespace rct3::ui
             screens::map::kMapWindowPart,
             screens::management::kManagementWindowPart,
             screens::management::kStaffRosterPart,
+            screens::tutorial::kTutorialGuidePart,
         };
         constexpr std::string_view kTemplates = "templates";
         constexpr std::string_view kBuiltinFolder = "ui/layout/";
@@ -793,6 +795,8 @@ namespace rct3::ui
             return std::unexpected(window.error());
         if (const auto staff = screens::management::build_staff_roster(layout, &builtin_palette(), nullptr); !staff)
             return std::unexpected(staff.error());
+        if (const auto guide = screens::tutorial::build_tutorial_guide(layout, &builtin_palette()); !guide)
+            return std::unexpected(guide.error());
 
         // ── 5. The front screen's menus ──
         if (const auto front = screens::front::read_front_menus(layout); !front)

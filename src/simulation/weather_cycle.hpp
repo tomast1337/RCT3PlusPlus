@@ -6,7 +6,9 @@
 // rolled. The temperature eases towards what the weather and the month make it, and the wind wanders,
 // stronger in bad weather. Snow never comes by itself.
 //
-// The climates' warmth and odds, how long weather holds and how fast things change are chosen by eye.
+// The climates' warmth and odds, how long weather holds and how fast the temperature follows are measured from
+// saves the original game wrote in its base career parks. The climates none of them has, and the wind, are
+// chosen by eye.
 #pragma once
 
 #include "core/types.hpp"
@@ -50,7 +52,7 @@ namespace rct3::simulation
     /// What a climate is like in one month.
     struct ClimateMonth
     {
-        units::Degrees warmth { };                 ///< On a cloudy day
+        units::Degrees warmth { };                 ///< On a sunny day
         std::array<f64, kRolledWeathers> odds { }; ///< Of each kind, sunny first; they add up to 1
     };
 

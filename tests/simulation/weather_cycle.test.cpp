@@ -51,8 +51,14 @@ TEST_CASE("every climate's odds add up to one in every month")
 
 TEST_CASE("a dry climate never rains and a wet one does")
 {
-    const auto mars = season(Climate::Martian, 8);
-    CHECK(mars[3] + mars[4] + mars[5] == 0);
+    for (const Climate dry : { Climate::Plains, Climate::Martian, Climate::Desert })
+    {
+        const auto seen = season(dry, 8);
+        CHECK(seen[3] + seen[4] + seen[5] == 0);
+    }
+    const auto spooky = season(Climate::Spooky, 8);
+    CHECK(spooky[3] + spooky[4] > 0);
+    CHECK(spooky[5] > 0);
     const auto jungle = season(Climate::Jungle, 8);
     CHECK(jungle[3] + jungle[4] > 0);
     CHECK(jungle[5] > 0);
@@ -95,6 +101,35 @@ TEST_CASE("the temperature eases towards what the weather and month bring")
     CHECK(s.wind <= 1);
 }
 
+TEST_CASE("each kind of weather is a fixed step cooler than a sunny day")
+{
+    using enum save::model::WeatherType;
+    const auto desert = [](save::model::WeatherType type) { return weather_temperature(static_cast<i32>(Climate::Desert), 0, type).value; };
+    CHECK(desert(Sunny) == 24);
+    CHECK(desert(SunnyCloudy) == 23);
+    CHECK(desert(Cloudy) == 22);
+    CHECK(desert(LightRain) == 21);
+    CHECK(desert(HeavyRain) == 20);
+    CHECK(desert(Thunderstorm) == 23);
+}
+
+TEST_CASE("new weather holds longer the further the temperature has to move")
+{
+    const auto hold_after = [](f32 degrees_off) {
+        ParkState s;
+        s.climate = static_cast<i32>(Climate::Desert);
+        s.weather = save::model::WeatherType::Cloudy;
+        s.forecast = save::model::WeatherType::Sunny;
+        s.weather_hold = 1;
+        s.temperature = units::Degrees { weather_temperature(s.climate, 0, save::model::WeatherType::Sunny).value - degrees_off };
+        auto dice = random::seeded({ 2 });
+        advance_weather(&s, 1, &dice, false);
+        return s.weather_hold;
+    };
+    CHECK(hold_after(0) == doctest::Approx(64));
+    CHECK(hold_after(5) == doctest::Approx(84));
+}
+
 TEST_CASE("frozen weather stays as it is")
 {
     ParkState s;
@@ -111,8 +146,10 @@ TEST_CASE("frozen weather stays as it is")
     CHECK(s.wind == 0.5f);
 }
 
-TEST_CASE("career scenarios are given a climate from their setting")
+TEST_CASE("career scenarios are given the climate they have in the original game")
 {
+    CHECK(career_climate("VanillaHills") == static_cast<i32>(Climate::Desert));
+    CHECK(career_climate("GhostTown") == static_cast<i32>(Climate::Plains));
     CHECK(career_climate("ValleyofKings") == static_cast<i32>(Climate::Desert));
     CHECK(career_climate("IslandHopping") == static_cast<i32>(Climate::TropicalIsland));
     CHECK_FALSE(career_climate("NoSuchPark"));

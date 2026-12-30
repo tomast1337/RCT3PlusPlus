@@ -10,6 +10,7 @@
 #include "ui/font/set.hpp"
 #include "ui/game_style.hpp"
 #include "ui/placement.hpp"
+#include "ui/screens/career/picker.hpp"
 #include "ui/screens/dialogs/about.hpp"
 #include "ui/screens/dialogs/files.hpp"
 #include "ui/screens/front/screen.hpp"
@@ -123,6 +124,7 @@ namespace rct3::ui
             screens::front::kFrontPart,
             // The options and career windows, the park's messages and ride camera.
             screens::options::kOptionsPart,
+            screens::career::kCareerPickerPart,
         };
         constexpr std::string_view kTemplates = "templates";
         constexpr std::string_view kBuiltinFolder = "ui/layout/";
@@ -761,6 +763,8 @@ namespace rct3::ui
         // ── 7. The options and career windows, the park's messages and ride camera ──
         if (const auto options = screens::options::build_options_dialog(layout, nullptr); !options)
             return std::unexpected(options.error());
+        if (const auto careers = screens::career::build_career_dialog(layout, nullptr); !careers)
+            return std::unexpected(careers.error());
         return { };
     }
 

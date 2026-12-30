@@ -77,8 +77,6 @@ namespace rct3::ui::game_skins
     inline constexpr std::string_view kCancelIcon = "GUI2MiniDialog_Cancel";
     inline constexpr std::string_view kLoadIcon = "GUI2_Load";
     inline constexpr std::string_view kSaveIcon = "GUI2_Save";
-    inline constexpr std::string_view kFileCancelIcon = "GUI2LoadSave_Cancel";
-    inline constexpr std::string_view kFileDeleteIcon = "GUI2LoadSave_DeleteDat";
     inline constexpr std::string_view kStandardBorder = "GUI2StandardBorder";
     inline constexpr std::string_view kCareerIcon = "Objective_Cup";
     inline constexpr std::string_view kNewCareerIcon = "GUI2_StartNewScenario";
@@ -609,13 +607,7 @@ namespace rct3::ui::game_skins
         s.row_colours = { p->stripe, p->paper };
         s.window = window_style(p);
         s.question = question_box_style(p);
-        s.scroll = scroll_bar_style(p, widgets::Orientation::Vertical);
         s.icon = kCareerIcon;
-        s.button = kButton;
-        s.new_icon = kNewCareerIcon;
-        s.load_icon = kLoadIcon;
-        s.cancel_icon = kFileCancelIcon;
-        s.delete_icon = kFileDeleteIcon;
         s.hats = { std::string(kTycoonHat), std::string(kEntrepreneurHat), std::string(kApprenticeHat) };
         s.row_frame = kListBox;
         s.row_frame_selected = kListBoxFocused;

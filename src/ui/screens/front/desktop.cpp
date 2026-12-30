@@ -95,7 +95,10 @@ namespace rct3::ui::screens::front
         }
         career_pack_ = pack;
         ++career_dialogs_opened_;
-        desktop_.root().add<career::CareerDialog>(std::string(kCareersName), &style_.careers, &strings_);
+        const InterfaceLayout* layout = setup_.layout;
+        if (layout == nullptr)
+            layout = &builtin_layout();
+        desktop_.root().add<career::CareerDialog>(std::string(kCareersName), &style_.careers, *career::build_career_dialog(layout, &strings_), &strings_);
     }
 
     career::CareerBoard& FrontEnd::open_career_board(std::vector<career::CareerBoardScenario> scenarios, usize picked)

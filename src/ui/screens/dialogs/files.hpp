@@ -61,7 +61,6 @@ namespace rct3::ui::screens::dialogs
     {
         widgets::WindowStyle window;
         widgets::QuestionBoxStyle question;
-        widgets::ScrollBarStyle scroll;
         std::string load_icon; ///< On the window and its open button
         std::string save_icon;
         std::string border; ///< Around the list and each picture

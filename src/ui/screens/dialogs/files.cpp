@@ -213,10 +213,13 @@ namespace rct3::ui::screens::dialogs
             if (!(*held)->find(label) || dynamic_cast<const widgets::Label*>(&*(*held)->find(label)) == nullptr)
                 return std::unexpected(std::format("{} needs a label named {}", part, label));
         }
-        if (!(*held)->find("list"))
-            return std::unexpected(std::format("{} needs room named list", part));
-        if (mode == FileDialogMode::Save && !(*held)->find("file_name"))
-            return std::unexpected(std::format("{} needs room named file_name", part));
+        widgets::ScrollArea* list = nullptr;
+        if (const auto found = (*held)->find("list"))
+            list = dynamic_cast<widgets::ScrollArea*>(&*found);
+        if (list == nullptr || !list->vertical() || list->horizontal())
+            return std::unexpected(std::format("{} needs a scroll named list, with a bar down", part));
+        if (mode == FileDialogMode::Save && (!(*held)->find("file_name") || dynamic_cast<const widgets::EditBox*>(&*(*held)->find("file_name")) == nullptr))
+            return std::unexpected(std::format("{} needs a text_input named file_name", part));
         return held;
     }
 
@@ -246,27 +249,16 @@ namespace rct3::ui::screens::dialogs
         status_ = &*body.find_as<widgets::Label>("status");
         status_->style.colour = style->text_colour;
 
-        // The save box and the list take the room the layout left for them, under the room's name.
         if (saving)
         {
-            const auto room = body.find("file_name");
-            const Placement where = room->placement;
-            std::u16string help = room->tooltip;
-            body.remove(&*room);
-            name_box_ = &body.add<widgets::EditBox>("file_name");
+            name_box_ = &*body.find_as<widgets::EditBox>("file_name");
             name_box_->skin = style->name_box;
             name_box_->focused_skin = style->name_box_focused;
             name_box_->font = style->font;
             name_box_->max_length = style->name_length;
             name_box_->allowed = name_characters();
-            name_box_->tooltip = std::move(help);
-            name_box_->placement = where;
         }
-        const auto room = body.find("list");
-        const Placement where = room->placement;
-        body.remove(&*room);
-        list_ = &body.add<widgets::ScrollArea>("list", style->scroll);
-        list_->placement = where;
+        list_ = &*body.find_as<widgets::ScrollArea>("list");
     }
 
     std::u16string FileDialog::text(std::string_view key) const

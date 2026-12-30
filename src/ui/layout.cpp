@@ -20,9 +20,12 @@
 #include "ui/screens/park_view/top_bar.hpp"
 #include "ui/text_layout.hpp"
 #include "ui/widgets/button.hpp"
+#include "ui/widgets/edit_box.hpp"
 #include "ui/widgets/label.hpp"
 #include "ui/widgets/panel.hpp"
+#include "ui/widgets/scroll_area.hpp"
 #include "ui/widgets/stack.hpp"
+#include "ui/widgets/tickbox.hpp"
 
 #include <algorithm>
 #include <array>
@@ -52,6 +55,16 @@ namespace rct3::ui
             Label,
             ProgressBar,
             StageList,
+            Scroll,
+            TextInput,
+            Checkbox,
+            Slider,
+            Dropdown,
+            Spinner,
+            Table,
+            Tabs,
+            List,
+            Window,
         };
         struct KindName
         {
@@ -70,6 +83,16 @@ namespace rct3::ui
             KindName { "label", Kind::Label, "text font align colour" },
             KindName { "progress_bar", Kind::ProgressBar, "value" },
             KindName { "stage_list", Kind::StageList, "font marker" },
+            KindName { "scroll", Kind::Scroll, "bars style children" },
+            KindName { "text_input", Kind::TextInput, "font max_length style" },
+            KindName { "checkbox", Kind::Checkbox, "style" },
+            KindName { "slider", Kind::Slider, "minimum maximum step value style" },
+            KindName { "dropdown", Kind::Dropdown, "style" },
+            KindName { "spinner", Kind::Spinner, "minimum maximum step decimals value style" },
+            KindName { "table", Kind::Table, "columns style" },
+            KindName { "tabs", Kind::Tabs, "tabs style children" },
+            KindName { "list", Kind::List, "style" },
+            KindName { "window", Kind::Window, "title icon style children" },
         };
         constexpr std::string_view kEveryKindsSettings = "about use kind name size place clip help";
 
@@ -235,6 +258,18 @@ namespace rct3::ui
         widgets::Button* button = nullptr;
         widgets::Label* label = nullptr;
         screens::loading_screen::ProgressBar* bar = nullptr;
+        widgets::Tabs* tabs = nullptr;
+        // What a string key shows: the string in the language shown, or the key itself with no strings to look in.
+        const auto shown = [&](const std::string& key) {
+            if (context->strings)
+                return std::u16string(context->strings->get(key));
+            return strings::to_utf16(key);
+        };
+        // The bar of a list and a table.
+        static const ScrollStyle kNoBars { };
+        const ScrollStyle* bars = &kNoBars;
+        if (!styles->scroll.empty())
+            bars = &styles->scroll.front().second;
         switch (kind->kind)
         {
             case Kind::Stack:
@@ -313,6 +348,124 @@ namespace rct3::ui
                 made = std::move(list);
                 break;
             }
+            case Kind::Scroll:
+            {
+                const ScrollStyle& look = style(styles->scroll);
+                const std::string ways = text(&node, "bars");
+                if (!ways.empty() && ways != "down" && ways != "across" && ways != "both")
+                    wrong("bars is not \"down\", \"across\" or \"both\"");
+                std::optional<widgets::ScrollBarStyle> down;
+                std::optional<widgets::ScrollBarStyle> across;
+                if (ways != "across")
+                    down = look.down;
+                if (ways == "across" || ways == "both")
+                    across = look.across;
+                auto widget = std::make_unique<widgets::ScrollArea>(name, std::move(down), std::move(across));
+                group = &widget->content();
+                made = std::move(widget);
+                break;
+            }
+            case Kind::TextInput:
+            {
+                const TextInputStyle& look = style(styles->text_input);
+                auto widget = std::make_unique<widgets::EditBox>(name);
+                widget->skin = look.skin;
+                widget->focused_skin = look.focused_skin;
+                widget->font = named("font", kFonts, widget->font);
+                widget->max_length = static_cast<usize>(std::max(0.0f, number(&node, "max_length", 0)));
+                made = std::move(widget);
+                break;
+            }
+            case Kind::Checkbox:
+            {
+                const CheckboxStyle& look = style(styles->checkbox);
+                made = std::make_unique<widgets::Tickbox>(name, look.box, look.tick);
+                break;
+            }
+            case Kind::Slider:
+            {
+                auto widget = std::make_unique<widgets::Slider>(name, style(styles->slider));
+                widget->minimum = number(&node, "minimum", widget->minimum);
+                widget->maximum = number(&node, "maximum", widget->maximum);
+                widget->step = number(&node, "step", widget->step);
+                widget->set_value(number(&node, "value", widget->minimum));
+                made = std::move(widget);
+                break;
+            }
+            case Kind::Dropdown:
+                made = std::make_unique<widgets::Dropdown>(name, style(styles->dropdown));
+                break;
+            case Kind::Spinner:
+            {
+                auto widget = std::make_unique<widgets::Spinner>(name, style(styles->spinner));
+                widget->minimum = static_cast<i32>(number(&node, "minimum", static_cast<f32>(widget->minimum)));
+                widget->maximum = static_cast<i32>(number(&node, "maximum", static_cast<f32>(widget->maximum)));
+                widget->step = static_cast<i32>(number(&node, "step", static_cast<f32>(widget->step)));
+                widget->decimals = static_cast<i32>(number(&node, "decimals", 0));
+                widget->set_value(static_cast<i32>(number(&node, "value", static_cast<f32>(widget->minimum))));
+                made = std::move(widget);
+                break;
+            }
+            case Kind::Table:
+            {
+                auto widget = std::make_unique<widgets::ColumnTable>(name, style(styles->table), bars->down);
+                if (const auto columns = node.find("columns"); columns != node.end() && !columns->is_array())
+                    wrong("columns is not a list");
+                else if (columns != node.end())
+                {
+                    for (const config::Json& column : *columns)
+                    {
+                        if (!column.is_object())
+                        {
+                            wrong("a column is not a group of settings");
+                            continue;
+                        }
+                        widgets::TableColumn held { .heading = shown(text(&column, "heading")), .width = { number(&column, "width", 0) } };
+                        for (const auto& [setting, value] : column.items())
+                        {
+                            if (setting == "align")
+                            {
+                                const auto align = std::ranges::find(kAligns, text(&column, "align"), [](const auto& entry) { return entry.first; });
+                                if (align == kAligns.end())
+                                    wrong("a column's align is not \"start\", \"centre\" or \"end\"");
+                                else
+                                    held.align = align->second;
+                            }
+                            else if (setting == "sortable" && value.is_boolean())
+                                held.sortable = value.get<bool>();
+                            else if (setting != "heading" && setting != "width" && setting != "about")
+                                wrong(std::format("a column has no setting named {}, or it is of the wrong kind", setting));
+                        }
+                        widget->columns.push_back(std::move(held));
+                    }
+                }
+                made = std::move(widget);
+                break;
+            }
+            case Kind::Tabs:
+            {
+                auto widget = std::make_unique<widgets::Tabs>(name, style(styles->tabs));
+                tabs = widget.get();
+                made = std::move(widget);
+                break;
+            }
+            case Kind::List:
+                made = std::make_unique<widgets::ListBox>(name, style(styles->list), bars->down);
+                break;
+            case Kind::Window:
+            {
+                // Centred on the desktop, as windows open; a place moves it.
+                const Point extent = pair(&node, "size").value_or(Point { });
+                if (extent.x <= 0 || extent.y <= 0)
+                    wrong("a window needs a size");
+                auto widget = std::make_unique<widgets::Window>(name, style(styles->window), extent.x, extent.y);
+                if (const std::string title = text(&node, "title"); !title.empty())
+                    widget->title = shown(title);
+                widget->icon = text(&node, "icon");
+                group = &widget->content();
+                made = std::move(widget);
+                break;
+            }
         }
 
         if (const std::string help = text(&node, "help"); !help.empty() && context->strings)
@@ -329,8 +482,8 @@ namespace rct3::ui
         }
         if (const auto place = node.find("place"); place == node.end())
         {
-            // Only a size: the slot the widget asks of the stack that holds it.
-            if (size)
+            // Only a size: the slot the widget asks of the stack that holds it. A window has placed itself.
+            if (size && kind->kind != Kind::Window)
                 made->placement = top_left(0, 0, size->x, size->y);
         }
         else
@@ -445,10 +598,16 @@ namespace rct3::ui
             return failed();
 
         // ── 6. Children ──
-        if (const auto children = node.find("children"); children != node.end() && (stack || group))
+        // A tab for each child, labelled by the string "tabs" names for it.
+        const auto labels = node.find("tabs");
+        if (tabs && labels != node.end() && !labels->is_array())
+            return std::unexpected(std::format("{}: tabs is not a list", path));
+        if (const auto children = node.find("children"); children != node.end() && (stack || group || tabs))
         {
             if (!children->is_array())
                 return std::unexpected(std::format("{}: children is not a list", path));
+            if (tabs && (labels == node.end() || labels->size() != children->size()))
+                return std::unexpected(std::format("{}: tabs does not name a string for each child", path));
             usize place = 0;
             for (const config::Json& child : *children)
             {
@@ -460,8 +619,18 @@ namespace rct3::ui
                     return built;
                 if (stack)
                     stack->add_slot(std::move(*built));
-                else
+                else if (group)
                     group->adopt(std::move(*built));
+                else
+                {
+                    // The page is the tabs' own widget, so it takes the child's name and what the child holds.
+                    const config::Json& label = (*labels)[place - 1];
+                    if (!label.is_string() || typeid(**built) != typeid(Widget))
+                        return std::unexpected(std::format("{}/{}: a tabs' child is a group, with a string named for it in tabs", path, called));
+                    Widget& page = tabs->add_page(called, shown(label.get<std::string>()));
+                    while (!(*built)->children().empty())
+                        page.adopt((*built)->remove((*built)->children().front().get()));
+                }
             }
         }
         return made;
@@ -621,6 +790,26 @@ namespace rct3::ui
             kind = "progress_bar";
         else if (dynamic_cast<const screens::loading_screen::StageList*>(root) != nullptr)
             kind = "stage_list";
+        else if (dynamic_cast<const widgets::ScrollArea*>(root) != nullptr)
+            kind = "scroll";
+        else if (dynamic_cast<const widgets::EditBox*>(root) != nullptr)
+            kind = "text_input";
+        else if (dynamic_cast<const widgets::Tickbox*>(root) != nullptr)
+            kind = "checkbox";
+        else if (dynamic_cast<const widgets::Slider*>(root) != nullptr)
+            kind = "slider";
+        else if (dynamic_cast<const widgets::Dropdown*>(root) != nullptr)
+            kind = "dropdown";
+        else if (dynamic_cast<const widgets::Spinner*>(root) != nullptr)
+            kind = "spinner";
+        else if (dynamic_cast<const widgets::ColumnTable*>(root) != nullptr)
+            kind = "table";
+        else if (dynamic_cast<const widgets::Tabs*>(root) != nullptr)
+            kind = "tabs";
+        else if (dynamic_cast<const widgets::ListBox*>(root) != nullptr)
+            kind = "list";
+        else if (dynamic_cast<const widgets::Window*>(root) != nullptr)
+            kind = "window";
         const Rect& rect = root->rect();
         config::Json dumped { { "name", root->name() }, { "path", path }, { "kind", kind }, { "rect", { rect.x0, rect.y0, rect.x1, rect.y1 } } };
         if (!root->visible)

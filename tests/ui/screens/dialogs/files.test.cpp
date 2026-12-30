@@ -329,11 +329,11 @@ TEST_CASE("the layout file's file windows put their buttons, lines, list and sav
     }
 }
 
-TEST_CASE("a file window part without the room for its list is an error")
+TEST_CASE("a file window part without its list is an error")
 {
     const auto without = rct3::ui::parse_layout(R"({ "dialogs.load_file": { "kind": "group", "size": [300, 200], "children": [ { "kind": "button", "name": "open" }, { "kind": "button", "name": "cancel" }, { "kind": "button", "name": "delete" }, { "kind": "label", "name": "hover" }, { "kind": "label", "name": "status" } ] } })", rct3::ui::builtin_layout());
     REQUIRE(without);
     const auto held = build_file_dialog(&*without, FileDialogMode::Load, nullptr);
     REQUIRE(!held);
-    CHECK(held.error() == "dialogs.load_file needs room named list");
+    CHECK(held.error() == "dialogs.load_file needs a scroll named list, with a bar down");
 }

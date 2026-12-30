@@ -18,6 +18,15 @@ const width = () => {
 const built_in = width();
 await screenshot("built_in");
 
+// The tree as built: the row's slots by name, each holding its button.
+const tree = must(ui.tree("tools"), "the tool row's tree");
+const slot = must(
+    tree.children?.find((child) => child.name === "Delete"),
+    "the delete tool's slot",
+);
+expect(slot.path === "tools/Delete" && slot.children?.[0]?.kind === "button", "a slot holds its button");
+expect(Math.abs(slot.rect[2] - slot.rect[0] - 40) < 1e-3, "a slot is 40 units wide as built in");
+
 const larger = await ui.reloadLayout({
     "mine.json": JSON.stringify({ templates: { tool_button: { kind: "image_button", size: [56, 56] } } }),
 });

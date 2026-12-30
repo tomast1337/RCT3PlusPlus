@@ -58,6 +58,7 @@
 #include "strings/ascii.hpp"
 #include "strings/unicode.hpp"
 #include "ui/key_combo.hpp"
+#include "ui/layout.hpp"
 #include "ui/screens/info/attraction.hpp"
 #include "ui/screens/management/pages.hpp"
 #include "ui/screens/tutorial/controls.hpp"
@@ -390,6 +391,18 @@ namespace rct3::scene
                 if (child->visible)
                     names.push_back(child->name());
             return names;
+        });
+        engine_.define("ui.tree", [this](const Json& a) -> Json {
+            if (a.empty() || !a[0].is_string())
+                throw std::invalid_argument("ui.tree takes a widget path");
+            const auto root = shown_root();
+            if (!root)
+                return nullptr;
+            const std::string path = a[0].get<std::string>();
+            const auto w = path.empty() ? std::optional<ui::Widget&>(root->first) : root->first.find(path);
+            if (!w)
+                return nullptr;
+            return ui::dump_tree(&*w, path);
         });
         engine_.define("career.start", [this](const Json& a) {
             if (a.empty() || !a[0].is_number_integer() || a[0].get<i32>() < 0 || (a.size() > 1 && !a[1].is_number_integer()))

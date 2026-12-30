@@ -231,6 +231,37 @@ TEST_CASE("a layout file replaces the parts it names whole, and adds its templat
     CHECK_FALSE(parse_layout("[]", builtin_layout()));
 }
 
+TEST_CASE("a built tree is dumped with each widget's path, kind and rectangle")
+{
+    const BuildContext none;
+    const rct3::config::Json node = json(R"({ "kind": "group", "name": "box", "size": [200, 100], "place": { "anchor": "top_left", "offset": [10, 20] }, "children": [
+        { "kind": "label", "name": "title", "place": { "anchor": "top_left", "offset": [4, 6], "size": [50, 12] } },
+        { "kind": "stack", "name": "row", "direction": "row", "place": { "anchor": "bottom_left", "offset": [0, 0] }, "children": [ { "kind": "spacer", "name": "gap", "size": 30 } ] } ] })");
+    Desktop desktop;
+    desktop.root().adopt(*build_widget(&node, &none, "part"));
+    desktop.root().find("box/title")->visible = false;
+    desktop.layout({ 0, 0, 1280, 720 });
+
+    const rct3::config::Json dumped = dump_tree(&*desktop.root().find("box"), "box");
+    CHECK(dumped["name"] == "box");
+    CHECK(dumped["kind"] == "group");
+    CHECK(dumped["rect"] == rct3::config::Json { 10.0f, 20.0f, 210.0f, 120.0f });
+    CHECK_FALSE(dumped.contains("hidden"));
+    REQUIRE(dumped["children"].size() == 2);
+    const rct3::config::Json& title = dumped["children"][0];
+    CHECK(title["path"] == "box/title");
+    CHECK(title["kind"] == "label");
+    CHECK(title["rect"] == rct3::config::Json { 14.0f, 26.0f, 64.0f, 38.0f });
+    CHECK(title["hidden"] == true);
+    CHECK_FALSE(title.contains("children"));
+    const rct3::config::Json& row = dumped["children"][1];
+    CHECK(row["kind"] == "stack");
+    CHECK(row["children"][0]["path"] == "box/row/gap");
+    CHECK(row["children"][0]["kind"] == "group");
+    // Every path leads back to its widget.
+    CHECK(desktop.root().find(row["children"][0]["path"].get<std::string>()).has_value());
+}
+
 TEST_CASE("a folder's layout files are read over the built-in ones, in the order of their names")
 {
     namespace fs = std::filesystem;

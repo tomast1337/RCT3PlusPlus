@@ -24,6 +24,9 @@
 //   ui.toggle(path, on) clicks the switch at `path` when it is not already `on`
 //   ui.children(path)   the names of the shown widgets in the one at `path`, in order, or undefined when it is
 //                       not shown
+//   ui.tree(path)       the widget at `path` ("" for the top) and all it holds, as laid out: { name, path, kind, rect:
+//                       [left, top, right, bottom] in the units layout files measure in, hidden?, children? }, or
+//                       undefined when there is none (ui/layout.hpp)
 //   ui.reloadLayout(files)  reads the layout files again now (ui/layout.hpp) and resolves with { parts, problem? }:
 //                       the parts whose widgets were built again, and what was wrong when the files were set aside.
 //                       `files`, when given, are written to the user's layout folder first, { "mine.json": its

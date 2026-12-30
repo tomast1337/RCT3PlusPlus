@@ -82,6 +82,12 @@ namespace rct3::ui
     /// `base` itself when there is no such folder. An error names the file it is in.
     [[nodiscard]] std::expected<InterfaceLayout, std::string> read_layout_folder(const std::filesystem::path* folder, InterfaceLayout base);
 
+    /// `root` and all it holds, as laid out, for a script or a test to read an arrangement: each widget's "name",
+    /// its "path" (`path` for the root, then name after name, as Widget::find follows them), its "kind" (as a
+    /// layout file names the widget's class; "widget" for one the files do not name), its "rect" ([left, top,
+    /// right, bottom] in desktop units), "hidden" when it is not shown, and its "children".
+    [[nodiscard]] config::Json dump_tree(const Widget* root, std::string_view path);
+
     /// The parts whose trees differ between two layouts; every part when their templates differ.
     [[nodiscard]] std::vector<std::string_view> changed_parts(const InterfaceLayout* before, const InterfaceLayout* after);
 

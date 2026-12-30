@@ -1,7 +1,7 @@
 {
-  "about": "The front screen. The file templates.json beside this one tells how these files are read.",
+  "about": "The front screen.",
   "front": {
-    "about": "The front screen's menus: Main, Play, Tools, Sandbox, CustomScenario, Campaigns and Tutorials, each once, with the menu Back returns to (parent), the string shown along the bottom while no button is under the pointer (title) and up to five round buttons, the first at the top. A button has its icon, the strings of its name (label) and its line of help, and what a press does: front.open_menu with a menu's name, front.campaign or front.tutorial with a game (0 the original, then each expansion), or front.options, front.people_designer, front.scenario_editor, front.coaster_designer, front.building_designer, front.new_sandbox, front.load_sandbox, front.new_custom_scenario, front.load_custom_scenario. Where the buttons lie on the screen's ring is worked out in code.",
+    "about": "Front screen menus, each once, up to five buttons each; the buttons' places on the ring are code.",
     "kind": "front_screen",
     "menus": [
       { "name": "Main", "title": "FrontScreen_MainMenu", "children": [

@@ -1,7 +1,7 @@
 {
-  "about": "The park view's parts: the tool row, the bar along the top and the round panels. The file templates.json beside this one tells how these files are read.",
+  "about": "The park view's tool row, top bar and round panels.",
   "park.tool_row": {
-    "about": "The park view's large buttons: every tool once, named Delete, Land, Paths, Scenery, Shops, Rides, Management, Leave, Files, View and Map. Menus open above a row, and to the right of a column. A tool's menu lists its items left to right, each an item of the game (every one must be there once) with its icon; a switch of the view controls also has the icon while what it controls is shown (shown_icon), its help string and whether it starts shown, and an item with a menu of its own opens that instead of being picked. A tool without a menu (Paths, Leave, Map) needs an action: park.toggle_paths, park.leave, park.toggle_map.",
+    "about": "Tool row: every tool once; tools without a menu (Paths, Leave, Map) need an action.",
     "kind": "stack",
     "direction": "row",
     "place": { "anchor": "bottom", "offset": [0, 8] },
@@ -85,7 +85,7 @@
     ]
   },
   "park.bar": {
-    "about": "The bar along the top of the park view, centred on the screen's top edge, 680 by 28 as its frame is drawn: a group, each child placed in it from the bar's top-left corner. The game finds these by name, so each must stay, as the kind it is: the buttons objective, day_mode, Top_Pause, Top_Play, Top_FastForward, Top_SuperFastForward, money, rating, escaped_animals, watch_display and highlight; the panels money_rose, money_fell, thumb_down, thumb_up, weather, forecast_arrow and forecast; the labels guests, temperature and date. The places are those while the day mode button is hidden; where the player may choose the day's mode it shows where it is placed, and what follows it up to the bar's divider moves right to make room, the money narrowing by 10. The frame behind, the divider's notch, the rating's bar and the pictures that change (the speed picked, the weather, the day's modes) are drawn in code.",
+    "about": "Top bar, 680x28, children placed from its top-left; every named widget is looked up, so keep names and kinds.",
     "kind": "group",
     "children": [
       { "kind": "button", "name": "objective", "icon": "Difficulty_Hat_Apprentice", "icon_scale": 0.4, "help": "PID_TT_ObjectiveTabPopUp", "place": { "anchor": "top_left", "offset": [5, 5], "size": 16 } },
@@ -112,19 +112,19 @@
     ]
   },
   "park.info_panel": {
-    "about": "The round panel that tells about one thing at a time: a ride, a stall, a person, an animal. place says which bottom corner its disc stands in (bottom_right, or bottom_left, where the panel is turned the other way: tabs mirrored, the strip on the right) and how far the disc is from the screen's two edges there; above the tool row the panel stands clear of the row and its menu, whatever the offset says. hide_icon is the arrow on the button that puts the strip away. The disc, the ring of tabs and the strip are worked out in code from what the panel shows.",
+    "about": "Info round panel: place picks the bottom corner and the disc's distance from it; disc, tabs and strip are code.",
     "kind": "round_panel",
     "place": { "anchor": "bottom_right", "offset": [18, 18] },
     "hide_icon": "WhiteArrow_Right"
   },
   "park.placing_panel": {
-    "about": "The round panel shown while something is being placed in the park. Its settings are park.info_panel's.",
+    "about": "Placing round panel; settings as park.info_panel.",
     "kind": "round_panel",
     "place": { "anchor": "bottom_left", "offset": [18, 18] },
     "hide_icon": "WhiteArrow_Left"
   },
   "park.design_placing_panel": {
-    "about": "The round panel shown while a saved design is being placed. Its settings are park.info_panel's.",
+    "about": "Design placing round panel; settings as park.info_panel.",
     "kind": "round_panel",
     "place": { "anchor": "bottom_left", "offset": [18, 18] },
     "hide_icon": "WhiteArrow_Left"

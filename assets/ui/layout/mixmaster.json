@@ -1,10 +1,10 @@
 {
-  "about": "The MixMaster's windows, in which firework displays are made: the list of displays, the sequencer with a display's timeline, and the effects to put on it. The file templates.json beside this one tells how these files are read.",
+  "about": "The MixMaster windows, where firework displays are made.",
   "templates": {
     "mixmaster_button": { "kind": "button", "skin": "GUI2Swatch_Background", "icon_fit": 18, "size": 24 }
   },
   "mixmaster.sequencer": {
-    "about": "What the sequencer holds: a group as large as the window's inside when it opens. The game finds the six buttons along the top by the names they have here, and puts the timeline, which it draws itself, where the widget named FireworkMaster_Timeline_TT is; that widget follows the window as it is resized.",
+    "about": "Sequencer; the timeline is drawn where FireworkMaster_Timeline_TT is; the six top buttons are found by name.",
     "kind": "group",
     "size": [739, 238],
     "children": [
@@ -18,7 +18,7 @@
     ]
   },
   "mixmaster.effects": {
-    "about": "What the window of effects holds: a group as large as the window's inside. The game finds the tabs named kinds, with a page for each kind of effect (fireworks, lasers, water jets, in that order) that holds the list FireworkMaster_ClickToAdd_TT, which it fills with the kind's effects; and the button ok, whose word it writes.",
+    "about": "Effects window; needs tabs kinds (fireworks, lasers, water jets, each with list FireworkMaster_ClickToAdd_TT) and button ok.",
     "kind": "group",
     "size": [239, 258],
     "children": [
@@ -37,7 +37,7 @@
     ]
   },
   "mixmaster.displays": {
-    "about": "What the window of displays holds: a group as large as the window's inside. The game finds the list displays, which it fills with the park's displays, the list FireworkMaster_SelectMusic_TT, which it fills with the music to pick from, and the three buttons under them by the names they have here.",
+    "about": "Displays window; needs lists displays and FireworkMaster_SelectMusic_TT and its three buttons by name.",
     "kind": "group",
     "size": [399, 198],
     "children": [

@@ -1,7 +1,7 @@
 {
-  "about": "The park's map window. The file templates.json beside this one tells how these files are read.",
+  "about": "The park's map window.",
   "map.window": {
-    "about": "What the map window holds: a group as large as the window's inside when it opens. The game puts the map where the widget named map is, which follows the window as it is resized; the room that widget leaves on its right is the legend's, whose rows (one per layer, from the game) are laid out in code.",
+    "about": "Map window; the map goes where widget map is, the legend in the room on its right.",
     "kind": "group",
     "size": [619, 438],
     "children": [

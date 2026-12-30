@@ -78,9 +78,7 @@ await until(
     () =>
         (jumper = people
             .list()
-            .find(
-                (p) => p.state !== undefined && dry.has(p.name) && p.pool_edge === "dive in",
-            )?.name) !== undefined,
+            .find((p) => p.state !== undefined && dry.has(p.name) && p.pool_edge === "dive in")?.name) !== undefined,
     9000,
     "a swimmer diving in off the edge",
 );

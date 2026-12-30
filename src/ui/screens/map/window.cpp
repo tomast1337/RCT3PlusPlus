@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/screens/map/window.hpp"
 
+#include "core/maybe.hpp"
 #include "core/types.hpp"
 #include "ui/shape.hpp"
 
@@ -89,22 +90,43 @@ namespace rct3::ui::screens::map
         return tops;
     }
 
-    MapPanel::MapPanel(std::string name, const MapPanelStyle* style, std::u16string window_title, std::vector<MapLegendEntry> entries)
-        : widgets::Window(std::move(name), style->window, style->size.x, style->size.y)
+    std::expected<std::unique_ptr<Widget>, std::string> build_map_window(const InterfaceLayout* layout)
+    {
+        const BuildContext context { };
+        auto held = build_part(layout, kMapWindowPart, &context);
+        if (!held)
+            return held;
+        if ((*held)->placement.offsets.width() <= 0 || (*held)->placement.offsets.height() <= 0)
+            return std::unexpected(std::format("{} needs a size", kMapWindowPart));
+        const auto map = (*held)->find("map");
+        if (!map || map->placement.anchors.x1 != 1 || map->placement.offsets.x1 >= 0)
+            return std::unexpected(std::format("{} needs a widget named map, its right edge in from the window's for the legend", kMapWindowPart));
+        return held;
+    }
+
+    MapPanel::MapPanel(std::string name, const MapPanelStyle* style, std::unique_ptr<Widget> held, std::u16string window_title, std::vector<MapLegendEntry> entries)
+        : widgets::Window(std::move(name), style->window, held->placement.offsets.width() + style->window.content_inset.x0 + style->window.content_inset.x1, held->placement.offsets.height() + style->window.content_inset.y0 + style->window.content_inset.y1)
         , style_(*style)
     {
         title = std::move(window_title);
         resizable = true;
         min_size = style->min_size;
 
-        canvas_ = &content().add<MapCanvas>("map", style->canvas);
-        canvas_->placement = { { 0, 0, 1, 1 }, { 0, 0, -(style->legend_width + style->gap), 0 } };
+        // The part says where the map goes; the map itself draws the park, so it is made here in that widget's stead.
+        Widget& body = content();
+        while (!held->children().empty())
+            body.adopt(held->remove(held->children().front().get()));
+        const Placement place = body.find("map")->placement;
+        (void)body.remove(core::as_pointer(body.find("map")));
+        canvas_ = &body.add<MapCanvas>("map", style->canvas);
+        canvas_->placement = place;
+        const f32 legend_width = -canvas_->placement.offsets.x1 - style->gap;
 
         const std::vector<f32> tops = legend_tops(&style_, &entries);
         for (usize i = 0; i < entries.size(); ++i)
         {
             MapLegendRow& row = content().add<MapLegendRow>(entries[i].name.empty() ? std::format("layer{}", i) : entries[i].name, &style_, entries[i].colour, entries[i].shown, entries[i].round);
-            row.placement = { { 1, 0, 1, 0 }, { -style->legend_width, tops[i], 0, tops[i] + style->row_height } };
+            row.placement = { { 1, 0, 1, 0 }, { -legend_width, tops[i], 0, tops[i] + style->row_height } };
             widgets::Label& label = row.add<widgets::Label>("text", std::move(entries[i].text), style->font);
             label.placement = { { 0, 0, 1, 1 }, { style->swatch + style->swatch_gap * 1.5f, 0, 0, 0 } };
             label.style.vertical = Align::Centre;

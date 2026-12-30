@@ -1,0 +1,11 @@
+{
+  "about": "The park's map window. The file templates.json beside this one tells how these files are read.",
+  "map.window": {
+    "about": "What the map window holds: a group as large as the window's inside when it opens. The game puts the map where the widget named map is, which follows the window as it is resized; the room that widget leaves on its right is the legend's, whose rows (one per layer, from the game) are laid out in code.",
+    "kind": "group",
+    "size": [619, 438],
+    "children": [
+      { "kind": "spacer", "name": "map", "place": { "anchors": [0, 0, 1, 1], "offsets": [0, 0, -178, 0] } }
+    ]
+  }
+}

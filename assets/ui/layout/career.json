@@ -1,0 +1,17 @@
+{
+  "about": "The career windows. The file templates.json beside this one tells how these files are read.",
+  "career.picker": {
+    "about": "What the window that picks a career holds: a group as large as the window's inside. The game finds the label subtitle (the line saying what to do), the scroll named list, which it fills with the careers, the label hover (the name of the button under the pointer) and the buttons new, load, cancel and delete; the rows of the list are laid out in code.",
+    "kind": "group",
+    "size": [380, 321],
+    "children": [
+      { "kind": "label", "name": "subtitle", "place": { "anchor": "top_left", "offset": [59, 0], "size": [321, 21] } },
+      { "kind": "scroll", "name": "list", "place": { "anchor": "top_left", "offset": [0, 21], "size": [380, 270] } },
+      { "kind": "label", "name": "hover", "place": { "anchor": "top_left", "offset": [0, 291], "size": [236, 30] } },
+      { "kind": "button", "name": "new", "skin": "GUI2Button", "icon": "GUI2_StartNewScenario", "icon_scale": 0.6, "place": { "anchor": "top_left", "offset": [236, 291], "size": 30 } },
+      { "kind": "button", "name": "load", "skin": "GUI2Button", "icon": "GUI2_Load", "icon_scale": 0.6, "place": { "anchor": "top_left", "offset": [274, 291], "size": 30 } },
+      { "kind": "button", "name": "cancel", "skin": "GUI2Button", "icon": "GUI2LoadSave_Cancel", "place": { "anchor": "top_left", "offset": [312, 291], "size": 30 } },
+      { "kind": "button", "name": "delete", "skin": "GUI2Button", "icon": "GUI2LoadSave_DeleteDat", "place": { "anchor": "top_left", "offset": [350, 291], "size": 30 } }
+    ]
+  }
+}

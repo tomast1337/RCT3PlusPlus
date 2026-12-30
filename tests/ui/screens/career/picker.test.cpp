@@ -28,7 +28,7 @@ namespace
             strings.add("ProfileWindow_New_TT", u"Start one");
             strings.add("ProfileWindow_ConfirmDeleteMessage", u"Really?");
             const auto dialog_style = game_skins::career_dialog_style(&builtin_palette());
-            dialog = &desktop.root().add<CareerDialog>("careers", &dialog_style, &strings);
+            dialog = &desktop.root().add<CareerDialog>("careers", &dialog_style, *build_career_dialog(&rct3::ui::builtin_layout(), &strings), &strings);
             desktop.layout({ 0, 0, 1024, 768 });
             desktop.update({ });
         }
@@ -169,4 +169,42 @@ TEST_CASE("the hovered button's name shows beside the buttons")
     const Rect r = f.dialog->new_button().rect();
     f.desktop.update({ { (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2 } });
     CHECK(f.dialog->hover().text == u"Start one");
+}
+
+TEST_CASE("the layout file's career window puts the line, the list and the buttons where the window has them on a 1280 by 720 screen")
+{
+    Fixture f;
+    f.desktop.layout({ 0, 0, 1280, 720 });
+    f.desktop.update({ });
+    f.desktop.layout({ 0, 0, 1280, 720 });
+
+    const Rect in = game_skins::career_dialog_style(&builtin_palette()).window.content_inset;
+    CHECK(f.dialog->rect().width() == 380 + in.x0 + in.x1);
+    CHECK(f.dialog->rect().height() == 321 + in.y0 + in.y1);
+    const Rect body = f.dialog->content().rect();
+    struct Want
+    {
+        std::string_view name;
+        Rect rect; ///< From the top-left corner of the window's inside
+    };
+    for (const Want& want : { Want { "subtitle", { 59, 0, 380, 21 } }, Want { "list", { 0, 21, 380, 291 } }, Want { "hover", { 0, 291, 236, 321 } }, Want { "new", { 236, 291, 266, 321 } }, Want { "load", { 274, 291, 304, 321 } }, Want { "cancel", { 312, 291, 342, 321 } }, Want { "delete", { 350, 291, 380, 321 } } })
+    {
+        CAPTURE(want.name);
+        const auto found = f.dialog->content().find(want.name);
+        REQUIRE(found);
+        CHECK(found->rect().x0 == body.x0 + want.rect.x0);
+        CHECK(found->rect().y0 == body.y0 + want.rect.y0);
+        CHECK(found->rect().x1 == body.x0 + want.rect.x1);
+        CHECK(found->rect().y1 == body.y0 + want.rect.y1);
+    }
+    CHECK(f.dialog->new_button().icon_scale == doctest::Approx(0.6f));
+}
+
+TEST_CASE("a career window part without its list is an error")
+{
+    const auto without = rct3::ui::parse_layout(R"({ "career.picker": { "kind": "group", "size": [300, 200], "children": [ { "kind": "label", "name": "subtitle" }, { "kind": "label", "name": "hover" }, { "kind": "button", "name": "new" }, { "kind": "button", "name": "load" }, { "kind": "button", "name": "cancel" }, { "kind": "button", "name": "delete" } ] } })", rct3::ui::builtin_layout());
+    REQUIRE(without);
+    const auto held = build_career_dialog(&*without, nullptr);
+    REQUIRE(!held);
+    CHECK(held.error() == "career.picker needs a scroll named list, with a bar down");
 }

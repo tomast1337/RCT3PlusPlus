@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/screens/career/picker.hpp"
 
+#include "core/maybe.hpp"
 #include "core/types.hpp"
 #include "strings/unicode.hpp"
 #include "ui/skin/library.hpp"
@@ -130,40 +131,53 @@ namespace rct3::ui::screens::career
         i32 clicks_ = 0;
     };
 
-    CareerDialog::CareerDialog(std::string name, const CareerDialogStyle* style, const StringTable* strings)
-        : widgets::Window(std::move(name), style->window, style->width + style->window.content_inset.x0 + style->window.content_inset.x1, style->subtitle_height + style->list_height + style->bar_height + style->window.content_inset.y0 + style->window.content_inset.y1)
+    std::expected<std::unique_ptr<Widget>, std::string> build_career_dialog(const InterfaceLayout* layout, const StringTable* strings)
+    {
+        const BuildContext context { .strings = strings };
+        auto held = build_part(layout, kCareerPickerPart, &context);
+        if (!held)
+            return held;
+        if ((*held)->placement.offsets.width() <= 0 || (*held)->placement.offsets.height() <= 0)
+            return std::unexpected(std::format("{} needs a size", kCareerPickerPart));
+        for (const std::string_view label : { "subtitle", "hover" })
+        {
+            if (!(*held)->find(label) || dynamic_cast<const widgets::Label*>(&*(*held)->find(label)) == nullptr)
+                return std::unexpected(std::format("{} needs a label named {}", kCareerPickerPart, label));
+        }
+        for (const std::string_view button : { "new", "load", "cancel", "delete" })
+        {
+            if (!(*held)->find(button) || dynamic_cast<const widgets::Button*>(&*(*held)->find(button)) == nullptr)
+                return std::unexpected(std::format("{} needs a button named {}", kCareerPickerPart, button));
+        }
+        widgets::ScrollArea* list = nullptr;
+        if (const auto found = (*held)->find("list"))
+            list = dynamic_cast<widgets::ScrollArea*>(&*found);
+        if (list == nullptr || !list->vertical() || list->horizontal())
+            return std::unexpected(std::format("{} needs a scroll named list, with a bar down", kCareerPickerPart));
+        return held;
+    }
+
+    CareerDialog::CareerDialog(std::string name, const CareerDialogStyle* style, std::unique_ptr<Widget> held, const StringTable* strings)
+        : widgets::Window(std::move(name), style->window, held->placement.offsets.width() + style->window.content_inset.x0 + style->window.content_inset.x1, held->placement.offsets.height() + style->window.content_inset.y0 + style->window.content_inset.y1)
         , style_(*style)
         , strings_(*strings)
     {
         title = text(kTitle);
         icon = style->icon;
+        Widget& body = content();
+        while (!held->children().empty())
+            body.adopt(held->remove(held->children().front().get()));
 
-        auto& subtitle = content().add<widgets::Label>("subtitle", text(kSubtitle), style->font);
+        auto& subtitle = *core::as_pointer(body.find_as<widgets::Label>("subtitle"));
+        subtitle.text = text(kSubtitle);
         subtitle.style.colour = style->text_colour;
-        subtitle.style.vertical = Align::Centre;
-        subtitle.placement = top_left(style->subtitle_x, 0, style->width - style->subtitle_x, style->subtitle_height);
-
-        list_ = &content().add<widgets::ScrollArea>("list", style->scroll);
-        list_->placement = top_left(0, style->subtitle_height, style->width, style->list_height);
-
-        const f32 bar_y = style->subtitle_height + style->list_height;
-        const f32 buttons_x = style->width - 4 * style->button_size - 3 * style->button_gap;
-        hover_ = &content().add<widgets::Label>("hover", std::u16string { }, style->font);
+        list_ = core::as_pointer(body.find_as<widgets::ScrollArea>("list"));
+        hover_ = core::as_pointer(body.find_as<widgets::Label>("hover"));
         hover_->style.colour = style->hover_colour;
-        hover_->style.vertical = Align::Centre;
-        hover_->placement = top_left(0, bar_y, buttons_x, style->bar_height);
-
-        const auto button = [&](std::string id, const std::string& icon_skin, usize slot) -> widgets::Button& {
-            widgets::Button& b = content().add<widgets::Button>(std::move(id), style->button, icon_skin);
-            b.placement = top_left(buttons_x + static_cast<f32>(slot) * (style->button_size + style->button_gap), bar_y + (style->bar_height - style->button_size) / 2, style->button_size, style->button_size);
-            return b;
-        };
-        new_ = &button("new", style->new_icon, 0);
-        new_->icon_scale = style->big_icon_scale;
-        load_ = &button("load", style->load_icon, 1);
-        load_->icon_scale = style->big_icon_scale;
-        cancel_ = &button("cancel", style->cancel_icon, 2);
-        delete_ = &button("delete", style->delete_icon, 3);
+        new_ = core::as_pointer(body.find_as<widgets::Button>("new"));
+        load_ = core::as_pointer(body.find_as<widgets::Button>("load"));
+        cancel_ = core::as_pointer(body.find_as<widgets::Button>("cancel"));
+        delete_ = core::as_pointer(body.find_as<widgets::Button>("delete"));
         cancel_button = cancel_;
     }
 

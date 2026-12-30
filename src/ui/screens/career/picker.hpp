@@ -11,12 +11,16 @@
 // take_new(), take_delete() once confirmed, take_rename() when a name was changed and Enter pressed or the
 // career loaded. New adds nothing by itself: the owner makes the career and adds it with add_career(), which
 // picks it, as the game does. A confirmed delete takes the row out at once and leaves nothing picked.
+//
+// The line, the list's room, the hovered button's name and the buttons are the layout part "career.picker"
+// (build_career_dialog); the rows are made here.
 #pragma once
 
 #include "career/career.hpp"
 #include "core/maybe.hpp"
 #include "core/types.hpp"
 #include "ui/draw_list.hpp"
+#include "ui/layout.hpp"
 #include "ui/string_table.hpp"
 #include "ui/widgets/button.hpp"
 #include "ui/widgets/edit_box.hpp"
@@ -27,6 +31,8 @@
 
 #include <array>
 #include <cstddef>
+#include <expected>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -40,14 +46,7 @@ namespace rct3::ui::screens::career
     {
         widgets::WindowStyle window;
         widgets::QuestionBoxStyle question;
-        widgets::ScrollBarStyle scroll;
-        std::string icon; ///< Of the window
-        std::string button;
-        std::string new_icon;
-        std::string load_icon;
-        std::string cancel_icon;
-        std::string delete_icon;
-        f32 big_icon_scale = 0.6f;       ///< Of the new and load icons, drawn smaller than their own size
+        std::string icon;                ///< Of the window
         std::array<std::string, 3> hats; ///< Tycoon, entrepreneur, apprentice, top to bottom
         std::string row_frame;           ///< Around a row
         std::string row_frame_selected;
@@ -58,13 +57,6 @@ namespace rct3::ui::screens::career
         Color hover_colour { };
         std::array<Color, 2> row_colours { };
 
-        f32 width = 380;
-        f32 subtitle_height = 21; ///< Band above the list for the line saying what to do
-        f32 subtitle_x = 59;
-        f32 list_height = 270;
-        f32 bar_height = 30; ///< Under the list: the hovered button's name and the buttons
-        f32 button_size = 30;
-        f32 button_gap = 8;
         f32 row_width = 362;
         f32 row_height = 60;
         f32 cell = 20;                        ///< Hats and counts are cells this size, three down the row's left
@@ -82,10 +74,18 @@ namespace rct3::ui::screens::career
         TextureId picture = 0; ///< 0 for none; stays the owner's
     };
 
+    inline constexpr std::string_view kCareerPickerPart = "career.picker";
+
+    /// What the window holds, built from the layout's "career.picker" part: a group as large as the window's
+    /// inside. An error when the part cannot be built, has no size, or lacks the labels subtitle and hover, the
+    /// buttons new, load, cancel and delete, or the scroll list.
+    [[nodiscard]] std::expected<std::unique_ptr<Widget>, std::string> build_career_dialog(const InterfaceLayout* layout, const StringTable* strings);
+
     class CareerDialog : public widgets::Window
     {
     public:
-        CareerDialog(std::string name, const CareerDialogStyle* style, const StringTable* strings);
+        /// `held` is what build_career_dialog gave.
+        CareerDialog(std::string name, const CareerDialogStyle* style, std::unique_ptr<Widget> held, const StringTable* strings);
 
         /// Shows these careers, the first picked.
         void set_careers(std::vector<CareerRow> careers);

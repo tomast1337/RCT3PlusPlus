@@ -8,6 +8,7 @@
 #include "strings/unicode.hpp"
 #include "ui/font/set.hpp"
 #include "ui/placement.hpp"
+#include "ui/screens/dialogs/about.hpp"
 #include "ui/screens/front/screen.hpp"
 #include "ui/screens/info/panel.hpp"
 #include "ui/screens/loading_screen.hpp"
@@ -79,7 +80,7 @@ namespace rct3::ui
         constexpr std::array<std::pair<std::string_view, font::FontRole>, 4> kFonts { { { "tiny", font::FontRole::Tiny }, { "small", font::FontRole::Small }, { "medium", font::FontRole::Medium }, { "large", font::FontRole::Large } } };
         constexpr std::array<std::pair<std::string_view, Align>, 3> kAligns { { { "start", Align::Start }, { "centre", Align::Centre }, { "end", Align::End } } };
 
-        constexpr std::array kParts { kToolRowPart, kParkBarPart, screens::info::kInfoPanelPart, screens::info::kPlacingPanelPart, screens::info::kDesignPlacingPanelPart, kLoadingPart, screens::front::kFrontPart };
+        constexpr std::array kParts { kToolRowPart, kParkBarPart, screens::info::kInfoPanelPart, screens::info::kPlacingPanelPart, screens::info::kDesignPlacingPanelPart, screens::dialogs::kAboutPart, kLoadingPart, screens::front::kFrontPart };
         constexpr std::string_view kTemplates = "templates";
     } // namespace
 
@@ -524,11 +525,15 @@ namespace rct3::ui
                 return std::unexpected(read.error());
         }
 
-        // ── 4. The front screen's menus ──
+        // ── 4. The dialogs ──
+        if (const auto about = screens::dialogs::build_about_window(layout, &builtin_palette(), nullptr); !about)
+            return std::unexpected(about.error());
+
+        // ── 5. The front screen's menus ──
         if (const auto front = screens::front::read_front_menus(layout); !front)
             return std::unexpected(front.error());
 
-        // ── 5. The loading screen ──
+        // ── 6. The loading screen ──
         if (const auto view = screens::loading_screen::build_view(layout, &builtin_palette()); !view)
             return std::unexpected(view.error());
         return { };

@@ -109,7 +109,6 @@ namespace rct3::ui::game_skins
     inline constexpr std::string_view kOptionsIcon = "File_GameOptions";
     inline constexpr std::string_view kAutoDetectIcon = "GameOptionsDialog_AutoConfigIcon";
     inline constexpr std::string_view kAboutIcon = "File_AboutRCT";
-    inline constexpr std::string_view kCreditsIcon = "File_Credits_Stars";
     inline constexpr std::string_view kSpinnerUp = "SpinnerUp"; ///< Family: "SpinnerUpDisabled"
     inline constexpr std::string_view kSpinnerDown = "SpinnerDown";
     inline constexpr std::string_view kScrollUp = "ScrollBar_UpArrow";
@@ -488,12 +487,10 @@ namespace rct3::ui::game_skins
     [[nodiscard]] inline screens::dialogs::AboutWindowStyle about_window_style(const Palette* p)
     {
         screens::dialogs::AboutWindowStyle s;
-        s.caption_colour = p->accent;
         s.text_colour = p->text;
         s.role_colour = p->accent;
         s.window = window_style(p);
         s.icon = kAboutIcon;
-        s.credits_icon = kCreditsIcon;
         return s;
     }
 

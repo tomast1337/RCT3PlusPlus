@@ -17,8 +17,9 @@ namespace rct3::ui::screens::dialogs
     {
 
         constexpr std::string_view kTitle = "ProgramInfoDialog_Title";
-        constexpr std::string_view kInfoTab = "ProgramInfoDialog_ProgramInfoTabHelp";
-        constexpr std::string_view kCreditsTab = "ProgramInfoDialog_CreditsPanelTabHelp";
+        /// What the layout's part calls each page's tab and the page itself, in the order of AboutPage.
+        constexpr std::array<std::string_view, kAboutPageCount> kTabNames = { "File_AboutRCT", "File_Credits_Stars" };
+        constexpr std::array<std::string_view, kAboutPageCount> kPageNames = { "ProgramInfoDialog_ProgramInfoTabHelp", "ProgramInfoDialog_CreditsPanelTabHelp" };
         constexpr std::string_view kGameName = "ProgramInfo_Title";
         constexpr std::string_view kCopyright = "ProgramInfo_Copyright";                  ///< + 1, 2, ...
         constexpr std::string_view kBaseName = "RCT3_Name";                               ///< Over the base game's credits
@@ -165,34 +166,43 @@ namespace rct3::ui::screens::dialogs
         context.list.pop_clip();
     }
 
-    GameInfoBox::GameInfoBox(std::string name, const AboutWindowStyle* style, const StringTable* strings, const AddOnPacks* packs, random::Seed seed)
-        : widgets::Window(std::move(name), style->window, style->page_width + style->window.content_inset.x0 + style->window.content_inset.x1, style->tab_bar_height + style->page_height + style->window.content_inset.y0 + style->window.content_inset.y1)
+    std::expected<std::unique_ptr<Widget>, std::string> build_about_window(const InterfaceLayout* layout, const Palette* palette, const StringTable* strings)
+    {
+        const BuildContext context { .palette = palette, .strings = strings };
+        auto held = build_part(layout, kAboutPart, &context);
+        if (!held)
+            return held;
+        if ((*held)->placement.offsets.width() <= 0 || (*held)->placement.offsets.height() <= 0)
+            return std::unexpected(std::format("{} needs a size", kAboutPart));
+        if (!(*held)->find("caption") || dynamic_cast<const widgets::Label*>(&*(*held)->find("caption")) == nullptr)
+            return std::unexpected(std::format("{} needs a label named caption", kAboutPart));
+        for (usize i = 0; i < kAboutPageCount; ++i)
+        {
+            if (!(*held)->find(kTabNames[i]) || dynamic_cast<const widgets::Button*>(&*(*held)->find(kTabNames[i])) == nullptr)
+                return std::unexpected(std::format("{} needs a button named {}", kAboutPart, kTabNames[i]));
+            if (!(*held)->find(kPageNames[i]))
+                return std::unexpected(std::format("{} needs a page named {}", kAboutPart, kPageNames[i]));
+        }
+        return held;
+    }
+
+    GameInfoBox::GameInfoBox(std::string name, const AboutWindowStyle* style, std::unique_ptr<Widget> held, const StringTable* strings, const AddOnPacks* packs, random::Seed seed)
+        : widgets::Window(std::move(name), style->window, held->placement.offsets.width() + style->window.content_inset.x0 + style->window.content_inset.x1, held->placement.offsets.height() + style->window.content_inset.y0 + style->window.content_inset.y1)
         , style_(*style)
     {
         title = strings->get(kTitle);
         icon = style->icon;
         Widget& body = content();
+        while (!held->children().empty())
+            body.adopt(held->remove(held->children().front().get()));
 
-        caption_ = &body.add<widgets::Label>("caption", std::u16string { }, style->caption_font);
-        caption_->style.vertical = Align::Centre;
-        caption_->style.colour = style->caption_colour;
-        caption_->placement = top_left(style->caption_x, 0, style->caption_width, style->tab_size);
-
-        const std::array<std::pair<std::string, std::string_view>, kAboutPageCount> tabs = { { { style->icon, kInfoTab }, { style->credits_icon, kCreditsTab } } };
+        caption_ = &*body.find_as<widgets::Label>("caption");
         for (usize i = 0; i < kAboutPageCount; ++i)
         {
-            // The picture is the button, drawn at the tab's size.
-            auto& tab = body.add<widgets::Button>(tabs.at(i).first, tabs.at(i).first);
-            tab.toggle = true;
-            tab.tooltip = strings->get(tabs.at(i).second);
-            const f32 right = style->tab_size * static_cast<f32>(kAboutPageCount - i);
-            tab.placement = top_left(style->page_width - right, 0, style->tab_size, style->tab_size);
-            tabs_.at(i) = &tab;
-            captions_.at(i) = tab.tooltip;
-
-            auto& page = body.add<Widget>(std::string(tabs.at(i).second));
-            page.placement = top_left(0, style->tab_bar_height, style->page_width, style->page_height);
-            pages_.at(i) = &page;
+            tabs_.at(i) = &*body.find_as<widgets::Button>(kTabNames[i]);
+            captions_.at(i) = tabs_.at(i)->tooltip;
+            pages_.at(i) = &*body.find(kPageNames[i]);
+            page_home_.at(i) = pages_.at(i)->placement.offsets;
         }
 
         Widget& info = *pages_.at(static_cast<usize>(AboutPage::Info));
@@ -219,7 +229,7 @@ namespace rct3::ui::screens::dialogs
         for (widgets::Label* label : info_)
         {
             const f32 height = std::max(1.0f, label->extent().height());
-            label->placement = top_left(0, y, style_.page_width, height);
+            label->placement = top_left(0, y, page_home_.at(static_cast<usize>(AboutPage::Info)).width(), height);
             y += height + style_.line_gap;
         }
         info_height_ = std::max(0.0f, y - style_.line_gap);
@@ -228,10 +238,13 @@ namespace rct3::ui::screens::dialogs
     void GameInfoBox::fit_page()
     {
         // The info page as tall as its lines, as the game sizes it to them; the credits at their own height.
-        const f32 page = page_ == AboutPage::Info && info_height_ > 0 ? info_height_ : style_.page_height;
+        const Rect home = page_home_.at(static_cast<usize>(page_));
+        f32 page = home.height();
+        if (page_ == AboutPage::Info && info_height_ > 0)
+            page = info_height_;
         const Rect& in = style_.window.content_inset;
-        set_height(in.y0 + style_.tab_bar_height + page + in.y1);
-        pages_.at(static_cast<usize>(page_))->placement = top_left(0, style_.tab_bar_height, style_.page_width, page);
+        set_height(in.y0 + home.y0 + page + in.y1);
+        pages_.at(static_cast<usize>(page_))->placement = top_left(home.x0, home.y0, home.width(), page);
     }
 
     void GameInfoBox::show_page(AboutPage page)

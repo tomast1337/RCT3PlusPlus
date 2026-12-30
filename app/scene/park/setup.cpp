@@ -1613,6 +1613,7 @@ namespace rct3::scene::park
         scene.texture_detail = options->get(config::game::GameOption::TextureDetail);
         scene.grid = std::move(world->terrain);
         scene.seed = seed;
+        scene.layout = layout;
         scene.sim.seed = seed;
         scene.sim.gameplay = random::stream(seed, random::RandomStream::Gameplay);
         scene.file = *path;

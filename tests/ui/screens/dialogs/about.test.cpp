@@ -92,7 +92,7 @@ TEST_CASE("the tabs pick the page and its caption; the credits roll and start ov
     Desktop desktop;
     const AddOnPacks add_on_packs;
     const auto about_style = game_skins::about_window_style(&builtin_palette());
-    auto& about = desktop.root().add<GameInfoBox>("about", &about_style, &s, &add_on_packs, random::Seed { 1 });
+    auto& about = desktop.root().add<GameInfoBox>("about", &about_style, *build_about_window(&rct3::ui::builtin_layout(), &builtin_palette(), &s), &s, &add_on_packs, random::Seed { 1 });
     desktop.layout({ 0, 0, 1024, 768 });
     desktop.update({ });
     CHECK(about.page() == AboutPage::Info);
@@ -107,4 +107,47 @@ TEST_CASE("the tabs pick the page and its caption; the credits roll and start ov
     CHECK_FALSE(about.tab(AboutPage::Info).on);
     // Without fonts nothing has a height, so nothing rolls.
     CHECK(about.credits().offset() == 0);
+}
+
+TEST_CASE("the layout file's about window puts the caption, the tabs and the pages where the window has them on a 1280 by 720 screen")
+{
+    const StringTable s = sample_strings();
+    Desktop desktop;
+    const AddOnPacks add_on_packs;
+    const auto about_style = game_skins::about_window_style(&builtin_palette());
+    auto& about = desktop.root().add<GameInfoBox>("about", &about_style, *build_about_window(&rct3::ui::builtin_layout(), &builtin_palette(), &s), &s, &add_on_packs, random::Seed { 1 });
+    about.tab(AboutPage::Credits).click();
+    desktop.layout({ 0, 0, 1280, 720 });
+    desktop.update({ });
+    desktop.layout({ 0, 0, 1280, 720 });
+
+    const Rect in = about_style.window.content_inset;
+    CHECK(about.rect().width() == 530 + in.x0 + in.x1);
+    CHECK(about.rect().height() == 272 + in.y0 + in.y1);
+    const Rect body = about.content().rect();
+    struct Want
+    {
+        std::string_view name;
+        Rect rect; ///< From the top-left corner of the window's inside
+    };
+    for (const Want& want : { Want { "caption", { 59, 0, 339, 20 } }, Want { "File_AboutRCT", { 490, 0, 510, 20 } }, Want { "File_Credits_Stars", { 510, 0, 530, 20 } }, Want { "ProgramInfoDialog_CreditsPanelTabHelp", { 0, 22, 530, 272 } } })
+    {
+        CAPTURE(want.name);
+        const auto found = about.content().find(want.name);
+        REQUIRE(found);
+        CHECK(found->rect().x0 == body.x0 + want.rect.x0);
+        CHECK(found->rect().y0 == body.y0 + want.rect.y0);
+        CHECK(found->rect().x1 == body.x0 + want.rect.x1);
+        CHECK(found->rect().y1 == body.y0 + want.rect.y1);
+    }
+    CHECK(about.tab(AboutPage::Info).tooltip == u"Info");
+}
+
+TEST_CASE("an about window part without a page's tab is an error")
+{
+    const auto without = rct3::ui::parse_layout(R"({ "dialogs.about": { "kind": "group", "size": [300, 200], "children": [ { "kind": "label", "name": "caption" } ] } })", rct3::ui::builtin_layout());
+    REQUIRE(without);
+    const auto held = build_about_window(&*without, &builtin_palette(), nullptr);
+    REQUIRE(!held);
+    CHECK(held.error() == "dialogs.about needs a button named File_AboutRCT");
 }

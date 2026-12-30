@@ -23,9 +23,6 @@ namespace rct3::ui::screens::dialogs
         constexpr std::string_view kSaveLabel = "FD_Label_Save";
         constexpr std::string_view kCancelLabel = "FD_Label_Cancel";
         constexpr std::string_view kDeleteLabel = "FD_Label_Delete";
-        constexpr std::string_view kOpenTip = "FD_TT_Open";
-        constexpr std::string_view kSaveTip = "FD_TT_Save";
-        constexpr std::string_view kCancelTip = "FD_TT_Cancel";
         constexpr std::string_view kNameTip = "FD_TT_FileName";
         constexpr std::string_view kListTip = "FD_TT_FileList";
         constexpr std::string_view kScanning = "FD_Scanning"; ///< Two "%d": the file being read and how many
@@ -195,8 +192,36 @@ namespace rct3::ui::screens::dialogs
         i32 clicks_ = 0;
     };
 
-    FileDialog::FileDialog(std::string name, const FileDialogStyle* style, const StringTable* strings, FileDialogMode mode, bool twelve_hour)
-        : widgets::Window(std::move(name), style->window, style->width + style->window.content_inset.x0 + style->window.content_inset.x1, style->height + style->window.content_inset.y0 + style->window.content_inset.y1)
+    std::expected<std::unique_ptr<Widget>, std::string> build_file_dialog(const InterfaceLayout* layout, FileDialogMode mode, const StringTable* strings)
+    {
+        std::string_view part = kLoadFilePart;
+        if (mode == FileDialogMode::Save)
+            part = kSaveFilePart;
+        const BuildContext context { .strings = strings };
+        auto held = build_part(layout, part, &context);
+        if (!held)
+            return held;
+        if ((*held)->placement.offsets.width() <= 0 || (*held)->placement.offsets.height() <= 0)
+            return std::unexpected(std::format("{} needs a size", part));
+        for (const std::string_view button : { "open", "cancel", "delete" })
+        {
+            if (!(*held)->find(button) || dynamic_cast<const widgets::Button*>(&*(*held)->find(button)) == nullptr)
+                return std::unexpected(std::format("{} needs a button named {}", part, button));
+        }
+        for (const std::string_view label : { "hover", "status" })
+        {
+            if (!(*held)->find(label) || dynamic_cast<const widgets::Label*>(&*(*held)->find(label)) == nullptr)
+                return std::unexpected(std::format("{} needs a label named {}", part, label));
+        }
+        if (!(*held)->find("list"))
+            return std::unexpected(std::format("{} needs room named list", part));
+        if (mode == FileDialogMode::Save && !(*held)->find("file_name"))
+            return std::unexpected(std::format("{} needs room named file_name", part));
+        return held;
+    }
+
+    FileDialog::FileDialog(std::string name, const FileDialogStyle* style, std::unique_ptr<Widget> held, const StringTable* strings, FileDialogMode mode, bool twelve_hour)
+        : widgets::Window(std::move(name), style->window, held->placement.offsets.width() + style->window.content_inset.x0 + style->window.content_inset.x1, held->placement.offsets.height() + style->window.content_inset.y0 + style->window.content_inset.y1)
         , style_(*style)
         , strings_(*strings)
         , mode_(mode)
@@ -204,53 +229,44 @@ namespace rct3::ui::screens::dialogs
     {
         const bool saving = mode == FileDialogMode::Save;
         const Rect& in = style->window.content_inset;
-        placement = centred(style->width + in.x0 + in.x1, style->height + in.y0 + in.y1);
+        placement = centred(held->placement.offsets.width() + in.x0 + in.x1, held->placement.offsets.height() + in.y0 + in.y1);
         title = text(saving ? kSaveTitle : kLoadTitle);
         icon = saving ? style->save_icon : style->load_icon;
 
-        const f32 buttons_y = style->height - style->bottom - style->button_size;
-        const auto button = [&](std::string id, const std::string& icon_skin, usize slot, std::string_view tip) -> widgets::Button& {
-            widgets::Button& b = content().add<widgets::Button>(std::move(id), style->button, icon_skin);
-            b.placement = top_left(style->button_x.at(slot), buttons_y, style->button_size, style->button_size);
-            b.tooltip = text(tip);
-            return b;
-        };
-        open_ = &button("open", saving ? style->save_icon : style->load_icon, 0, saving ? kSaveTip : kOpenTip);
-        cancel_ = &button("cancel", style->cancel_icon, 1, kCancelTip);
-        delete_ = &button("delete", style->delete_icon, 2, { });
+        Widget& body = content();
+        while (!held->children().empty())
+            body.adopt(held->remove(held->children().front().get()));
+        open_ = &*body.find_as<widgets::Button>("open");
+        cancel_ = &*body.find_as<widgets::Button>("cancel");
+        delete_ = &*body.find_as<widgets::Button>("delete");
         default_button = open_;
         cancel_button = cancel_;
-
-        hover_ = &content().add<widgets::Label>("hover", std::u16string { }, style->font);
+        hover_ = &*body.find_as<widgets::Label>("hover");
         hover_->style.colour = style->line_colour;
-        hover_->style.vertical = Align::Centre;
-        hover_->placement = top_left(style->line_x, buttons_y + (style->button_size - style->line_height) / 2, style->button_x[0] - style->line_x, style->line_height);
-
-        const f32 status_y = buttons_y - style->gap - style->line_height;
-        status_ = &content().add<widgets::Label>("status", std::u16string { }, style->font);
+        status_ = &*body.find_as<widgets::Label>("status");
         status_->style.colour = style->text_colour;
-        status_->style.vertical = Align::Centre;
-        status_->placement = top_left(style->line_x, status_y, style->list_right - style->line_x, style->line_height);
 
-        f32 list_bottom = status_y - style->gap;
+        // The save box and the list take the room the layout left for them, under the room's name.
         if (saving)
         {
-            const f32 box_y = status_y - style->gap - style->line_height;
-            name_box_ = &content().add<widgets::EditBox>("file_name");
+            const auto room = body.find("file_name");
+            const Placement where = room->placement;
+            std::u16string help = room->tooltip;
+            body.remove(&*room);
+            name_box_ = &body.add<widgets::EditBox>("file_name");
             name_box_->skin = style->name_box;
             name_box_->focused_skin = style->name_box_focused;
             name_box_->font = style->font;
             name_box_->max_length = style->name_length;
             name_box_->allowed = name_characters();
-            name_box_->tooltip = text(kNameTip);
-            name_box_->placement = top_left(style->list_x, box_y, style->list_right - style->list_x, style->line_height);
-            list_bottom = box_y - style->gap;
+            name_box_->tooltip = std::move(help);
+            name_box_->placement = where;
         }
-
-        auto& border = content().add<widgets::Panel>("list_border", style->border);
-        border.placement = top_left(style->list_x, style->list_top, style->list_right - style->list_x, list_bottom - style->list_top);
-        list_ = &content().add<widgets::ScrollArea>("list", style->scroll);
-        list_->placement = top_left(style->list_x + 1, style->list_top + 1, style->list_right - style->list_x - 2, list_bottom - style->list_top - 2);
+        const auto room = body.find("list");
+        const Placement where = room->placement;
+        body.remove(&*room);
+        list_ = &body.add<widgets::ScrollArea>("list", style->scroll);
+        list_->placement = where;
     }
 
     std::u16string FileDialog::text(std::string_view key) const

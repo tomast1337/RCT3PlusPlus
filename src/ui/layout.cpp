@@ -9,6 +9,7 @@
 #include "ui/font/set.hpp"
 #include "ui/placement.hpp"
 #include "ui/screens/dialogs/about.hpp"
+#include "ui/screens/dialogs/files.hpp"
 #include "ui/screens/front/screen.hpp"
 #include "ui/screens/info/panel.hpp"
 #include "ui/screens/loading_screen.hpp"
@@ -80,7 +81,7 @@ namespace rct3::ui
         constexpr std::array<std::pair<std::string_view, font::FontRole>, 4> kFonts { { { "tiny", font::FontRole::Tiny }, { "small", font::FontRole::Small }, { "medium", font::FontRole::Medium }, { "large", font::FontRole::Large } } };
         constexpr std::array<std::pair<std::string_view, Align>, 3> kAligns { { { "start", Align::Start }, { "centre", Align::Centre }, { "end", Align::End } } };
 
-        constexpr std::array kParts { kToolRowPart, kParkBarPart, screens::info::kInfoPanelPart, screens::info::kPlacingPanelPart, screens::info::kDesignPlacingPanelPart, screens::dialogs::kAboutPart, kLoadingPart, screens::front::kFrontPart };
+        constexpr std::array kParts { kToolRowPart, kParkBarPart, screens::info::kInfoPanelPart, screens::info::kPlacingPanelPart, screens::info::kDesignPlacingPanelPart, screens::dialogs::kAboutPart, screens::dialogs::kLoadFilePart, screens::dialogs::kSaveFilePart, kLoadingPart, screens::front::kFrontPart };
         constexpr std::string_view kTemplates = "templates";
     } // namespace
 
@@ -528,6 +529,11 @@ namespace rct3::ui
         // ── 4. The dialogs ──
         if (const auto about = screens::dialogs::build_about_window(layout, &builtin_palette(), nullptr); !about)
             return std::unexpected(about.error());
+        for (const screens::dialogs::FileDialogMode mode : { screens::dialogs::FileDialogMode::Load, screens::dialogs::FileDialogMode::Save })
+        {
+            if (const auto files = screens::dialogs::build_file_dialog(layout, mode, nullptr); !files)
+                return std::unexpected(files.error());
+        }
 
         // ── 5. The front screen's menus ──
         if (const auto front = screens::front::read_front_menus(layout); !front)

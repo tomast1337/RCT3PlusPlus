@@ -98,7 +98,7 @@ namespace rct3::scene::park
             park->saves.game_saves = front->saves.game_saves;
             ++park->file_windows_opened;
             const auto dialog_style = skins::file_dialog_style(&front->assets.palette);
-            auto& dialog = root.add<ui::screens::dialogs::FileDialog>(std::string(kFilesName), &dialog_style, &*front->assets.strings, mode, front->assets.fonts.language == ui::kDefaultLanguage);
+            auto& dialog = root.add<ui::screens::dialogs::FileDialog>(std::string(kFilesName), &dialog_style, *ui::screens::dialogs::build_file_dialog(park->layout, mode, &*front->assets.strings), &*front->assets.strings, mode, front->assets.fonts.language == ui::kDefaultLanguage);
             dialog.set_file_name(park->file.stem() == kBlankLandscape ? std::u16string(kNewSandbox) : park->file.filename().u16string());
         }
 
@@ -120,7 +120,7 @@ namespace rct3::scene::park
             park->structures.browser.game_saves = front->saves.game_saves;
             ++park->structures.windows_opened;
             const auto dialog_style = skins::file_dialog_style(&front->assets.palette);
-            auto& dialog = root.add<ui::screens::dialogs::FileDialog>(std::string(kStructureFilesName), &dialog_style, &*front->assets.strings, mode, front->assets.fonts.language == ui::kDefaultLanguage);
+            auto& dialog = root.add<ui::screens::dialogs::FileDialog>(std::string(kStructureFilesName), &dialog_style, *ui::screens::dialogs::build_file_dialog(park->layout, mode, &*front->assets.strings), &*front->assets.strings, mode, front->assets.fonts.language == ui::kDefaultLanguage);
             dialog.set_file_name(kStructureName);
         }
 
@@ -141,7 +141,7 @@ namespace rct3::scene::park
             park->designs.ride = ride;
             ++park->designs.windows_opened;
             const auto dialog_style = skins::file_dialog_style(&front->assets.palette);
-            auto& dialog = root.add<ui::screens::dialogs::FileDialog>(std::string(kDesignFilesName), &dialog_style, &*front->assets.strings, ui::screens::dialogs::FileDialogMode::Save, front->assets.fonts.language == ui::kDefaultLanguage);
+            auto& dialog = root.add<ui::screens::dialogs::FileDialog>(std::string(kDesignFilesName), &dialog_style, *ui::screens::dialogs::build_file_dialog(park->layout, ui::screens::dialogs::FileDialogMode::Save, &*front->assets.strings), &*front->assets.strings, ui::screens::dialogs::FileDialogMode::Save, front->assets.fonts.language == ui::kDefaultLanguage);
             dialog.set_save_extension(u".trk");
             dialog.set_file_name(track::design_file_name(&park->rides.rides.at(ride.value), &*front->assets.strings));
         }

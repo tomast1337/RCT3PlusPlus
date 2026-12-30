@@ -144,7 +144,9 @@ namespace rct3::ui
     /// row's: screens/park_view/tool_menus.hpp). "size" is [width, height] or one number for both. "place" is an anchor
     /// ("top_left", "top", "top_right", "left", "centre", "right", "bottom_left", "bottom", "bottom_right") with
     /// an "offset" in from it: for a stack, where its run lies; for another widget with a "size", where it lies
-    /// in its parent.
+    /// in its parent. A widget that follows its parent as a window is resized has instead "anchors", the fraction
+    /// of the parent each edge is tied to ([left, top, right, bottom]), and "offsets", how far each edge is from
+    /// there (see placement.hpp).
     [[nodiscard]] std::expected<std::unique_ptr<Widget>, std::string> build_widget(const config::Json* node, const BuildContext* context, std::string_view path);
 
     /// build_widget for the part of `layout` called `part`, with the layout's templates.

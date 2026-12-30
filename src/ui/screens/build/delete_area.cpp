@@ -42,14 +42,16 @@ namespace rct3::ui::screens::build
 
     void DeleteAreaPanel::set_marked(bool marked)
     {
-        clear_->enabled = marked;
+        // A panel built straight from a tree may have no button; the layout check turns such files away.
+        if (clear_)
+            clear_->enabled = marked;
         if (delete_)
             delete_->enabled = marked;
     }
 
     void DeleteAreaPanel::update(const UpdateContext&)
     {
-        if (clear_->take_click())
+        if (clear_ && clear_->take_click())
             asked_ = DeleteAreaAction::Clear;
         if (delete_ && delete_->take_click())
             asked_ = DeleteAreaAction::Delete;

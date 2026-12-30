@@ -8,6 +8,7 @@
 #include "core/types.hpp"
 #include "ui/font/set.hpp"
 #include "ui/game_frames.hpp"
+#include "ui/layout.hpp"
 #include "ui/palette.hpp"
 #include "ui/panel_look.hpp"
 #include "ui/screens/build/delete_area.hpp"
@@ -35,6 +36,7 @@
 #include "ui/screens/tutorial/picker.hpp"
 #include "ui/skin/library.hpp"
 #include "ui/tooltip.hpp"
+#include "ui/widgets/column_table.hpp"
 #include "ui/widgets/dropdown.hpp"
 #include "ui/widgets/list_box.hpp"
 #include "ui/widgets/menu.hpp"
@@ -507,6 +509,23 @@ namespace rct3::ui::game_skins
         s.text_colour = p->text;
         s.stripe_colour = p->table_stripe;
         return s;
+    }
+
+    /// The looks a layout file can name with "style" (ui/layout.hpp), each kind's usual one first.
+    [[nodiscard]] inline StyleTable style_table(const Palette* p)
+    {
+        StyleTable t;
+        t.scroll = { { "scroll", { scroll_bar_style(p, widgets::Orientation::Vertical), scroll_bar_style(p, widgets::Orientation::Horizontal) } } };
+        t.text_input = { { "text_input", { std::string(kListBox), std::string(kListBoxFocused) } } };
+        t.checkbox = { { "checkbox", { std::string(kTickbox), std::string(kTick) } } };
+        t.slider = { { "slider", slider_style(p) }, { "level_bar", level_bar_style(p) } };
+        t.dropdown = { { "dropdown", dropdown_style(p) } };
+        t.spinner = { { "spinner", spinner_style(p) } };
+        t.table = { { "table", column_table_style(p) } };
+        t.tabs = { { "tabs", tabs_style(p) } };
+        t.list = { { "list", list_box_style(p) } };
+        t.window = { { "window", window_style(p) }, { "mini_window", mini_window_style(p) } };
+        return t;
     }
 
     /// The park's management windows in the large frame, laid out as the options window: picture tabs in the

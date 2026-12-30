@@ -262,6 +262,20 @@ TEST_CASE("a built tree is dumped with each widget's path, kind and rectangle")
     CHECK(desktop.root().find(row["children"][0]["path"].get<std::string>()).has_value());
 }
 
+TEST_CASE("the game's styles are made once from a palette, each kind's usual one first")
+{
+    Palette palette = builtin_palette();
+    palette.text = { 1, 2, 3, 255 };
+    const StyleTable table = game_skins::style_table(&palette);
+    CHECK(table.window.front().first == "window");
+    CHECK(table.window.front().second.title_colour == palette.text);
+    CHECK(table.window.back().first == "mini_window");
+    CHECK(table.slider.front().first == "slider");
+    CHECK(table.slider.back().second.bar);
+    CHECK(table.scroll.front().second.down.thickness == game_skins::scroll_bar_style(&palette, widgets::Orientation::Vertical).thickness);
+    CHECK(table.checkbox.front().second.box == game_skins::kTickbox);
+}
+
 TEST_CASE("a folder's layout files are read over the built-in ones, in the order of their names")
 {
     namespace fs = std::filesystem;

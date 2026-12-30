@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/screens/build/picker.hpp"
 
+#include "core/maybe.hpp"
 #include "core/types.hpp"
 #include "strings/unicode.hpp"
 #include "ui/text_layout.hpp"
@@ -71,12 +72,12 @@ namespace rct3::ui::screens::build
             body.adopt(held->remove(held->children().front().get()));
 
         // Both follow the window's right edge as it is resized, and the list its bottom edge.
-        search_ = &*body.find_as<widgets::EditBox>("search");
+        search_ = core::as_pointer(body.find_as<widgets::EditBox>("search"));
         const Rect box = search_->placement.offsets;
         search_->placement = { { 0, 0, 1, 0 }, { box.x0, box.y0, box.x1 - width, box.y1 } };
         min_size = { box.x0 + 3 * kTile, (height + style_.window.content_inset.y0 + style_.window.content_inset.y1) / 2 };
 
-        list_ = &*body.find_as<widgets::ScrollArea>("list");
+        list_ = core::as_pointer(body.find_as<widgets::ScrollArea>("list"));
         const Rect grid = list_->placement.offsets;
         filters_top_ = grid.y0;
         list_foot_ = grid.y1 - height;

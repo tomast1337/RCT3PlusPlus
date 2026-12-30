@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/screens/dialogs/files.hpp"
 
+#include "core/maybe.hpp"
 #include "core/types.hpp"
 #include "ui/save_text.hpp"
 #include "ui/skin/library.hpp"
@@ -239,26 +240,26 @@ namespace rct3::ui::screens::dialogs
         Widget& body = content();
         while (!held->children().empty())
             body.adopt(held->remove(held->children().front().get()));
-        open_ = &*body.find_as<widgets::Button>("open");
-        cancel_ = &*body.find_as<widgets::Button>("cancel");
-        delete_ = &*body.find_as<widgets::Button>("delete");
+        open_ = core::as_pointer(body.find_as<widgets::Button>("open"));
+        cancel_ = core::as_pointer(body.find_as<widgets::Button>("cancel"));
+        delete_ = core::as_pointer(body.find_as<widgets::Button>("delete"));
         default_button = open_;
         cancel_button = cancel_;
-        hover_ = &*body.find_as<widgets::Label>("hover");
+        hover_ = core::as_pointer(body.find_as<widgets::Label>("hover"));
         hover_->style.colour = style->line_colour;
-        status_ = &*body.find_as<widgets::Label>("status");
+        status_ = core::as_pointer(body.find_as<widgets::Label>("status"));
         status_->style.colour = style->text_colour;
 
         if (saving)
         {
-            name_box_ = &*body.find_as<widgets::EditBox>("file_name");
+            name_box_ = core::as_pointer(body.find_as<widgets::EditBox>("file_name"));
             name_box_->skin = style->name_box;
             name_box_->focused_skin = style->name_box_focused;
             name_box_->font = style->font;
             name_box_->max_length = style->name_length;
             name_box_->allowed = name_characters();
         }
-        list_ = &*body.find_as<widgets::ScrollArea>("list");
+        list_ = core::as_pointer(body.find_as<widgets::ScrollArea>("list"));
     }
 
     std::u16string FileDialog::text(std::string_view key) const

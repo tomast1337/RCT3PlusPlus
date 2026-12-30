@@ -5,6 +5,9 @@
 // its guests and its rating between a thumb down and a thumb up; a divider leads to the right part, with
 // the temperature, the weather and its forecast, and the date and time.
 //
+// Which widgets the bar holds and where each lies is the layout file's part "park.bar"; the bar finds them by
+// name. Its frame, the pictures that change and what a press does are here.
+//
 // Everything the bar shows is given by the owner with show(), as text ready to draw, so the bar never needs
 // the park itself; park_bar_values() writes it from the park's state. A press on a speed button is a
 // request: the owner takes the speed asked for with take_speed() and puts it in the park's state. A notch in
@@ -26,7 +29,9 @@
 #include "simulation/day_clock.hpp"
 #include "simulation/park/rating.hpp"
 #include "simulation/park/state.hpp"
+#include "ui/layout.hpp"
 #include "ui/money_text.hpp"
+#include "ui/palette.hpp"
 #include "ui/string_table.hpp"
 #include "ui/widgets/button.hpp"
 #include "ui/widgets/label.hpp"
@@ -34,6 +39,8 @@
 
 #include <array>
 #include <cstdint>
+#include <expected>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -47,24 +54,13 @@ namespace rct3::ui::screens::park_view
         std::string left_frame;  ///< Behind the left part
         std::string divider;     ///< Between the parts
         std::string right_frame; ///< Behind the right part
-        std::string objective_icon;
-        /// Pause, play, fast and fastest, and the same picked; the picked ones may be missing.
-        std::array<std::string, 4> speed_icons;
+        /// Pause, play, fast and fastest while picked; any may be missing.
         std::array<std::string, 4> picked_speed_icons;
-        std::string thumb_down;
-        std::string thumb_up;
         /// One for each kind of weather, in the order of save::model::WeatherType.
         std::array<std::string, 7> weather_icons;
-        std::string forecast_arrow;
-        /// Before the money: last month made money, and lost it.
-        std::array<std::string, 2> money_trend_icons;
         /// The day's modes, in the order of simulation::DayMode.
         std::array<std::string, 3> day_mode_icons;
-        /// The highlights button's picture while off and while on.
-        std::array<std::string, 2> highlight_icons;
-        std::string escaped_icon; ///< The escaped animals button's picture
-        std::string display_icon; ///< The fireworks button's
-        Color text_colour { };
+        std::string highlight_on_icon; ///< The highlights button's picture while on
         Color rating_back = hex("#00000080");
         Color rating_low = hex("#d8402c");  ///< The rating bar's colour at no rating
         Color rating_high = hex("#4cc23a"); ///< And at the highest
@@ -143,10 +139,15 @@ namespace rct3::ui::screens::park_view
 
     [[nodiscard]] ParkBarValues park_bar_values(const simulation::park::ParkState* state, f32 day_time, const StringTable* strings, const ParkBarUnits* units, std::optional<i64> last_month_profit = std::nullopt);
 
+    /// The layout's park bar part as widgets, for ParkBar; an error when it cannot be built or lacks a widget
+    /// the bar finds by name. Without `strings` nothing has a tooltip.
+    [[nodiscard]] std::expected<std::unique_ptr<Widget>, std::string> build_park_bar(const InterfaceLayout* layout, const Palette* palette, const StringTable* strings);
+
     class ParkBar : public Widget
     {
     public:
-        ParkBar(std::string name, ParkBarStyle style, const StringTable* strings);
+        /// `bar` is what build_park_bar gave.
+        ParkBar(std::string name, ParkBarStyle style, std::unique_ptr<Widget> bar, const StringTable* strings);
 
         void show(const ParkBarValues* values);
         /// The speed a button asked for since the last call, worked out from the speed last shown.
@@ -236,8 +237,6 @@ namespace rct3::ui::screens::park_view
 
     private:
         void show_speed();
-        /// Places the left part's items, with room for the day mode button when it shows.
-        void place_left();
 
         ParkBarStyle style_;
         const StringTable& strings_;
@@ -251,7 +250,8 @@ namespace rct3::ui::screens::park_view
         widgets::Button* day_mode_ = nullptr;
         std::array<widgets::Button*, 3> day_choices_ { };
         std::array<widgets::Button*, 4> speeds_ { };
-        std::array<widgets::Panel*, 2> money_trend_ { }; ///< Rose and fell, by ParkBarStyle::money_trend_icons
+        std::array<std::string, 4> speed_icons_;         ///< As the layout gave them, shown while not picked
+        std::array<widgets::Panel*, 2> money_trend_ { }; ///< Rose and fell
         widgets::Button* money_ = nullptr;
         widgets::Label* guests_ = nullptr;
         widgets::Panel* thumb_down_ = nullptr;
@@ -263,6 +263,11 @@ namespace rct3::ui::screens::park_view
         widgets::Panel* forecast_ = nullptr;
         widgets::Label* date_ = nullptr;
         widgets::Button* highlight_ = nullptr;
+        std::string highlight_off_icon_; ///< As the layout gave it
+        /// What moves right while the day mode button shows, up to the money and from it on, and where the
+        /// layout placed each.
+        std::array<Widget*, 11> after_day_mode_ { };
+        std::array<Rect, 11> home_ { };
         widgets::Button* escaped_ = nullptr;
         widgets::Button* display_ = nullptr;
     };

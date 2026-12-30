@@ -26,7 +26,7 @@ namespace
             strings.add("Playing_PauseHelp", u"Halt");
             strings.add("WeatherType_Cloudy_TT", u"Wolken");
             strings.add("Toolbar_TT_DayNight", u"Tag und Nacht");
-            bar = &desktop.root().add<ParkBar>("bar", game_skins::park_bar_style(&builtin_palette()), &strings);
+            bar = &desktop.root().add<ParkBar>("bar", game_skins::park_bar_style(), *build_park_bar(&rct3::ui::builtin_layout(), &builtin_palette(), &strings), &strings);
             desktop.layout({ 0, 0, 1000, 700 });
             desktop.update({ });
         }
@@ -309,4 +309,65 @@ TEST_CASE("an arrow before the money shows which way last month went")
     v.money_rose.reset();
     f.bar->show(&v);
     CHECK_FALSE(shown("money_fell"));
+}
+
+TEST_CASE("the layout file's park bar puts each item where the bar has it on a 1280 by 720 screen")
+{
+    StringTable strings;
+    Desktop desktop;
+    auto& bar = desktop.root().add<ParkBar>("bar", game_skins::park_bar_style(), *build_park_bar(&rct3::ui::builtin_layout(), &builtin_palette(), &strings), &strings);
+    desktop.layout({ 0, 0, 1280, 720 });
+    desktop.update({ });
+    desktop.layout({ 0, 0, 1280, 720 });
+
+    CHECK(bar.rect().x0 == 300);
+    CHECK(bar.rect().x1 == 980);
+    CHECK(bar.rect().y1 == 28);
+    struct Want
+    {
+        std::string_view name;
+        Rect rect; ///< From the bar's top-left corner
+    };
+    const std::array wants {
+        Want { "objective", { 5, 5, 21, 21 } },   Want { "Top_Pause", { 26, 6, 34, 19 } },     Want { "Top_Play", { 39, 6, 47, 19 } },  Want { "Top_FastForward", { 52, 6, 65, 19 } },  Want { "Top_SuperFastForward", { 70, 6, 87, 19 } }, Want { "money_rose", { 89, 8, 98, 17 } }, Want { "money_fell", { 89, 8, 98, 17 } },        Want { "money", { 98, 0, 189, 25 } },          Want { "guests", { 191, 0, 231, 25 } },    Want { "thumb_down", { 236, 5, 248, 20 } }, Want { "rating", { 250, 8, 275, 18 } },
+        Want { "thumb_up", { 277, 5, 289, 20 } }, Want { "temperature", { 342, 0, 377, 25 } }, Want { "weather", { 377, 3, 397, 23 } }, Want { "forecast_arrow", { 397, 3, 406, 23 } }, Want { "forecast", { 406, 3, 426, 23 } },           Want { "date", { 426, 0, 636, 25 } },     Want { "escaped_animals", { 621, 5, 637, 21 } }, Want { "watch_display", { 639, 5, 655, 21 } }, Want { "highlight", { 657, 5, 673, 21 } },
+    };
+    for (const Want& want : wants)
+    {
+        CAPTURE(want.name);
+        const auto found = bar.find(want.name);
+        REQUIRE(found);
+        CHECK(found->rect().x0 == 300 + want.rect.x0);
+        CHECK(found->rect().y0 == want.rect.y0);
+        CHECK(found->rect().x1 == 300 + want.rect.x1);
+        CHECK(found->rect().y1 == want.rect.y1);
+    }
+
+    // With the day mode button: it and what follows it up to the divider, the money 10 narrower.
+    ParkBarValues v;
+    v.day_mode = simulation::DayMode::AlwaysDay;
+    bar.show(&v);
+    desktop.layout({ 0, 0, 1280, 720 });
+    CHECK(bar.day_mode_button().rect().x0 == 326);
+    CHECK(bar.day_mode_button().rect().x1 == 342);
+    CHECK(bar.speed_button(0).rect().x0 == 347);
+    CHECK(bar.money().rect().x0 == 419);
+    CHECK(bar.money().rect().x1 == 500);
+    CHECK(bar.find("thumb_up")->rect().x1 == 600);
+    CHECK(bar.find("temperature")->rect().x0 == 642);
+}
+
+TEST_CASE("a park bar part without a widget the bar finds by name is an error, and so is one of another kind")
+{
+    const auto without = rct3::ui::parse_layout(R"({ "park.bar": { "kind": "group", "children": [ { "kind": "button", "name": "objective", "place": { "anchor": "top_left", "size": 16 } } ] } })", rct3::ui::builtin_layout());
+    REQUIRE(without);
+    const auto bar = build_park_bar(&*without, &builtin_palette(), nullptr);
+    REQUIRE(!bar);
+    CHECK(bar.error() == "park.bar needs a button named day_mode");
+
+    const auto other = rct3::ui::parse_layout(R"({ "park.bar": { "kind": "group", "children": [ { "kind": "panel", "name": "objective", "place": { "anchor": "top_left", "size": 16 } } ] } })", rct3::ui::builtin_layout());
+    REQUIRE(other);
+    const auto wrong = build_park_bar(&*other, &builtin_palette(), nullptr);
+    REQUIRE(!wrong);
+    CHECK(wrong.error() == "park.bar needs a button named objective");
 }

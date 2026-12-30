@@ -30,7 +30,7 @@ namespace
         Fixture()
         {
             drawer = &desktop.root().add<MessageDrawer>("messages", game_skins::message_drawer_style(&builtin_palette()), &strings);
-            bar = &desktop.root().add<ParkBar>("bar", game_skins::park_bar_style(&builtin_palette()), &strings);
+            bar = &desktop.root().add<ParkBar>("bar", game_skins::park_bar_style(), *build_park_bar(&rct3::ui::builtin_layout(), &builtin_palette(), &strings), &strings);
             desktop.layout({ 0, 0, 1000, 700 });
             desktop.update({ });
         }

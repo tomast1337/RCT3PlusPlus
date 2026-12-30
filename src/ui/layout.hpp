@@ -8,14 +8,14 @@
 // the file's "templates"; the node's own settings win. Names are looked up when the widgets are built, never
 // while they are used.
 //
-// shortcut: only the park view's tool row and the loading screen are built from the file, and the kinds are
-// the ones those two need; give the next screen a part, and add its kinds to build_widget, when its
-// arrangement is wanted as data.
+// shortcut: only the parts named below are built from the file, and the kinds are the ones they need; give
+// the next screen a part, and add its kinds to build_widget, when its arrangement is wanted as data.
 #pragma once
 
 #include "config/json_text.hpp"
 #include "ui/actions.hpp"
 #include "ui/palette.hpp"
+#include "ui/string_table.hpp"
 #include "ui/values.hpp"
 #include "ui/widget.hpp"
 
@@ -28,6 +28,7 @@ namespace rct3::ui
 {
 
     inline constexpr std::string_view kToolRowPart = "park.tool_row";
+    inline constexpr std::string_view kParkBarPart = "park.bar";
     inline constexpr std::string_view kLoadingPart = "loading";
 
     struct InterfaceLayout
@@ -40,18 +41,21 @@ namespace rct3::ui
     {
         const config::Json* templates = nullptr;
         ActionTable* actions = nullptr;
-        const ValueTable* values = nullptr; ///< Must outlive the widgets
-        const Palette* palette = nullptr;   ///< For colours named in the tree; the built-in one without
+        const ValueTable* values = nullptr;   ///< Must outlive the widgets
+        const Palette* palette = nullptr;     ///< For colours named in the tree; the built-in one without
+        const StringTable* strings = nullptr; ///< For "help"; no tooltips without
     };
 
     /// The widget `node` describes, with all it holds. `path` says where the node is, for errors: a kind, a
     /// setting, a template, an action or a value the node names and nothing knows is one, as is a value of the
     /// wrong shape.
     ///
-    /// Kinds: "stack" (direction "row" or "column", gap, margin, children, see widgets/stack.hpp), "image_button"
-    /// (icon; the widget named `name` holds the button, named by its icon, so what the button opens can live
-    /// beside it), "spacer", "image" (image), "label" (text, font, align, colour), "progress_bar" (value) and
-    /// "stage_list" (font, marker). An image_button's "menu" is for the code that owns the button to read (the tool
+    /// Kinds: "stack" (direction "row" or "column", gap, margin, children, see widgets/stack.hpp), "group"
+    /// (children, each with a place in it), "button" (icon, icon_scale, icon_fit, skin, toggle, colour of its
+    /// text), "image_button" (icon; the widget named `name` holds the button, named by its icon, so what the
+    /// button opens can live beside it), "panel" (image), "spacer", "image" (image), "label" (text, font, align,
+    /// colour), "progress_bar" (value) and "stage_list" (font, marker). "help" names the string a widget shows
+    /// while the pointer rests on it. An image_button's "menu" is for the code that owns the button to read (the tool
     /// row's: screens/park_view/tool_menus.hpp). "size" is [width, height] or one number for both. "place" is an anchor
     /// ("top_left", "top", "top_right", "left", "centre", "right", "bottom_left", "bottom", "bottom_right") with
     /// an "offset" in from it: for a stack, where its run lies; for another widget with a "size", where it lies

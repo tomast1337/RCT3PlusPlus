@@ -676,25 +676,16 @@ namespace rct3::ui::game_skins
     }
 
     /// The bar along the top of the park view.
-    [[nodiscard]] inline screens::park_view::ParkBarStyle park_bar_style(const Palette* p)
+    [[nodiscard]] inline screens::park_view::ParkBarStyle park_bar_style()
     {
         screens::park_view::ParkBarStyle s;
-        s.text_colour = p->text_on_band;
         s.left_frame = "Top_WindowFrame_Left";
         s.divider = "Top_WindowFrame_Middle";
         s.right_frame = "Top_WindowFrame_Right";
-        s.objective_icon = kApprenticeHat;
-        s.speed_icons = { "Top_Pause", "Top_Play", "Top_FastForward", "Top_SuperFastForward" };
         s.picked_speed_icons = { "Top_PauseSelected", "Top_PlaySelected", "Top_FastForwardSelected", "Top_SuperFastForwardSelected" };
-        s.thumb_down = "Top_ThumbsDown";
-        s.thumb_up = "Top_ThumbsUp";
         s.weather_icons = { "IconSun", "IconCloudWithSun", "IconCloud", "IconLightRain", "IconHeavyRain", "IconThunderstorm", "IconSnow" };
-        s.forecast_arrow = "IconWeatherArrow";
-        s.money_trend_icons = { "ArrowUp", "ArrowDown" };
         s.day_mode_icons = { "GUI2_DayNightCycle_DayNight", "GUI2_DayNightCycle_Day", "GUI2_DayNightCycle_Night" };
-        s.highlight_icons = { "Guest_Group_Disabled", "Guest_Group" };
-        s.escaped_icon = "DartCam_TopButton";
-        s.display_icon = "Firework_Icon";
+        s.highlight_on_icon = "Guest_Group";
         return s;
     }
 

@@ -2128,7 +2128,10 @@ namespace rct3::scene::park
                             || entry.item == ui::screens::park_view::ToolItem::SeeThroughGround || entry.item == ui::screens::park_view::ToolItem::AnimalTiles || entry.item == ui::screens::park_view::ToolItem::Grid || entry.item == ui::screens::park_view::ToolItem::Contours || entry.item == ui::screens::park_view::ToolItem::PathHeights || entry.item == ui::screens::park_view::ToolItem::RideHeights || entry.item == ui::screens::park_view::ToolItem::Supports
                             || entry.item == ui::screens::park_view::ToolItem::Options || entry.item == ui::screens::park_view::ToolItem::About || entry.item == ui::screens::park_view::ToolItem::Save || entry.item == ui::screens::park_view::ToolItem::Load || entry.item == ui::screens::park_view::ToolItem::SavedStructures || ui::screens::build::build_list(entry.item) || ui::screens::management::management_topic(entry.item));
             }
-            scene.desktop->root().add<ui::screens::park_view::ParkBar>(std::string(kBarName), skins::park_bar_style(palette), strings);
+            auto bar = ui::screens::park_view::build_park_bar(layout, palette, strings);
+            if (!bar)
+                return std::unexpected(std::format("layout: {}", bar.error()));
+            scene.desktop->root().add<ui::screens::park_view::ParkBar>(std::string(kBarName), skins::park_bar_style(), std::move(*bar), strings);
             // Both round panels stand over the tool row, as the path and land panels do.
             ui::screens::info::InfoPanelStyle info = skins::info_panel_style(palette);
             info.raise = skins::over_tool_row(scene.tool_row_edge) - ui::screens::info::info_panel::kDiscMargin;

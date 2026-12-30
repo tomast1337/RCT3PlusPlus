@@ -4,6 +4,9 @@
 #include "core/types.hpp"
 #include "ui/desktop.hpp"
 #include "ui/game_style.hpp"
+#include "ui/screens/build/enclosures.hpp"
+#include "ui/screens/build/land.hpp"
+#include "ui/screens/build/pools.hpp"
 
 #include <doctest/doctest.h>
 
@@ -23,7 +26,7 @@ namespace
         Fixture()
         {
             strings.add("Path_Left", u"Turn left");
-            panel = &desktop.root().add<FootpathPanel>("paths", game_skins::footpath_panel_style(&builtin_palette(), park_view::ToolRowEdge::Bottom), &strings);
+            panel = &desktop.root().add<FootpathPanel>("paths", game_skins::footpath_panel_style(&builtin_palette(), park_view::ToolRowEdge::Bottom, *read_build_panel(&rct3::ui::builtin_layout(), kFootpathPanelPart)), &strings);
             desktop.layout({ 0, 0, 1000, 700 });
             desktop.update({ });
         }
@@ -201,4 +204,47 @@ TEST_CASE("the panel opens with its route, straight and remove tabs off again")
     f.panel->hide();
     f.open();
     CHECK_FALSE(f.panel->removing());
+}
+
+TEST_CASE("the layout file's build panels stand where the panels stood on a 1280 by 720 screen: over a tool row along the bottom, in the corner beside one on the left")
+{
+    struct Want
+    {
+        park_view::ToolRowEdge edge = park_view::ToolRowEdge::Bottom;
+        Rect disc;
+        Rect close;
+    };
+    for (const Want& want : { Want { park_view::ToolRowEdge::Bottom, { 18, 500, 146, 628 }, { 9, 623, 23, 637 } }, Want { park_view::ToolRowEdge::Left, { 18, 574, 146, 702 }, { 9, 697, 23, 711 } } })
+    {
+        CAPTURE(static_cast<i32>(want.edge));
+        const rct3::ui::InterfaceLayout& layout = rct3::ui::builtin_layout();
+        StringTable strings;
+        Desktop desktop;
+        auto& paths = desktop.root().add<FootpathPanel>("paths", game_skins::footpath_panel_style(&builtin_palette(), want.edge, *read_build_panel(&layout, kFootpathPanelPart)), &strings);
+        auto& land = desktop.root().add<LandPanel>("land", game_skins::land_panel_style(&builtin_palette(), want.edge, *read_build_panel(&layout, kLandPanelPart)), &strings);
+        auto& pools = desktop.root().add<PoolPanel>("pools", game_skins::pool_panel_style(&builtin_palette(), want.edge, *read_build_panel(&layout, kPoolPanelPart)), &strings);
+        auto& enclosures = desktop.root().add<EnclosurePanel>("enclosures", game_skins::enclosure_panel_style(&builtin_palette(), want.edge, *read_build_panel(&layout, kEnclosurePanelPart)), &strings);
+        desktop.layout({ 0, 0, 1280, 720 });
+        CHECK(paths.disc() == want.disc);
+        CHECK(land.disc() == want.disc);
+        CHECK(pools.disc() == want.disc);
+        CHECK(enclosures.disc() == want.disc);
+        for (const Widget* panel : { static_cast<const Widget*>(&paths), static_cast<const Widget*>(&land), static_cast<const Widget*>(&pools), static_cast<const Widget*>(&enclosures) })
+        {
+            CAPTURE(panel->name());
+            CHECK(panel->find("close")->rect() == want.close);
+        }
+        CHECK(paths.find_as<widgets::Button>("hide")->icon == "WhiteArrow_Left");
+        CHECK(land.find_as<widgets::Button>("hide")->icon == "WhiteArrow_Left");
+        CHECK(enclosures.find_as<widgets::Button>("hide")->icon == "WhiteArrow_Left");
+    }
+}
+
+TEST_CASE("a build panel part that names the other corner is an error")
+{
+    const auto other = rct3::ui::parse_layout(R"({ "build.land": { "kind": "round_panel", "place": { "anchor": "bottom_right", "offset": [18, 18] } } })", rct3::ui::builtin_layout());
+    REQUIRE(other);
+    const auto place = read_build_panel(&*other, kLandPanelPart);
+    REQUIRE(!place);
+    CHECK(place.error() == "build.land: this round_panel's anchor is bottom_left");
 }

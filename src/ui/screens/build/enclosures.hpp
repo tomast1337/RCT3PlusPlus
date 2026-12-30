@@ -18,6 +18,7 @@
 #pragma once
 
 #include "core/types.hpp"
+#include "ui/screens/build/paths.hpp"
 #include "ui/screens/info/panel.hpp"
 #include "ui/string_table.hpp"
 #include "ui/widgets/button.hpp"
@@ -32,6 +33,8 @@
 namespace rct3::ui::screens::build
 {
 
+    inline constexpr std::string_view kEnclosurePanelPart = "build.enclosures";
+
     struct EnclosurePanelStyle
     {
         info::CodedInfoPanel coded;
@@ -40,9 +43,9 @@ namespace rct3::ui::screens::build
         std::string hide_icon;  ///< On the button at the band's right end that puts the strip away
         std::string walk_icon;  ///< The switch showing the tiles animals walk on, off and on
         std::string walk_on_icon;
-        std::string turn_icon; ///< The button turning the house being placed
-        /// From the screen's bottom edge to the disc's: the tool row and its open menu stay clear below.
-        f32 bottom = info::info_panel::kDiscMargin;
+        std::string turn_icon;                                                         ///< The button turning the house being placed
+        Point margin { info::info_panel::kDiscMargin, info::info_panel::kDiscMargin }; ///< From the screen's left and bottom edges to the disc
+        f32 raise = 0;                                                                 ///< Of the disc and its close button, clear of the tool row and its open menu
         Color text_colour { };
         Color chosen { }; ///< The ring round the button picked
     };

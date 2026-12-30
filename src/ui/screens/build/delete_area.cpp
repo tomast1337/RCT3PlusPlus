@@ -4,32 +4,38 @@
 #include "core/types.hpp"
 #include "ui/placement.hpp"
 
+#include <algorithm>
+#include <format>
+
 namespace rct3::ui::screens::build
 {
 
-    namespace
+    std::expected<std::unique_ptr<Widget>, std::string> build_delete_area_panel(const InterfaceLayout* layout, std::string_view part, const StringTable* strings)
     {
-        // In units of the desktop.
-        constexpr f32 kMargin = 10;
-        constexpr f32 kButton = 32;
-        constexpr f32 kGap = 8;
-        constexpr f32 kHeight = kMargin * 2 + kButton;
-    } // namespace
+        const BuildContext context { .strings = strings };
+        auto held = build_part(layout, part, &context);
+        if (!held)
+            return held;
+        if ((*held)->placement.offsets.width() <= 0 || (*held)->placement.offsets.height() <= 0)
+            return std::unexpected(std::format("{} needs a size", part));
+        if (std::ranges::none_of((*held)->children(), [](const auto& child) { return dynamic_cast<const widgets::Button*>(child.get()) != nullptr; }))
+            return std::unexpected(std::format("{} needs a button", part));
+        return held;
+    }
 
-    DeleteAreaPanel::DeleteAreaPanel(std::string name, const DeleteAreaPanelStyle* style, const StringTable* strings)
+    DeleteAreaPanel::DeleteAreaPanel(std::string name, std::unique_ptr<Widget> held, f32 bottom)
         : Widget(std::move(name))
     {
-        const f32 buttons = style->remove.empty() ? 1 : 2;
-        placement = bottom_left(0, style->bottom, kMargin * 2 + kButton * buttons + kGap * (buttons - 1), kHeight);
-        add<widgets::Panel>("back", style->back);
-        clear_ = &add<widgets::Button>(style->clear, style->button, style->clear);
-        clear_->tooltip = strings->get(style->clear_help);
-        clear_->placement = top_left(kMargin, kMargin, kButton, kButton);
-        if (!style->remove.empty())
+        placement = bottom_left(0, bottom, held->placement.offsets.width(), held->placement.offsets.height());
+        while (!held->children().empty())
         {
-            delete_ = &add<widgets::Button>(style->remove, style->button, style->remove);
-            delete_->tooltip = strings->get(style->remove_help);
-            delete_->placement = top_left(kMargin + kButton + kGap, kMargin, kButton, kButton);
+            Widget* child = held->children().front().get();
+            adopt(held->remove(child));
+            // The first button clears, the second deletes.
+            if (auto* button = dynamic_cast<widgets::Button*>(child); button && clear_ == nullptr)
+                clear_ = button;
+            else if (button && delete_ == nullptr)
+                delete_ = button;
         }
         set_marked(false);
     }

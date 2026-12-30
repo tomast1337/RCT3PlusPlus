@@ -591,7 +591,13 @@ namespace rct3::scene
             const ui::StringTable& strings = *assets->strings;
             auto panel = panel_of(scene);
             if (!panel)
-                panel = scene->desktop->root().add<ui::screens::build::LandPanel>(std::string(kPanelName), ui::game_skins::land_panel_style(&assets->palette, scene->tool_row_edge), &strings);
+            {
+                // The layout was checked when the program started.
+                auto place = ui::screens::build::read_build_panel(scene->layout, ui::screens::build::kLandPanelPart);
+                if (!place)
+                    return;
+                panel = scene->desktop->root().add<ui::screens::build::LandPanel>(std::string(kPanelName), ui::game_skins::land_panel_style(&assets->palette, scene->tool_row_edge, std::move(*place)), &strings);
+            }
             std::vector<ui::screens::build::LandTab> tabs;
             ui::screens::build::LandPick chosen;
             if (l.tool == LandTools::Tool::Buy)

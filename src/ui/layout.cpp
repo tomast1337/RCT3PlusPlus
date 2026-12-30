@@ -10,8 +10,13 @@
 #include "ui/font/set.hpp"
 #include "ui/game_style.hpp"
 #include "ui/placement.hpp"
+#include "ui/screens/build/delete_area.hpp"
 #include "ui/screens/build/designs.hpp"
+#include "ui/screens/build/enclosures.hpp"
+#include "ui/screens/build/land.hpp"
+#include "ui/screens/build/paths.hpp"
 #include "ui/screens/build/picker.hpp"
+#include "ui/screens/build/pools.hpp"
 #include "ui/screens/career/picker.hpp"
 #include "ui/screens/dialogs/about.hpp"
 #include "ui/screens/dialogs/files.hpp"
@@ -147,6 +152,13 @@ namespace rct3::ui
             // The build screens (screens/build/).
             screens::build::kPickerPart,
             screens::build::kDesignsPart,
+            screens::build::kDeleteAreaPart,
+            screens::build::kStructureGrabPart,
+            screens::build::kStructurePlacePart,
+            screens::build::kFootpathPanelPart,
+            screens::build::kLandPanelPart,
+            screens::build::kPoolPanelPart,
+            screens::build::kEnclosurePanelPart,
         };
         constexpr std::string_view kTemplates = "templates";
         constexpr std::string_view kBuiltinFolder = "ui/layout/";
@@ -835,6 +847,16 @@ namespace rct3::ui
             return std::unexpected(picker.error());
         if (const auto designs = screens::build::build_design_browser(layout, &builtin_palette()); !designs)
             return std::unexpected(designs.error());
+        for (const std::string_view part : { screens::build::kDeleteAreaPart, screens::build::kStructureGrabPart, screens::build::kStructurePlacePart })
+        {
+            if (const auto panel = screens::build::build_delete_area_panel(layout, part, nullptr); !panel)
+                return std::unexpected(panel.error());
+        }
+        for (const std::string_view part : { screens::build::kFootpathPanelPart, screens::build::kLandPanelPart, screens::build::kPoolPanelPart, screens::build::kEnclosurePanelPart })
+        {
+            if (const auto place = screens::build::read_build_panel(layout, part); !place)
+                return std::unexpected(place.error());
+        }
         return { };
     }
 

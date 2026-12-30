@@ -33,6 +33,16 @@ namespace rct3::ui::screens::build
         return { std::round(info::info_panel::kRingRadius * std::cos(a)), std::round(-info::info_panel::kRingRadius * std::sin(a)) };
     }
 
+    std::expected<BuildPanelPlace, std::string> read_build_panel(const InterfaceLayout* layout, std::string_view part)
+    {
+        info::InfoPanelStyle read;
+        if (const auto ok = info::read_info_panel(layout, part, &read); !ok)
+            return std::unexpected(ok.error());
+        if (!read.left)
+            return std::unexpected(std::format("{}: this round_panel's anchor is bottom_left", part));
+        return BuildPanelPlace { .margin = read.margin, .hide_icon = std::move(read.hide_icon) };
+    }
+
     FootpathPanel::FootpathPanel(std::string name, FootpathPanelStyle style, const StringTable* strings)
         : Widget(std::move(name))
         , style_(std::move(style))
@@ -81,7 +91,7 @@ namespace rct3::ui::screens::build
         close_ = &add<widgets::Button>("close", std::string { }, style_.close_icon);
         hide_ = &add<widgets::Button>("hide", std::string { }, style_.hide_icon);
         hide_->icon_scale = 0.5f; // The arrow's picture is twice the band's room
-        close_->placement = bottom_left(footpath_panel::kCloseLeft, style_.bottom - info::info_panel::kDiscMargin + footpath_panel::kCloseBottom, info::info_panel::kCloseSize, info::info_panel::kCloseSize);
+        close_->placement = bottom_left(footpath_panel::kCloseLeft, style_.raise + footpath_panel::kCloseBottom, info::info_panel::kCloseSize, info::info_panel::kCloseSize);
         visible = false;
         mark();
     }
@@ -196,8 +206,8 @@ namespace rct3::ui::screens::build
     Rect FootpathPanel::disc() const
     {
         const Rect r = rect();
-        const f32 left = r.x0 + info::info_panel::kDiscMargin;
-        const f32 bottom = r.y1 - style_.bottom;
+        const f32 left = r.x0 + style_.margin.x;
+        const f32 bottom = r.y1 - style_.margin.y - style_.raise;
         return { left, bottom - info::info_panel::kDisc, left + info::info_panel::kDisc, bottom };
     }
 

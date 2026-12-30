@@ -37,7 +37,7 @@ namespace rct3::ui::screens::build
         close_ = &add<widgets::Button>("close", std::string { }, style_.close_icon);
         hide_ = &add<widgets::Button>("hide", std::string { }, style_.hide_icon);
         hide_->icon_scale = 0.5f; // The arrow's picture is twice the band's room
-        close_->placement = bottom_left(land_panel::kCloseLeft, style_.bottom - info::info_panel::kDiscMargin + land_panel::kCloseBottom, info::info_panel::kCloseSize, info::info_panel::kCloseSize);
+        close_->placement = bottom_left(land_panel::kCloseLeft, style_.raise + land_panel::kCloseBottom, info::info_panel::kCloseSize, info::info_panel::kCloseSize);
         visible = false;
     }
 
@@ -119,8 +119,8 @@ namespace rct3::ui::screens::build
     Rect LandPanel::disc() const
     {
         const Rect r = rect();
-        const f32 left = r.x0 + info::info_panel::kDiscMargin;
-        const f32 bottom = r.y1 - style_.bottom;
+        const f32 left = r.x0 + style_.margin.x;
+        const f32 bottom = r.y1 - style_.margin.y - style_.raise;
         return { left, bottom - info::info_panel::kDisc, left + info::info_panel::kDisc, bottom };
     }
 

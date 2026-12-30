@@ -135,8 +135,9 @@ namespace rct3::scene::park::frame
                         scene->deleting.tool = tool;
                     if (!out && tool == DeleteTools::Tool::Area)
                     {
-                        const auto style = skins::delete_area_panel_style(scene->tool_row_edge);
-                        desktop.root().add<ui::screens::build::DeleteAreaPanel>(std::string(kDeleteAreaName), &style, &*assets->strings);
+                        // The layout was checked when the program started.
+                        if (auto held = ui::screens::build::build_delete_area_panel(scene->layout, ui::screens::build::kDeleteAreaPart, &*assets->strings))
+                            desktop.root().add<ui::screens::build::DeleteAreaPanel>(std::string(kDeleteAreaName), std::move(*held), skins::over_tool_row(scene->tool_row_edge));
                     }
                 }
                 else if (*item == ui::screens::park_view::ToolItem::StructureGrab || *item == ui::screens::park_view::ToolItem::StructureList)

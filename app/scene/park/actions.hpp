@@ -9,17 +9,22 @@
 #include "ui/actions.hpp"
 #include "ui/interface_assets.hpp"
 
-namespace rct3::scene::park
+namespace rct3::ui
 {
 
     /// What the park's actions get as their call's context, for as long as the frame runs them.
     struct ActionContext
     {
         render::Device* device = nullptr;
-        ParkScene* scene = nullptr;
-        ui::InterfaceAssets* assets = nullptr;
+        scene::park::ParkScene* scene = nullptr;
+        InterfaceAssets* assets = nullptr;
         const config::game::GameOptions* options = nullptr;
     };
+
+} // namespace rct3::ui
+
+namespace rct3::scene::park
+{
 
     void add_park_actions(ui::ActionTable* table);
 

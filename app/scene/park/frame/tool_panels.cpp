@@ -101,7 +101,7 @@ namespace rct3::scene::park::frame
             }
             // What the interface's buttons asked for since the last frame, done here, between the interface's
             // update and the frame's own use of it, where windows may open and close.
-            ActionContext context { device, scene, assets, options };
+            ui::ActionContext context { device, scene, assets, options };
             scene->interface_actions->context = &context;
             scene->interface_actions->run_pressed();
             scene->interface_actions->context = nullptr;

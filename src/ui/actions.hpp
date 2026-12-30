@@ -16,10 +16,15 @@
 namespace rct3::ui
 {
 
+    /// What the actions work on. The interface only hands it on: the program that owns the table says what it is.
+    // shortcut: one kind of context for the whole program, the park's; make the table a template of its context
+    // when a second owner wants another.
+    struct ActionContext;
+
     struct ActionCall
     {
-        void* context = nullptr; ///< What the table's owner set for its actions; they know its type
-        std::string_view arg;    ///< The layout file's "with"; empty without one
+        ActionContext* context = nullptr; ///< What the table's owner set for its actions
+        std::string_view arg;             ///< The layout file's "with"; empty without one
     };
 
     using NativeAction = void (*)(ActionCall*);
@@ -49,7 +54,7 @@ namespace rct3::ui
             NativeAction run = nullptr;
         };
         std::vector<Entry> entries;
-        void* context = nullptr;
+        ActionContext* context = nullptr;
         std::vector<const Behaviour*> pressed; ///< Since the last run_pressed(), in order
 
         void add(std::string name, NativeAction run)

@@ -19,13 +19,16 @@ namespace
 {
     struct Fixture
     {
+        StringTable strings;
         Desktop desktop;
         ConstructionPanel* panel = nullptr;
 
         Fixture()
         {
+            strings.add("ATE_TT_HeightMarks", u"Heights");
+            strings.add("ATE_TT_Chain", u"Chain");
             const auto panel_style = game_skins::construction_panel_style(&builtin_palette());
-            panel = &desktop.root().add<ConstructionPanel>("construction", &panel_style, std::array<std::u16string, cp::kToggles> { u"Chain", u"Enclosed", u"Water", u"Wide", u"Booster" }, u"Demolish");
+            panel = &desktop.root().add<ConstructionPanel>("construction", &panel_style, *build_construction_panel(&rct3::ui::builtin_layout(), &panel_style, &builtin_palette(), &strings));
             desktop.layout({ 0, 0, 1280, 720 });
             desktop.update({ });
         }
@@ -433,4 +436,42 @@ TEST_CASE("the split button shows the picture of its state, right of the new str
     CHECK(f.panel->split_button().rect().x1 < f.panel->list().rect().x0);
     f.press(&f.panel->split_button());
     CHECK(f.panel->take_event() == ConstructionEvent { ConstructionAction::Split, 0 });
+}
+
+TEST_CASE("the layout file's track controls stand where the panel had them on a 1280 by 720 screen")
+{
+    Fixture f;
+    f.panel->show(straight());
+    f.desktop.layout({ 0, 0, 1280, 720 });
+    CHECK(f.panel->rect() == Rect { 0, 0, 652, 100 });
+    CHECK(f.panel->curve_button(0).rect() == Rect { 40, 7, 68, 32 });
+    CHECK(f.panel->curve_button(6).rect() == Rect { 220, 7, 248, 32 });
+    CHECK(f.panel->slope_button(0).rect() == Rect { 40, 33, 69, 63 });
+    CHECK(f.panel->slope_button(6).rect() == Rect { 220, 33, 249, 63 });
+    CHECK(f.panel->complete_button().rect() == Rect { 278, 70, 318, 98 });
+    CHECK(f.panel->demolish_button().rect() == Rect { 322, 72, 362, 98 });
+    CHECK(f.panel->heights_button().rect() == Rect { 366, 70, 406, 98 });
+    CHECK(f.panel->new_segment_button().rect() == Rect { 410, 70, 450, 98 });
+    CHECK(f.panel->piece_label().rect().x0 == 40);
+    CHECK(f.panel->piece_label().rect().y0 == 72);
+    CHECK(f.panel->piece_label().rect().y1 == 87);
+    CHECK(f.panel->list().rect().y0 == 2);
+    CHECK(f.panel->list().rect().x1 == 640);
+    CHECK(f.panel->list().rect().y1 == 96);
+    CHECK(f.panel->complete_button().icon == "AttractionEditor_IconForwardOn");
+    CHECK(f.panel->demolish_button().icon == "AttractionEditor_IconDeleteOn");
+    CHECK(f.panel->new_segment_button().icon == "IconAttractionEditorNewTrackSegment");
+    CHECK(f.panel->toggle_button(0).tooltip == u"Chain");
+    CHECK(f.panel->heights_help == u"Heights");
+    CHECK(f.panel->list().style.row_height == game_skins::row_bands(&builtin_palette()).height);
+}
+
+TEST_CASE("a track part that lacks a widget the panel finds is an error")
+{
+    const auto without = rct3::ui::parse_layout(R"({ "build.track": { "kind": "group", "size": [652, 100], "children": [ { "kind": "label", "name": "piece" } ] } })", rct3::ui::builtin_layout());
+    REQUIRE(without);
+    const auto panel_style = game_skins::construction_panel_style(&builtin_palette());
+    const auto held = build_construction_panel(&*without, &panel_style, &builtin_palette(), nullptr);
+    REQUIRE(!held);
+    CHECK(held.error() == "build.track needs a button named AttractionEditor_IconCurveL3");
 }

@@ -81,9 +81,6 @@ namespace rct3::scene::track
         /// How far each joint may be turned either way, degrees, and the spinners' step.
         constexpr i32 kArmTurns = 360;
         constexpr i32 kArmStep = 10;
-        /// In the order of rct3::park::track::PieceToggle.
-        constexpr std::array<std::string_view, rct3::park::track::kPieceToggles> kToggleHelps { "ATE_TT_Chain", "ATE_TT_Enclosed", "ATE_TT_Water", "ATE_TT_Wide", "ATE_TT_Booster" };
-        constexpr std::string_view kDemolishHelp = "ATE_TT_Demolish";
         constexpr std::string_view kCannotPlace = "IllegalTrackPlacement";
         constexpr std::string_view kNotOwned = "PlaceObject_NotOwned"; ///< A piece off land the park owns
         constexpr std::string_view kInGround = "PlaceObject_IntersectsGround";
@@ -108,9 +105,6 @@ namespace rct3::scene::track
             { 2, "TrackSpecialIcon_StraightBlockBrakes" },
         } };
         constexpr units::Pace kMostBrakeSpeed { 30 }; ///< Past the fastest coasters' top speeds
-        constexpr std::string_view kCompleteHelp = "ATE_TT_Autocomplete";
-        constexpr std::string_view kNewSegmentHelp = "ATE_TT_NewTrackSegment";
-        constexpr std::string_view kSplitHelp = "ATE_TT_Split";
         /// Ends tried before finishing a track gives up, and each frame, a few seconds at most.
         constexpr usize kCompletionTries = 20000;
         constexpr usize kCompletionTriesPerFrame = 300;
@@ -732,18 +726,14 @@ namespace rct3::scene::track
         if (!scene->desktop->root().find(kPanelName))
         {
             const auto panel_style = ui::game_skins::construction_panel_style(&assets->palette);
+            // The layout was checked when the program started.
+            auto held = ui::screens::build::build_construction_panel(scene->layout, &panel_style, &assets->palette, &*assets->strings);
+            if (!held)
+                return false;
             const ui::screens::info::InfoPage info_page;
             placing->show_page(&info_page); // Of a ride's looks, say, its window left open
-            auto& panel = placing->body().add<ui::screens::build::ConstructionPanel>("construction", &panel_style, std::array { std::u16string(assets->strings->get(kToggleHelps[0])), std::u16string(assets->strings->get(kToggleHelps[1])), std::u16string(assets->strings->get(kToggleHelps[2])), std::u16string(assets->strings->get(kToggleHelps[3])), std::u16string(assets->strings->get(kToggleHelps[4])) }, std::u16string(assets->strings->get(kDemolishHelp)));
-            panel.placement = ui::top_left(-kControlsLeft, -kControlsTop, ui::screens::build::construction_panel::kWidth, ui::screens::build::construction_panel::kHeight);
-            panel.complete_button().tooltip = assets->strings->get(kCompleteHelp);
-            panel.new_segment_button().tooltip = assets->strings->get(kNewSegmentHelp);
-            panel.split_button().tooltip = assets->strings->get(kSplitHelp);
-            panel.heights_help = assets->strings->get("ATE_TT_HeightMarks");
-            panel.facing_button().tooltip = assets->strings->get("ATE_TT_SpinAngle");
-            using enum ui::screens::build::PieceParam;
-            for (const auto& [param, help] : { std::pair { CarTurn, "TrackDesigner_CarSpin_TT" }, std::pair { HoldingTime, "TrackDesigner_HoldingTime_TT" }, std::pair { Speed, "TrackDesigner_BrakeSpeed_TT" } })
-                panel.param_spinner(param).tooltip = assets->strings->get(help);
+            auto& panel = placing->body().add<ui::screens::build::ConstructionPanel>("construction", &panel_style, std::move(*held));
+            panel.placement = ui::top_left(-kControlsLeft, -kControlsTop, panel.placement.offsets.width(), panel.placement.offsets.height());
             panel.heights_locked_help = assets->strings->get("ATE_TT_HeightMarksLocked");
         }
         // A ride that is one building is set down whole, as a flat ride is: the round panel shows no strip,

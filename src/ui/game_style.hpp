@@ -518,7 +518,21 @@ namespace rct3::ui::game_skins
         t.spinner = { { "spinner", spinner_style(p) } };
         t.table = { { "table", column_table_style(p) } };
         t.tabs = { { "tabs", tabs_style(p) } };
-        t.list = { { "list", list_box_style(p) } };
+        // The build screens (screens/build/): plain striped rows on the panel's paper, as the game lists
+        // a track's special pieces. The picked row is a flat light band, not a lozenge, and the marks sit
+        // flush before the name.
+        widgets::ListBoxStyle plain_rows = list_box_style(p);
+        plain_rows.background.clear();
+        plain_rows.focused.clear();
+        const widgets::RowBands rows = row_bands(p);
+        plain_rows.stripe = rows.stripe;
+        plain_rows.row_height = rows.height;
+        plain_rows.padding = { };
+        plain_rows.selection_skin.clear();
+        plain_rows.selection_colour = rows.band;
+        plain_rows.text_indent = 0;
+        plain_rows.icon_gap = 0;
+        t.list = { { "list", list_box_style(p) }, { "plain_rows", std::move(plain_rows) } };
         t.window = { { "window", window_style(p) }, { "mini_window", mini_window_style(p) } };
         return t;
     }
@@ -939,7 +953,6 @@ namespace rct3::ui::game_skins
     [[nodiscard]] inline screens::build::ConstructionPanelStyle construction_panel_style(const Palette* p)
     {
         screens::build::ConstructionPanelStyle s;
-        s.text_colour = p->text;
         constexpr std::string_view kIcon = "AttractionEditor_Icon";
         const auto named = [&](std::string_view what) { return std::string(kIcon) + std::string(what); };
         s.curves = { named("CurveL3"), named("CurveL2"), named("CurveL1"), named("Curve0"), named("CurveR1"), named("CurveR2"), named("CurveR3") };
@@ -947,29 +960,10 @@ namespace rct3::ui::game_skins
         s.banks = { named("BankL3"), named("BankL2"), named("BankL1"), named("Bank0"), named("BankR1"), named("BankR2"), named("BankR3"), named("BankInv") };
         s.dial = "AttractionEditor_BankBackground";
         s.toggles = { named("Chain"), named("Enclosed"), named("Water"), named("Wide"), named("Booster") };
-        s.demolish = named("DeleteOn");
-        s.complete = named("ForwardOn");
-        s.new_segment = "IconAttractionEditorNewTrackSegment";
         s.split = { named("SplitState1"), named("SplitState2"), named("SplitState3") };
         s.heights = named("RideHeights");
         s.heights_on = named("RideHeightsOn");
-        // Plain striped rows on the panel's paper, as the game lists them.
-        s.list = list_box_style(p);
-        s.list.background.clear();
-        s.list.focused.clear();
-        const widgets::RowBands rows = row_bands(p);
-        s.list.stripe = rows.stripe;
-        s.list.row_height = rows.height;
-        s.list.padding = { };
-        // The picked row is a flat light band, not a lozenge, and the marks sit flush before the name.
-        s.list.selection_skin.clear();
-        s.list.selection_colour = rows.band;
-        s.list.text_indent = 0;
-        s.list.icon_gap = 0;
-        s.list_bar = scroll_bar_style(p, widgets::Orientation::Vertical);
         s.divider = p->panel_edge;
-        s.param_icons = { "TrackPieceParam_Angle", "TrackPieceParam_Time", "TrackPieceParam_Speed" };
-        s.param = spinner_style(p);
         s.facing = named("SpinAngleState");
         return s;
     }

@@ -1,0 +1,58 @@
+{
+  "about": "The panels in the park view's bottom-left corner that build: the small panels of the area delete and structure tools, and the round panels that lay paths, shape the ground, build pools and enclosures. The file templates.json beside this one tells how these files are read.",
+  "build.delete_area": {
+    "about": "The small panel shown while the area delete tool is out: a group of the panel's size, standing on the screen's left edge over the tool row. Its first button clears the tiles marked, its second, if it has one, deletes what stands on them; the game finds them by their order, and scripts by their names.",
+    "kind": "group",
+    "size": [92, 52],
+    "children": [
+      { "kind": "panel", "name": "back", "image": "CircularPanelDialog" },
+      { "use": "area_button", "name": "GUI2_DeleteSelection_ClearIcon", "icon": "GUI2_DeleteSelection_ClearIcon", "help": "GUI2_DeleteSelection_ClearHelp", "place": { "anchor": "top_left", "offset": [10, 10], "size": 32 } },
+      { "use": "area_button", "name": "GUI2_DeleteSelection_DeleteIcon", "icon": "GUI2_DeleteSelection_DeleteIcon", "help": "GUI2_DeleteSelection_DeleteHelp", "place": { "anchor": "top_left", "offset": [50, 10], "size": 32 } }
+    ]
+  },
+  "build.structure_grab": {
+    "about": "The small panel shown while a structure is picked out to save: as build.delete_area, its first button clearing the marks and its second saving what stands on them.",
+    "kind": "group",
+    "size": [92, 52],
+    "children": [
+      { "kind": "panel", "name": "back", "image": "CircularPanelDialog" },
+      { "use": "area_button", "name": "SavedSelectionGrabber_ClearIcon", "icon": "SavedSelectionGrabber_ClearIcon", "help": "SavedSelectionGrabber_TT_Clear", "place": { "anchor": "top_left", "offset": [10, 10], "size": 32 } },
+      { "use": "area_button", "name": "SavedSelectionGrabber_SaveIcon", "icon": "SavedSelectionGrabber_SaveIcon", "help": "SavedSelectionGrabber_TT_Save", "place": { "anchor": "top_left", "offset": [50, 10], "size": 32 } }
+    ]
+  },
+  "build.structure_place": {
+    "about": "The small panel shown while a saved structure is placed: as build.delete_area, with one button, which turns the structure.",
+    "kind": "group",
+    "size": [52, 52],
+    "children": [
+      { "kind": "panel", "name": "back", "image": "CircularPanelDialog" },
+      { "use": "area_button", "name": "IconAttractionEditorRotate", "icon": "IconAttractionEditorRotate", "help": "SavedSelectionPlacer_TT_Rotate", "place": { "anchor": "top_left", "offset": [10, 10], "size": 32 } }
+    ]
+  },
+  "build.paths": {
+    "about": "The round panel that lays paths and queues. Its settings are park.info_panel's, with the disc always in the bottom-left corner: place says how far it is from the screen's two edges there (above the tool row it stands clear of the row and its menu, whatever the offset says), hide_icon is the arrow on the button that puts the strip away. The disc, the ring of tabs and the strip's pages are worked out in code.",
+    "kind": "round_panel",
+    "place": { "anchor": "bottom_left", "offset": [18, 18] },
+    "hide_icon": "WhiteArrow_Left"
+  },
+  "build.land": {
+    "about": "The round panel that shapes and paints the ground. Its settings are build.paths's.",
+    "kind": "round_panel",
+    "place": { "anchor": "bottom_left", "offset": [18, 18] },
+    "hide_icon": "WhiteArrow_Left"
+  },
+  "build.pools": {
+    "about": "The round panel that builds swimming pools. Its settings are build.paths's; it has no button that puts its strip away, so hide_icon shows nowhere.",
+    "kind": "round_panel",
+    "place": { "anchor": "bottom_left", "offset": [18, 18] }
+  },
+  "build.enclosures": {
+    "about": "The round panel that builds animal enclosures. Its settings are build.paths's.",
+    "kind": "round_panel",
+    "place": { "anchor": "bottom_left", "offset": [18, 18] },
+    "hide_icon": "WhiteArrow_Left"
+  },
+  "templates": {
+    "area_button": { "kind": "button", "skin": "MenuButtonSmall" }
+  }
+}

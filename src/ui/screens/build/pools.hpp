@@ -45,6 +45,8 @@ namespace rct3::ui::screens::build
     /// The paths page's controls: the path panel's, in their order, but its cut switch.
     inline constexpr usize kPoolPathControls = kFootpathControls - 1;
 
+    inline constexpr std::string_view kPoolPanelPart = "build.pools";
+
     struct PoolPanelStyle
     {
         /// Each path control's picture when it can be used and when it cannot, and its help (strings keys).
@@ -52,11 +54,11 @@ namespace rct3::ui::screens::build
         std::array<std::string, kPoolPathControls> path_unusable_icons;
         std::array<std::string, kPoolPathControls> path_help;
         info::CodedInfoPanel coded;
-        std::string tab_face;         ///< Behind each tab's icon
-        std::string close_icon;       ///< On the close button
-        widgets::SpinnerStyle height; ///< The surface height
-        /// From the screen's bottom edge to the disc's: the tool row and its open menu stay clear below.
-        f32 bottom = info::info_panel::kDiscMargin;
+        std::string tab_face;                                                          ///< Behind each tab's icon
+        std::string close_icon;                                                        ///< On the close button
+        widgets::SpinnerStyle height;                                                  ///< The surface height
+        Point margin { info::info_panel::kDiscMargin, info::info_panel::kDiscMargin }; ///< From the screen's left and bottom edges to the disc
+        f32 raise = 0;                                                                 ///< Of the disc and its close button, clear of the tool row and its open menu
         Color text_colour { };
         Color chosen { }; ///< Behind the chosen buttons
     };

@@ -209,7 +209,13 @@ namespace rct3::scene
         if (panel && panel->showing())
             return stop_enclosing(scene);
         if (!panel)
-            panel = scene->desktop->root().add<ui::screens::build::EnclosurePanel>(std::string(kPanelName), ui::game_skins::enclosure_panel_style(&assets->palette, scene->tool_row_edge), &*assets->strings);
+        {
+            // The layout was checked when the program started.
+            auto place = ui::screens::build::read_build_panel(scene->layout, ui::screens::build::kEnclosurePanelPart);
+            if (!place)
+                return;
+            panel = scene->desktop->root().add<ui::screens::build::EnclosurePanel>(std::string(kPanelName), ui::game_skins::enclosure_panel_style(&assets->palette, scene->tool_row_edge, std::move(*place)), &*assets->strings);
+        }
         const Offered offer = offered(&scene->build);
         // Each choice's help is its name, and its price where it has one, as the game's tooltips have them.
         const auto choices = [&](const std::vector<const rct3::park::BuildItem*>& items) {

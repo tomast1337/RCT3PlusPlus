@@ -42,7 +42,7 @@ namespace rct3::ui::screens::build
         status_->style.colour = style_.text_colour;
         status_->style.vertical = Align::Centre;
         close_ = &add<widgets::Button>("close", std::string { }, style_.close_icon);
-        close_->placement = bottom_left(pool_panel::kCloseLeft, style_.bottom - info::info_panel::kDiscMargin + pool_panel::kCloseBottom, info::info_panel::kCloseSize, info::info_panel::kCloseSize);
+        close_->placement = bottom_left(pool_panel::kCloseLeft, style_.raise + pool_panel::kCloseBottom, info::info_panel::kCloseSize, info::info_panel::kCloseSize);
         for (usize i = 0; i < tabs_.size(); ++i)
         {
             widgets::Button& b = add<widgets::Button>(std::string(kTabIcons[i]), style_.tab_face, std::string(kTabIcons[i]));
@@ -155,8 +155,8 @@ namespace rct3::ui::screens::build
     Rect PoolPanel::disc() const
     {
         const Rect r = rect();
-        const f32 left = r.x0 + info::info_panel::kDiscMargin;
-        const f32 bottom = r.y1 - style_.bottom;
+        const f32 left = r.x0 + style_.margin.x;
+        const f32 bottom = r.y1 - style_.margin.y - style_.raise;
         return { left, bottom - info::info_panel::kDisc, left + info::info_panel::kDisc, bottom };
     }
 

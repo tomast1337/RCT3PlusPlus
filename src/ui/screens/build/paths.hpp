@@ -18,6 +18,7 @@
 #pragma once
 
 #include "core/types.hpp"
+#include "ui/layout.hpp"
 #include "ui/panel_look.hpp"
 #include "ui/screens/info/panel.hpp"
 #include "ui/string_table.hpp"
@@ -28,8 +29,10 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -39,6 +42,22 @@ namespace rct3::ui::screens::build
     /// The panel's controls, in the order of park::PathControl.
     inline constexpr usize kFootpathControls = 10;
 
+    inline constexpr std::string_view kFootpathPanelPart = "build.paths";
+
+    /// What a layout part of kind "round_panel" says of one of the build panels, whose disc stands in the
+    /// bottom-left corner.
+    struct BuildPanelPlace
+    {
+        Point margin { info::info_panel::kDiscMargin, info::info_panel::kDiscMargin }; ///< From the screen's left and bottom edges to the disc
+        std::string hide_icon;                                                         ///< On the button that puts the strip away
+    };
+    /// As info::read_info_panel reads `part`, and an error when it names the bottom-right corner: the build
+    /// panels are drawn with the disc on the left only.
+    // shortcut: a panel takes its part when it is made (the path panel with the park, the others when first
+    // opened), so a file changed while the game runs shows in the next park; make the panels again in
+    // build_park_layout_parts once their arrangement is edited live.
+    [[nodiscard]] std::expected<BuildPanelPlace, std::string> read_build_panel(const InterfaceLayout* layout, std::string_view part);
+
     struct FootpathPanelStyle
     {
         PanelLook look = PanelLook::Coded;
@@ -47,8 +66,8 @@ namespace rct3::ui::screens::build
         std::string close_icon; ///< On the close button
         std::string hide_icon;  ///< On the button at the band's right end that puts the strip away
         std::string controls_icon;
-        /// From the screen's bottom edge to the disc's: the tool row and its open menu stay clear below.
-        f32 bottom = info::info_panel::kDiscMargin;
+        Point margin { info::info_panel::kDiscMargin, info::info_panel::kDiscMargin }; ///< From the screen's left and bottom edges to the disc
+        f32 raise = 0;                                                                 ///< Of the disc and its close button, clear of the tool row and its open menu
         std::string follow_icon;
         std::string route_icon;
         std::string remove_icon;

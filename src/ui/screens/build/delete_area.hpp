@@ -3,32 +3,34 @@
 // The small panel shown while the area delete tool is out, over the tool row: a button that clears the tiles
 // marked so far and one that deletes what stands on them. The owner takes what was asked with take_action().
 // The structure tools use it too, with their own pictures and help: picking out a structure (clear the marks,
-// save them), and placing one (a lone turn button, as the second is left out when its picture is empty).
+// save them), and placing one (a lone turn button).
+//
+// What each of the three holds is a part of the layout files (build_delete_area_panel): the panel's size, its
+// back and its buttons, of which the first clears and the second, when there is one, deletes.
 #pragma once
 
 #include "core/types.hpp"
+#include "ui/layout.hpp"
 #include "ui/string_table.hpp"
 #include "ui/widgets/button.hpp"
-#include "ui/widgets/panel.hpp"
 
 #include <cstdint>
+#include <expected>
+#include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace rct3::ui::screens::build
 {
 
-    struct DeleteAreaPanelStyle
-    {
-        std::string back;   ///< Behind the whole panel
-        std::string button; ///< Each button's face
-        std::string clear;
-        std::string remove;                                        ///< Empty for no second button
-        std::string clear_help = "GUI2_DeleteSelection_ClearHelp"; ///< String keys
-        std::string remove_help = "GUI2_DeleteSelection_DeleteHelp";
-        f32 bottom = 0; ///< Its bottom edge, up from the screen's
-    };
+    inline constexpr std::string_view kDeleteAreaPart = "build.delete_area";
+    inline constexpr std::string_view kStructureGrabPart = "build.structure_grab";
+    inline constexpr std::string_view kStructurePlacePart = "build.structure_place";
+
+    /// The layout's `part`, one of the three above, built: an error when it has no size or holds no button.
+    [[nodiscard]] std::expected<std::unique_ptr<Widget>, std::string> build_delete_area_panel(const InterfaceLayout* layout, std::string_view part, const StringTable* strings);
 
     enum class DeleteAreaAction : u8
     {
@@ -39,7 +41,8 @@ namespace rct3::ui::screens::build
     class DeleteAreaPanel : public Widget
     {
     public:
-        DeleteAreaPanel(std::string name, const DeleteAreaPanelStyle* style, const StringTable* strings);
+        /// `held` is what build_delete_area_panel gave. `bottom`: of its bottom edge, up from the screen's.
+        DeleteAreaPanel(std::string name, std::unique_ptr<Widget> held, f32 bottom);
 
         /// What a button asked for since the last call.
         [[nodiscard]] std::optional<DeleteAreaAction> take_action()

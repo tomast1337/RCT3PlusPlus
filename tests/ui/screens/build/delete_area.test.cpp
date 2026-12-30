@@ -3,8 +3,11 @@
 
 #include "ui/desktop.hpp"
 #include "ui/game_style.hpp"
+#include "ui/widgets/panel.hpp"
 
 #include <doctest/doctest.h>
+#include <string_view>
+#include <vector>
 
 using namespace rct3;
 using namespace rct3::ui;
@@ -22,8 +25,7 @@ namespace
 
         Fixture()
         {
-            const auto panel_style = game_skins::delete_area_panel_style(park_view::ToolRowEdge::Bottom);
-            panel = &desktop.root().add<DeleteAreaPanel>("delete_area", &panel_style, &strings);
+            panel = &desktop.root().add<DeleteAreaPanel>("delete_area", *build_delete_area_panel(&rct3::ui::builtin_layout(), kDeleteAreaPart, &strings), game_skins::over_tool_row(park_view::ToolRowEdge::Bottom));
             frame();
         }
 
@@ -60,4 +62,52 @@ TEST_CASE("the area panel tells which button was pressed, once")
     CHECK_FALSE(f.panel->take_action());
     f.click("GUI2_DeleteSelection_DeleteIcon");
     CHECK(f.panel->take_action() == DeleteAreaAction::Delete);
+}
+
+TEST_CASE("the layout file's small panels put their back and buttons where the panels have them on a 1280 by 720 screen")
+{
+    struct Want
+    {
+        std::string_view part;
+        f32 menus_above = 0; ///< Smaller menus open over the tool row's
+        Rect rect;
+        std::vector<std::string_view> buttons;
+    };
+    for (const Want& want : {
+             Want { kDeleteAreaPart, 0, { 0, 576, 92, 628 }, { "GUI2_DeleteSelection_ClearIcon", "GUI2_DeleteSelection_DeleteIcon" } },
+             Want { kStructureGrabPart, 1, { 0, 536, 92, 588 }, { "SavedSelectionGrabber_ClearIcon", "SavedSelectionGrabber_SaveIcon" } },
+             Want { kStructurePlacePart, 1, { 0, 536, 52, 588 }, { "IconAttractionEditorRotate" } },
+         })
+    {
+        CAPTURE(want.part);
+        StringTable strings;
+        Desktop desktop;
+        auto& panel = desktop.root().add<DeleteAreaPanel>("panel", *build_delete_area_panel(&rct3::ui::builtin_layout(), want.part, &strings), game_skins::over_tool_row(park_view::ToolRowEdge::Bottom, want.menus_above));
+        desktop.layout({ 0, 0, 1280, 720 });
+        CHECK(panel.rect() == want.rect);
+        REQUIRE(panel.children().size() == want.buttons.size() + 1);
+        const auto back = panel.find_as<widgets::Panel>("back");
+        REQUIRE(back);
+        CHECK(back->rect() == want.rect);
+        CHECK(back->skin == "CircularPanelDialog");
+        for (usize i = 0; i < want.buttons.size(); ++i)
+        {
+            const auto button = panel.find_as<widgets::Button>(want.buttons[i]);
+            REQUIRE(button);
+            const f32 left = 10 + 40 * static_cast<f32>(i);
+            CHECK(button->rect() == Rect { left, want.rect.y0 + 10, left + 32, want.rect.y0 + 42 });
+            CHECK(button->skin == "MenuButtonSmall");
+            CHECK(button->icon == want.buttons[i]);
+            CHECK_FALSE(button->enabled);
+        }
+    }
+}
+
+TEST_CASE("a small panel part without a button is an error")
+{
+    const auto without = rct3::ui::parse_layout(R"({ "build.delete_area": { "kind": "group", "size": [92, 52], "children": [ { "kind": "panel", "name": "back" } ] } })", rct3::ui::builtin_layout());
+    REQUIRE(without);
+    const auto held = build_delete_area_panel(&*without, kDeleteAreaPart, nullptr);
+    REQUIRE(!held);
+    CHECK(held.error() == "build.delete_area needs a button");
 }

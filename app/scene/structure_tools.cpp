@@ -115,8 +115,10 @@ namespace rct3::scene
             t.tool = tool;
             t.marks.assign(static_cast<usize>(scene->grid.width) * static_cast<usize>(scene->grid.height), 0);
             t.marks_changed = true;
-            const auto delete_area_panel_style = skins::structure_grab_panel_style(scene->tool_row_edge);
-            scene->desktop->root().add<ui::screens::build::DeleteAreaPanel>(std::string(kGrabName), &delete_area_panel_style, &*assets->strings);
+            // The layout was checked when the program started. Over the tool row and the scenery menu's
+            // smaller menu.
+            if (auto held = ui::screens::build::build_delete_area_panel(scene->layout, ui::screens::build::kStructureGrabPart, &*assets->strings))
+                scene->desktop->root().add<ui::screens::build::DeleteAreaPanel>(std::string(kGrabName), std::move(*held), skins::over_tool_row(scene->tool_row_edge, 1));
         }
         else if (tool == StructureTools::Tool::Place)
             t.asked = ui::screens::dialogs::FileDialogMode::Load;
@@ -141,13 +143,18 @@ namespace rct3::scene
             logging::logger("park").warning("structures: {}: {}", file->filename().string(), save::model::to_string(original.error()));
         if (!read)
             return false;
+        // The layout was checked when the program started.
+        // shortcut: turning only, without the game's button that recolours the structure; add it to the part once
+        // it is known whether that recolours every item or only those with colours of their own.
+        auto held = ui::screens::build::build_delete_area_panel(scene->layout, ui::screens::build::kStructurePlacePart, &*assets->strings);
+        if (!held)
+            return false;
         stop_structure_tools(scene);
         StructureTools& t = scene->structures;
         t.tool = StructureTools::Tool::Place;
         t.structure = std::move(read);
         t.turn = { };
-        const auto panel_style = skins::structure_place_panel_style(scene->tool_row_edge);
-        auto& panel = scene->desktop->root().add<ui::screens::build::DeleteAreaPanel>(std::string(kPlaceName), &panel_style, &*assets->strings);
+        auto& panel = scene->desktop->root().add<ui::screens::build::DeleteAreaPanel>(std::string(kPlaceName), std::move(*held), skins::over_tool_row(scene->tool_row_edge, 1));
         panel.set_marked(true);
         logging::logger("park").info("structures: placing {} ({} items)", t.structure->name, t.structure->pieces.size());
         return true;

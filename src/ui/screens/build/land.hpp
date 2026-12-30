@@ -14,6 +14,7 @@
 #pragma once
 
 #include "core/types.hpp"
+#include "ui/screens/build/paths.hpp"
 #include "ui/screens/info/panel.hpp"
 #include "ui/string_table.hpp"
 #include "ui/widgets/button.hpp"
@@ -30,15 +31,17 @@
 namespace rct3::ui::screens::build
 {
 
+    inline constexpr std::string_view kLandPanelPart = "build.land";
+
     struct LandPanelStyle
     {
         info::CodedInfoPanel coded;
-        std::string tab_face;       ///< Behind each tab's icon
-        std::string close_icon;     ///< On the close button
-        std::string hide_icon;      ///< On the button at the band's right end that puts the strip away
-        widgets::SpinnerStyle size; ///< The brush's size at the disc's foot
-        /// From the screen's bottom edge to the disc's: the tool row and its open menu stay clear below.
-        f32 bottom = info::info_panel::kDiscMargin;
+        std::string tab_face;                                                          ///< Behind each tab's icon
+        std::string close_icon;                                                        ///< On the close button
+        std::string hide_icon;                                                         ///< On the button at the band's right end that puts the strip away
+        widgets::SpinnerStyle size;                                                    ///< The brush's size at the disc's foot
+        Point margin { info::info_panel::kDiscMargin, info::info_panel::kDiscMargin }; ///< From the screen's left and bottom edges to the disc
+        f32 raise = 0;                                                                 ///< Of the disc and its close button, clear of the tool row and its open menu
         Color text_colour { };
         Color chosen { }; ///< Behind the chosen tool
         Color brush { };  ///< The brush's circle on the disc's grey

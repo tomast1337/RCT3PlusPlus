@@ -22,11 +22,13 @@ log(
 const show = must(shows[0], "a firework display in the park");
 expect(show.launchers > 0 && show.shots > 0, "the display has launchers and shots");
 
-// Kept at night, past midnight: nothing yet. A park saved during its displays goes on with them, so stop them
-// first.
-park.setDayMode("night");
+// Half an hour before its start: nothing yet. Kept at night when the night window (22:00 to 03:00) holds its
+// start, else by the park's hours, as an always-night park never comes to an evening display. A park saved during
+// its displays goes on with them, so stop them first.
+const minutes = (show.start + 24 * 60 - 30) % (24 * 60);
+park.setDayMode(show.start >= 22 * 60 || show.start < 3 * 60 ? "night" : "hours");
 park.stopDisplay();
-park.setTime(1 / 24);
+park.setTime(minutes / (24 * 60));
 await frames(5);
 expect(!park.displays()[0].playing, "not before its time");
 expect(

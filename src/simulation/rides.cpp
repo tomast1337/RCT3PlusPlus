@@ -1045,13 +1045,15 @@ namespace rct3::simulation
                 const bool ready = fleet != nullptr ? standing[station] && fleet->trains[*standing[station]].doors == Doors::Open : ride.phase == RidePhase::Loading;
                 auto* riders = !ready ? nullptr : fleet != nullptr ? &fleet->riders[*standing[station]] : &ride.riders;
                 // 1. Board: each pays, or rides free, and walks to their seat where the ride has ways on. Riders walking
-                // on to a train one by one stop coming once it would leave, so that it goes once they sit.
+                // on to a train one by one keep coming while there are seats and a queue, as in the game, whatever load
+                // it waits for; they stop once its longest wait is up, when it would leave empty too, so that it goes
+                // once they sit.
                 const auto* settings = r.try_get<Departure>(e);
                 // The karts of a race set off only with a driver in every kart, however long they have waited, as
                 // every race in the game's own saves does: the load and longest wait set for the ride do not count.
                 const Departure race_rules { .wait_for = LoadWait::Full, .min_wait = settings != nullptr ? settings->min_wait : std::nullopt };
                 const Departure* departure = race != nullptr ? &race_rules : settings;
-                const bool leaving_soon = walk_on && fleet != nullptr && riders != nullptr && !attraction.testing && departure != nullptr && departs(departure, riders->size(), ride.capacity, timer.value);
+                const bool leaving_soon = walk_on && fleet != nullptr && riders != nullptr && !attraction.testing && departure != nullptr && departs(departure, 0, ride.capacity, timer.value);
                 if (riders != nullptr && at_front && riders->size() < ride.capacity && !(walk_on && std::ranges::any_of(*riders, at_ticket)) && !leaving_soon)
                 {
                     usize boarding = std::min<usize>(ride.capacity - riders->size(), queue.size());

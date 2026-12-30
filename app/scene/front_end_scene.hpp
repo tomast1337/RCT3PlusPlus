@@ -31,8 +31,9 @@ namespace rct3::scene
 
     struct FrontEndSceneSetup
     {
-        std::vector<std::string> languages; ///< Installed
-        std::string language;               ///< The one to use
+        const ui::InterfaceLayout* layout = nullptr; ///< The interface's arrangement; the built-in one without
+        std::vector<std::string> languages;          ///< Installed
+        std::string language;                        ///< The one to use
         std::filesystem::path fallback_font;
         ui::Palette palette;                               ///< The interface's colours
         std::optional<std::filesystem::path> options_file; ///< Without it the options are not kept

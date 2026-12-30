@@ -28,7 +28,10 @@ namespace rct3::ui::screens::front
         , setup_(std::move(setup))
         , options_(desktop, style_.options, strings, options, setup_.choices)
     {
-        screen_ = &desktop_.root().add<FrontScreen>(std::string(kScreenName), &strings_, setup_.expansions, setup_.choices.language);
+        const InterfaceLayout* layout = setup_.layout;
+        if (layout == nullptr)
+            layout = &builtin_layout();
+        screen_ = &desktop_.root().add<FrontScreen>(std::string(kScreenName), read_front_menus(layout).value_or(FrontMenus { }), &strings_, setup_.expansions, setup_.choices.language);
         // The career map and the tutorials stand on the front screen's artwork: laid out the same way.
         style_.map.round = style_.round;
         style_.tutorials.round = style_.round;

@@ -39,7 +39,7 @@ namespace
 
         explicit Fixture(std::array<bool, kExpansionCount> expansions = { true, true })
         {
-            screen = &desktop.root().add<FrontScreen>("front", &table, expansions, "English");
+            screen = &desktop.root().add<FrontScreen>("front", *read_front_menus(&rct3::ui::builtin_layout()), &table, expansions, "English");
             desktop.layout({ 0, 0, 1024, 768 });
         }
         void click(std::optional<FrontButton&> b)
@@ -53,6 +53,8 @@ namespace
 
 TEST_CASE("every menu entry is reachable and every sub-menu returns to its parent")
 {
+    const FrontMenus menus = *read_front_menus(&rct3::ui::builtin_layout());
+    const auto front_menu = [&](FrontMenu menu) -> const FrontMenuInfo& { return menus.of_menu[static_cast<usize>(menu)]; };
     for (usize m = 0; m < kFrontMenuCount; ++m)
     {
         const FrontMenuInfo& info = front_menu(static_cast<FrontMenu>(m));
@@ -173,9 +175,60 @@ TEST_CASE("a settled screen shows its buttons and labels at once")
     StringTable strings;
     strings.add("FrontScreen_Play_TT", u"Play");
     Desktop desktop;
-    auto& screen = desktop.root().add<FrontScreen>("front", &strings, std::array { false, false }, "English");
+    auto& screen = desktop.root().add<FrontScreen>("front", *read_front_menus(&rct3::ui::builtin_layout()), &strings, std::array { false, false }, "English");
     desktop.layout({ 0, 0, 1024, 768 });
     screen.settle();
     desktop.update({ });
     CHECK(screen.label_alpha(0) == 1);
+}
+
+TEST_CASE("the layout file's front screen puts each menu's buttons on the ring, top first, on a 1280 by 720 screen")
+{
+    StringTable table = strings();
+    Desktop desktop;
+    auto& screen = desktop.root().add<FrontScreen>("front", *read_front_menus(&rct3::ui::builtin_layout()), &table, std::array { true, true }, "English");
+    desktop.layout({ 0, 0, 1280, 720 });
+    settle(&desktop);
+    desktop.layout({ 0, 0, 1280, 720 });
+    const front_screen::Frame frame = front_screen::frame_for({ 0, 0, 1280, 720 });
+    const std::array<std::string_view, 3> icons = { "FrontScreen_Icon_Play", "FrontScreen_Icon_Designers", "FrontScreen_Icon_Options" };
+    for (usize i = 0; i < icons.size(); ++i)
+    {
+        const auto button = screen.button(FrontMenu::Main, i);
+        REQUIRE(button);
+        CHECK(button->name() == icons[i]);
+        const Rect want = front_screen::button_rect(&frame, front_screen::on_ring(front_screen::menu_angle(i), front_screen::kMenuRadius), front_screen::kMenuButtonSize);
+        CHECK(button->rect().x0 == doctest::Approx(want.x0).epsilon(0.01));
+        CHECK(button->rect().y0 == doctest::Approx(want.y0).epsilon(0.01));
+        CHECK(button->rect().width() == doctest::Approx(want.width()));
+    }
+    CHECK(screen.find("FrontScreen_MainMenu/FrontScreen_Icon_Play"));
+    CHECK(screen.find("FrontScreen_SelectCampaign/FrontScreen_Icon_AOP1"));
+}
+
+TEST_CASE("a front screen in a layout file must hold every menu once, with buttons that do what a front screen can")
+{
+    const auto read_with = [](auto change) {
+        rct3::ui::InterfaceLayout layout = rct3::ui::builtin_layout();
+        change(&layout.parts[std::string(kFrontPart)]);
+        const auto read = read_front_menus(&layout);
+        return read ? std::string { } : read.error();
+    };
+    using rct3::config::Json;
+    CHECK(read_with([](Json*) { }).empty());
+    CHECK(read_with([](Json* front) { (*front)["menus"].erase(2); }) == "front leaves out the menu Tools");
+    CHECK(read_with([](Json* front) { (*front)["menus"].push_back((*front)["menus"][0]); }) == "front/Main: there twice");
+    CHECK(read_with([](Json* front) { (*front)["menus"][0]["name"] = "Cheats"; }) == "front/Cheats: no menu of that name");
+    CHECK(read_with([](Json* front) { (*front)["menus"][0]["children"][2]["on"]["press"]["do"] = "front.fly"; }) == "front/Main/FrontScreen_Icon_Options: on.press: no action named \"front.fly\"");
+    CHECK(read_with([](Json* front) { (*front)["menus"][0]["children"][0]["on"]["press"]["with"] = "Sandbox"; }) == "front/Main/FrontScreen_Icon_Play: opens Sandbox, whose parent is another menu");
+    CHECK(read_with([](Json* front) { (*front)["menus"][5]["children"][1]["on"]["press"]["with"] = "7"; }) == "front/Campaigns/FrontScreen_Icon_AOP0: on.press: with is a game, 0 to 2");
+    CHECK(read_with([](Json* front) { (*front)["menus"][0]["children"][0].erase("icon"); }) == "front/Main: a button needs an icon and a label");
+    // Another order and another button: the screen follows the file.
+    rct3::ui::InterfaceLayout layout = rct3::ui::builtin_layout();
+    Json& main = layout.parts[std::string(kFrontPart)]["menus"][0]["children"];
+    std::swap(main[0], main[2]);
+    const auto menus = read_front_menus(&layout);
+    REQUIRE(menus);
+    CHECK(menus->of_menu[0].entries[0].action == FrontAction::Options);
+    CHECK(menus->of_menu[0].entries[2].menu == FrontMenu::Play);
 }

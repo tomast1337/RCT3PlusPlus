@@ -23,51 +23,25 @@ namespace rct3::ui::screens::front
         using A = FrontAction;
         using M = FrontMenu;
 
-        constexpr std::array<FrontEntry, 3> kMain = { {
-            { "FrontScreen_Play_TT", "FrontScreen_Play_Help", "FrontScreen_Icon_Play", A::OpenMenu, M::Play },
-            { "FrontScreen_Tools_TT", "FrontScreen_Tools_Help", "FrontScreen_Icon_Designers", A::OpenMenu, M::Tools },
-            { "FrontScreen_Options_TT", "FrontScreen_Options_Help", "FrontScreen_Icon_Options", A::Options },
-        } };
-        constexpr std::array<FrontEntry, 4> kPlay = { {
-            { "FrontScreen_Tutorial_TT", "FrontScreen_Tutorial_Help", "FrontScreen_Icon_Tutorial", A::OpenMenu, M::Tutorials },
-            { "FrontScreen_Career_TT", "FrontScreen_Profile_Help", "FrontScreen_Icon_Career", A::OpenMenu, M::Campaigns },
-            { "FrontScreen_Sandbox_TT", "FrontScreen_Sandbox_Help", "FrontScreen_Icon_Sandbox", A::OpenMenu, M::Sandbox },
-            { "FrontScreen_LoadScenario_TT", "FrontScreen_LoadScenario_Help", "FrontScreen_Icon_StartSandbox", A::OpenMenu, M::CustomScenario },
-        } };
-        constexpr std::array<FrontEntry, 4> kTools = { {
-            { "FrontScreen_PeopleDesigner_TT", "FrontScreen_PeopleDesigner_Help", "FrontScreen_Icon_PersonDesigner", A::PeopleDesigner },
-            { "FrontScreen_ScenarioEditor_TT", "FrontScreen_ScenarioEditor_Help", "FrontScreen_Icon_ScenarioEditor", A::ScenarioEditor },
-            { "FrontScreen_CoasterDesigner_TT", "FrontScreen_CoasterDesigner_Help", "FrontScreen_Icon_CoasterEditor", A::CoasterDesigner },
-            { "FrontScreen_BuildingDesigner_TT", "FrontScreen_BuildingDesigner_Help", "FrontScreen_Icon_BuildingDesigner", A::BuildingDesigner },
-        } };
-        constexpr std::array<FrontEntry, 2> kSandbox = { {
-            { "FrontScreen_New_TT", "FrontScreen_New_Help", "FrontScreen_Icon_NewScenario", A::NewSandbox },
-            { "FrontScreen_Load_TT", "FrontScreen_Load_Help", "FrontScreen_Icon_Load", A::LoadSandbox },
-        } };
-        constexpr std::array<FrontEntry, 2> kCustomScenario = { {
-            { "FrontScreen_New_TT", "FrontScreen_NewCustomScenario_Help", "FrontScreen_Icon_NewScenario", A::NewCustomScenario },
-            { "FrontScreen_Load_TT", "FrontScreen_LoadCustomScenario_Help", "FrontScreen_Icon_Load", A::LoadCustomScenario },
-        } };
-        constexpr std::array<FrontEntry, 3> kCampaigns = { {
-            { "RCTName_short", "", "FrontScreen_Icon_RCT3", A::Campaign, M::Main, 0 },
-            { "AOP_Name_0", "", "FrontScreen_Icon_AOP0", A::Campaign, M::Main, 1 },
-            { "AOP_Name_1", "", "FrontScreen_Icon_AOP1", A::Campaign, M::Main, 2 },
-        } };
-        constexpr std::array<FrontEntry, 3> kTutorials = { {
-            { "RCTName_short", "", "FrontScreen_Icon_RCT3", A::Tutorial, M::Main, 0 },
-            { "AOP_Name_0", "", "FrontScreen_Icon_AOP0", A::Tutorial, M::Main, 1 },
-            { "AOP_Name_1", "", "FrontScreen_Icon_AOP1", A::Tutorial, M::Main, 2 },
-        } };
-
-        const std::array<FrontMenuInfo, kFrontMenuCount> kMenus = { {
-            { M::Main, kMain, "FrontScreen_MainMenu" },
-            { M::Main, kPlay, "FrontScreen_PlayMenu" },
-            { M::Main, kTools, "FrontScreen_ToolMenu" },
-            { M::Play, kSandbox, "FrontScreen_SandboxMenu" },
-            { M::Play, kCustomScenario, "FrontScreen_MainMenu" }, // As in the game
-            { M::Play, kCampaigns, "FrontScreen_SelectCampaign" },
-            { M::Play, kTutorials, "FrontScreen_SelectTutorial" },
-        } };
+        struct ActionName
+        {
+            std::string_view name;
+            FrontAction action;
+        };
+        constexpr std::array kActions {
+            ActionName { "front.open_menu", A::OpenMenu },
+            ActionName { "front.options", A::Options },
+            ActionName { "front.people_designer", A::PeopleDesigner },
+            ActionName { "front.scenario_editor", A::ScenarioEditor },
+            ActionName { "front.coaster_designer", A::CoasterDesigner },
+            ActionName { "front.building_designer", A::BuildingDesigner },
+            ActionName { "front.new_sandbox", A::NewSandbox },
+            ActionName { "front.load_sandbox", A::LoadSandbox },
+            ActionName { "front.new_custom_scenario", A::NewCustomScenario },
+            ActionName { "front.load_custom_scenario", A::LoadCustomScenario },
+            ActionName { "front.campaign", A::Campaign },
+            ActionName { "front.tutorial", A::Tutorial },
+        };
 
         // The artwork's skins.
         using fs::kBandBottomSkin;
@@ -144,9 +118,115 @@ namespace rct3::ui::screens::front
 
     } // namespace
 
-    const FrontMenuInfo& front_menu(FrontMenu menu)
+    std::expected<FrontMenus, std::string> read_front_menus(const InterfaceLayout* layout)
     {
-        return kMenus.at(index(menu));
+        const auto part = layout->parts.find(std::string(kFrontPart));
+        if (!layout->parts.is_object() || part == layout->parts.end() || !part->is_object())
+            return std::unexpected(std::format("no part named {}", kFrontPart));
+        const auto wrong = [](std::string_view where, std::string_view what) { return std::unexpected(std::format("{}/{}: {}", kFrontPart, where, what)); };
+        for (const auto& [setting, value] : part->items())
+        {
+            if (setting == "kind" && value != "front_screen")
+                return std::unexpected(std::format("{}: its kind is front_screen", kFrontPart));
+            if (setting != "kind" && setting != "about" && setting != "menus")
+                return std::unexpected(std::format("{}: a front_screen has no setting named {}", kFrontPart, setting));
+        }
+        const auto listed = part->find("menus");
+        if (listed == part->end() || !listed->is_array())
+            return std::unexpected(std::format("{}: menus is not a list", kFrontPart));
+        FrontMenus menus;
+        std::array<bool, kFrontMenuCount> seen { };
+        const auto text = [](const config::Json* from, const char* name) -> std::string {
+            const auto found = from->find(name);
+            if (found == from->end() || !found->is_string())
+                return { };
+            return found->get<std::string>();
+        };
+        const auto menu_named = [](std::string_view name) -> std::optional<usize> {
+            const auto found = std::ranges::find(kFrontMenuNames, name);
+            if (found == kFrontMenuNames.end())
+                return std::nullopt;
+            return static_cast<usize>(found - kFrontMenuNames.begin());
+        };
+        for (const config::Json& given : *listed)
+        {
+            if (!given.is_object())
+                return std::unexpected(std::format("{}: a menu is not a group of settings", kFrontPart));
+            const std::string name = text(&given, "name");
+            const auto at = menu_named(name);
+            if (!at)
+                return wrong(name, "no menu of that name");
+            if (seen[*at])
+                return wrong(name, "there twice");
+            seen[*at] = true;
+            FrontMenuInfo& info = menus.of_menu[*at];
+            info.title_key = text(&given, "title");
+            if (const std::string parent = text(&given, "parent"); !parent.empty())
+            {
+                const auto above = menu_named(parent);
+                if (!above)
+                    return wrong(name, std::format("no menu named \"{}\" to return to", parent));
+                info.parent = static_cast<FrontMenu>(*above);
+            }
+            for (const auto& [setting, _] : given.items())
+            {
+                if (setting != "name" && setting != "parent" && setting != "title" && setting != "children" && setting != "about")
+                    return wrong(name, std::format("a menu has no setting named {}", setting));
+            }
+            const auto children = given.find("children");
+            if (children == given.end() || !children->is_array() || children->empty() || children->size() > fs::kMaxMenuEntries)
+                return wrong(name, std::format("a menu holds 1 to {} buttons", fs::kMaxMenuEntries));
+            for (const config::Json& child : *children)
+            {
+                if (!child.is_object())
+                    return wrong(name, "a button is not a group of settings");
+                FrontEntry entry { .label_key = text(&child, "label"), .help_key = text(&child, "help"), .icon = text(&child, "icon") };
+                for (const auto& [setting, _] : child.items())
+                {
+                    if (setting != "label" && setting != "help" && setting != "icon" && setting != "on" && setting != "about")
+                        return wrong(name, std::format("a button has no setting named {}", setting));
+                }
+                if (entry.icon.empty() || entry.label_key.empty())
+                    return wrong(name, "a button needs an icon and a label");
+                const std::string where = std::format("{}/{}", name, entry.icon);
+                const auto on = child.find("on");
+                const auto press = on != child.end() && on->is_object() ? on->find("press") : child.end();
+                if (on == child.end() || !on->is_object() || press == on->end() || !press->is_object())
+                    return wrong(where, "no on.press says what it does");
+                const std::string action = text(&*press, "do");
+                const auto known = std::ranges::find(kActions, action, &ActionName::name);
+                if (known == kActions.end())
+                    return wrong(where, std::format("on.press: no action named \"{}\"", action));
+                entry.action = known->action;
+                const std::string with = text(&*press, "with");
+                if (entry.action == A::OpenMenu)
+                {
+                    const auto opened = menu_named(with);
+                    if (!opened)
+                        return wrong(where, std::format("on.press: no menu named \"{}\" to open", with));
+                    entry.menu = static_cast<FrontMenu>(*opened);
+                }
+                else if (entry.action == A::Campaign || entry.action == A::Tutorial)
+                {
+                    if (with.size() != 1 || with[0] < '0' || with[0] > '0' + kExpansionCount)
+                        return wrong(where, std::format("on.press: with is a game, 0 to {}", kExpansionCount));
+                    entry.pack = with[0] - '0';
+                }
+                info.entries.push_back(std::move(entry));
+            }
+        }
+        if (const auto missing = std::ranges::find(seen, false); missing != seen.end())
+            return std::unexpected(std::format("{} leaves out the menu {}", kFrontPart, kFrontMenuNames[static_cast<usize>(missing - seen.begin())]));
+        // Back must lead to where a menu was opened from.
+        for (usize m = 0; m < kFrontMenuCount; ++m)
+        {
+            for (const FrontEntry& entry : menus.of_menu[m].entries)
+            {
+                if (entry.action == A::OpenMenu && (entry.menu == M::Main || menus.of_menu[index(entry.menu)].parent != static_cast<FrontMenu>(m)))
+                    return wrong(std::format("{}/{}", kFrontMenuNames[m], entry.icon), std::format("opens {}, whose parent is another menu", kFrontMenuNames[index(entry.menu)]));
+            }
+        }
+        return menus;
     }
 
     void FrontButton::draw(DrawContext& context) const
@@ -231,21 +311,22 @@ namespace rct3::ui::screens::front
         return named;
     }
 
-    FrontScreen::FrontScreen(std::string name, const StringTable* strings, std::array<bool, kExpansionCount> expansions, std::string_view language)
+    FrontScreen::FrontScreen(std::string name, FrontMenus menus, const StringTable* strings, std::array<bool, kExpansionCount> expansions, std::string_view language)
         : Widget(std::move(name))
+        , menus_(std::move(menus))
         , strings_(*strings)
         , logo_(front_logo(language))
     {
         for (usize m = 0; m < kFrontMenuCount; ++m)
         {
             // Each menu holds its buttons, named by their icons; it covers the screen and lets the pointer through.
-            const auto& entries = kMenus[m].entries;
-            Widget& menu = add<Widget>(std::string(kMenus[m].title_key));
+            const auto& entries = menus_.of_menu[m].entries;
+            Widget& menu = add<Widget>(menus_.of_menu[m].title_key);
             menu.placement = fill();
             for (usize i = 0; i < entries.size(); ++i)
             {
                 const FrontEntry& e = entries[i];
-                auto& b = menu.add<FrontButton>(std::string(e.icon), std::string(kButtonSkin), std::string(e.icon));
+                auto& b = menu.add<FrontButton>(e.icon, std::string(kButtonSkin), e.icon);
                 b.enabled = e.pack == 0 || expansions.at(static_cast<usize>(e.pack - 1));
                 // Only the main menu's buttons fly in at first; the others wait out of sight.
                 const bool main = m == index(FrontMenu::Main);
@@ -278,7 +359,7 @@ namespace rct3::ui::screens::front
     void FrontScreen::back()
     {
         if (current_ != FrontMenu::Main)
-            open(front_menu(current_).parent);
+            open(menu_info(current_).parent);
     }
 
     std::optional<FrontRequest> FrontScreen::take_request()
@@ -329,7 +410,7 @@ namespace rct3::ui::screens::front
         const fs::Polar home { fs::menu_angle(i), fs::kMenuRadius };
         if (menu == current_)
             return home;
-        if (current_ != FrontMenu::Main && menu == front_menu(current_).parent)
+        if (current_ != FrontMenu::Main && menu == menu_info(current_).parent)
             return { home.angle, home.radius * fs::kParentRadiusFactor };
         return fs::kParked;
     }
@@ -393,7 +474,7 @@ namespace rct3::ui::screens::front
                 const Rect r = fs::button_rect(&frame, fs::on_ring(mb.at.angle, mb.at.radius), fs::kMenuButtonSize);
                 mb.button->placement = placed(r, rect());
                 mb.button->swell = { size * (fs::kSwellFactor - 1) / 2 };
-                const bool open = menu == current_ || (current_ != FrontMenu::Main && menu == front_menu(current_).parent);
+                const bool open = menu == current_ || (current_ != FrontMenu::Main && menu == menu_info(current_).parent);
                 mb.button->visible = open || !mb.arrived;
                 if (menu == current_ && mb.arrived && i < labels_.size())
                 {
@@ -415,7 +496,7 @@ namespace rct3::ui::screens::front
             badges_[i].widget->placement = placed(fs::badge_rect(&frame, badges_.size() - 1 - i), rect());
 
         // The help lines follow the pointer; without a button under it, the menu's name.
-        help_title_ = strings_.get(front_menu(current_).title_key);
+        help_title_ = strings_.get(menu_info(current_).title_key);
         help_text_.clear();
         const auto show = [&](std::string_view title, std::string_view help) {
             help_title_ = strings_.get(title);

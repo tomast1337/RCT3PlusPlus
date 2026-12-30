@@ -8,6 +8,7 @@
 #include "logging/log.hpp"
 #include "strings/unicode.hpp"
 #include "ui/font/set.hpp"
+#include "ui/game_style.hpp"
 #include "ui/placement.hpp"
 #include "ui/screens/dialogs/about.hpp"
 #include "ui/screens/dialogs/files.hpp"
@@ -180,7 +181,26 @@ namespace rct3::ui
         const Palette* palette = context->palette;
         if (palette == nullptr)
             palette = &builtin_palette();
+        const StyleTable* styles = context->styles;
+        if (styles == nullptr)
+        {
+            static const StyleTable kBuiltin = game_skins::style_table(&builtin_palette());
+            styles = &kBuiltin;
+        }
         // The palette's colour the node names at "colour".
+        // The style the node names among its kind's, or the kind's first.
+        const auto style = [&]<typename Style>(const NamedStyles<Style>& of_kind) -> const Style& {
+            static const Style kNone { };
+            const std::string chosen = text(&node, "style");
+            for (const auto& [key, held] : of_kind)
+            {
+                if (chosen.empty() || key == chosen)
+                    return held;
+            }
+            if (!chosen.empty())
+                wrong(std::format("style: no style named \"{}\" for this kind", chosen));
+            return kNone;
+        };
         const auto colour = [&]() -> std::optional<Color> {
             const std::string chosen = text(&node, "colour");
             if (chosen.empty())
@@ -455,6 +475,13 @@ namespace rct3::ui
         BuildContext with_templates = *context;
         if (const auto templates = layout->parts.find(std::string(kTemplates)); templates != layout->parts.end())
             with_templates.templates = &*templates;
+        // Made here, once for the part, so the styles take the colours the part is built with.
+        StyleTable in_palette;
+        if (with_templates.styles == nullptr && with_templates.palette != nullptr)
+        {
+            in_palette = game_skins::style_table(with_templates.palette);
+            with_templates.styles = &in_palette;
+        }
         return build_widget(&*node, &with_templates, part);
     }
 

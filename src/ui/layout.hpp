@@ -20,6 +20,14 @@
 #include "ui/string_table.hpp"
 #include "ui/values.hpp"
 #include "ui/widget.hpp"
+#include "ui/widgets/column_table.hpp"
+#include "ui/widgets/dropdown.hpp"
+#include "ui/widgets/list_box.hpp"
+#include "ui/widgets/scroll_bar.hpp"
+#include "ui/widgets/slider.hpp"
+#include "ui/widgets/spinner.hpp"
+#include "ui/widgets/tabs.hpp"
+#include "ui/widgets/window.hpp"
 
 #include <expected>
 #include <filesystem>
@@ -27,6 +35,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace rct3::ui
@@ -41,6 +50,40 @@ namespace rct3::ui
         config::Json parts; ///< Each part's tree by its name, and "templates"
     };
 
+    template<typename Style> using NamedStyles = std::vector<std::pair<std::string_view, Style>>;
+
+    struct ScrollStyle
+    {
+        widgets::ScrollBarStyle down;
+        widgets::ScrollBarStyle across;
+    };
+    struct TextInputStyle
+    {
+        std::string skin;
+        std::string focused_skin;
+    };
+    struct CheckboxStyle
+    {
+        std::string box;
+        std::string tick;
+    };
+
+    /// The looks a tree can name with "style", by the kind that takes them, each made once before the widgets are
+    /// built (game_style.hpp makes the game's from a palette). A node without "style" gets its kind's first.
+    struct StyleTable
+    {
+        NamedStyles<ScrollStyle> scroll;
+        NamedStyles<TextInputStyle> text_input;
+        NamedStyles<CheckboxStyle> checkbox;
+        NamedStyles<widgets::SliderStyle> slider;
+        NamedStyles<widgets::DropdownStyle> dropdown;
+        NamedStyles<widgets::SpinnerStyle> spinner;
+        NamedStyles<widgets::ColumnTableStyle> table;
+        NamedStyles<widgets::TabsStyle> tabs;
+        NamedStyles<widgets::ListBoxStyle> list;
+        NamedStyles<widgets::WindowStyle> window;
+    };
+
     /// What a tree is built with. Anything left out is not there to be named: a tree that asks for it is an error.
     struct BuildContext
     {
@@ -49,6 +92,7 @@ namespace rct3::ui
         const ValueTable* values = nullptr;   ///< Must outlive the widgets
         const Palette* palette = nullptr;     ///< For colours named in the tree; the built-in one without
         const StringTable* strings = nullptr; ///< For "help"; no tooltips without
+        const StyleTable* styles = nullptr;   ///< For "style"; the game's in `palette` without
     };
 
     /// The widget `node` describes, with all it holds. `path` says where the node is, for errors: a kind, a

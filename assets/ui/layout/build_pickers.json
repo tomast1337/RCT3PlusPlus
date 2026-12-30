@@ -1,7 +1,7 @@
 {
-  "about": "The windows that offer things to build: the grid of rides, shops or scenery beside the build menus, and the list of a tracked ride's saved designs. The file templates.json beside this one tells how these files are read.",
+  "about": "The windows that offer things to build.",
   "build.picker": {
-    "about": "What the window beside the build menus holds when first opened: a group as large as the window's inside. The game finds the text_input named search and the scroll named list, which it fills with the items' tiles. The window resizes: the search box and the list keep their distance to its right edge, and the list to its bottom edge. The filters are made in code from the items shown, in rows that start at the list's top here; the list begins under them.",
+    "about": "Build picker window; needs text_input search and scroll list.",
     "kind": "group",
     "size": [359, 338],
     "children": [
@@ -10,7 +10,7 @@
     ]
   },
   "build.designs": {
-    "about": "What the window of a tracked ride's saved designs holds: a group as large as the window's inside. The game finds the table named list, the group named details with, in it, the groups picture (where the design's picture is drawn) and lines (which it fills with what the design measured), the buttons previous_train and next_train and the label train, and the buttons build and cancel, whose texts it writes. The table's columns and rows are put in by code.",
+    "about": "Saved designs window; needs table list, group details (picture, lines), previous_train, next_train, train, build, cancel.",
     "kind": "group",
     "size": [759, 498],
     "children": [

@@ -1,7 +1,7 @@
 {
-  "about": "The loading screen. The file templates.json beside this one tells how these files are read.",
+  "about": "The loading screen.",
   "loading": {
-    "about": "The screen shown while the game starts and while a park loads: one column in the middle of the screen, over a backdrop drawn in code around the child named logo. Sizes are in screen units on a screen 720 high and grow and shrink with the screen's height; a part with nothing to show is left out. The game writes the values loading.heading, loading.percent, loading.progress (0 to 1), loading.detail and loading.warning, and gives the child named stages its rows; a stage_list's size is that of one row.",
+    "about": "Loading screen column; sizes scale with a 720-high screen; binds loading.heading, percent, progress, detail, warning.",
     "kind": "stack",
     "direction": "column",
     "place": { "anchor": "centre" },

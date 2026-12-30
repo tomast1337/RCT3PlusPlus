@@ -1,7 +1,7 @@
 {
-  "about": "The game options window. The file templates.json beside this one tells how these files are read.",
+  "about": "The game options window.",
   "options.dialog": {
-    "about": "What the options window holds: a group as large as the window's inside, with the caption that names the open page, a picture tab for each of the five pages, and the pages, each as large as the window may grow. The game finds the label caption, the tabs and the pages by the names they have here; in the keys page the panel key_back behind the list, the scroll key_list and the button usual_keys; in the graphics page the button auto_detect and the scroll custom, which the game moves under the rows above it and whose height here is the most it gets. The rows of every page, the list of keys and the line under auto_detect are put in by code, and the window is as tall as the open page's rows.",
+    "about": "Options window; caption, five tabs and pages found by name; each page's rows are code.",
     "kind": "group",
     "size": [460, 353],
     "children": [

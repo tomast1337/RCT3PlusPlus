@@ -1,7 +1,7 @@
 {
-  "about": "Parts of the park view beside the tool row and the bar: the panel shown while riding along, and the message drawer's arrows. The file templates.json beside this one tells how these files are read.",
+  "about": "Ride camera panel and message drawer arrows.",
   "park.ride_camera": {
-    "about": "The panel shown while the view rides along in a car: a group, placed where it rests while shown; it slides down out of sight by its own height. The game finds the label info (the ride, the train, the car and the kind of camera), the button pin, and the buttons RidecamGUI_Exit, RidecamGUI_Type (to the next kind of camera), RidecamGUI_PrevCam, RidecamGUI_NextCam, RidecamGUI_PrevTrain and RidecamGUI_NextTrain by the names they have here. The pictures of pin, RidecamGUI_Type and the four steps change in code with what they would do.",
+    "about": "Ride camera panel, placed where it rests while shown; label info, pin and the RidecamGUI_ buttons found by name.",
     "kind": "group",
     "place": { "anchor": "bottom_right", "offset": [0, 0], "size": [264, 74] },
     "children": [
@@ -17,7 +17,7 @@
     ]
   },
   "park.messages": {
-    "about": "What the message drawer holds beside its messages: the arrows on its lip, placed from the drawer's bottom-left corner. The game finds the buttons newer and older by the names they have here. The drawer itself, its lip and its rows are drawn and laid out in code.",
+    "about": "Message drawer arrows newer and older, placed from the drawer's bottom-left corner.",
     "kind": "group",
     "children": [
       { "kind": "button", "name": "newer", "skin": "SquareArrowDown", "help": "TT_GUI2_MessageConsoleNextMessages", "place": { "anchor": "bottom_left", "offset": [330, 5], "size": 17 } },

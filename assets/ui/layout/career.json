@@ -1,7 +1,7 @@
 {
-  "about": "The career windows. The file templates.json beside this one tells how these files are read.",
+  "about": "The career windows.",
   "career.picker": {
-    "about": "What the window that picks a career holds: a group as large as the window's inside. The game finds the label subtitle (the line saying what to do), the scroll named list, which it fills with the careers, the label hover (the name of the button under the pointer) and the buttons new, load, cancel and delete; the rows of the list are laid out in code.",
+    "about": "Career picker window; needs label subtitle, scroll list, label hover, buttons new, load, cancel, delete.",
     "kind": "group",
     "size": [380, 321],
     "children": [

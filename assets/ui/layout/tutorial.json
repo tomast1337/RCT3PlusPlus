@@ -1,7 +1,7 @@
 {
-  "about": "The window that leads the player through a tutorial. The file templates.json beside this one tells how these files are read.",
+  "about": "The tutorial guide window.",
   "tutorial.guide": {
-    "about": "What the tutorial's window holds under the step's title: the label text, which the game fills with the step's words, wraps and makes as tall as the room over the buttons, and the buttons quit and continue, whose words the game writes. The window is as wide as the step asks and as tall as its text needs, so its size and place are worked out in code; the page keeps as much room under the text as the quit button is tall.",
+    "about": "Tutorial guide; needs label text and buttons quit and continue; window size follows the text in code.",
     "kind": "group",
     "children": [
       { "kind": "label", "name": "text" },

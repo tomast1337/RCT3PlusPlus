@@ -1,7 +1,7 @@
 {
-  "about": "The panels in the park view's bottom-left corner that build: the small panels of the area delete and structure tools, and the round panels that lay paths, shape the ground, build pools and enclosures, and the coaster track builder's controls. The file templates.json beside this one tells how these files are read.",
+  "about": "The build panels in the park view's bottom-left corner.",
   "build.delete_area": {
-    "about": "The small panel shown while the area delete tool is out: a group of the panel's size, standing on the screen's left edge over the tool row. Its first button clears the tiles marked, its second, if it has one, deletes what stands on them; the game finds them by their order, and scripts by their names.",
+    "about": "Area delete tool panel; its buttons are found by order: first clears the marks, second deletes.",
     "kind": "group",
     "size": [92, 52],
     "children": [
@@ -11,7 +11,7 @@
     ]
   },
   "build.structure_grab": {
-    "about": "The small panel shown while a structure is picked out to save: as build.delete_area, its first button clearing the marks and its second saving what stands on them.",
+    "about": "Structure pick-out panel, as build.delete_area: first button clears the marks, second saves.",
     "kind": "group",
     "size": [92, 52],
     "children": [
@@ -21,7 +21,7 @@
     ]
   },
   "build.structure_place": {
-    "about": "The small panel shown while a saved structure is placed: as build.delete_area, with one button, which turns the structure.",
+    "about": "Saved structure placing panel, as build.delete_area, with one button that turns it.",
     "kind": "group",
     "size": [52, 52],
     "children": [
@@ -30,30 +30,30 @@
     ]
   },
   "build.paths": {
-    "about": "The round panel that lays paths and queues. Its settings are park.info_panel's, with the disc always in the bottom-left corner: place says how far it is from the screen's two edges there (above the tool row it stands clear of the row and its menu, whatever the offset says), hide_icon is the arrow on the button that puts the strip away. The disc, the ring of tabs and the strip's pages are worked out in code.",
+    "about": "Paths round panel: place is the disc's distance from the bottom-left corner; disc, tabs and pages are code.",
     "kind": "round_panel",
     "place": { "anchor": "bottom_left", "offset": [18, 18] },
     "hide_icon": "WhiteArrow_Left"
   },
   "build.land": {
-    "about": "The round panel that shapes and paints the ground. Its settings are build.paths's.",
+    "about": "Land round panel; settings as build.paths.",
     "kind": "round_panel",
     "place": { "anchor": "bottom_left", "offset": [18, 18] },
     "hide_icon": "WhiteArrow_Left"
   },
   "build.pools": {
-    "about": "The round panel that builds swimming pools. Its settings are build.paths's; it has no button that puts its strip away, so hide_icon shows nowhere.",
+    "about": "Pools round panel; settings as build.paths (no hide button, so hide_icon is unused).",
     "kind": "round_panel",
     "place": { "anchor": "bottom_left", "offset": [18, 18] }
   },
   "build.enclosures": {
-    "about": "The round panel that builds animal enclosures. Its settings are build.paths's.",
+    "about": "Enclosures round panel; settings as build.paths.",
     "kind": "round_panel",
     "place": { "anchor": "bottom_left", "offset": [18, 18] },
     "hide_icon": "WhiteArrow_Left"
   },
   "build.track": {
-    "about": "The coaster track builder's controls, in the strip of the round panel that places a ride: a group of the controls' size. The game finds every widget by its name. The curve and slope rows, the buttons right of the piece's name, the name and the list at their widest stand where this file places them; the widgets without a place (the banks on their dial, the toggles, the special pieces, the setting boxes, split and facing) are placed by the game, by what the piece and the track have, and the name and the list are cut short to make room for them. The buttons without an icon are given theirs by the game, by their state.",
+    "about": "Track builder controls, found by name; widgets without a place are placed in code from the track's state.",
     "kind": "group",
     "size": [652, 100],
     "children": [

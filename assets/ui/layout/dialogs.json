@@ -1,7 +1,7 @@
 {
-  "about": "The windows the Files menu opens: about the game, and the lists of files to open and to save. The file templates.json beside this one tells how these files are read.",
+  "about": "The windows the Files menu opens.",
   "dialogs.about": {
-    "about": "What the window that tells about the game holds, opened from the park's Files menu: a group as large as the window's inside, with the caption that names the open page, a picture tab for each page in the top-right corner, and the two pages. The game finds the label caption, the buttons File_AboutRCT and File_Credits_Stars, and the pages by the names they have here. The info page's lines and the rolling credits are put in by code, and the window is as tall as the info page's lines while that page is open.",
+    "about": "About window; needs label caption, tabs File_AboutRCT and File_Credits_Stars, and its pages by name.",
     "kind": "group",
     "size": [530, 272],
     "children": [
@@ -13,7 +13,7 @@
     ]
   },
   "dialogs.load_file": {
-    "about": "What the window that lists files to open holds: a group as large as the window's inside. The game finds the buttons open, cancel and delete, the labels hover (the name of the button under the pointer) and status, and the scroll named list, which it fills with the list of files; the rows of that list are laid out in code.",
+    "about": "Load window; needs buttons open, cancel, delete, labels hover and status, scroll list.",
     "kind": "group",
     "size": [410, 296],
     "children": [
@@ -27,7 +27,7 @@
     ]
   },
   "dialogs.save_file": {
-    "about": "What the window that saves a file holds: as dialogs.load_file, with the text_input named file_name, the box the name is typed in.",
+    "about": "Save window, as dialogs.load_file plus text_input file_name.",
     "kind": "group",
     "size": [410, 296],
     "children": [

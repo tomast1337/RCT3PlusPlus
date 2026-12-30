@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The front screen: the game's main menu and the menus under it, laid out as in layout.hpp.
+// The front screen: the game's main menu and the menus under it, laid out as in layout.hpp. Which menus there
+// are is the code's; what each holds, in what order, with what pictures and strings, and what each button does
+// is data: the "front" part of the layout file (ui/layout.hpp).
 //
 // Each menu is a short list of round picture buttons. A button either opens another menu, whose buttons fly
 // in along the circle while the old ones move out of the way, or asks for something the front screen does
@@ -17,14 +19,15 @@
 
 #include "core/maybe.hpp"
 #include "core/types.hpp"
+#include "ui/layout.hpp"
 #include "ui/screens/front/layout.hpp"
 #include "ui/string_table.hpp"
 #include "ui/widgets/button.hpp"
 
 #include <array>
 #include <cstdint>
+#include <expected>
 #include <optional>
-#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -75,9 +78,9 @@ namespace rct3::ui::screens::front
 
     struct FrontEntry
     {
-        std::string_view label_key; ///< The button's name
-        std::string_view help_key;  ///< Its line of help; may be empty
-        std::string_view icon;      ///< Skin
+        std::string label_key; ///< The button's name
+        std::string help_key;  ///< Its line of help; may be empty
+        std::string icon;      ///< Skin
         FrontAction action = FrontAction::OpenMenu;
         FrontMenu menu = FrontMenu::Main; ///< For OpenMenu
         i32 pack = 0;                     ///< For Campaign and Tutorial: 0 the original game, then each expansion
@@ -86,12 +89,25 @@ namespace rct3::ui::screens::front
     struct FrontMenuInfo
     {
         FrontMenu parent = FrontMenu::Main;
-        std::span<const FrontEntry> entries;
-        std::string_view title_key; ///< Shown on the bottom strip while no button is under the pointer
+        std::vector<FrontEntry> entries;
+        std::string title_key; ///< Shown on the bottom strip while no button is under the pointer
     };
 
+    /// What each menu is called in a layout file, in the order of FrontMenu.
+    inline constexpr std::array<std::string_view, kFrontMenuCount> kFrontMenuNames = { "Main", "Play", "Tools", "Sandbox", "CustomScenario", "Campaigns", "Tutorials" };
+    inline constexpr std::string_view kFrontPart = "front";
+
     /// Every menu, by FrontMenu.
-    [[nodiscard]] const FrontMenuInfo& front_menu(FrontMenu menu);
+    struct FrontMenus
+    {
+        std::array<FrontMenuInfo, kFrontMenuCount> of_menu { };
+    };
+
+    /// The menus the "front" part of `layout` lists (the file says how). An error when a menu is unknown, not
+    /// there exactly once or holds no button or more than the ring has places for, when a button lacks its
+    /// icon or label or does something no front screen can, or when a menu opened is not a child of the one
+    /// that opens it.
+    [[nodiscard]] std::expected<FrontMenus, std::string> read_front_menus(const InterfaceLayout* layout);
 
     inline constexpr i32 kExpansionCount = 2;
 
@@ -140,7 +156,13 @@ namespace rct3::ui::screens::front
     public:
         /// `expansions` says which expansion packs are installed; the others' buttons are disabled and
         /// their badges not shown. `language` picks the logo.
-        FrontScreen(std::string name, const StringTable* strings, std::array<bool, kExpansionCount> expansions, std::string_view language);
+        /// `menus`: what read_front_menus() makes of the layout file.
+        FrontScreen(std::string name, FrontMenus menus, const StringTable* strings, std::array<bool, kExpansionCount> expansions, std::string_view language);
+
+        [[nodiscard]] const FrontMenuInfo& menu_info(FrontMenu menu) const
+        {
+            return menus_.of_menu.at(static_cast<usize>(menu));
+        }
 
         [[nodiscard]] FrontMenu current() const
         {
@@ -205,6 +227,7 @@ namespace rct3::ui::screens::front
         [[nodiscard]] front_screen::Polar goal(FrontMenu menu, usize index) const;
         void clear_labels();
 
+        FrontMenus menus_;
         const StringTable& strings_;
         std::string logo_;
         std::array<std::vector<MenuButton>, kFrontMenuCount> buttons_;

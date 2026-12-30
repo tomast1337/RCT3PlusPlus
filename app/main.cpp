@@ -1097,6 +1097,7 @@ int main(int argc, char** argv)
             setup.picture_folders.push_back(data->folder(config::UserFolder::Screenshots));
         setup.picture_seed = std::random_device { }();
         setup.reload = reload;
+        setup.layout = &layout;
         auto loaded = rct3::scene::create_front_end_scene(&*device, &*install, std::move(setup));
         if (loaded)
         {

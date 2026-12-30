@@ -88,6 +88,47 @@
       { "use": "tool_button", "name": "Map", "icon": "Map", "on": { "press": { "do": "park.toggle_map" } } }
     ]
   },
+  "front": {
+    "about": "The front screen's menus: Main, Play, Tools, Sandbox, CustomScenario, Campaigns and Tutorials, each once, with the menu Back returns to (parent), the string shown along the bottom while no button is under the pointer (title) and up to five round buttons, the first at the top. A button has its icon, the strings of its name (label) and its line of help, and what a press does: front.open_menu with a menu's name, front.campaign or front.tutorial with a game (0 the original, then each expansion), or front.options, front.people_designer, front.scenario_editor, front.coaster_designer, front.building_designer, front.new_sandbox, front.load_sandbox, front.new_custom_scenario, front.load_custom_scenario. Where the buttons lie on the screen's ring is worked out in code.",
+    "kind": "front_screen",
+    "menus": [
+      { "name": "Main", "title": "FrontScreen_MainMenu", "children": [
+          { "icon": "FrontScreen_Icon_Play", "label": "FrontScreen_Play_TT", "help": "FrontScreen_Play_Help", "on": { "press": { "do": "front.open_menu", "with": "Play" } } },
+          { "icon": "FrontScreen_Icon_Designers", "label": "FrontScreen_Tools_TT", "help": "FrontScreen_Tools_Help", "on": { "press": { "do": "front.open_menu", "with": "Tools" } } },
+          { "icon": "FrontScreen_Icon_Options", "label": "FrontScreen_Options_TT", "help": "FrontScreen_Options_Help", "on": { "press": { "do": "front.options" } } }
+        ] },
+      { "name": "Play", "parent": "Main", "title": "FrontScreen_PlayMenu", "children": [
+          { "icon": "FrontScreen_Icon_Tutorial", "label": "FrontScreen_Tutorial_TT", "help": "FrontScreen_Tutorial_Help", "on": { "press": { "do": "front.open_menu", "with": "Tutorials" } } },
+          { "icon": "FrontScreen_Icon_Career", "label": "FrontScreen_Career_TT", "help": "FrontScreen_Profile_Help", "on": { "press": { "do": "front.open_menu", "with": "Campaigns" } } },
+          { "icon": "FrontScreen_Icon_Sandbox", "label": "FrontScreen_Sandbox_TT", "help": "FrontScreen_Sandbox_Help", "on": { "press": { "do": "front.open_menu", "with": "Sandbox" } } },
+          { "icon": "FrontScreen_Icon_StartSandbox", "label": "FrontScreen_LoadScenario_TT", "help": "FrontScreen_LoadScenario_Help", "on": { "press": { "do": "front.open_menu", "with": "CustomScenario" } } }
+        ] },
+      { "name": "Tools", "parent": "Main", "title": "FrontScreen_ToolMenu", "children": [
+          { "icon": "FrontScreen_Icon_PersonDesigner", "label": "FrontScreen_PeopleDesigner_TT", "help": "FrontScreen_PeopleDesigner_Help", "on": { "press": { "do": "front.people_designer" } } },
+          { "icon": "FrontScreen_Icon_ScenarioEditor", "label": "FrontScreen_ScenarioEditor_TT", "help": "FrontScreen_ScenarioEditor_Help", "on": { "press": { "do": "front.scenario_editor" } } },
+          { "icon": "FrontScreen_Icon_CoasterEditor", "label": "FrontScreen_CoasterDesigner_TT", "help": "FrontScreen_CoasterDesigner_Help", "on": { "press": { "do": "front.coaster_designer" } } },
+          { "icon": "FrontScreen_Icon_BuildingDesigner", "label": "FrontScreen_BuildingDesigner_TT", "help": "FrontScreen_BuildingDesigner_Help", "on": { "press": { "do": "front.building_designer" } } }
+        ] },
+      { "name": "Sandbox", "parent": "Play", "title": "FrontScreen_SandboxMenu", "children": [
+          { "icon": "FrontScreen_Icon_NewScenario", "label": "FrontScreen_New_TT", "help": "FrontScreen_New_Help", "on": { "press": { "do": "front.new_sandbox" } } },
+          { "icon": "FrontScreen_Icon_Load", "label": "FrontScreen_Load_TT", "help": "FrontScreen_Load_Help", "on": { "press": { "do": "front.load_sandbox" } } }
+        ] },
+      { "name": "CustomScenario", "parent": "Play", "title": "FrontScreen_MainMenu", "children": [
+          { "icon": "FrontScreen_Icon_NewScenario", "label": "FrontScreen_New_TT", "help": "FrontScreen_NewCustomScenario_Help", "on": { "press": { "do": "front.new_custom_scenario" } } },
+          { "icon": "FrontScreen_Icon_Load", "label": "FrontScreen_Load_TT", "help": "FrontScreen_LoadCustomScenario_Help", "on": { "press": { "do": "front.load_custom_scenario" } } }
+        ] },
+      { "name": "Campaigns", "parent": "Play", "title": "FrontScreen_SelectCampaign", "children": [
+          { "icon": "FrontScreen_Icon_RCT3", "label": "RCTName_short", "on": { "press": { "do": "front.campaign", "with": "0" } } },
+          { "icon": "FrontScreen_Icon_AOP0", "label": "AOP_Name_0", "on": { "press": { "do": "front.campaign", "with": "1" } } },
+          { "icon": "FrontScreen_Icon_AOP1", "label": "AOP_Name_1", "on": { "press": { "do": "front.campaign", "with": "2" } } }
+        ] },
+      { "name": "Tutorials", "parent": "Play", "title": "FrontScreen_SelectTutorial", "children": [
+          { "icon": "FrontScreen_Icon_RCT3", "label": "RCTName_short", "on": { "press": { "do": "front.tutorial", "with": "0" } } },
+          { "icon": "FrontScreen_Icon_AOP0", "label": "AOP_Name_0", "on": { "press": { "do": "front.tutorial", "with": "1" } } },
+          { "icon": "FrontScreen_Icon_AOP1", "label": "AOP_Name_1", "on": { "press": { "do": "front.tutorial", "with": "2" } } }
+        ] }
+    ]
+  },
   "loading": {
     "about": "The screen shown while the game starts and while a park loads: one column in the middle of the screen, over a backdrop drawn in code around the child named logo. Sizes are in screen units on a screen 720 high and grow and shrink with the screen's height; a part with nothing to show is left out. The game writes the values loading.heading, loading.percent, loading.progress (0 to 1), loading.detail and loading.warning, and gives the child named stages its rows; a stage_list's size is that of one row.",
     "kind": "stack",

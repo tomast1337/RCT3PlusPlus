@@ -53,10 +53,11 @@ namespace rct3::ui::screens::front
     struct FrontEndSetup
     {
         std::array<bool, kExpansionCount> expansions { };
-        options::OptionsChoices choices; ///< For the options window; its language is the one in use
-        bool open_options = false;       ///< Start with the options window open, e.g. after a language change
-        bool settled = false;            ///< Start without the front screen's opening animation
-        bool twelve_hour = true;         ///< Times with am and pm, as the game shows them in English
+        options::OptionsChoices choices;         ///< For the options window; its language is the one in use
+        const InterfaceLayout* layout = nullptr; ///< The front screen's menus; the built-in arrangement without. One check_layout() passes
+        bool open_options = false;               ///< Start with the options window open, e.g. after a language change
+        bool settled = false;                    ///< Start without the front screen's opening animation
+        bool twelve_hour = true;                 ///< Times with am and pm, as the game shows them in English
     };
 
     class FrontEnd

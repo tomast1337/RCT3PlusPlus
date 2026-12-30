@@ -71,6 +71,7 @@ namespace rct3::scene
         ui::Desktop& desktop = scene.live->desktop;
         desktop.tooltip_style = skins::tooltip_style(&scene.assets.palette);
         ui::screens::front::FrontEndSetup front;
+        front.layout = setup.layout;
         front.expansions = ui::screens::front::named_expansions(&*scene.assets.strings);
         front.choices.languages = std::move(setup.languages);
         front.choices.language = std::move(setup.language);

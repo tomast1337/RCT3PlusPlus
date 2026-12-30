@@ -4,7 +4,7 @@
 // the game installed it first plays the startup logos and the loading screen, then shows the front screen
 // built from real skins, with the menu music and the buttons' clicks.
 //
-//   rct3pp [--renderer NAME] [--headless] [--no-vsync] [--no-intro] [--scale auto|N] [--language NAME] [--widget-demo] [--find-game] [--no-audio] [--audio] [--park FILE] [--no-simulate] [--script FILE] [--left-out-box] [--seed N] [--frames N] [--seconds N] [--max-fps N] [--record FILE] [--record-seconds N] [--record-fps N] [--record-playback-fps N] [--profile FILE] [--write-settings] [--version] [--help]
+//   rct3pp [--renderer NAME] [--headless] [--no-vsync] [--no-intro] [--scale auto|N] [--language NAME] [--widget-demo] [--layout-inspector] [--find-game] [--no-audio] [--audio] [--park FILE] [--no-simulate] [--script FILE] [--left-out-box] [--seed N] [--frames N] [--seconds N] [--max-fps N] [--record FILE] [--record-seconds N] [--record-fps N] [--record-playback-fps N] [--profile FILE] [--write-settings] [--version] [--help]
 //
 //   --renderer NAME   render backend: vulkan (default), opengl, software (on the CPU) or null; kept by
 //                     --write-settings
@@ -15,6 +15,8 @@
 //   --scale auto|N    interface scale, instead of the one in the settings file
 //   --language NAME   interface language as the game names it, e.g. German or SChinese
 //   --widget-demo     a window of every kind of control instead of the front screen
+//   --layout-inspector  the interface's parts one at a time, each built alone from the layout files with its
+//                     widgets outlined, instead of the front screen (scene/layout_inspector.hpp)
 //   --find-game       the screen for choosing the game's folder first, even when it is found; without this it
 //                     shows only when the game is not found, outside headless runs, scripts and --no-intro
 //   --no-audio        no sound at all; kept by --write-settings
@@ -67,6 +69,7 @@
 #include "render/backend.hpp"
 #include "scene/find_game.hpp"
 #include "scene/front_end_scene.hpp"
+#include "scene/layout_inspector.hpp"
 #include "scene/menu_audio.hpp"
 #include "scene/park/actions.hpp"
 #include "scene/park/debug_tab.hpp"
@@ -127,7 +130,7 @@ namespace
     // Command-line help, not log messages.
     void print_usage(std::FILE* out)
     {
-        std::fprintf(out, "usage: rct3pp [--renderer vulkan|opengl|software|null] [--headless] [--no-vsync] [--no-intro] [--scale auto|N] [--language NAME] [--widget-demo] [--find-game] [--no-audio] [--audio] [--park FILE] [--no-simulate] [--script FILE] [--left-out-box] [--seed N] [--frames N] [--seconds N] [--max-fps N] [--record FILE] [--record-seconds N] [--record-fps N] [--record-playback-fps N] [--profile FILE] [--write-settings] [--version] [--help] [-- SCRIPT ARGS...]\n");
+        std::fprintf(out, "usage: rct3pp [--renderer vulkan|opengl|software|null] [--headless] [--no-vsync] [--no-intro] [--scale auto|N] [--language NAME] [--widget-demo] [--layout-inspector] [--find-game] [--no-audio] [--audio] [--park FILE] [--no-simulate] [--script FILE] [--left-out-box] [--seed N] [--frames N] [--seconds N] [--max-fps N] [--record FILE] [--record-seconds N] [--record-fps N] [--record-playback-fps N] [--profile FILE] [--write-settings] [--version] [--help] [-- SCRIPT ARGS...]\n");
     }
 
     void print_help(const std::optional<rct3::config::UserData>* data)
@@ -577,6 +580,7 @@ int main(int argc, char** argv)
     bool vsync = true;
     bool write_settings = false;
     bool widget_demo = false;
+    bool layout_inspector = false;
     bool find_game_asked = false;
     bool no_intro_asked = false; ///< On the command line, not in the settings file
     bool headless = false;
@@ -700,6 +704,10 @@ int main(int argc, char** argv)
         else if (std::strcmp(argv[i], "--widget-demo") == 0)
         {
             widget_demo = true;
+        }
+        else if (std::strcmp(argv[i], "--layout-inspector") == 0)
+        {
+            layout_inspector = true;
         }
         else if (std::strcmp(argv[i], "--find-game") == 0)
         {
@@ -887,10 +895,14 @@ int main(int argc, char** argv)
     };
     rct3::ui::LayoutStamp layout_seen = rct3::ui::layout_stamp(layout_folders);
     f64 layout_check_at = 0;
+    std::string layout_problem; ///< What was wrong with the files last read; empty when they were taken
     if (auto read = read_layout())
         layout = std::move(*read);
     else
+    {
+        layout_problem = read.error();
         log.warning("{}; the interface keeps its own arrangement", read.error());
+    }
     auto loading_view = rct3::ui::screens::loading_screen::build_view(&layout, &palette);
     if (!loading_view)
     {
@@ -983,6 +995,7 @@ int main(int argc, char** argv)
     Phase phase = Phase::Running;
     std::optional<rct3::scene::StartupScreen> startup;
     std::optional<rct3::scene::WidgetDemo> widgets;
+    std::optional<rct3::scene::LayoutInspector> inspector;
     std::optional<rct3::scene::FrontEndScene> front;
     std::optional<rct3::scene::park::ParkScene> park; ///< Played over the front end, which lends it the interface
     std::optional<std::filesystem::path> park_to_load = park_file;
@@ -1082,6 +1095,15 @@ int main(int argc, char** argv)
                 widgets = std::move(*loaded);
                 widgets->scale = scale;
             }
+            else
+                log.warning("skins: {}", loaded.error());
+            return;
+        }
+        if (layout_inspector)
+        {
+            auto loaded = rct3::scene::create_layout_inspector(&*device, &*install, &language, &fallback_font, &palette, &layout, layout_problem);
+            if (loaded)
+                inspector = std::move(*loaded);
             else
                 log.warning("skins: {}", loaded.error());
             return;
@@ -1438,6 +1460,9 @@ int main(int argc, char** argv)
                     {
                         log.warning("{}; the interface keeps its arrangement", read.error());
                         result["problem"] = read.error();
+                        layout_problem = read.error();
+                        if (inspector)
+                            rct3::scene::inspect_layout(&*inspector, &layout, layout_problem);
                     }
                     else
                     {
@@ -1445,6 +1470,9 @@ int main(int argc, char** argv)
                         // arrangement when next built; build them again here when editing them live is wanted.
                         const std::vector<std::string_view> parts = rct3::ui::changed_parts(&layout, &*read);
                         layout = std::move(*read);
+                        layout_problem.clear();
+                        if (inspector)
+                            rct3::scene::inspect_layout(&*inspector, &layout, layout_problem);
                         std::string problem;
                         if (std::ranges::contains(parts, rct3::ui::kLoadingPart))
                         {
@@ -1509,6 +1537,8 @@ int main(int argc, char** argv)
                     {
                         if (find_game)
                             script->show_first_run(&find_game->desktop, rct3::scene::find_game_scale(&*device, &*find_game));
+                        else if (inspector)
+                            script->show_first_run(&inspector->desktop, rct3::scene::layout_inspector_scale(&*device));
                         else
                             script->show_first_run(nullptr, 1);
                         script->tick(&*device, phase == Phase::Running && park ? &*park : nullptr, phase == Phase::Running && front ? &*front : nullptr);
@@ -1636,7 +1666,7 @@ int main(int argc, char** argv)
                                 ImGui::SetNextWindowFocus();
                             developer_window("Debug", [&] { rct3::scene::park::draw_debug_tab(&*device, &*park, &front->assets); });
                         }
-                        if (const rct3::ui::Desktop* desktop = park ? park->desktop.get() : widgets ? &widgets->desktop : front ? &front->live->desktop : find_game ? &find_game->desktop : nullptr)
+                        if (const rct3::ui::Desktop* desktop = park ? park->desktop.get() : widgets ? &widgets->desktop : inspector ? &inspector->desktop : front ? &front->live->desktop : find_game ? &find_game->desktop : nullptr)
                         {
                             pick_widget(desktop, &view, window->pointer());
                             developer_window("Interface", draw_ui_inspector);
@@ -1751,7 +1781,7 @@ int main(int argc, char** argv)
                         game_chosen = std::move(choice.accepted);
                         quit = quit || choice.quit;
                     }
-                    else if (phase == Phase::Running && (widgets || front))
+                    else if (phase == Phase::Running && (widgets || inspector || front))
                     {
                         // The developer windows come first: where they want the pointer, the game does not get it.
                         const auto p = game_pointer();
@@ -1766,6 +1796,11 @@ int main(int argc, char** argv)
                             if (const auto copied = widgets->desktop.take_clipboard())
                                 window->set_clipboard(*copied);
                             sounds = widgets->desktop.take_sounds();
+                        }
+                        else if (inspector)
+                        {
+                            rct3::scene::update_layout_inspector(&*device, &*inspector, &pointer, &keyboard, elapsed);
+                            sounds = inspector->desktop.take_sounds();
                         }
                         else
                         {
@@ -1789,6 +1824,8 @@ int main(int argc, char** argv)
                         cursor = find_game->desktop.cursor().value_or(cursor);
                     else if (phase == Phase::Running && widgets)
                         cursor = widgets->desktop.cursor().value_or(cursor);
+                    else if (phase == Phase::Running && inspector)
+                        cursor = inspector->desktop.cursor().value_or(cursor);
                     else if (phase == Phase::Running && front)
                         cursor = front->live->desktop.cursor().value_or(cursor);
                     window->set_cursor(cursor);
@@ -1821,6 +1858,8 @@ int main(int argc, char** argv)
                         const prof::Scope zone("Scene");
                         if (widgets)
                             rct3::scene::draw_widget_demo(&*device, &*widgets);
+                        else if (inspector)
+                            rct3::scene::draw_layout_inspector(&*device, &*inspector);
                         else if (park && front)
                             rct3::scene::park::draw_park_scene(&*device, &*park, &front->assets, (!screenshot || !script_shot.empty()) && !(recorder && record_hides_interface), scales.world);
                         else if (park_to_load && front)
@@ -1948,6 +1987,8 @@ int main(int argc, char** argv)
     }
     if (widgets)
         rct3::scene::destroy_widget_demo(&*device, &*widgets);
+    if (inspector)
+        rct3::scene::destroy_layout_inspector(&*device, &*inspector);
     if (park)
     {
         if (front)

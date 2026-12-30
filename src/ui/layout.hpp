@@ -185,6 +185,9 @@ namespace rct3::ui
     };
     [[nodiscard]] LayoutStamp layout_stamp(std::span<const std::filesystem::path> folders);
 
+    /// The name of every part the files may hold, in the order the code lists them.
+    [[nodiscard]] std::span<const std::string_view> layout_parts();
+
     /// The built-in arrangement (the files of assets/ui/layout/), read once.
     [[nodiscard]] const InterfaceLayout& builtin_layout();
 

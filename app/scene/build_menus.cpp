@@ -119,10 +119,14 @@ namespace rct3::scene
         }
     } // namespace
 
-    bool open_build_list(const BuildMenus* menus, ui::Widget* root, ui::screens::park_view::ToolItem item, const ui::Widget* button, const ui::screens::park_view::ToolRow* bar, const ui::StringTable* strings, const ui::Palette* palette, const ui::Currency* currency, std::optional<usize> marked)
+    bool open_build_list(const BuildMenus* menus, ui::Widget* root, ui::screens::park_view::ToolItem item, const ui::Widget* button, const ui::screens::park_view::ToolRow* bar, const ui::StringTable* strings, const ui::Palette* palette, const ui::InterfaceLayout* layout, const ui::Currency* currency, std::optional<usize> marked)
     {
         const auto list = ui::screens::build::build_list(item);
         if (!list || !menus->items.valid())
+            return false;
+        // The layout was checked when the program started.
+        auto held = ui::screens::build::build_picker_window(layout, palette);
+        if (!held)
             return false;
         close_build_list(root);
         // How many saved designs each tracked ride kind has, once they are read.
@@ -132,7 +136,7 @@ namespace rct3::scene
                 ++design_counts[std::string(design_kind(&d))];
         auto rows = ui::screens::build::picker_rows(*list, menus->items.get(), &menus->offer, strings, currency, &design_counts, menus->researching, menus->animals);
         const auto* menu_button = dynamic_cast<const ui::widgets::Button*>(button);
-        auto& picker = root->add<ui::screens::build::BuildPicker>(std::string(kListName), skins::build_picker_style(palette), strings, button->tooltip, menu_button != nullptr ? menu_button->icon : std::string { }, std::move(rows), ui::screens::build::has_theme_filters(*list) ? ui::screens::build::picker_themes(menus->items.get()) : std::vector<ui::screens::build::PickerTheme> { });
+        auto& picker = root->add<ui::screens::build::BuildPicker>(std::string(kListName), skins::build_picker_style(palette), std::move(*held), strings, button->tooltip, menu_button != nullptr ? menu_button->icon : std::string { }, std::move(rows), ui::screens::build::has_theme_filters(*list) ? ui::screens::build::picker_themes(menus->items.get()) : std::vector<ui::screens::build::PickerTheme> { });
         picker.kinds_off = menus->kinds_off;
         picker.styles_off = menus->styles_off;
         picker.packs_only = menus->packs_only;
@@ -146,7 +150,7 @@ namespace rct3::scene
         const ui::Rect& r = root->rect();
         ui::Rect shown = button->rect();
         take_in_shown(bar, &shown);
-        const ui::Point size = menus->size.value_or(ui::Point { ui::screens::build::build_picker::kWidth, ui::screens::build::build_picker::kHeight });
+        const ui::Point size = menus->size.value_or(ui::Point { picker.placement.offsets.width(), picker.placement.offsets.height() });
         f32 x = (shown.x0 + shown.x1) / 2 - size.x / 2 - r.x0;
         f32 y = shown.y0 - ui::screens::build::build_picker::kGap - size.y - r.y0;
         if (bar->edge() == ui::screens::park_view::ToolRowEdge::Left)

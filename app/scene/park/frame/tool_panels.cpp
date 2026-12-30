@@ -222,7 +222,7 @@ namespace rct3::scene::park::frame
                 else
                 {
                     const ui::Currency currency = ui::currency(&*assets->strings, options->choice(config::game::GameOption::Currency));
-                    open_build_list(&scene->build, &desktop.root(), *item, &tools->item(*item), &*tools, &*assets->strings, &assets->palette, &currency);
+                    open_build_list(&scene->build, &desktop.root(), *item, &tools->item(*item), &*tools, &*assets->strings, &assets->palette, scene->layout, &currency);
                     if (*item == ui::screens::park_view::ToolItem::Fireworks)
                         open_mixmaster(scene, assets);
                 }

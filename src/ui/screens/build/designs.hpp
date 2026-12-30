@@ -11,10 +11,14 @@
 // with take_train_step() an arrow pressed and answers with show_train(); and hears with take_build() the
 // row to build, from the button or a row double-clicked. A locked row cannot be built: the owner gives its
 // lines as the reason and switches the button off with show_design().
+//
+// The window's size and what it holds are the layout file's part "build.designs" (build_design_browser); a
+// design's lines are laid out here.
 #pragma once
 
 #include "core/types.hpp"
 #include "ui/draw_list.hpp"
+#include "ui/layout.hpp"
 #include "ui/screens/info/panel.hpp"
 #include "ui/widgets/button.hpp"
 #include "ui/widgets/column_table.hpp"
@@ -23,6 +27,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <expected>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -34,32 +40,26 @@ namespace rct3::ui::screens::build
     struct DesignBrowserStyle
     {
         widgets::WindowStyle window;
-        widgets::ColumnTableStyle table;
-        widgets::ScrollBarStyle scroll;
-        std::string button;   ///< Skin family of the text buttons
-        Rect button_inset;    ///< Of their text; see Button::text_inset
-        std::string previous; ///< Skins of the train's arrows
-        std::string next;
+        Rect button_inset;  ///< Of the text buttons' text; see Button::text_inset
         std::string border; ///< Around the picture
         Color text_colour { };
-        // Our own layout, in units.
-        f32 width = 780;
-        f32 height = 560;
-        f32 list_share = 0.6f; ///< Of the content's width
-        f32 gap = 8;
-        f32 picture = 140; ///< Width and height
+        /// Of a design's lines, in units.
         f32 line_height = 14;
         f32 value_column = 0.66f; ///< Of the details' width
-        f32 button_width = 100;
-        f32 button_height = 22;
-        f32 arrow = 20;
     };
+
+    inline constexpr std::string_view kDesignsPart = "build.designs";
+
+    /// The layout's part "build.designs", built: an error when it has no size or lacks a widget the window finds
+    /// by name.
+    [[nodiscard]] std::expected<std::unique_ptr<Widget>, std::string> build_design_browser(const InterfaceLayout* layout, const Palette* palette);
 
     class DesignBrowser : public widgets::Window
     {
     public:
         /// `title` on the frame, `icon` in its corner; `columns` over `rows`, sorted by the first column.
-        DesignBrowser(std::string name, const DesignBrowserStyle* style, std::u16string title, std::string icon, std::vector<widgets::TableColumn> columns, std::vector<widgets::TableRow> rows, std::u16string build_text, std::u16string cancel_text);
+        /// `held` is what build_design_browser gave.
+        DesignBrowser(std::string name, const DesignBrowserStyle* style, std::unique_ptr<Widget> held, std::u16string title, std::string icon, std::vector<widgets::TableColumn> columns, std::vector<widgets::TableRow> rows, std::u16string build_text, std::u16string cancel_text);
 
         /// The id of the row picked since the last call.
         [[nodiscard]] std::optional<usize> take_picked()
@@ -99,6 +99,7 @@ namespace rct3::ui::screens::build
         DesignBrowserStyle style_;
         widgets::ColumnTable* table_ = nullptr;
         Widget* details_ = nullptr; ///< The picture's place, then the lines, made again with each design
+        Widget* picture_box_ = nullptr;
         Widget* lines_ = nullptr;
         widgets::Label* train_ = nullptr;
         widgets::Button* previous_ = nullptr;

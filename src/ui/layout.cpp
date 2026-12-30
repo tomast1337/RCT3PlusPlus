@@ -10,6 +10,8 @@
 #include "ui/font/set.hpp"
 #include "ui/game_style.hpp"
 #include "ui/placement.hpp"
+#include "ui/screens/build/designs.hpp"
+#include "ui/screens/build/picker.hpp"
 #include "ui/screens/career/picker.hpp"
 #include "ui/screens/dialogs/about.hpp"
 #include "ui/screens/dialogs/files.hpp"
@@ -142,6 +144,9 @@ namespace rct3::ui
             screens::mixmaster::kMixMasterParts[0],
             screens::mixmaster::kMixMasterParts[1],
             screens::mixmaster::kMixMasterParts[2],
+            // The build screens (screens/build/).
+            screens::build::kPickerPart,
+            screens::build::kDesignsPart,
         };
         constexpr std::string_view kTemplates = "templates";
         constexpr std::string_view kBuiltinFolder = "ui/layout/";
@@ -824,6 +829,12 @@ namespace rct3::ui
             return std::unexpected(riding.error());
         if (const auto messages = build_message_drawer(layout, nullptr); !messages)
             return std::unexpected(messages.error());
+
+        // ── 8. The build screens (screens/build/) ──
+        if (const auto picker = screens::build::build_picker_window(layout, &builtin_palette()); !picker)
+            return std::unexpected(picker.error());
+        if (const auto designs = screens::build::build_design_browser(layout, &builtin_palette()); !designs)
+            return std::unexpected(designs.error());
         return { };
     }
 

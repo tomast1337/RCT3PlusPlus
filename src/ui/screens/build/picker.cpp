@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <format>
 #include <utility>
 
 namespace rct3::ui::screens::build
@@ -36,8 +37,26 @@ namespace rct3::ui::screens::build
 
     } // namespace
 
-    BuildPicker::BuildPicker(std::string name, BuildPickerStyle style, const StringTable* strings, std::u16string title_text, std::string icon_skin, std::vector<PickerRow> rows, std::vector<PickerTheme> themes)
-        : widgets::Window(std::move(name), style.window, kWidth, kHeight)
+    std::expected<std::unique_ptr<Widget>, std::string> build_picker_window(const InterfaceLayout* layout, const Palette* palette)
+    {
+        const BuildContext context { .palette = palette };
+        auto held = build_part(layout, kPickerPart, &context);
+        if (!held)
+            return held;
+        if ((*held)->placement.offsets.width() <= 0 || (*held)->placement.offsets.height() <= 0)
+            return std::unexpected(std::format("{} needs a size", kPickerPart));
+        if (!(*held)->find("search") || dynamic_cast<const widgets::EditBox*>(&*(*held)->find("search")) == nullptr)
+            return std::unexpected(std::format("{} needs a text_input named search", kPickerPart));
+        widgets::ScrollArea* list = nullptr;
+        if (const auto found = (*held)->find("list"))
+            list = dynamic_cast<widgets::ScrollArea*>(&*found);
+        if (list == nullptr || !list->vertical() || list->horizontal())
+            return std::unexpected(std::format("{} needs a scroll named list, with a bar down", kPickerPart));
+        return held;
+    }
+
+    BuildPicker::BuildPicker(std::string name, BuildPickerStyle style, std::unique_ptr<Widget> held, const StringTable* strings, std::u16string title_text, std::string icon_skin, std::vector<PickerRow> rows, std::vector<PickerTheme> themes)
+        : widgets::Window(std::move(name), style.window, held->placement.offsets.width() + style.window.content_inset.x0 + style.window.content_inset.x1, held->placement.offsets.height() + style.window.content_inset.y0 + style.window.content_inset.y1)
         , style_(std::move(style))
         , strings_(*strings)
         , data_(std::move(rows))
@@ -45,18 +64,25 @@ namespace rct3::ui::screens::build
         title = std::move(title_text);
         icon = std::move(icon_skin);
         resizable = true;
-        min_size = { kCaptionX + 3 * kTile, kHeight / 2 };
+        const f32 width = held->placement.offsets.width();
+        const f32 height = held->placement.offsets.height();
         Widget& body = content();
+        while (!held->children().empty())
+            body.adopt(held->remove(held->children().front().get()));
 
-        search_ = &body.add<widgets::EditBox>("search");
-        search_->placement = { { 0, 0, 1, 0 }, { kCaptionX, 0, 0, kBarHeight } };
-        search_->skin = style_.search_box;
-        search_->focused_skin = style_.search_box_focused;
+        // Both follow the window's right edge as it is resized, and the list its bottom edge.
+        search_ = &*body.find_as<widgets::EditBox>("search");
+        const Rect box = search_->placement.offsets;
+        search_->placement = { { 0, 0, 1, 0 }, { box.x0, box.y0, box.x1 - width, box.y1 } };
+        min_size = { box.x0 + 3 * kTile, (height + style_.window.content_inset.y0 + style_.window.content_inset.y1) / 2 };
 
+        list_ = &*body.find_as<widgets::ScrollArea>("list");
+        const Rect grid = list_->placement.offsets;
+        filters_top_ = grid.y0;
+        list_foot_ = grid.y1 - height;
+        list_->placement = { { 0, 0, 1, 1 }, { grid.x0, grid.y0, grid.x1 - width, list_foot_ } };
         add_filters(&themes);
-        list_ = &body.add<widgets::ScrollArea>("list", style_.scroll_bar);
-        const Rect& inset = style_.window.content_inset;
-        wrap_filters(kWidth - inset.x0 - inset.x1);
+        wrap_filters(width);
 
         add_rows(&data_, nullptr);
     }
@@ -99,7 +125,7 @@ namespace rct3::ui::screens::build
     {
         laid_filter_width_ = width;
         f32 x = 0;
-        f32 y = kBarHeight + kGap;
+        f32 y = filters_top_;
         for (usize i = 0; i < filters_.size(); ++i)
         {
             if (i > 0 && keys_[i].group != keys_[i - 1].group)
@@ -112,7 +138,9 @@ namespace rct3::ui::screens::build
             filters_[i]->placement = top_left(x, y, kFilter, kFilter);
             x += kFilter;
         }
-        list_->placement = { { 0, 0, 1, 1 }, { 0, filters_.empty() ? y : y + kFilter + kGap, 0, list_->placement.offsets.y1 } };
+        if (!filters_.empty())
+            y += kFilter + kGap;
+        list_->placement.offsets.y0 = y;
     }
 
     void BuildPicker::add_rows(const std::vector<PickerRow>* rows, BuildPickerRow* heading)
@@ -164,7 +192,9 @@ namespace rct3::ui::screens::build
 
     void BuildPicker::lay_out()
     {
-        list_->placement.offsets.y1 = note.empty() ? 0 : -kNote;
+        list_->placement.offsets.y1 = list_foot_;
+        if (!note.empty())
+            list_->placement.offsets.y1 -= kNote;
         laid_note_ = !note.empty();
         // As many columns as fit; a heading takes a tile, and its open items follow it. While searching,
         // headings show their matching items as if open.

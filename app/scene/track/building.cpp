@@ -1388,7 +1388,11 @@ namespace rct3::scene::track
                 rows.push_back({ .cells = { std::move(text), rated(d.assessment.excitement), rated(d.assessment.intensity) }, .keys = { std::nullopt, key_of(d.assessment.excitement), key_of(d.assessment.intensity) }, .id = i + 1 });
             }
             const auto browser_style = ui::game_skins::design_browser_style(&assets->palette);
-            browser = scene->desktop->root().add<ui::screens::build::DesignBrowser>(std::string(kBrowserName), &browser_style, std::u16string(strings.get("TrackBrowser_Title")), "Ride_Coaster", std::move(columns), std::move(rows), std::u16string(strings.get("TrackBrowser_BuildThis")), std::u16string(strings.get("TrackBrowser_Cancel")));
+            // The layout was checked when the program started.
+            auto held = ui::screens::build::build_design_browser(scene->layout, &assets->palette);
+            if (!held)
+                return;
+            browser = scene->desktop->root().add<ui::screens::build::DesignBrowser>(std::string(kBrowserName), &browser_style, std::move(*held), std::u16string(strings.get("TrackBrowser_Title")), "Ride_Coaster", std::move(columns), std::move(rows), std::u16string(strings.get("TrackBrowser_BuildThis")), std::u16string(strings.get("TrackBrowser_Cancel")));
             b.browsing = true;
         }
         if (!browser)

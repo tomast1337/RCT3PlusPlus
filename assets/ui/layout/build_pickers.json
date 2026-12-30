@@ -1,0 +1,34 @@
+{
+  "about": "The windows that offer things to build: the grid of rides, shops or scenery beside the build menus, and the list of a tracked ride's saved designs. The file templates.json beside this one tells how these files are read.",
+  "build.picker": {
+    "about": "What the window beside the build menus holds when first opened: a group as large as the window's inside. The game finds the text_input named search and the scroll named list, which it fills with the items' tiles. The window resizes: the search box and the list keep their distance to its right edge, and the list to its bottom edge. The filters are made in code from the items shown, in rows that start at the list's top here; the list begins under them.",
+    "kind": "group",
+    "size": [359, 338],
+    "children": [
+      { "kind": "text_input", "name": "search", "place": { "anchor": "top_left", "offset": [59, 0], "size": [300, 20] } },
+      { "kind": "scroll", "name": "list", "place": { "anchor": "top_left", "offset": [0, 24], "size": [359, 314] } }
+    ]
+  },
+  "build.designs": {
+    "about": "What the window of a tracked ride's saved designs holds: a group as large as the window's inside. The game finds the table named list, the group named details with, in it, the groups picture (where the design's picture is drawn) and lines (which it fills with what the design measured), the buttons previous_train and next_train and the label train, and the buttons build and cancel, whose texts it writes. The table's columns and rows are put in by code.",
+    "kind": "group",
+    "size": [759, 498],
+    "children": [
+      { "kind": "table", "name": "list", "place": { "anchor": "top_left", "offset": [0, 0], "size": [451.4, 468] } },
+      {
+        "kind": "group",
+        "name": "details",
+        "place": { "anchor": "top_right", "offset": [0, 0], "size": [299.6, 468] },
+        "children": [
+          { "kind": "group", "name": "picture", "place": { "anchor": "top", "offset": [0, 0], "size": 140 } },
+          { "kind": "group", "name": "lines", "place": { "anchor": "top_left", "offset": [0, 148], "size": [299.6, 292] } },
+          { "kind": "button", "name": "previous_train", "skin": "ScrollBar_LeftArrow", "place": { "anchor": "bottom_left", "offset": [0, 0], "size": 20 } },
+          { "kind": "button", "name": "next_train", "skin": "ScrollBar_RightArrow", "place": { "anchor": "bottom_right", "offset": [0, 0], "size": 20 } },
+          { "kind": "label", "name": "train", "align": "centre", "place": { "anchor": "bottom", "offset": [0, 0], "size": [243.6, 20] } }
+        ]
+      },
+      { "kind": "button", "name": "build", "skin": "GUI2Swatch_Background", "place": { "anchor": "bottom_right", "offset": [108, 0], "size": [100, 22] } },
+      { "kind": "button", "name": "cancel", "skin": "GUI2Swatch_Background", "place": { "anchor": "bottom_right", "offset": [0, 0], "size": [100, 22] } }
+    ]
+  }
+}

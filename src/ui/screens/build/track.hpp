@@ -24,10 +24,16 @@
 // The panel does not know about track: its owner shows it what to offer (show()) and hears what the player
 // did (take_event()). Picking the picked curve, slope or bank again is the game's way to build the piece; the
 // owner hears that as a Build event. The round panel closes them.
+//
+// The controls are the layout file's part "build.track" (build_construction_panel): every button, box and
+// label by name, and the place of those that never move (the two rows, the buttons right of the name, the
+// name and the list at their widest). The toggles, the dial, the picture pieces, the setting boxes and the
+// button that splits the track are placed here, by what the track has.
 #pragma once
 
 #include "core/types.hpp"
-#include "ui/font/set.hpp"
+#include "ui/layout.hpp"
+#include "ui/string_table.hpp"
 #include "ui/widget.hpp"
 #include "ui/widgets/button.hpp"
 #include "ui/widgets/label.hpp"
@@ -37,6 +43,8 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -48,39 +56,19 @@ namespace rct3::ui::screens::build
 
     namespace construction_panel
     {
-        inline constexpr f32 kWidth = 652;
-        inline constexpr f32 kHeight = 100;
+        inline constexpr f32 kHeight = 100;   ///< Of the strip's room for the controls
         inline constexpr f32 kStripLeft = 32; ///< Where the strip starts; the ring panel covers the rest
         inline constexpr f32 kStripRight = 648;
-        inline constexpr f32 kRowLeft = 40; ///< Of the first curve and slope button
+        inline constexpr f32 kRowLeft = 40; ///< Where the controls begin: the first curve and slope button
         inline constexpr f32 kStep = 30;    ///< Between buttons of a row
-        inline constexpr f32 kCurveTop = 7;
-        inline constexpr Point kCurveSize { 28, 25 };
-        inline constexpr f32 kSlopeTop = 33;
-        inline constexpr Point kSlopeSize { 29, 30 };
         inline constexpr f32 kToggleLeft = 250;
         inline constexpr Point kToggleSize { 28, 25 };
         inline constexpr f32 kDialTop = 3;
         inline constexpr f32 kDialSize = 60;
         inline constexpr f32 kBankSize = 17;
-        inline constexpr f32 kLabelLeft = 40;
-        inline constexpr f32 kNameTop = 72;
-        inline constexpr f32 kLabelWidth = 220;
-        inline constexpr f32 kLabelHeight = 15;
-        inline constexpr Point kDemolishAt { 322, 72 };
-        inline constexpr Point kDemolishSize { 40, 26 };
-        inline constexpr Point kCompleteAt { 278, 70 };
-        inline constexpr Point kCompleteSize { 40, 28 };
-        inline constexpr Point kHeightsAt { 366, 70 };
-        inline constexpr Point kHeightsSize { 40, 28 };
-        inline constexpr Point kNewSegmentAt { 410, 70 }; ///< The list starts right of it while it shows
-        inline constexpr Point kNewSegmentSize { 40, 28 };
-        inline constexpr Point kSplitSize { 40, 28 }; ///< At the new stretch button's place, or right of it while it shows
+        inline constexpr Point kSplitSize { 40, 28 }; ///< At the new stretch button's place, or right of it while it shows; the list starts right of both
         inline constexpr usize kSplitPictures = 3;
-        inline constexpr f32 kListLeft = 410; ///< Of the list of the other named pieces
-        inline constexpr f32 kListTop = 2;
-        inline constexpr f32 kListRight = 640;
-        inline constexpr f32 kListHeight = 94;
+        inline constexpr f32 kListRight = 640; ///< Where the controls end: the list of the other named pieces
         inline constexpr f32 kListRowHeight = 16;
         inline constexpr f32 kDividerTop = 63;        ///< Of the line over the piece's name, from the rows' left to the list
         inline constexpr Point kSpecialAt { 344, 5 }; ///< The first picture piece; the rest go down, then right
@@ -143,27 +131,19 @@ namespace rct3::ui::screens::build
 
     struct ConstructionPanelStyle
     {
-        std::array<std::string, construction_panel::kCurves> curves; ///< Base names, leftmost first
+        /// Base names of the pictures, and the names of their buttons in the layout's part.
+        std::array<std::string, construction_panel::kCurves> curves; ///< Leftmost first
         std::array<std::string, construction_panel::kSlopes> slopes; ///< Steepest down first
         std::array<std::string, construction_panel::kBanks> banks;   ///< In the panel's order
         std::string dial;
         std::array<std::string, construction_panel::kToggles> toggles; ///< Base names
-        std::string demolish;
-        std::string complete;    ///< Finishes the track
-        std::string new_segment; ///< Begins another stretch of track
         /// Which open end of side by side tracks is built on, and which kind of pieces: joined from either
         /// end, the left track alone, the right track alone.
         std::array<std::string, construction_panel::kSplitPictures> split;
         std::string heights; ///< Shows the track's heights: off, then on
         std::string heights_on;
-        widgets::ListBoxStyle list; ///< Of the named pieces without a picture
-        widgets::ScrollBarStyle list_bar;
         Color divider { };
-        std::array<std::string, construction_panel::kParams> param_icons; ///< Before each setting's box
-        widgets::SpinnerStyle param;
         std::string facing; ///< Base name; the facing's number after it, from 1
-        font::FontRole font = font::FontRole::Small;
-        Color text_colour { };
     };
 
     /// A piece with a use of its own, as the panel offers it.
@@ -225,11 +205,17 @@ namespace rct3::ui::screens::build
         friend bool operator==(const ConstructionEvent&, const ConstructionEvent&) = default;
     };
 
+    inline constexpr std::string_view kTrackPart = "build.track";
+
+    /// The layout's part "build.track", built: an error when it has no size or lacks a widget the panel finds
+    /// by name, the curve, slope and bank buttons by the names `style` gives them.
+    [[nodiscard]] std::expected<std::unique_ptr<Widget>, std::string> build_construction_panel(const InterfaceLayout* layout, const ConstructionPanelStyle* style, const Palette* palette, const StringTable* strings);
+
     class ConstructionPanel : public Widget
     {
     public:
-        /// Help texts come from `toggle_helps` and `demolish_help`, as the strings name them.
-        ConstructionPanel(std::string name, const ConstructionPanelStyle* style, std::array<std::u16string, construction_panel::kToggles> toggle_helps, std::u16string demolish_help);
+        /// `held` is what build_construction_panel gave with `style`.
+        ConstructionPanel(std::string name, const ConstructionPanelStyle* style, std::unique_ptr<Widget> held);
 
         /// Shows `view` from now on.
         void show(ConstructionView view);
@@ -277,7 +263,7 @@ namespace rct3::ui::screens::build
         {
             return *heights_;
         }
-        std::u16string heights_help;        ///< The heights button's help
+        std::u16string heights_help;        ///< The heights button's help, the part's
         std::u16string heights_locked_help; ///< Its help while the view menu shows every ride's heights
         /// The named pieces without a picture.
         [[nodiscard]] widgets::ListBox& list() const
@@ -319,7 +305,9 @@ namespace rct3::ui::screens::build
         std::array<widgets::Button*, construction_panel::kBanks> banks_ { };
         widgets::ListBox* list_ = nullptr;
         std::array<widgets::Button*, construction_panel::kToggles> toggles_ { };
-        f32 list_left_ = construction_panel::kListLeft;
+        Rect piece_room_; ///< Of the name and of the list at their widest, as the part places them
+        Rect list_room_;
+        f32 list_left_ = 0;
         widgets::Button* demolish_ = nullptr;
         widgets::Button* complete_ = nullptr;
         widgets::Button* new_segment_ = nullptr;

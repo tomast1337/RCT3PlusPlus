@@ -17,6 +17,7 @@
 #include "ui/screens/build/paths.hpp"
 #include "ui/screens/build/picker.hpp"
 #include "ui/screens/build/pools.hpp"
+#include "ui/screens/build/track.hpp"
 #include "ui/screens/career/picker.hpp"
 #include "ui/screens/dialogs/about.hpp"
 #include "ui/screens/dialogs/files.hpp"
@@ -159,6 +160,7 @@ namespace rct3::ui
             screens::build::kLandPanelPart,
             screens::build::kPoolPanelPart,
             screens::build::kEnclosurePanelPart,
+            screens::build::kTrackPart,
         };
         constexpr std::string_view kTemplates = "templates";
         constexpr std::string_view kBuiltinFolder = "ui/layout/";
@@ -857,6 +859,9 @@ namespace rct3::ui
             if (const auto place = screens::build::read_build_panel(layout, part); !place)
                 return std::unexpected(place.error());
         }
+        const screens::build::ConstructionPanelStyle track_style = game_skins::construction_panel_style(&builtin_palette());
+        if (const auto track = screens::build::build_construction_panel(layout, &track_style, &builtin_palette(), nullptr); !track)
+            return std::unexpected(track.error());
         return { };
     }
 

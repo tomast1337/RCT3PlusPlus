@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <format>
+#include <span>
 #include <tuple>
 #include <utility>
 
@@ -28,6 +29,13 @@ namespace rct3::ui::screens::build
             { 7, 7 },   // Hardest right
             { 22, 1 },  // Upside down
         } };
+
+        /// The names the layout's part gives the widgets found here, beside those the style names.
+        constexpr std::array<std::string_view, cp::kToggles> kToggleNames { "toggle0", "toggle1", "toggle2", "toggle3", "toggle4" };
+        constexpr std::array<std::string_view, cp::kSpecials> kSpecialNames { "special0", "special1", "special2", "special3" };
+        constexpr std::array<std::string_view, cp::kParams> kParamNames { "car_turn", "holding_time", "speed" };
+        constexpr std::array<std::string_view, cp::kParams> kParamIconNames { "car_turn_icon", "holding_time_icon", "speed_icon" };
+        constexpr std::array<std::string_view, 6> kButtonNames { "demolish", "complete", "new_segment", "split", "heights", "facing" };
 
         std::string_view suffix(IconState state)
         {
@@ -65,70 +73,90 @@ namespace rct3::ui::screens::build
         return std::max(cp::kSpecialAt.x, dial_left(toggles) + cp::kDialSize + 4);
     }
 
-    ConstructionPanel::ConstructionPanel(std::string name, const ConstructionPanelStyle* style, std::array<std::u16string, cp::kToggles> toggle_helps, std::u16string demolish_help)
+    std::expected<std::unique_ptr<Widget>, std::string> build_construction_panel(const InterfaceLayout* layout, const ConstructionPanelStyle* style, const Palette* palette, const StringTable* strings)
+    {
+        const BuildContext context { .palette = palette, .strings = strings };
+        auto held = build_part(layout, kTrackPart, &context);
+        if (!held)
+            return held;
+        if ((*held)->placement.offsets.width() <= 0 || (*held)->placement.offsets.height() <= 0)
+            return std::unexpected(std::format("{} needs a size", kTrackPart));
+        const auto lacks_button = [&](std::string_view button) { return !(*held)->find(button) || dynamic_cast<const widgets::Button*>(&*(*held)->find(button)) == nullptr; };
+        for (const auto names : { std::span<const std::string>(style->curves), std::span<const std::string>(style->slopes), std::span<const std::string>(style->banks) })
+        {
+            for (const std::string& button : names)
+            {
+                if (lacks_button(button))
+                    return std::unexpected(std::format("{} needs a button named {}", kTrackPart, button));
+            }
+        }
+        for (const auto names : { std::span<const std::string_view>(kToggleNames), std::span<const std::string_view>(kSpecialNames), std::span<const std::string_view>(kParamIconNames), std::span<const std::string_view>(kButtonNames) })
+        {
+            for (const std::string_view button : names)
+            {
+                if (lacks_button(button))
+                    return std::unexpected(std::format("{} needs a button named {}", kTrackPart, button));
+            }
+        }
+        for (const std::string_view box : kParamNames)
+        {
+            if (!(*held)->find(box) || dynamic_cast<const widgets::Spinner*>(&*(*held)->find(box)) == nullptr)
+                return std::unexpected(std::format("{} needs a spinner named {}", kTrackPart, box));
+        }
+        if (!(*held)->find("piece") || dynamic_cast<const widgets::Label*>(&*(*held)->find("piece")) == nullptr)
+            return std::unexpected(std::format("{} needs a label named piece", kTrackPart));
+        if (!(*held)->find("list") || dynamic_cast<const widgets::ListBox*>(&*(*held)->find("list")) == nullptr)
+            return std::unexpected(std::format("{} needs a list named list", kTrackPart));
+        return held;
+    }
+
+    ConstructionPanel::ConstructionPanel(std::string name, const ConstructionPanelStyle* style, std::unique_ptr<Widget> held)
         : Widget(std::move(name))
         , style_(*style)
     {
-        placement = top_left(0, 0, cp::kWidth, cp::kHeight);
-        const auto picture = [&](std::string widget) { return &add<widgets::Button>(std::move(widget), std::string { }); };
-        for (usize i = 0; i < cp::kCurves; ++i)
-        {
-            curves_.at(i) = picture(style->curves.at(i).empty() ? std::format("curve{}", i) : style->curves.at(i));
-            curves_.at(i)->placement = top_left(cp::kRowLeft + cp::kStep * static_cast<f32>(i), cp::kCurveTop, cp::kCurveSize.x, cp::kCurveSize.y);
-        }
-        for (usize i = 0; i < cp::kSlopes; ++i)
-        {
-            slopes_.at(i) = picture(style->slopes.at(i).empty() ? std::format("slope{}", i) : style->slopes.at(i));
-            slopes_.at(i)->placement = top_left(cp::kRowLeft + cp::kStep * static_cast<f32>(i), cp::kSlopeTop, cp::kSlopeSize.x, cp::kSlopeSize.y);
-        }
-        for (usize i = 0; i < cp::kBanks; ++i)
-            banks_.at(i) = picture(style->banks.at(i).empty() ? std::format("bank{}", i) : style->banks.at(i));
-        for (usize i = 0; i < cp::kToggles; ++i)
-        {
-            toggles_.at(i) = picture(std::format("toggle{}", i));
-            toggles_.at(i)->tooltip = std::move(toggle_helps.at(i));
-        }
-        demolish_ = picture("demolish");
-        demolish_->icon = style->demolish;
-        demolish_->tooltip = std::move(demolish_help);
-        demolish_->placement = top_left(cp::kDemolishAt.x, cp::kDemolishAt.y, cp::kDemolishSize.x, cp::kDemolishSize.y);
-        complete_ = picture("complete");
-        complete_->icon = style->complete;
-        complete_->placement = top_left(cp::kCompleteAt.x, cp::kCompleteAt.y, cp::kCompleteSize.x, cp::kCompleteSize.y);
-        new_segment_ = picture("new_segment");
-        new_segment_->icon = style->new_segment;
-        new_segment_->placement = top_left(cp::kNewSegmentAt.x, cp::kNewSegmentAt.y, cp::kNewSegmentSize.x, cp::kNewSegmentSize.y);
-        new_segment_->visible = false;
-        split_ = picture("split");
-        split_->visible = false;
-        heights_ = picture("heights");
-        heights_->placement = top_left(cp::kHeightsAt.x, cp::kHeightsAt.y, cp::kHeightsSize.x, cp::kHeightsSize.y);
-
-        const auto label = [&](std::string widget, f32 top) {
-            widgets::Label& l = add<widgets::Label>(std::move(widget), std::u16string { }, style->font);
-            l.style.colour = style->text_colour;
-            l.style.vertical = Align::Centre;
-            l.placement = top_left(cp::kLabelLeft, top, cp::kLabelWidth, cp::kLabelHeight);
-            return &l;
+        placement = top_left(0, 0, held->placement.offsets.width(), held->placement.offsets.height());
+        while (!held->children().empty())
+            adopt(held->remove(held->children().front().get()));
+        // The found widget is held in a name first: its address taken off the call itself reads as dangling.
+        const auto button = [this](std::string_view widget) {
+            widgets::Button* found = nullptr;
+            if (const std::optional<widgets::Button&> button = find_as<widgets::Button>(widget))
+                found = &*button;
+            return found;
         };
-        piece_ = label("piece", cp::kNameTop);
-
-        list_ = &add<widgets::ListBox>("list", style->list, style->list_bar);
+        for (usize i = 0; i < cp::kCurves; ++i)
+            curves_.at(i) = button(style->curves.at(i));
+        for (usize i = 0; i < cp::kSlopes; ++i)
+            slopes_.at(i) = button(style->slopes.at(i));
+        for (usize i = 0; i < cp::kBanks; ++i)
+            banks_.at(i) = button(style->banks.at(i));
+        for (usize i = 0; i < cp::kToggles; ++i)
+            toggles_.at(i) = button(kToggleNames.at(i));
+        demolish_ = button("demolish");
+        complete_ = button("complete");
+        new_segment_ = button("new_segment");
+        new_segment_->visible = false;
+        split_ = button("split");
+        split_->visible = false;
+        heights_ = button("heights");
+        heights_help = heights_->tooltip;
+        const std::optional<widgets::Label&> piece = find_as<widgets::Label>("piece");
+        piece_ = &*piece;
+        piece_room_ = piece_->placement.offsets;
+        const std::optional<widgets::ListBox&> list = find_as<widgets::ListBox>("list");
+        list_ = &*list;
+        list_room_ = list_->placement.offsets;
+        list_left_ = list_room_.x0;
         for (usize i = 0; i < cp::kSpecials; ++i)
-        {
-            widgets::Button& b = *picture(std::format("special{}", i));
-            b.toggle = true;
-            specials_.at(i) = &b;
-        }
-        constexpr std::array<std::string_view, cp::kParams> kParamNames { "car_turn", "holding_time", "speed" };
+            specials_.at(i) = button(kSpecialNames.at(i));
         for (usize i = 0; i < cp::kParams; ++i)
         {
-            param_icons_.at(i) = picture(std::format("{}_icon", kParamNames.at(i)));
-            param_icons_.at(i)->icon = style->param_icons.at(i);
+            param_icons_.at(i) = button(kParamIconNames.at(i));
             param_icons_.at(i)->inert = true;
-            params_.at(i) = &add<widgets::Spinner>(std::string(kParamNames.at(i)), style->param);
+            const std::optional<widgets::Spinner&> box = find_as<widgets::Spinner>(kParamNames.at(i));
+            params_.at(i) = &*box;
         }
-        facing_ = picture("facing");
+        facing_ = button("facing");
         show({ });
     }
 
@@ -156,19 +184,22 @@ namespace rct3::ui::screens::build
     void ConstructionPanel::lay_out()
     {
         // The toggles the track has fill two rows by columns, the slope row's first, then the curve row's.
+        // The slope row's toggles end where its buttons do, the curve row's start where its buttons do.
+        const f32 lower_top = slopes_.front()->placement.offsets.y1 - cp::kToggleSize.y;
+        const f32 upper_top = curves_.front()->placement.offsets.y0;
         usize toggles = 0;
         for (usize i = 0; i < cp::kToggles; ++i)
         {
             if (!view_.toggles.at(i))
                 continue;
-            const f32 top = toggles % 2 == 0 ? cp::kSlopeTop + cp::kSlopeSize.y - cp::kToggleSize.y : cp::kCurveTop;
+            const f32 top = toggles % 2 == 0 ? lower_top : upper_top;
             toggles_.at(i)->placement = top_left(cp::kToggleLeft + cp::kStep * static_cast<f32>(toggles / 2), top, cp::kToggleSize.x, cp::kToggleSize.y);
             ++toggles;
         }
         // The cars' facing takes the next slot.
         if (view_.facing)
         {
-            const f32 top = toggles % 2 == 0 ? cp::kSlopeTop + cp::kSlopeSize.y - cp::kToggleSize.y : cp::kCurveTop;
+            const f32 top = toggles % 2 == 0 ? lower_top : upper_top;
             facing_->placement = top_left(cp::kToggleLeft + cp::kStep * static_cast<f32>(toggles / 2), top, cp::kToggleSize.x, cp::kToggleSize.y);
             ++toggles;
         }
@@ -184,18 +215,19 @@ namespace rct3::ui::screens::build
             params_.at(i)->placement = top_left(left + cp::kParamIconSize + 2, cp::kParamsTop, cp::kParamWidths.at(i), cp::kParamHeight);
             right = left - cp::kParamGap;
         }
-        piece_->placement = top_left(cp::kLabelLeft, cp::kNameTop, std::min(cp::kLabelWidth, right - cp::kLabelLeft), cp::kLabelHeight);
+        piece_->placement = top_left(piece_room_.x0, piece_room_.y0, std::min(piece_room_.width(), right - piece_room_.x0), piece_room_.height());
         const f32 dial = dial_left(toggles);
         for (usize i = 0; i < cp::kBanks; ++i)
             banks_.at(i)->placement = top_left(dial + kBankSpots.at(i).x, cp::kDialTop + kBankSpots.at(i).y, cp::kBankSize, cp::kBankSize);
         const f32 specials = specials_left(toggles);
         for (usize i = 0; i < cp::kSpecials; ++i)
             specials_.at(i)->placement = top_left(specials + cp::kSpecialStep * static_cast<f32>(i % 2), cp::kSpecialAt.y + cp::kSpecialStep * static_cast<f32>(i / 2), cp::kSpecialSize, cp::kSpecialSize);
-        const f32 split = view_.new_segment ? cp::kNewSegmentAt.x + cp::kNewSegmentSize.x + 4 : cp::kNewSegmentAt.x;
-        split_->placement = top_left(split, cp::kNewSegmentAt.y, cp::kSplitSize.x, cp::kSplitSize.y);
-        const f32 buttons_right = view_.split ? split + cp::kSplitSize.x : view_.new_segment ? cp::kNewSegmentAt.x + cp::kNewSegmentSize.x : 0.0f;
-        list_left_ = std::max({ cp::kListLeft, specials + 2 * cp::kSpecialStep + 6, buttons_right > 0 ? buttons_right + 6 : 0.0f });
-        list_->placement = top_left(list_left_, cp::kListTop, cp::kListRight - list_left_, cp::kListHeight);
+        const Rect& segment = new_segment_->placement.offsets;
+        const f32 split = view_.new_segment ? segment.x1 + 4 : segment.x0;
+        split_->placement = top_left(split, segment.y0, cp::kSplitSize.x, cp::kSplitSize.y);
+        const f32 buttons_right = view_.split ? split + cp::kSplitSize.x : view_.new_segment ? segment.x1 : 0.0f;
+        list_left_ = std::max({ list_room_.x0, specials + 2 * cp::kSpecialStep + 6, buttons_right > 0 ? buttons_right + 6 : 0.0f });
+        list_->placement = top_left(list_left_, list_room_.y0, list_room_.x1 - list_left_, list_room_.height());
     }
 
     void ConstructionPanel::restyle()
@@ -357,7 +389,7 @@ namespace rct3::ui::screens::build
         const f32 dial = dial_left(static_cast<usize>(std::ranges::count_if(view_.toggles, [](const auto& t) { return t.has_value(); })));
         skin::draw_skin(&context.list, context.skins.find(style_.dial), { r.x0 + dial, r.y0 + cp::kDialTop, r.x0 + dial + cp::kDialSize, r.y0 + cp::kDialTop + cp::kDialSize });
         // The lines that part the buttons from the name below them, and both from the list.
-        context.list.fill({ r.x0 + cp::kLabelLeft - 4, r.y0 + cp::kDividerTop, r.x0 + list_left_ - 3, r.y0 + cp::kDividerTop + 1 }, style_.divider);
+        context.list.fill({ r.x0 + piece_room_.x0 - 4, r.y0 + cp::kDividerTop, r.x0 + list_left_ - 3, r.y0 + cp::kDividerTop + 1 }, style_.divider);
         context.list.fill({ r.x0 + list_left_ - 3, r.y0, r.x0 + list_left_ - 2, r.y1 }, style_.divider);
     }
 

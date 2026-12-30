@@ -553,6 +553,7 @@ namespace rct3::scene::park
         ui::ActionTable* interface_actions = nullptr;          ///< What the interface's widgets asked for, run once a frame (see scene/park/actions.hpp)
         save::model::TerrainGrid grid;
         random::Seed seed;
+        const ui::InterfaceLayout* layout = nullptr; ///< The interface's arrangement, for what is built while the park is open
         rct3::park::ParkCamera camera;
         rct3::park::ParkCamera opening_camera; ///< The view the park opened with, which the reset key goes back to
         /// A script's keyed flight of the overhead camera and how far into it the view is, in seconds of the frames

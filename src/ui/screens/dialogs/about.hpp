@@ -14,11 +14,14 @@
 //
 // All text comes from the string table at run time. The copyright lines and credits are the game's own words,
 // so our language files leave them out and they are copied from the game's installed text (add_game_credits).
-// The layout is ours, after the game's.
+// The layout is ours, after the game's: what the window holds and where is the layout file's part
+// "dialogs.about" (build_about_window).
 #pragma once
 
 #include "core/types.hpp"
 #include "random/generator.hpp"
+#include "ui/layout.hpp"
+#include "ui/palette.hpp"
 #include "ui/string_table.hpp"
 #include "ui/widgets/button.hpp"
 #include "ui/widgets/label.hpp"
@@ -28,8 +31,11 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
+#include <memory>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace rct3::ui::screens::dialogs
@@ -68,16 +74,7 @@ namespace rct3::ui::screens::dialogs
     struct AboutWindowStyle
     {
         widgets::WindowStyle window;
-        std::string icon;         ///< In the window's corner and on the info tab
-        std::string credits_icon; ///< On the credits tab
-        f32 page_width = 530;
-        f32 page_height = 250;
-        f32 tab_size = 20; ///< The tab pictures are drawn this big, half their own size
-        f32 tab_bar_height = 22;
-        f32 caption_x = 59; ///< Right of the window's icon, under the title
-        f32 caption_width = 280;
-        font::FontRole caption_font = font::FontRole::Small;
-        Color caption_colour { };
+        std::string icon;                                   ///< In the window's corner
         font::FontRole title_font = font::FontRole::Medium; ///< Of the game's name on the info page
         font::FontRole font = font::FontRole::Small;
         Color text_colour { };
@@ -140,10 +137,17 @@ namespace rct3::ui::screens::dialogs
         f32 length_ = 0;
     };
 
+    inline constexpr std::string_view kAboutPart = "dialogs.about";
+
+    /// The layout's about window part as widgets, for GameInfoBox; an error when it cannot be built, has no size
+    /// or lacks a widget the window finds by name. Without `strings` no tab has a caption.
+    [[nodiscard]] std::expected<std::unique_ptr<Widget>, std::string> build_about_window(const InterfaceLayout* layout, const Palette* palette, const StringTable* strings);
+
     class GameInfoBox : public widgets::Window
     {
     public:
-        GameInfoBox(std::string name, const AboutWindowStyle* style, const StringTable* strings, const AddOnPacks* packs, random::Seed seed);
+        /// `held` is what build_about_window gave.
+        GameInfoBox(std::string name, const AboutWindowStyle* style, std::unique_ptr<Widget> held, const StringTable* strings, const AddOnPacks* packs, random::Seed seed);
 
         [[nodiscard]] AboutPage page() const
         {
@@ -177,6 +181,7 @@ namespace rct3::ui::screens::dialogs
 
         AboutWindowStyle style_;
         std::array<Widget*, kAboutPageCount> pages_ { };
+        std::array<Rect, kAboutPageCount> page_home_ { }; ///< Where the layout placed each page
         std::array<widgets::Button*, kAboutPageCount> tabs_ { };
         std::array<std::u16string, kAboutPageCount> captions_;
         widgets::Label* caption_ = nullptr;

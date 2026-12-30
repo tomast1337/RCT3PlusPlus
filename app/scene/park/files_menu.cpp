@@ -58,7 +58,11 @@ namespace rct3::scene::park
                     packs.push_back(static_cast<i32>(i));
             }
             const auto about_style = skins::about_window_style(&front->assets.palette);
-            root.add<ui::screens::dialogs::GameInfoBox>(std::string(kAboutName), &about_style, &*front->assets.strings, &packs, park->seed);
+            // The layout was checked when the program started.
+            auto held = ui::screens::dialogs::build_about_window(park->layout, &front->assets.palette, &*front->assets.strings);
+            if (!held)
+                return;
+            root.add<ui::screens::dialogs::GameInfoBox>(std::string(kAboutName), &about_style, std::move(*held), &*front->assets.strings, &packs, park->seed);
         }
 
         void open_options(ParkScene* park, FrontEndScene* front)

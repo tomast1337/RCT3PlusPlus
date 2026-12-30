@@ -135,6 +135,18 @@
     "place": { "anchor": "bottom_left", "offset": [18, 18] },
     "hide_icon": "WhiteArrow_Left"
   },
+  "dialogs.about": {
+    "about": "What the window that tells about the game holds, opened from the park's Files menu: a group as large as the window's inside, with the caption that names the open page, a picture tab for each page in the top-right corner, and the two pages. The game finds the label caption, the buttons File_AboutRCT and File_Credits_Stars, and the pages by the names they have here. The info page's lines and the rolling credits are put in by code, and the window is as tall as the info page's lines while that page is open.",
+    "kind": "group",
+    "size": [530, 272],
+    "children": [
+      { "kind": "label", "name": "caption", "colour": "accent", "place": { "anchor": "top_left", "offset": [59, 0], "size": [280, 20] } },
+      { "kind": "button", "name": "File_AboutRCT", "skin": "File_AboutRCT", "toggle": true, "help": "ProgramInfoDialog_ProgramInfoTabHelp", "place": { "anchor": "top_left", "offset": [490, 0], "size": 20 } },
+      { "kind": "button", "name": "File_Credits_Stars", "skin": "File_Credits_Stars", "toggle": true, "help": "ProgramInfoDialog_CreditsPanelTabHelp", "place": { "anchor": "top_left", "offset": [510, 0], "size": 20 } },
+      { "kind": "group", "name": "ProgramInfoDialog_ProgramInfoTabHelp", "place": { "anchor": "top_left", "offset": [0, 22], "size": [530, 250] } },
+      { "kind": "group", "name": "ProgramInfoDialog_CreditsPanelTabHelp", "place": { "anchor": "top_left", "offset": [0, 22], "size": [530, 250] } }
+    ]
+  },
   "front": {
     "about": "The front screen's menus: Main, Play, Tools, Sandbox, CustomScenario, Campaigns and Tutorials, each once, with the menu Back returns to (parent), the string shown along the bottom while no button is under the pointer (title) and up to five round buttons, the first at the top. A button has its icon, the strings of its name (label) and its line of help, and what a press does: front.open_menu with a menu's name, front.campaign or front.tutorial with a game (0 the original, then each expansion), or front.options, front.people_designer, front.scenario_editor, front.coaster_designer, front.building_designer, front.new_sandbox, front.load_sandbox, front.new_custom_scenario, front.load_custom_scenario. Where the buttons lie on the screen's ring is worked out in code.",
     "kind": "front_screen",

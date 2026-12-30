@@ -33,7 +33,7 @@ namespace
                 people.staff.push_back(s);
             }
             const auto roster_style = game_skins::staff_roster_style(&builtin_palette());
-            window = &desktop.root().add<StaffRoster>("Staff_Title", &roster_style, &strings, 520, 420);
+            window = &desktop.root().add<StaffRoster>("Staff_Title", &roster_style, *build_staff_roster(&rct3::ui::builtin_layout(), &builtin_palette(), &strings), &strings, 520, 420);
             show();
         }
 
@@ -175,4 +175,36 @@ TEST_CASE("a row's patrol button is held down while their area is painted")
     f.window->show(&management_facts, &f.strings, &info_units);
     f.desktop.update({ });
     CHECK(f.button("table/view/content/row0/Patrol").kept_down);
+}
+
+TEST_CASE("the layout file's staff window puts the sort, the list and the bottom lines where the window has them on a 1280 by 720 screen")
+{
+    Fixture f;
+    f.desktop.layout({ 0, 0, 1280, 720 });
+    CHECK(f.window->rect() == Rect { 380, 150, 900, 570 });
+    struct Want
+    {
+        std::string_view name;
+        Rect rect;
+    };
+    for (const Want& want : { Want { "Sort", { 447, 199, 505, 217 } }, Want { "SortBy", { 505, 199, 887, 217 } }, Want { "ListBack", { 388, 221, 887, 511 } }, Want { "table", { 388, 221, 887, 511 } }, Want { "Staff_HireLabel", { 388, 513, 428, 533 } }, Want { "Staff_HireMaintenanceIcon", { 428, 513, 451, 533 } }, Want { "Staff_HireAnimalKeeperIcon", { 528, 513, 551, 533 } }, Want { "Staff_Filter", { 388, 537, 428, 557 } }, Want { "Staff_ViewMaintenance", { 428, 537, 452, 557 } },
+                              Want { "Staff_ViewAnimalKeeper", { 572, 537, 596, 557 } }, Want { "Staff_Panel_All", { 844, 537, 874, 557 } }, Want { "ExpandAll", { 878, 538, 887, 547 } }, Want { "ContractAll", { 878, 548, 887, 557 } } })
+    {
+        CAPTURE(want.name);
+        const auto found = f.window->content().find(want.name);
+        REQUIRE(found);
+        CHECK(found->rect() == want.rect);
+    }
+    // The vendors' switch is off at first, the others on.
+    CHECK_FALSE(f.button("Staff_ViewVendor").on);
+    CHECK(f.button("Staff_ViewMechanic").on);
+}
+
+TEST_CASE("a staff window part without a hire button is an error")
+{
+    const auto without = rct3::ui::parse_layout(R"({ "management.staff": { "kind": "group", "children": [ { "kind": "label", "name": "Sort" }, { "kind": "label", "name": "Staff_HireLabel" }, { "kind": "label", "name": "Staff_Filter" }, { "kind": "label", "name": "Staff_Panel_All" } ] } })", rct3::ui::builtin_layout());
+    REQUIRE(without);
+    const auto held = build_staff_roster(&*without, &builtin_palette(), nullptr);
+    REQUIRE(!held);
+    CHECK(held.error() == "management.staff needs a button named Staff_HireMaintenanceIcon");
 }

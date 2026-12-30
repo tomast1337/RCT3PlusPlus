@@ -1,0 +1,50 @@
+{
+  "about": "The park's management windows: the one with picture tabs over a page (finances, park operations and the rest), and the staff window. The file templates.json beside this one tells how these files are read.",
+  "templates": {
+    "staff_hire_button": { "kind": "button", "skin": "Staff_HireStaff" }
+  },
+  "management.window": {
+    "about": "What a management window holds, whatever it is about; how large it is depends on what it shows. The game finds the label caption (the open tab's name; its right edge is moved in for the tabs, which the game makes from what the window is about and puts in the top-right corner), the group page with, in it, the groups lines and controls and the table named table. What a page shows (its lines, controls, graph, table rows and buttons) comes from the park and is laid out in code.",
+    "kind": "group",
+    "children": [
+      { "kind": "label", "name": "caption", "colour": "accent", "place": { "anchors": [0, 0, 1, 0], "offsets": [59, 0, 0, 20] } },
+      {
+        "kind": "group",
+        "name": "page",
+        "place": { "anchors": [0, 0, 1, 1], "offsets": [0, 25, 0, 0] },
+        "children": [
+          { "kind": "group", "name": "lines", "place": { "anchors": [0, 0, 1, 1] } },
+          { "kind": "group", "name": "controls", "place": { "anchors": [0, 0, 1, 1] } },
+          { "kind": "table", "name": "table" }
+        ]
+      }
+    ]
+  },
+  "management.staff": {
+    "about": "What the staff window holds: the sort's drop-down along the top, the list of staff, and along the bottom the buttons that hire, the switches that show or hide a job and the boxes that unfold or fold every row. The game finds the labels Sort, Staff_HireLabel, Staff_Filter and Staff_Panel_All (whose words it writes), the dropdown SortBy, the panel ListBack, the scroll named table, which it fills with a row for each worker (laid out in code), the five hire buttons and the seven job switches by the names they have here, and the buttons ExpandAll and ContractAll.",
+    "kind": "group",
+    "children": [
+      { "kind": "label", "name": "Sort", "place": { "anchor": "top_left", "offset": [59, 0], "size": [58, 18] } },
+      { "kind": "dropdown", "name": "SortBy", "place": { "anchors": [0, 0, 1, 0], "offsets": [117, 0, 0, 18] } },
+      { "kind": "panel", "name": "ListBack", "image": "EditBox_NoFocus", "place": { "anchors": [0, 0, 1, 1], "offsets": [0, 22, 0, -46] } },
+      { "kind": "scroll", "name": "table", "place": { "anchors": [0, 0, 1, 1], "offsets": [0, 22, 0, -46] } },
+      { "kind": "label", "name": "Staff_HireLabel", "place": { "anchor": "bottom_left", "offset": [0, 24], "size": [40, 20] } },
+      { "use": "staff_hire_button", "name": "Staff_HireMaintenanceIcon", "icon": "Staff_HireMaintenanceIcon", "help": "Staff_Hire_Maintenance", "place": { "anchor": "bottom_left", "offset": [40, 24], "size": [23, 20] } },
+      { "use": "staff_hire_button", "name": "Staff_HireMechanicIcon", "icon": "Staff_HireMechanicIcon", "help": "Staff_Hire_Mechanic", "place": { "anchor": "bottom_left", "offset": [65, 24], "size": [23, 20] } },
+      { "use": "staff_hire_button", "name": "Staff_HireSecurityIcon", "icon": "Staff_HireSecurityIcon", "help": "Staff_Hire_Security", "place": { "anchor": "bottom_left", "offset": [90, 24], "size": [23, 20] } },
+      { "use": "staff_hire_button", "name": "Staff_HireEntertainerIcon", "icon": "Staff_HireEntertainerIcon", "help": "Staff_Hire_Entertainer", "place": { "anchor": "bottom_left", "offset": [115, 24], "size": [23, 20] } },
+      { "use": "staff_hire_button", "name": "Staff_HireAnimalKeeperIcon", "icon": "Staff_HireAnimalKeeperIcon", "help": "Staff_Hire_AnimalKeeper", "place": { "anchor": "bottom_left", "offset": [140, 24], "size": [23, 20] } },
+      { "kind": "label", "name": "Staff_Filter", "place": { "anchor": "bottom_left", "offset": [0, 0], "size": [40, 20] } },
+      { "kind": "button", "name": "Staff_ViewMaintenance", "skin": "Staff_ViewMaintenance", "toggle": true, "help": "StaffWindow_ViewMaintenanceHelp", "place": { "anchor": "bottom_left", "offset": [40, 0], "size": [24, 20] } },
+      { "kind": "button", "name": "Staff_ViewMechanic", "skin": "Staff_ViewMechanic", "toggle": true, "help": "StaffWindow_ViewMechanicHelp", "place": { "anchor": "bottom_left", "offset": [64, 0], "size": [24, 20] } },
+      { "kind": "button", "name": "Staff_ViewSecurity", "skin": "Staff_ViewSecurity", "toggle": true, "help": "StaffWindow_ViewSecurityHelp", "place": { "anchor": "bottom_left", "offset": [88, 0], "size": [24, 20] } },
+      { "kind": "button", "name": "Staff_ViewEntertainer", "skin": "Staff_ViewEntertainer", "toggle": true, "help": "StaffWindow_ViewEntertainerHelp", "place": { "anchor": "bottom_left", "offset": [112, 0], "size": [24, 20] } },
+      { "kind": "button", "name": "Staff_ViewVendor", "skin": "Staff_ViewVendor", "toggle": true, "help": "StaffWindow_ViewVendorHelp", "place": { "anchor": "bottom_left", "offset": [136, 0], "size": [24, 20] } },
+      { "kind": "button", "name": "Staff_ViewParkInspector", "skin": "Staff_ViewParkInspector", "toggle": true, "help": "StaffWindow_ViewParkInspectorHelp", "place": { "anchor": "bottom_left", "offset": [160, 0], "size": [24, 20] } },
+      { "kind": "button", "name": "Staff_ViewAnimalKeeper", "skin": "Staff_ViewAnimalKeeper", "toggle": true, "help": "StaffWindow_ViewAnimalKeeperHelp", "place": { "anchor": "bottom_left", "offset": [184, 0], "size": [24, 20] } },
+      { "kind": "label", "name": "Staff_Panel_All", "align": "end", "place": { "anchor": "bottom_right", "offset": [13, 0], "size": [30, 20] } },
+      { "kind": "button", "name": "ExpandAll", "skin": "Box_Plus", "help": "Staff_Panel_ExpandAll", "place": { "anchor": "bottom_right", "offset": [0, 10], "size": 9 } },
+      { "kind": "button", "name": "ContractAll", "skin": "Box_Minus", "help": "Staff_Panel_ContractAll", "place": { "anchor": "bottom_right", "offset": [0, 0], "size": 9 } }
+    ]
+  }
+}

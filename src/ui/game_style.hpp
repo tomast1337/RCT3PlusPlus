@@ -529,7 +529,6 @@ namespace rct3::ui::game_skins
     [[nodiscard]] inline screens::management::ManagementWindowStyle management_window_style(const Palette* p)
     {
         screens::management::ManagementWindowStyle s;
-        s.caption_colour = p->accent;
         s.text_colour = p->text;
         s.heading_colour = p->accent;
         s.plot_background = p->plot_paper;
@@ -538,8 +537,6 @@ namespace rct3::ui::game_skins
         s.bar.bar_back_colour = p->level_back;
         s.bar_back = p->bar_shade;
         s.window = window_style(p);
-        s.scroll = scroll_bar_style(p, widgets::Orientation::Vertical);
-        s.table = column_table_style(p);
         s.button = kTextButton;
         s.button_inset = kLozengeInset;
         s.tick_box = kTickbox;

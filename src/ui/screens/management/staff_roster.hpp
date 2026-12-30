@@ -16,6 +16,7 @@
 
 #include "core/types.hpp"
 #include "ui/game_style.hpp"
+#include "ui/layout.hpp"
 #include "ui/screens/info/attraction.hpp"
 #include "ui/screens/info/panel.hpp"
 #include "ui/screens/management/staff_roster_lines.hpp"
@@ -30,6 +31,8 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -43,26 +46,17 @@ namespace rct3::ui::screens::management
     struct StaffRosterStyle
     {
         widgets::WindowStyle window;
-        widgets::DropdownStyle dropdown;
-        widgets::ScrollBarStyle scroll;
         widgets::ColourPaletteStyle palette;
         widgets::QuestionBoxStyle question;
         widgets::MenuStyle menu;
         std::string name_box; ///< Behind a name, and while it is typed into
         std::string name_box_focused;
-        std::string list_back; ///< Behind the list
         Color text_colour { };
         Color accent_colour { }; ///< Of the sort's name
         Color stripe { };        ///< Behind every other row
         Color plain { };
-        f32 sort_x = 59;            ///< Right of the window's icon
-        f32 sort_height = 18;       ///< Of the band with the drop-down
         f32 row_height = 46;        ///< Of a folded row
         f32 line_height = 20;       ///< Of each line an unfolded row adds
-        f32 bottom_line = 20;       ///< Of each line along the bottom
-        f32 label_width = 40;       ///< Of "Hire:" and "Show:"
-        f32 hire_size = 23;         ///< Of a hire button; the picture is about this wide
-        f32 job_size = 24;          ///< Of a switch showing a job
         f32 name_width = 150;       ///< Of the name and what they do
         f32 swatch = 16;            ///< Of a colour of the uniform
         usize uniform_colours = 32; ///< On the board, as the info panel's
@@ -105,10 +99,17 @@ namespace rct3::ui::screens::management
     /// The switches of the tasks of `kind`, in the order they stand.
     [[nodiscard]] std::span<const RosterTask> roster_tasks(save::model::StaffKind kind);
 
+    inline constexpr std::string_view kStaffRosterPart = "management.staff";
+
+    /// The layout's staff window part as widgets, for StaffRoster; an error when it cannot be built or lacks a
+    /// widget the window finds by name. Without `strings` nothing has help.
+    [[nodiscard]] std::expected<std::unique_ptr<Widget>, std::string> build_staff_roster(const InterfaceLayout* layout, const Palette* palette, const StringTable* strings);
+
     class StaffRoster : public widgets::Window
     {
     public:
-        StaffRoster(std::string name, const StaffRosterStyle* style, const StringTable* strings, f32 width, f32 height);
+        /// `held` is what build_staff_roster gave.
+        StaffRoster(std::string name, const StaffRosterStyle* style, std::unique_ptr<Widget> held, const StringTable* strings, f32 width, f32 height);
 
         /// Writes the rows again from `facts`, keeping those that did not change.
         void show(const ManagementFacts* facts, const StringTable* strings, const info::InfoUnits* units);
@@ -203,14 +204,11 @@ namespace rct3::ui::game_skins
     {
         screens::management::StaffRosterStyle s;
         s.window = window_style(p);
-        s.dropdown = dropdown_style(p);
-        s.scroll = scroll_bar_style(p, widgets::Orientation::Vertical);
         s.palette = info_panel_style(p).palette;
         s.question = question_box_style(p);
         s.menu = menu_style(p);
         s.name_box = kListBox;
         s.name_box_focused = kListBoxFocused;
-        s.list_back = kListBox;
         s.text_colour = p->text;
         s.accent_colour = p->accent;
         s.stripe = p->stripe;

@@ -23,10 +23,10 @@ namespace rct3::scene::park
 {
 
     /// Opens the window of `topic`, or closes it when it is open: the menu item works as a switch.
-    void toggle_management_window(ui::Desktop* desktop, ui::screens::management::ManagementTopic topic, const ui::screens::management::ManagementFacts* facts, const ui::StringTable* strings, const ui::Palette* palette, const ui::screens::info::InfoUnits* units);
+    void toggle_management_window(ui::Desktop* desktop, const ui::InterfaceLayout* parts, ui::screens::management::ManagementTopic topic, const ui::screens::management::ManagementFacts* facts, const ui::StringTable* strings, const ui::Palette* palette, const ui::screens::info::InfoUnits* units);
 
     /// Opens the window of `topic` at tab `tab`, or turns the open one to it.
-    void open_management_window(ui::Desktop* desktop, ui::screens::management::ManagementTopic topic, usize tab, const ui::screens::management::ManagementFacts* facts, const ui::StringTable* strings, const ui::Palette* palette, const ui::screens::info::InfoUnits* units);
+    void open_management_window(ui::Desktop* desktop, const ui::InterfaceLayout* parts, ui::screens::management::ManagementTopic topic, usize tab, const ui::screens::management::ManagementFacts* facts, const ui::StringTable* strings, const ui::Palette* palette, const ui::screens::info::InfoUnits* units);
 
     [[nodiscard]] bool management_window_open(const ui::Desktop* desktop);
 

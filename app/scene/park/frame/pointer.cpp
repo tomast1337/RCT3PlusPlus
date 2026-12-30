@@ -337,7 +337,7 @@ namespace rct3::scene::park::frame
                     {
                         const ui::screens::management::ManagementFacts facts = management_facts(scene);
                         const ui::screens::info::InfoUnits units = info_units(assets, options);
-                        open_management_window(&desktop, ui::screens::management::ManagementTopic::ParkOperations, 0, &facts, &*assets->strings, &assets->palette, &units);
+                        open_management_window(&desktop, scene->layout, ui::screens::management::ManagementTopic::ParkOperations, 0, &facts, &*assets->strings, &assets->palette, &units);
                     }
                     // A changing room's window opens on the tab last open in one.
                     if (pool_room(scene, &o))

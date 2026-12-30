@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/screens/management/window.hpp"
 
+#include "core/maybe.hpp"
 #include "core/types.hpp"
 #include "ui/widgets/panel.hpp"
 
@@ -34,16 +35,34 @@ namespace rct3::ui::screens::management
         }
     } // namespace
 
-    ManagementWindow::ManagementWindow(std::string name, const ManagementWindowStyle* style, f32 width, f32 height, std::vector<ManagementTab> tabs, usize picked)
+    std::expected<std::unique_ptr<Widget>, std::string> build_management_window(const InterfaceLayout* layout, const Palette* palette)
+    {
+        const BuildContext context { .palette = palette };
+        auto held = build_part(layout, kManagementWindowPart, &context);
+        if (!held)
+            return held;
+        if (!(*held)->find("caption") || dynamic_cast<const widgets::Label*>(&*(*held)->find("caption")) == nullptr)
+            return std::unexpected(std::format("{} needs a label named caption", kManagementWindowPart));
+        for (const std::string_view group : { "page", "page/lines", "page/controls" })
+        {
+            if (!(*held)->find(group))
+                return std::unexpected(std::format("{} needs a group named {}", kManagementWindowPart, group));
+        }
+        if (!(*held)->find("page/table") || dynamic_cast<const widgets::ColumnTable*>(&*(*held)->find("page/table")) == nullptr)
+            return std::unexpected(std::format("{} needs a table named table in its page", kManagementWindowPart));
+        return held;
+    }
+
+    ManagementWindow::ManagementWindow(std::string name, const ManagementWindowStyle* style, std::unique_ptr<Widget> held, f32 width, f32 height, std::vector<ManagementTab> tabs, usize picked)
         : widgets::Window(std::move(name), style->window, width, height)
         , style_(*style)
     {
         Widget& body = content();
-        caption_ = &body.add<widgets::Label>("caption", std::u16string { }, style->caption_font);
-        caption_->style.vertical = Align::Centre;
-        caption_->style.colour = style->caption_colour;
+        while (!held->children().empty())
+            body.adopt(held->remove(held->children().front().get()));
+        caption_ = core::as_pointer(body.find_as<widgets::Label>("caption"));
         const f32 tabs_width = tabs.empty() ? 0 : style->tab_step * static_cast<f32>(tabs.size() - 1) + style->tab_size;
-        caption_->placement = { { 0, 0, 1, 0 }, { style->caption_x, 0, -tabs_width - style->gap, style->caption_height } };
+        caption_->placement.offsets.x1 = -tabs_width - style->gap;
         for (usize i = 0; i < tabs.size(); ++i)
         {
             auto& tab = body.add<widgets::Button>(tabs[i].icon, tabs[i].icon);
@@ -59,12 +78,13 @@ namespace rct3::ui::screens::management
             tabs_.front()->visible = false;
         sorts_.resize(tabs_.size());
 
-        page_ = &body.add<Widget>("page");
-        page_->placement = { { 0, 0, 1, 1 }, { 0, tabs_.empty() ? 0 : style->tab_bar_height, 0, 0 } };
-        lines_ = &page_->add<Widget>("lines");
-        controls_box_ = &page_->add<Widget>("controls");
-        controls_box_->placement = fill();
-        table_ = &page_->add<widgets::ColumnTable>("table", style->table, style->scroll);
+        page_ = core::as_pointer(body.find("page"));
+        // Without tabs the page has the room the part leaves for them.
+        if (tabs_.empty())
+            page_->placement.offsets.y0 = 0;
+        lines_ = core::as_pointer(page_->find("lines"));
+        controls_box_ = core::as_pointer(page_->find("controls"));
+        table_ = core::as_pointer(page_->find_as<widgets::ColumnTable>("table"));
         table_->visible = false;
         open_tab(std::min(picked, tabs_.empty() ? 0 : tabs_.size() - 1));
     }

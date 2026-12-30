@@ -67,7 +67,7 @@ namespace rct3::scene::park
         }
     } // namespace
 
-    void toggle_management_window(ui::Desktop* desktop, ui::screens::management::ManagementTopic topic, const ui::screens::management::ManagementFacts* facts, const ui::StringTable* strings, const ui::Palette* palette, const ui::screens::info::InfoUnits* units)
+    void toggle_management_window(ui::Desktop* desktop, const ui::InterfaceLayout* parts, ui::screens::management::ManagementTopic topic, const ui::screens::management::ManagementFacts* facts, const ui::StringTable* strings, const ui::Palette* palette, const ui::screens::info::InfoUnits* units)
     {
         if (auto open = find_window(desktop, topic))
         {
@@ -79,10 +79,10 @@ namespace rct3::scene::park
             open->close();
             return;
         }
-        open_management_window(desktop, topic, 0, facts, strings, palette, units);
+        open_management_window(desktop, parts, topic, 0, facts, strings, palette, units);
     }
 
-    void open_management_window(ui::Desktop* desktop, ui::screens::management::ManagementTopic topic, usize tab, const ui::screens::management::ManagementFacts* facts, const ui::StringTable* strings, const ui::Palette* palette, const ui::screens::info::InfoUnits* units)
+    void open_management_window(ui::Desktop* desktop, const ui::InterfaceLayout* parts, ui::screens::management::ManagementTopic topic, usize tab, const ui::screens::management::ManagementFacts* facts, const ui::StringTable* strings, const ui::Palette* palette, const ui::screens::info::InfoUnits* units)
     {
         if (auto open = find_window(desktop, topic))
         {
@@ -95,15 +95,22 @@ namespace rct3::scene::park
         {
             if (find_roster(desktop))
                 return;
+            auto staff = ui::screens::management::build_staff_roster(parts, palette, strings);
+            if (!staff)
+                return;
             const auto roster_style = ui::game_skins::staff_roster_style(palette);
-            auto& roster = desktop->root().add<ui::screens::management::StaffRoster>(window_name(topic), &roster_style, strings, layout.width, layout.height);
+            auto& roster = desktop->root().add<ui::screens::management::StaffRoster>(window_name(topic), &roster_style, std::move(*staff), strings, layout.width, layout.height);
             roster.title = strings->get(layout.title);
             roster.icon = layout.icon;
             roster.show(facts, strings, units);
             return;
         }
+        // The interface's layout was checked when the program started.
+        auto held = ui::screens::management::build_management_window(parts, palette);
+        if (!held)
+            return;
         const auto window_style = ui::game_skins::management_window_style(palette);
-        auto& window = desktop->root().add<ui::screens::management::ManagementWindow>(window_name(topic), &window_style, layout.width, layout.height, ui::screens::management::management_tabs(topic, strings, units), tab);
+        auto& window = desktop->root().add<ui::screens::management::ManagementWindow>(window_name(topic), &window_style, std::move(*held), layout.width, layout.height, ui::screens::management::management_tabs(topic, strings, units), tab);
         window.title = strings->get(layout.title);
         window.icon = layout.icon;
         show(&window, topic, facts, strings, units);

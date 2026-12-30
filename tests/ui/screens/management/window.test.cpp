@@ -24,7 +24,7 @@ namespace
         {
             std::vector<ManagementTab> tabs { { "IconA", u"Lists" }, { "IconB", u"Sums" } };
             const auto window_style = game_skins::management_window_style(&builtin_palette());
-            window = &desktop.root().add<ManagementWindow>("window", &window_style, 400, 300, std::move(tabs), 0);
+            window = &desktop.root().add<ManagementWindow>("window", &window_style, *build_management_window(&rct3::ui::builtin_layout(), &builtin_palette()), 400, 300, std::move(tabs), 0);
             desktop.layout({ 0, 0, 1024, 768 });
             desktop.update({ });
         }
@@ -203,4 +203,28 @@ TEST_CASE("a graph's span is picked by its ranges or zoomed by the wheel, and re
     f.desktop.update({ .position = { r.x1 - 1, (r.y0 + r.y1) / 2 } });
     CHECK(plot->span() == 5);
     CHECK_FALSE(month->kept_down);
+}
+
+TEST_CASE("the layout file's management window puts the caption, the tabs and the page where the window has them on a 1280 by 720 screen")
+{
+    Fixture f;
+    f.desktop.layout({ 0, 0, 1280, 720 });
+    CHECK(f.window->rect() == Rect { 440, 210, 840, 510 });
+    CHECK(f.window->content().rect() == Rect { 448, 259, 827, 497 });
+    CHECK(f.window->content().find("caption")->rect() == Rect { 507, 259, 778, 279 });
+    CHECK(f.window->tab_button(0).rect() == Rect { 784, 259, 807, 282 });
+    CHECK(f.window->tab_button(1).rect() == Rect { 804, 259, 827, 282 });
+    CHECK(f.window->content().find("page")->rect() == Rect { 448, 284, 827, 497 });
+    CHECK(f.window->content().find("page/controls")->rect() == Rect { 448, 284, 827, 497 });
+    REQUIRE(f.window->table());
+    CHECK_FALSE(f.window->table()->visible);
+}
+
+TEST_CASE("a management window part without its table is an error")
+{
+    const auto without = rct3::ui::parse_layout(R"({ "management.window": { "kind": "group", "children": [ { "kind": "label", "name": "caption" }, { "kind": "group", "name": "page", "children": [ { "kind": "group", "name": "lines" }, { "kind": "group", "name": "controls" } ] } ] } })", rct3::ui::builtin_layout());
+    REQUIRE(without);
+    const auto held = build_management_window(&*without, &builtin_palette());
+    REQUIRE(!held);
+    CHECK(held.error() == "management.window needs a table named table in its page");
 }

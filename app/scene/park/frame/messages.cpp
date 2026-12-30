@@ -119,7 +119,7 @@ namespace rct3::scene::park::frame
             {
                 const ui::screens::management::ManagementFacts facts = management_facts(scene);
                 const ui::screens::info::InfoUnits units = info_units(assets, options);
-                open_management_window(&desktop, ui::screens::management::ManagementTopic::ParkOperations, ui::screens::management::kAwardsTab, &facts, &*assets->strings, &assets->palette, &units);
+                open_management_window(&desktop, scene->layout, ui::screens::management::ManagementTopic::ParkOperations, ui::screens::management::kAwardsTab, &facts, &*assets->strings, &assets->palette, &units);
             }
             // An invention's opens its build list with it marked, from the menu item that opens that list.
             else if (const auto tools = desktop.root().find_as<ui::screens::park_view::ToolRow>(kToolsName); message != scene->park.messages.list.end() && message->build_item && *message->build_item < items.size() && tools)

@@ -38,8 +38,12 @@ for (const [k, i] of some.entries()) {
 }
 expect(redder >= 4, `most guests burn more in the hot sun, not ${redder} of ${some.length}`);
 
-// One burnt red says so.
-const red = some[0];
+// One burnt red says so: one walking the paths, as a guest thinks of the sun on coming to a path tile, not one on a
+// ride or in a pool.
+const red = must(
+    people.list().find((p) => !p.staff && p.state === "walking" && p.swimwear !== true),
+    "a guest walking the paths",
+).index;
 editor.pick(red);
 await frames(2);
 expect(editor.set("sunburn", 0.9), "sunburn set");

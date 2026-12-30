@@ -16,10 +16,14 @@
 //
 // None of the windows knows the displays: the owner gives the timeline its shots and the marker each frame and takes the
 // player's requests from it.
+//
+// What each window holds and where is the layout file's parts "mixmaster.sequencer", "mixmaster.effects" and
+// "mixmaster.displays" (build_mixmaster_window); the timeline draws itself, and the lists are filled by the owner.
 #pragma once
 
 #include "core/types.hpp"
 #include "particles/display.hpp"
+#include "ui/layout.hpp"
 #include "ui/widget.hpp"
 #include "ui/widgets/button.hpp"
 #include "ui/widgets/list_box.hpp"
@@ -30,9 +34,12 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -42,11 +49,7 @@ namespace rct3::ui::screens::mixmaster
     struct SequencerStyle
     {
         widgets::WindowStyle window;
-        std::string button;      ///< Skin family of the buttons along the top
-        Point size { 760, 300 }; ///< At first: chosen by eye, a minute of show across
         Point min_size { 420, 220 };
-        f32 button_size = 24;
-        f32 gap = 4;
         f32 ruler = 16; ///< Of the ruler of seconds over the lanes
         f32 lane_height = 18;
         usize least_lanes = 8; ///< Shown even while the display uses fewer
@@ -63,12 +66,20 @@ namespace rct3::ui::screens::mixmaster
         Color picked { };                                                              ///< Round the picked bar
         Color label { };
         font::FontRole font = font::FontRole::Small;
-        widgets::TabsStyle tabs; ///< Of the effect palette
-        widgets::ListBoxStyle list;
-        widgets::ScrollBarStyle list_bar;
-        Point palette_size { 260, 320 };
-        Point displays_size { 420, 260 };
     };
+
+    /// The MixMaster's windows, by the layout's part that says what each holds.
+    enum class MixMasterWindow : u8
+    {
+        Sequencer,
+        Effects,
+        Displays,
+    };
+    inline constexpr std::array<std::string_view, 3> kMixMasterParts = { "mixmaster.sequencer", "mixmaster.effects", "mixmaster.displays" };
+
+    /// The layout's part of `window` as widgets, for the window's class; an error when it cannot be built, has no
+    /// size or lacks a widget the window finds by name. Without `strings` nothing has help and no tab a name.
+    [[nodiscard]] std::expected<std::unique_ptr<Widget>, std::string> build_mixmaster_window(const InterfaceLayout* layout, MixMasterWindow window, const StringTable* strings);
 
     /// A shot as the timeline shows it.
     struct TimelineShot
@@ -192,8 +203,8 @@ namespace rct3::ui::screens::mixmaster
             Stop,
         };
 
-        /// `help` is the buttons' help: play, pause, stop, zoom in, zoom out and the waveform's.
-        SequencerWindow(std::string name, const SequencerStyle* style, std::u16string title, std::array<std::u16string, 6> help);
+        /// `held` is what build_mixmaster_window gave for the sequencer.
+        SequencerWindow(std::string name, const SequencerStyle* style, std::unique_ptr<Widget> held, std::u16string title);
 
         [[nodiscard]] Timeline& timeline()
         {
@@ -220,7 +231,8 @@ namespace rct3::ui::screens::mixmaster
     class EffectPalette : public widgets::Window
     {
     public:
-        EffectPalette(std::string name, const SequencerStyle* style, std::u16string title, std::array<std::u16string, 3> kinds, std::array<std::vector<std::u16string>, 3> effects, std::u16string ok);
+        /// `held` is what build_mixmaster_window gave for the effects; `ok` the word on the button.
+        EffectPalette(std::string name, const SequencerStyle* style, std::unique_ptr<Widget> held, std::u16string title, std::array<std::vector<std::u16string>, 3> effects, std::u16string ok);
 
         struct Pick
         {
@@ -249,8 +261,8 @@ namespace rct3::ui::screens::mixmaster
     class DisplaysWindow : public widgets::Window
     {
     public:
-        /// `help` is the buttons' help: add, remove and edit; `music_help` the music list's.
-        DisplaysWindow(std::string name, const SequencerStyle* style, std::u16string title, std::array<std::u16string, 3> help, std::u16string music_help, std::vector<std::u16string> tunes);
+        /// `held` is what build_mixmaster_window gave for the displays.
+        DisplaysWindow(std::string name, const SequencerStyle* style, std::unique_ptr<Widget> held, std::u16string title, std::vector<std::u16string> tunes);
 
         enum class Command : u8
         {

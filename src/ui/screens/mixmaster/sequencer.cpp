@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/screens/mixmaster/sequencer.hpp"
 
+#include "core/maybe.hpp"
 #include "core/types.hpp"
 #include "ui/text_layout.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <span>
 #include <string>
 #include <utility>
 
@@ -213,32 +215,95 @@ namespace rct3::ui::screens::mixmaster
         context.list.pop_clip();
     }
 
-    SequencerWindow::SequencerWindow(std::string name, const SequencerStyle* style, std::u16string window_title, std::array<std::u16string, 6> help)
-        : widgets::Window(std::move(name), style->window, style->size.x, style->size.y)
+    namespace
+    {
+        constexpr std::string_view kTimeline = "FireworkMaster_Timeline_TT";
+        /// The sequencer's buttons: the show's, the time scale's and the waveform's.
+        constexpr std::array<std::string_view, 6> kSequencerButtons = { "TT_GUI2_FireworkDisplayDialog_Play", "TT_GUI2_FireworkDisplayDialog_Pause", "TT_GUI2_FireworkDisplayDialog_Stop", "TT_GUI2_FireworkDisplayDialog_IncreaseTimeScale", "TT_GUI2_FireworkDisplayDialog_DecreaseTimeScale", "FireworkMaster_Wave_TT" };
+        constexpr std::string_view kKinds = "kinds";
+        constexpr std::string_view kEffects = "FireworkMaster_ClickToAdd_TT"; ///< The list on each of the kinds' pages
+        constexpr std::string_view kOk = "ok";
+        constexpr std::string_view kDisplays = "displays";
+        constexpr std::string_view kMusic = "FireworkMaster_SelectMusic_TT";
+        constexpr std::array<std::string_view, 3> kDisplayButtons = { "TT_FireworkDisplaysWindow_AddDisplay", "TT_FireworkDisplaysWindow_RemoveDisplay", "TT_FireworkDisplaysWindow_EditDisplay" };
+
+        /// A window as large as `held` with the frame round it.
+        Point framed(const Widget* held, const widgets::WindowStyle* frame)
+        {
+            return { held->placement.offsets.width() + frame->content_inset.x0 + frame->content_inset.x1, held->placement.offsets.height() + frame->content_inset.y0 + frame->content_inset.y1 };
+        }
+    } // namespace
+
+    std::expected<std::unique_ptr<Widget>, std::string> build_mixmaster_window(const InterfaceLayout* layout, MixMasterWindow window, const StringTable* strings)
+    {
+        const std::string_view part = kMixMasterParts.at(static_cast<usize>(window));
+        const BuildContext context { .strings = strings };
+        auto held = build_part(layout, part, &context);
+        if (!held)
+            return held;
+        if ((*held)->placement.offsets.width() <= 0 || (*held)->placement.offsets.height() <= 0)
+            return std::unexpected(std::format("{} needs a size", part));
+        std::span<const std::string_view> buttons = kSequencerButtons;
+        std::span<const std::string_view> lists;
+        static constexpr std::array<std::string_view, 1> kOkButton = { kOk };
+        static constexpr std::array<std::string_view, 2> kDisplayLists = { kDisplays, kMusic };
+        if (window == MixMasterWindow::Effects)
+            buttons = kOkButton;
+        if (window == MixMasterWindow::Displays)
+        {
+            buttons = kDisplayButtons;
+            lists = kDisplayLists;
+        }
+        for (const std::string_view button : buttons)
+        {
+            if (!(*held)->find(button) || dynamic_cast<const widgets::Button*>(&*(*held)->find(button)) == nullptr)
+                return std::unexpected(std::format("{} needs a button named {}", part, button));
+        }
+        for (const std::string_view list : lists)
+        {
+            if (!(*held)->find(list) || dynamic_cast<const widgets::ListBox*>(&*(*held)->find(list)) == nullptr)
+                return std::unexpected(std::format("{} needs a list named {}", part, list));
+        }
+        if (window == MixMasterWindow::Sequencer && !(*held)->find(kTimeline))
+            return std::unexpected(std::format("{} needs a widget named {}", part, kTimeline));
+        if (window == MixMasterWindow::Effects)
+        {
+            widgets::Tabs* kinds = nullptr;
+            if (const auto found = (*held)->find(kKinds))
+                kinds = dynamic_cast<widgets::Tabs*>(&*found);
+            if (kinds == nullptr || kinds->count() != 3)
+                return std::unexpected(std::format("{} needs tabs named {}, with three pages", part, kKinds));
+            for (usize k = 0; k < kinds->count(); ++k)
+            {
+                if (!kinds->page(k).find(kEffects) || dynamic_cast<const widgets::ListBox*>(&*kinds->page(k).find(kEffects)) == nullptr)
+                    return std::unexpected(std::format("{}: each page of {} needs a list named {}", part, kKinds, kEffects));
+            }
+        }
+        return held;
+    }
+
+    SequencerWindow::SequencerWindow(std::string name, const SequencerStyle* style, std::unique_ptr<Widget> held, std::u16string window_title)
+        : widgets::Window(std::move(name), style->window, framed(held.get(), &style->window).x, framed(held.get(), &style->window).y)
         , style_(*style)
     {
         title = std::move(window_title);
         resizable = true;
         min_size = style->min_size;
-        // The buttons along the top, left to right, as the game's sequencer has them: the show's, then the view's.
-        const f32 size = style_.button_size;
-        const auto button = [&](std::string_view key, std::string icon, usize at, std::u16string tip) -> widgets::Button& {
-            widgets::Button& b = content().add<widgets::Button>(std::string(key), style_.button, std::move(icon));
-            b.tooltip = std::move(tip);
-            b.icon_fit = size - 6;
-            b.placement = { { 0, 0, 0, 0 }, { static_cast<f32>(at) * (size + style_.gap), 0, static_cast<f32>(at) * (size + style_.gap) + size, size } };
-            return b;
-        };
-        play_ = &button("TT_GUI2_FireworkDisplayDialog_Play", "Fireworks_Small_Play", 0, std::move(help[0]));
-        pause_ = &button("TT_GUI2_FireworkDisplayDialog_Pause", "Fireworks_Small_Pause", 1, std::move(help[1]));
-        stop_ = &button("TT_GUI2_FireworkDisplayDialog_Stop", "Fireworks_Small_Stop", 2, std::move(help[2]));
-        zoom_in_ = &button("TT_GUI2_FireworkDisplayDialog_IncreaseTimeScale", "Firework_Small_Plus", 4, std::move(help[3]));
-        zoom_out_ = &button("TT_GUI2_FireworkDisplayDialog_DecreaseTimeScale", "Firework_Small_Minus", 5, std::move(help[4]));
-        wave_ = &button("FireworkMaster_Wave_TT", "Firework_Wave_Icon", 7, std::move(help[5]));
-        wave_->toggle = true;
+        Widget& body = content();
+        while (!held->children().empty())
+            body.adopt(held->remove(held->children().front().get()));
+        play_ = core::as_pointer(body.find_as<widgets::Button>(kSequencerButtons[0]));
+        pause_ = core::as_pointer(body.find_as<widgets::Button>(kSequencerButtons[1]));
+        stop_ = core::as_pointer(body.find_as<widgets::Button>(kSequencerButtons[2]));
+        zoom_in_ = core::as_pointer(body.find_as<widgets::Button>(kSequencerButtons[3]));
+        zoom_out_ = core::as_pointer(body.find_as<widgets::Button>(kSequencerButtons[4]));
+        wave_ = core::as_pointer(body.find_as<widgets::Button>(kSequencerButtons[5]));
         wave_->on = true;
-        timeline_ = &content().add<Timeline>("FireworkMaster_Timeline_TT", &style_);
-        timeline_->placement = { { 0, 0, 1, 1 }, { 0, size + style_.gap, 0, 0 } };
+        // The part says where the timeline goes; it draws the display, so it is made here in that widget's stead.
+        const Placement place = body.find(kTimeline)->placement;
+        (void)body.remove(core::as_pointer(body.find(kTimeline)));
+        timeline_ = &body.add<Timeline>(std::string(kTimeline), &style_);
+        timeline_->placement = place;
     }
 
     std::optional<SequencerWindow::Command> SequencerWindow::take_command()
@@ -268,24 +333,21 @@ namespace rct3::ui::screens::mixmaster
             timeline_->show_wave = wave_->on;
     }
 
-    EffectPalette::EffectPalette(std::string name, const SequencerStyle* style, std::u16string window_title, std::array<std::u16string, 3> kinds, std::array<std::vector<std::u16string>, 3> effects, std::u16string ok)
-        : widgets::Window(std::move(name), style->window, style->palette_size.x, style->palette_size.y)
+    EffectPalette::EffectPalette(std::string name, const SequencerStyle* style, std::unique_ptr<Widget> held, std::u16string window_title, std::array<std::vector<std::u16string>, 3> effects, std::u16string ok)
+        : widgets::Window(std::move(name), style->window, framed(held.get(), &style->window).x, framed(held.get(), &style->window).y)
     {
         title = std::move(window_title);
-        constexpr std::array<std::string_view, 3> kPages { "Mixmaster_EffectType0", "Mixmaster_EffectType1", "Mixmaster_EffectType2" };
-        constexpr f32 kOkHeight = 22;
-        constexpr f32 kOkWidth = 70;
-        tabs_ = &content().add<widgets::Tabs>("kinds", style->tabs);
-        tabs_->placement = { { 0, 0, 1, 1 }, { 0, 0, 0, -(kOkHeight + style->gap) } };
-        for (usize k = 0; k < kinds.size(); ++k)
+        Widget& body = content();
+        while (!held->children().empty())
+            body.adopt(held->remove(held->children().front().get()));
+        tabs_ = core::as_pointer(body.find_as<widgets::Tabs>(kKinds));
+        for (usize k = 0; k < lists_.size(); ++k)
         {
-            widgets::ListBox& list = tabs_->add_page(std::string(kPages[k]), std::move(kinds[k])).add<widgets::ListBox>("FireworkMaster_ClickToAdd_TT", style->list, style->list_bar);
-            list.items = std::move(effects[k]);
-            lists_[k] = &list;
+            lists_[k] = core::as_pointer(tabs_->page(k).find_as<widgets::ListBox>(kEffects));
+            lists_[k]->items = std::move(effects[k]);
         }
-        ok_ = &content().add<widgets::Button>("ok", style->button);
+        ok_ = core::as_pointer(body.find_as<widgets::Button>(kOk));
         ok_->text = std::move(ok);
-        ok_->placement = { { 1, 1, 1, 1 }, { -kOkWidth, -kOkHeight, 0, 0 } };
         default_button = ok_;
     }
 
@@ -299,28 +361,19 @@ namespace rct3::ui::screens::mixmaster
             pick_ = Pick { .kind = static_cast<particles::ShotKind>(tabs_->current()), .effect = *list.selected() };
     }
 
-    DisplaysWindow::DisplaysWindow(std::string name, const SequencerStyle* style, std::u16string window_title, std::array<std::u16string, 3> help, std::u16string music_help, std::vector<std::u16string> tunes)
-        : widgets::Window(std::move(name), style->window, style->displays_size.x, style->displays_size.y)
+    DisplaysWindow::DisplaysWindow(std::string name, const SequencerStyle* style, std::unique_ptr<Widget> held, std::u16string window_title, std::vector<std::u16string> tunes)
+        : widgets::Window(std::move(name), style->window, framed(held.get(), &style->window).x, framed(held.get(), &style->window).y)
     {
         title = std::move(window_title);
-        const f32 size = style->button_size;
-        const f32 gap = style->gap;
-        displays_ = &content().add<widgets::ListBox>("displays", style->list, style->list_bar);
-        displays_->placement = { { 0, 0, 0.5f, 1 }, { 0, 0, -gap / 2, -(size + gap) } };
-        music_ = &content().add<widgets::ListBox>("FireworkMaster_SelectMusic_TT", style->list, style->list_bar);
-        music_->placement = { { 0.5f, 0, 1, 1 }, { gap / 2, 0, 0, -(size + gap) } };
+        Widget& body = content();
+        while (!held->children().empty())
+            body.adopt(held->remove(held->children().front().get()));
+        displays_ = core::as_pointer(body.find_as<widgets::ListBox>(kDisplays));
+        music_ = core::as_pointer(body.find_as<widgets::ListBox>(kMusic));
         music_->items = std::move(tunes);
-        music_->tooltip = std::move(music_help);
-        const auto button = [&](std::string_view key, std::string icon, usize at, std::u16string tip) -> widgets::Button* {
-            widgets::Button& b = content().add<widgets::Button>(std::string(key), style->button, std::move(icon));
-            b.tooltip = std::move(tip);
-            b.icon_fit = size - 6;
-            b.placement = { { 0, 1, 0, 1 }, { static_cast<f32>(at) * (size + gap), -size, static_cast<f32>(at) * (size + gap) + size, 0 } };
-            return &b;
-        };
-        add_ = button("TT_FireworkDisplaysWindow_AddDisplay", "Box_Plus", 0, std::move(help[0]));
-        remove_ = button("TT_FireworkDisplaysWindow_RemoveDisplay", "Box_Minus", 1, std::move(help[1]));
-        edit_ = button("TT_FireworkDisplaysWindow_EditDisplay", "Firework_Icon", 2, std::move(help[2]));
+        add_ = core::as_pointer(body.find_as<widgets::Button>(kDisplayButtons[0]));
+        remove_ = core::as_pointer(body.find_as<widgets::Button>(kDisplayButtons[1]));
+        edit_ = core::as_pointer(body.find_as<widgets::Button>(kDisplayButtons[2]));
     }
 
     void DisplaysWindow::set_displays(std::vector<std::u16string> names)

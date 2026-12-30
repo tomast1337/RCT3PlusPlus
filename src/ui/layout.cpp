@@ -19,6 +19,7 @@
 #include "ui/screens/management/staff_roster.hpp"
 #include "ui/screens/management/window.hpp"
 #include "ui/screens/map/window.hpp"
+#include "ui/screens/mixmaster/sequencer.hpp"
 #include "ui/screens/options/dialog.hpp"
 #include "ui/screens/park_view/messages.hpp"
 #include "ui/screens/park_view/ride_camera.hpp"
@@ -138,6 +139,9 @@ namespace rct3::ui
             screens::management::kManagementWindowPart,
             screens::management::kStaffRosterPart,
             screens::tutorial::kTutorialGuidePart,
+            screens::mixmaster::kMixMasterParts[0],
+            screens::mixmaster::kMixMasterParts[1],
+            screens::mixmaster::kMixMasterParts[2],
         };
         constexpr std::string_view kTemplates = "templates";
         constexpr std::string_view kBuiltinFolder = "ui/layout/";
@@ -797,6 +801,11 @@ namespace rct3::ui
             return std::unexpected(staff.error());
         if (const auto guide = screens::tutorial::build_tutorial_guide(layout, &builtin_palette()); !guide)
             return std::unexpected(guide.error());
+        for (const screens::mixmaster::MixMasterWindow window : { screens::mixmaster::MixMasterWindow::Sequencer, screens::mixmaster::MixMasterWindow::Effects, screens::mixmaster::MixMasterWindow::Displays })
+        {
+            if (const auto held = screens::mixmaster::build_mixmaster_window(layout, window, nullptr); !held)
+                return std::unexpected(held.error());
+        }
 
         // ── 5. The front screen's menus ──
         if (const auto front = screens::front::read_front_menus(layout); !front)

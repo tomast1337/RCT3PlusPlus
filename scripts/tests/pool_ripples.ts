@@ -65,7 +65,8 @@ await shots(entry, "pool_ripples_dive_later");
 expect(!map.effects().some((e) => e.effect === "watersplashbig"), "no big splash over the diver");
 await until(() => rings() === undefined, 900, "the rings dying out");
 
-// In off the edge: a swimmer on the paving who is in the water a moment later, not off a board.
+// In off the edge: a swimmer on the paving who dives in a moment later, not off a board nor down a ladder, which
+// sends out no rings.
 const dry = new Set(
     people
         .list()
@@ -78,7 +79,7 @@ await until(
         (jumper = people
             .list()
             .find(
-                (p) => p.state !== undefined && dry.has(p.name) && p.in_water === true && p.diving === undefined,
+                (p) => p.state !== undefined && dry.has(p.name) && p.pool_edge === "dive in",
             )?.name) !== undefined,
     9000,
     "a swimmer diving in off the edge",

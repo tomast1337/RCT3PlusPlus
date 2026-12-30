@@ -138,6 +138,17 @@ declare namespace ui {
     function toggle(path: string, on: boolean): Promise<void>;
     /** The names of the shown widgets in the one at `path` ("" for the top), in order; undefined when it is not shown. */
     function children(path: string): string[] | undefined;
+    /** A widget and all it holds, as laid out; `rect` is [left, top, right, bottom] in the units layout files measure in. */
+    interface Tree {
+        name: string;
+        path: string;
+        kind: string;
+        rect: [number, number, number, number];
+        hidden?: true;
+        children?: Tree[];
+    }
+    /** The widget at `path` ("" for the top) with all it holds; undefined when there is none. */
+    function tree(path: string): Tree | undefined;
     /**
      * Reads the layout files again now; resolves with the parts whose widgets were built again, and what was wrong
      * when the files were set aside. `files` are written to the user's layout folder first, by name; one with no

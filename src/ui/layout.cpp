@@ -30,6 +30,7 @@
 #include <format>
 #include <optional>
 #include <ranges>
+#include <typeinfo>
 #include <utility>
 #include <vector>
 
@@ -572,6 +573,39 @@ namespace rct3::ui
             base = std::move(*parsed);
         }
         return base;
+    }
+
+    config::Json dump_tree(const Widget* root, std::string_view path)
+    {
+        std::string_view kind = "widget";
+        if (typeid(*root) == typeid(Widget))
+            kind = "group";
+        else if (dynamic_cast<const widgets::Stack*>(root) != nullptr)
+            kind = "stack";
+        else if (dynamic_cast<const widgets::Button*>(root) != nullptr)
+            kind = "button";
+        else if (dynamic_cast<const widgets::Panel*>(root) != nullptr)
+            kind = "panel";
+        else if (dynamic_cast<const widgets::Label*>(root) != nullptr)
+            kind = "label";
+        else if (dynamic_cast<const screens::loading_screen::Image*>(root) != nullptr)
+            kind = "image";
+        else if (dynamic_cast<const screens::loading_screen::ProgressBar*>(root) != nullptr)
+            kind = "progress_bar";
+        else if (dynamic_cast<const screens::loading_screen::StageList*>(root) != nullptr)
+            kind = "stage_list";
+        const Rect& rect = root->rect();
+        config::Json dumped { { "name", root->name() }, { "path", path }, { "kind", kind }, { "rect", { rect.x0, rect.y0, rect.x1, rect.y1 } } };
+        if (!root->visible)
+            dumped["hidden"] = true;
+        for (const auto& child : root->children())
+        {
+            std::string below(child->name());
+            if (!path.empty())
+                below = std::format("{}/{}", path, child->name());
+            dumped["children"].push_back(dump_tree(child.get(), below));
+        }
+        return dumped;
     }
 
     std::vector<std::string_view> changed_parts(const InterfaceLayout* before, const InterfaceLayout* after)

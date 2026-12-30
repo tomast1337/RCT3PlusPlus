@@ -27,7 +27,7 @@ namespace rct3::simulation
             std::array<KindOdds, kMonths> odds;
         };
 
-        /// A climate no base career park has, so there was nothing to measure: chosen by eye from its name.
+        /// A climate no career park has, so there was nothing to measure: chosen by eye from its name.
         struct EyedClimate
         {
             std::array<units::Degrees, kMonths> warmth; ///< On a sunny day
@@ -54,7 +54,8 @@ namespace rct3::simulation
         // temperature and the time left until it comes, which dates the roll to its month. The warmth is the same in
         // every forecast of a climate and month. The odds are percentages of the kinds seen, from 19 to 458 forecasts a
         // month, so good to a few points; rounded, a month may not add up to 100. Mountain range is seen in one park.
-        // No base career park has winter, alpine forest or jungle.
+        // Jungle is measured the same way in the three expansion parks that have it (Aqua Mountain, Insect World and Lost
+        // Land of the Dinosaurs), from 61 to 105 forecasts a month. No career park has winter or alpine forest.
         constexpr std::array<ClimateShape, static_cast<usize>(Climate::Count_)> kClimates { {
             // Temperate
             { .warmth = { 17, 19, 20, 22, 24, 26, 22, 19 },
@@ -145,7 +146,17 @@ namespace rct3::simulation
             // Alpine forest
             by_eye({ .warmth = { 12, 15, 19, 22, 23, 21, 17, 13 }, .wet = { 0.45, 0.4, 0.35, 0.3, 0.3, 0.35, 0.4, 0.45 }, .storm = 0.2, .cloud = 0.6 }),
             // Jungle
-            by_eye({ .warmth = { 28, 29, 31, 32, 32, 31, 30, 29 }, .wet = { 0.45, 0.4, 0.4, 0.45, 0.55, 0.6, 0.55, 0.5 }, .storm = 0.35, .cloud = 0.5 }),
+            { .warmth = { 26, 29, 32, 32, 30, 27, 24, 22 },
+              .odds = { {
+                  { 23, 22, 49, 5, 1, 0 },
+                  { 22, 25, 42, 4, 6, 0 },
+                  { 49, 11, 33, 4, 4, 0 },
+                  { 49, 5, 30, 6, 5, 6 },
+                  { 17, 33, 29, 7, 9, 5 },
+                  { 29, 26, 27, 12, 5, 0 },
+                  { 26, 26, 37, 8, 4, 0 },
+                  { 23, 33, 41, 3, 0, 0 },
+              } } },
         } };
 
         /// Degrees each kind adds to a sunny day, sunny first. Measured from the same saves, alike in every climate.

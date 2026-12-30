@@ -276,7 +276,7 @@ namespace rct3::scene::park
         return map;
     }
 
-    void toggle_park_map(ParkMap* map, ui::Desktop* desktop, const ui::StringTable* strings, const ui::Palette* palette)
+    void toggle_park_map(ParkMap* map, ui::Desktop* desktop, const ui::InterfaceLayout* layout, const ui::StringTable* strings, const ui::Palette* palette)
     {
         if (auto open = desktop->root().find(kMapName))
         {
@@ -289,8 +289,12 @@ namespace rct3::scene::park
             const bool dots = t.layer >= rct3::park::MapLayer::Food && t.layer != rct3::park::MapLayer::Patrols;
             entries.push_back({ text(strings, t.key, t.own), colour(rct3::park::map_layer_colour(t.layer)), rct3::park::shows(map->layers, t.layer), t.starts_group, dots, std::string(t.key) });
         }
+        // check_layout has built the part before, so it builds now.
+        auto held = ui::screens::map::build_map_window(layout);
+        if (!held)
+            return;
         const auto map_panel_style = panel_style(palette);
-        auto& panel = desktop->root().add<ui::screens::map::MapPanel>(std::string(kMapName), &map_panel_style, text(strings, kTitleKey, u"Map"), std::move(entries));
+        auto& panel = desktop->root().add<ui::screens::map::MapPanel>(std::string(kMapName), &map_panel_style, std::move(*held), text(strings, kTitleKey, u"Map"), std::move(entries));
         panel.icon = kMapIcon;
         map->stale = true;
         map->since_people.reset();

@@ -28,7 +28,7 @@ namespace rct3::scene::park
             const ui::ActionContext* context = call->context;
             frame::put_tools_away(context->scene);
             frame::hide_info(context->scene);
-            toggle_park_map(&context->scene->map, &*context->scene->desktop, &*context->assets->strings, &context->assets->palette);
+            toggle_park_map(&context->scene->map, &*context->scene->desktop, context->scene->layout, &*context->assets->strings, &context->assets->palette);
         });
         table->add("park.toggle_paths", [](ui::ActionCall* call) {
             const ui::ActionContext* context = call->context;

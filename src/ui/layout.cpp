@@ -16,6 +16,7 @@
 #include "ui/screens/front/screen.hpp"
 #include "ui/screens/info/panel.hpp"
 #include "ui/screens/loading_screen.hpp"
+#include "ui/screens/map/window.hpp"
 #include "ui/screens/options/dialog.hpp"
 #include "ui/screens/park_view/messages.hpp"
 #include "ui/screens/park_view/ride_camera.hpp"
@@ -129,6 +130,8 @@ namespace rct3::ui
             screens::career::kCareerPickerPart,
             screens::park_view::kRideCameraPart,
             screens::park_view::kMessagesPart,
+            // Map, management, tutorial and MixMaster windows.
+            screens::map::kMapWindowPart,
         };
         constexpr std::string_view kTemplates = "templates";
         constexpr std::string_view kBuiltinFolder = "ui/layout/";
@@ -778,6 +781,10 @@ namespace rct3::ui
             if (const auto files = screens::dialogs::build_file_dialog(layout, mode, nullptr); !files)
                 return std::unexpected(files.error());
         }
+
+        // ── Map, management, tutorial and MixMaster windows ──
+        if (const auto map = screens::map::build_map_window(layout); !map)
+            return std::unexpected(map.error());
 
         // ── 5. The front screen's menus ──
         if (const auto front = screens::front::read_front_menus(layout); !front)

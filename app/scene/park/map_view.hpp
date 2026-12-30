@@ -19,6 +19,7 @@
 #include "save/model/rides.hpp"
 #include "save/model/world.hpp"
 #include "ui/desktop.hpp"
+#include "ui/layout.hpp"
 #include "ui/string_table.hpp"
 #include "units/units.hpp"
 
@@ -47,7 +48,7 @@ namespace rct3::scene::park
     [[nodiscard]] ParkMap park_map(const save::model::TerrainGrid* grid, std::span<const save::model::PathTile> paths, const save::model::WaterLayer* water, std::span<const save::model::PlacedObject> objects, const rct3::park::object::ObjectModels* models, const rct3::park::object::Fitted* fitted, const rct3::park::AttractionObjects* attractions, const save::model::RideModel* rides, const rct3::park::ground::GroundImages* images, const config::game::GameInstall* install);
 
     /// Opens the map window, or closes it when it is open.
-    void toggle_park_map(ParkMap* map, ui::Desktop* desktop, const ui::StringTable* strings, const ui::Palette* palette);
+    void toggle_park_map(ParkMap* map, ui::Desktop* desktop, const ui::InterfaceLayout* layout, const ui::StringTable* strings, const ui::Palette* palette);
 
     /// Brings the open window up to date: its pictures, the people (`people` is asked only when they are
     /// drawn again) and the camera, seen in a view `aspect` times as wide as it is tall. Returns the park

@@ -12,9 +12,11 @@
 #include "ui/screens/loading_screen.hpp"
 #include "ui/screens/park_view/tool_menus.hpp"
 #include "ui/screens/park_view/tool_row.hpp"
+#include "ui/screens/park_view/top_bar.hpp"
 #include "ui/text_layout.hpp"
 #include "ui/widgets/button.hpp"
 #include "ui/widgets/label.hpp"
+#include "ui/widgets/panel.hpp"
 #include "ui/widgets/stack.hpp"
 
 #include <algorithm>
@@ -33,7 +35,10 @@ namespace rct3::ui
         enum class Kind : u8
         {
             Stack,
+            Group,
+            Button,
             ImageButton,
+            Panel,
             Spacer,
             Image,
             Label,
@@ -47,9 +52,18 @@ namespace rct3::ui
             std::string_view settings; ///< Its own, beside those every kind takes
         };
         constexpr std::array kKinds {
-            KindName { "stack", Kind::Stack, "direction gap margin children" }, KindName { "image_button", Kind::ImageButton, "icon skin on menu" }, KindName { "spacer", Kind::Spacer, "" }, KindName { "image", Kind::Image, "image" }, KindName { "label", Kind::Label, "text font align colour" }, KindName { "progress_bar", Kind::ProgressBar, "value" }, KindName { "stage_list", Kind::StageList, "font marker" },
+            KindName { "stack", Kind::Stack, "direction gap margin children" },
+            KindName { "group", Kind::Group, "children" },
+            KindName { "button", Kind::Button, "icon icon_scale icon_fit skin toggle colour on" },
+            KindName { "image_button", Kind::ImageButton, "icon skin on menu" },
+            KindName { "panel", Kind::Panel, "image" },
+            KindName { "spacer", Kind::Spacer, "" },
+            KindName { "image", Kind::Image, "image" },
+            KindName { "label", Kind::Label, "text font align colour" },
+            KindName { "progress_bar", Kind::ProgressBar, "value" },
+            KindName { "stage_list", Kind::StageList, "font marker" },
         };
-        constexpr std::string_view kEveryKindsSettings = "about use kind name size place clip";
+        constexpr std::string_view kEveryKindsSettings = "about use kind name size place clip help";
 
         struct AnchorName
         {
@@ -64,7 +78,7 @@ namespace rct3::ui
         constexpr std::array<std::pair<std::string_view, font::FontRole>, 4> kFonts { { { "tiny", font::FontRole::Tiny }, { "small", font::FontRole::Small }, { "medium", font::FontRole::Medium }, { "large", font::FontRole::Large } } };
         constexpr std::array<std::pair<std::string_view, Align>, 3> kAligns { { { "start", Align::Start }, { "centre", Align::Centre }, { "end", Align::End } } };
 
-        constexpr std::array kParts { kToolRowPart, kLoadingPart, screens::front::kFrontPart };
+        constexpr std::array kParts { kToolRowPart, kParkBarPart, kLoadingPart, screens::front::kFrontPart };
         constexpr std::string_view kTemplates = "templates";
     } // namespace
 
@@ -155,6 +169,24 @@ namespace rct3::ui
             return slot;
         };
 
+        const Palette* palette = context->palette;
+        if (palette == nullptr)
+            palette = &builtin_palette();
+        // The palette's colour the node names at "colour".
+        const auto colour = [&]() -> std::optional<Color> {
+            const std::string chosen = text(&node, "colour");
+            if (chosen.empty())
+                return std::nullopt;
+            std::optional<Color> found;
+            each_palette_colour(palette, [&](std::string_view, std::string_view key, const Color* value) {
+                if (key == chosen)
+                    found = *value;
+            });
+            if (!found)
+                wrong(std::format("the palette has no colour named {}", chosen));
+            return found;
+        };
+
         // ── 2. Make the widget by its kind ──
         const std::string kind_name = text(&node, "kind");
         const auto kind = std::ranges::find(kKinds, kind_name, &KindName::name);
@@ -170,6 +202,7 @@ namespace rct3::ui
         }
         const std::string name = text(&node, "name");
         std::unique_ptr<Widget> made;
+        Widget* group = nullptr;
         widgets::Stack* stack = nullptr;
         widgets::Button* button = nullptr;
         widgets::Label* label = nullptr;
@@ -190,6 +223,30 @@ namespace rct3::ui
                 made = std::move(widget);
                 break;
             }
+            case Kind::Group:
+                made = std::make_unique<Widget>(name);
+                group = made.get();
+                break;
+            case Kind::Button:
+            {
+                auto widget = std::make_unique<widgets::Button>(name, text(&node, "skin"), text(&node, "icon"));
+                button = widget.get();
+                button->icon_scale = number(&node, "icon_scale", button->icon_scale);
+                button->icon_fit = number(&node, "icon_fit", button->icon_fit);
+                button->text_colour = colour();
+                if (const auto toggle = node.find("toggle"); toggle != node.end())
+                {
+                    if (toggle->is_boolean())
+                        button->toggle = toggle->get<bool>();
+                    else
+                        wrong("toggle is not true or false");
+                }
+                made = std::move(widget);
+                break;
+            }
+            case Kind::Panel:
+                made = std::make_unique<widgets::Panel>(name, text(&node, "image"));
+                break;
             case Kind::ImageButton:
             {
                 const std::string icon = text(&node, "icon");
@@ -209,23 +266,7 @@ namespace rct3::ui
             {
                 auto widget = std::make_unique<widgets::Label>(name, std::u16string { }, named("font", kFonts, font::FontRole::Small));
                 label = widget.get();
-                const Palette* palette = context->palette;
-                if (palette == nullptr)
-                    palette = &builtin_palette();
-                label->style = { .colour = palette->text, .horizontal = named("align", kAligns, Align::Start), .vertical = Align::Centre };
-                if (const std::string colour = text(&node, "colour"); !colour.empty())
-                {
-                    bool known = false;
-                    each_palette_colour(palette, [&](std::string_view, std::string_view key, const Color* value) {
-                        if (key == colour)
-                        {
-                            label->style.colour = *value;
-                            known = true;
-                        }
-                    });
-                    if (!known)
-                        wrong(std::format("the palette has no colour named {}", colour));
-                }
+                label->style = { .colour = colour().value_or(palette->text), .horizontal = named("align", kAligns, Align::Start), .vertical = Align::Centre };
                 made = std::move(widget);
                 break;
             }
@@ -245,6 +286,9 @@ namespace rct3::ui
                 break;
             }
         }
+
+        if (const std::string help = text(&node, "help"); !help.empty() && context->strings)
+            made->tooltip = context->strings->get(help);
 
         // ── 3. Size and place ──
         std::optional<Point> size = pair(&node, "size");
@@ -373,7 +417,7 @@ namespace rct3::ui
             return failed();
 
         // ── 6. Children ──
-        if (const auto children = node.find("children"); children != node.end() && stack)
+        if (const auto children = node.find("children"); children != node.end() && (stack || group))
         {
             if (!children->is_array())
                 return std::unexpected(std::format("{}: children is not a list", path));
@@ -386,7 +430,10 @@ namespace rct3::ui
                 auto built = build_widget(&child, context, std::format("{}/{}", path, called));
                 if (!built)
                     return built;
-                stack->add_slot(std::move(*built));
+                if (stack)
+                    stack->add_slot(std::move(*built));
+                else
+                    group->adopt(std::move(*built));
             }
         }
         return made;
@@ -464,11 +511,15 @@ namespace rct3::ui
         if (!menus)
             return std::unexpected(menus.error());
 
-        // ── 2. The front screen's menus ──
+        // ── 2. The park bar ──
+        if (const auto bar = build_park_bar(layout, &builtin_palette(), nullptr); !bar)
+            return std::unexpected(bar.error());
+
+        // ── 3. The front screen's menus ──
         if (const auto front = screens::front::read_front_menus(layout); !front)
             return std::unexpected(front.error());
 
-        // ── 3. The loading screen ──
+        // ── 4. The loading screen ──
         if (const auto view = screens::loading_screen::build_view(layout, &builtin_palette()); !view)
             return std::unexpected(view.error());
         return { };

@@ -20,60 +20,40 @@ namespace rct3::ui::screens::park_view
         constexpr std::string_view kYear = "Year";
         constexpr std::string_view kUnlimitedCash = "Cash_Unlimited";
         constexpr std::string_view kLastMonthProfit = "Rct3pp_LastMonthProfit";
-        constexpr std::string_view kObjectiveHelp = "PID_TT_ObjectiveTabPopUp";
-        constexpr std::array<std::string_view, 4> kSpeedHelp = { "Playing_PauseHelp", "Playing_PlayHelp", "Playing_FastForwardHelp", "Playing_SuperFastForwardHelp" };
-        constexpr std::string_view kGuestsHelp = "Toolbar_TT_GuestsInPark";
-        constexpr std::string_view kDayModeHelp = "Toolbar_TT_DayNight";
         constexpr std::string_view kRatingHelp = "Toolbar_TT_ParkRating";
-        constexpr std::string_view kHighlightHelp = "Toolbar_TT_AvatarHighlight";
         constexpr std::string_view kEscapedHelp = "DartCam_DoTheDartCam";
         constexpr std::string_view kNoneEscapedHelp = "DartCam_NoAnimalsEscaped";
         constexpr std::string_view kDisplayHelp = "FireworkDisplay_WatchDisplay";
         constexpr std::string_view kNoDisplayHelp = "FireworkDisplay_NoDisplayPlaying";
         constexpr std::array<std::string_view, 7> kWeatherHelp = { "WeatherType_Sunny_TT", "WeatherType_SunnyCloudy_TT", "WeatherType_Cloudy_TT", "WeatherType_LightRain_TT", "WeatherType_HeavyRain_TT", "WeatherType_Thunderstorm_TT", "WeatherType_Snowstorm_TT" };
 
-        // Where things sit in the bar, left to right: each item's size and the room before it.
-        constexpr f32 kStart = 5;  ///< Before the first item of each part
-        constexpr f32 kWide = 5;   ///< Between buttons and groups
-        constexpr f32 kNarrow = 2; ///< Between readouts
         constexpr f32 kSmallIcon = 16;
-        constexpr std::array<f32, 4> kSpeedWidths = { 8, 8, 13, 17 };
-        constexpr f32 kSpeedHeight = 13;
-        constexpr f32 kMoneyWidth = 100;
-        constexpr f32 kNarrowMoneyWidth = 90; ///< While the day mode button shows
-        /// The arrow before the money, out of its width. Chosen by eye: square, as tall as the money's figures.
-        constexpr f32 kTrendWidth = 9;
-        constexpr f32 kTrendHeight = 9;
+        /// What the money gives up of the room the day mode button takes.
+        constexpr f32 kMoneyNarrows = 10;
+        constexpr usize kMoneyAt = 6;                   ///< In ParkBar::after_day_mode_
         constexpr f32 kArcRadius = 24;                  ///< From the day mode button's middle to each mode's
         constexpr units::Radians kArcSpread { 0.8f };   ///< Between neighbouring modes in the arc
         constexpr units::Seconds kDoubleClick { 0.4f }; ///< A second click on the money this soon counts
-        constexpr f32 kGuestsWidth = 40;
-        constexpr f32 kThumbWidth = 12;
-        constexpr f32 kThumbHeight = 15;
-        constexpr f32 kRatingWidth = 25;
-        constexpr f32 kRatingHeight = 10;
-        constexpr f32 kTemperatureWidth = 35;
-        constexpr f32 kWeatherSize = 20;
-        constexpr f32 kArrowWidth = 9;
-        constexpr f32 kDateWidth = 210;
-        constexpr f32 kEndGap = 7;         ///< After the highlights button, at the bar's right end
-        constexpr f32 kEscapedBefore = 36; ///< From the escaped animals button's left edge to the highlights button's
-        constexpr f32 kDisplayBefore = 18; ///< And the fireworks button's, between them
+
+        constexpr std::array<std::string_view, 4> kSpeedNames = { "Top_Pause", "Top_Play", "Top_FastForward", "Top_SuperFastForward" };
+
+        enum class Held : u8
+        {
+            Button,
+            Panel,
+            Label,
+        };
+        struct HeldName
+        {
+            std::string_view name;
+            Held held;
+        };
+        constexpr std::array kHeld {
+            HeldName { "objective", Held::Button }, HeldName { "day_mode", Held::Button },  HeldName { kSpeedNames[0], Held::Button }, HeldName { kSpeedNames[1], Held::Button }, HeldName { kSpeedNames[2], Held::Button }, HeldName { kSpeedNames[3], Held::Button },  HeldName { "money", Held::Button },   HeldName { "rating", Held::Button }, HeldName { "escaped_animals", Held::Button }, HeldName { "watch_display", Held::Button }, HeldName { "highlight", Held::Button },
+            HeldName { "money_rose", Held::Panel }, HeldName { "money_fell", Held::Panel }, HeldName { "thumb_down", Held::Panel },    HeldName { "thumb_up", Held::Panel },      HeldName { "weather", Held::Panel },       HeldName { "forecast_arrow", Held::Panel }, HeldName { "forecast", Held::Panel }, HeldName { "guests", Held::Label },  HeldName { "temperature", Held::Label },      HeldName { "date", Held::Label },
+        };
 
         constexpr f32 kRightStart = park_bar::kLeftWidth + park_bar::kDividerWidth;
-
-        /// Top of an item `height` tall centred above the frame's lower edge.
-        f32 centred_top(f32 height)
-        {
-            return std::round((park_bar::kHeight - park_bar::kLowerEdge - height) / 2);
-        }
-
-        /// Places `w` at `x`, centred up and down, and returns where the next item may start.
-        f32 put(Widget* w, f32 x, f32 width, f32 height)
-        {
-            w->placement = top_left(x, centred_top(height), width, height);
-            return x + width;
-        }
 
         std::u16string ascii(std::string_view s)
         {
@@ -149,24 +129,46 @@ namespace rct3::ui::screens::park_view
         return v;
     }
 
-    ParkBar::ParkBar(std::string name, ParkBarStyle style, const StringTable* strings)
+    std::expected<std::unique_ptr<Widget>, std::string> build_park_bar(const InterfaceLayout* layout, const Palette* palette, const StringTable* strings)
+    {
+        const BuildContext context { .palette = palette, .strings = strings };
+        auto bar = build_part(layout, kParkBarPart, &context);
+        if (!bar)
+            return bar;
+        for (const HeldName& need : kHeld)
+        {
+            const auto found = (*bar)->find(need.name);
+            const Widget* widget = found ? &*found : nullptr;
+            switch (need.held)
+            {
+                case Held::Button:
+                    if (dynamic_cast<const widgets::Button*>(widget) == nullptr)
+                        return std::unexpected(std::format("{} needs a button named {}", kParkBarPart, need.name));
+                    break;
+                case Held::Panel:
+                    if (dynamic_cast<const widgets::Panel*>(widget) == nullptr)
+                        return std::unexpected(std::format("{} needs a panel named {}", kParkBarPart, need.name));
+                    break;
+                case Held::Label:
+                    if (dynamic_cast<const widgets::Label*>(widget) == nullptr)
+                        return std::unexpected(std::format("{} needs a label named {}", kParkBarPart, need.name));
+                    break;
+            }
+        }
+        return bar;
+    }
+
+    ParkBar::ParkBar(std::string name, ParkBarStyle style, std::unique_ptr<Widget> bar, const StringTable* strings)
         : Widget(std::move(name))
         , style_(std::move(style))
         , strings_(*strings)
     {
         placement = { { 0.5f, 0, 0.5f, 0 }, { -park_bar::kWidth / 2, 0, park_bar::kWidth / 2, park_bar::kHeight } };
+        while (!bar->children().empty())
+            adopt(bar->remove(bar->children().front().get()));
 
-        const auto label = [&](std::string label_name, Align align) -> widgets::Label& {
-            widgets::Label& l = add<widgets::Label>(std::move(label_name), std::u16string { });
-            l.style = { style_.text_colour, align, Align::Centre, false };
-            return l;
-        };
-
-        objective_ = &add<widgets::Button>("objective", std::string { }, style_.objective_icon);
-        objective_->icon_scale = 0.4f;
-        objective_->tooltip = strings_.get(kObjectiveHelp);
-        day_mode_ = &add<widgets::Button>("day_mode", std::string { });
-        day_mode_->tooltip = strings_.get(kDayModeHelp);
+        objective_ = &*find_as<widgets::Button>("objective");
+        day_mode_ = &*find_as<widgets::Button>("day_mode");
         day_mode_->visible = false;
         // The modes open in an arc below the button, from Day on the left round to Night on the right.
         constexpr std::array<std::string_view, 3> kChoiceNames = { "park_hours", "day", "night" };
@@ -182,66 +184,32 @@ namespace rct3::ui::screens::park_view
         }
         for (usize i = 0; i < speeds_.size(); ++i)
         {
-            speeds_[i] = &add<widgets::Button>(style_.speed_icons[i], std::string { }, style_.speed_icons[i]);
-            speeds_[i]->tooltip = strings_.get(kSpeedHelp[i]);
+            speeds_[i] = &*find_as<widgets::Button>(kSpeedNames[i]);
+            speed_icons_[i] = speeds_[i]->icon;
         }
-        for (usize i = 0; i < money_trend_.size(); ++i)
-        {
-            money_trend_[i] = &add<widgets::Panel>(i == 0 ? "money_rose" : "money_fell", style_.money_trend_icons[i]);
-            money_trend_[i]->visible = false;
-        }
-        money_ = &add<widgets::Button>("money", std::string { });
-        money_->text_colour = style_.text_colour;
-        guests_ = &label("guests", Align::Centre);
-        guests_->tooltip = strings_.get(kGuestsHelp);
-        thumb_down_ = &add<widgets::Panel>("thumb_down", style_.thumb_down);
-        rating_area_ = &add<widgets::Button>("rating", std::string { });
-        thumb_up_ = &add<widgets::Panel>("thumb_up", style_.thumb_up);
-        place_left();
+        money_trend_ = { &*find_as<widgets::Panel>("money_rose"), &*find_as<widgets::Panel>("money_fell") };
+        money_ = &*find_as<widgets::Button>("money");
+        guests_ = &*find_as<widgets::Label>("guests");
+        thumb_down_ = &*find_as<widgets::Panel>("thumb_down");
+        rating_area_ = &*find_as<widgets::Button>("rating");
+        thumb_up_ = &*find_as<widgets::Panel>("thumb_up");
+        temperature_ = &*find_as<widgets::Label>("temperature");
+        weather_ = &*find_as<widgets::Panel>("weather");
+        arrow_ = &*find_as<widgets::Panel>("forecast_arrow");
+        forecast_ = &*find_as<widgets::Panel>("forecast");
+        date_ = &*find_as<widgets::Label>("date");
+        escaped_ = &*find_as<widgets::Button>("escaped_animals");
+        display_ = &*find_as<widgets::Button>("watch_display");
+        highlight_ = &*find_as<widgets::Button>("highlight");
+        highlight_off_icon_ = highlight_->icon;
 
-        f32 x = kRightStart;
-        temperature_ = &label("temperature", Align::Centre);
-        x = put(temperature_, x, kTemperatureWidth, park_bar::kHeight - park_bar::kLowerEdge);
-        weather_ = &add<widgets::Panel>("weather", std::string { });
-        x = put(weather_, x, kWeatherSize, kWeatherSize);
-        arrow_ = &add<widgets::Panel>("forecast_arrow", style_.forecast_arrow);
-        x = put(arrow_, x, kArrowWidth, kWeatherSize);
-        forecast_ = &add<widgets::Panel>("forecast", std::string { });
-        x = put(forecast_, x, kWeatherSize, kWeatherSize);
-        date_ = &label("date", Align::Centre);
-        put(date_, x, kDateWidth, park_bar::kHeight - park_bar::kLowerEdge);
-        escaped_ = &add<widgets::Button>("escaped_animals", std::string { }, style_.escaped_icon);
-        put(escaped_, park_bar::kWidth - kEndGap - kSmallIcon - kEscapedBefore, kSmallIcon, kSmallIcon);
-        display_ = &add<widgets::Button>("watch_display", std::string { }, style_.display_icon);
-        put(display_, park_bar::kWidth - kEndGap - kSmallIcon - kDisplayBefore, kSmallIcon, kSmallIcon);
-        highlight_ = &add<widgets::Button>("highlight", std::string { }, style_.highlight_icons[0]);
-        highlight_->toggle = true;
-        highlight_->tooltip = strings_.get(kHighlightHelp);
-        put(highlight_, park_bar::kWidth - kEndGap - kSmallIcon, kSmallIcon, kSmallIcon);
-        // Their pictures are drawn for big buttons; these three are small.
-        for (widgets::Button* b : { escaped_, display_, highlight_ })
-            b->icon_fit = kSmallIcon;
+        after_day_mode_ = { speeds_[0], speeds_[1], speeds_[2], speeds_[3], money_trend_[0], money_trend_[1], money_, guests_, thumb_down_, rating_area_, thumb_up_ };
+        for (usize i = 0; i < after_day_mode_.size(); ++i)
+            home_[i] = after_day_mode_[i]->placement.offsets;
 
         show_speed();
         const ParkBarValues no_values;
         show(&no_values);
-    }
-
-    void ParkBar::place_left()
-    {
-        const bool day = day_mode_->visible;
-        f32 x = put(objective_, kStart, kSmallIcon, kSmallIcon);
-        // Hidden, the day mode button takes no room.
-        x = put(day_mode_, day ? x + kWide : x, day ? kSmallIcon : 0, kSmallIcon);
-        for (usize i = 0; i < speeds_.size(); ++i)
-            x = put(speeds_[i], x + kWide, kSpeedWidths[i], kSpeedHeight);
-        for (widgets::Panel* trend : money_trend_)
-            put(trend, x + kNarrow, kTrendWidth, kTrendHeight);
-        x = put(money_, x + kNarrow + kTrendWidth, (day ? kNarrowMoneyWidth : kMoneyWidth) - kTrendWidth, park_bar::kHeight - park_bar::kLowerEdge);
-        x = put(guests_, x + kNarrow, kGuestsWidth, park_bar::kHeight - park_bar::kLowerEdge);
-        x = put(thumb_down_, x + kWide, kThumbWidth, kThumbHeight);
-        x = put(rating_area_, x + kNarrow, kRatingWidth, kRatingHeight);
-        put(thumb_up_, x + kNarrow, kThumbWidth, kThumbHeight);
     }
 
     void ParkBar::show(const ParkBarValues* values)
@@ -252,7 +220,27 @@ namespace rct3::ui::screens::park_view
             day_mode_->visible = day;
             for (widgets::Button* b : day_choices_)
                 b->visible = false;
-            place_left();
+            // Showing, the button takes its width and the gap before it; the money gives some of it back.
+            f32 moved = 0;
+            f32 narrowed = 0;
+            if (day)
+            {
+                moved = day_mode_->placement.offsets.x1 - objective_->placement.offsets.x1;
+                narrowed = kMoneyNarrows;
+            }
+            for (usize i = 0; i < after_day_mode_.size(); ++i)
+            {
+                Rect at = home_[i];
+                if (i <= kMoneyAt)
+                    at.x0 += moved;
+                else
+                    at.x0 += moved - narrowed;
+                if (i < kMoneyAt)
+                    at.x1 += moved;
+                else
+                    at.x1 += moved - narrowed;
+                after_day_mode_[i]->placement.offsets = at;
+            }
         }
         if (day)
             day_mode_->icon = style_.day_mode_icons[static_cast<usize>(*values->day_mode)];
@@ -297,7 +285,7 @@ namespace rct3::ui::screens::park_view
         for (usize i = 0; i < speeds_.size(); ++i)
         {
             const std::string& selected = style_.picked_speed_icons[i];
-            speeds_[i]->icon = i == picked && !selected.empty() ? selected : style_.speed_icons[i];
+            speeds_[i]->icon = i == picked && !selected.empty() ? selected : speed_icons_[i];
         }
     }
 
@@ -336,7 +324,12 @@ namespace rct3::ui::screens::park_view
         }
 
         if (highlight_->take_click())
-            highlight_->icon = style_.highlight_icons[highlight_->on ? 1 : 0];
+        {
+            if (highlight_->on)
+                highlight_->icon = style_.highlight_on_icon;
+            else
+                highlight_->icon = highlight_off_icon_;
+        }
 
         const simulation::GameSpeed from = asked_.value_or(speed_);
         if (speeds_[0]->take_click())

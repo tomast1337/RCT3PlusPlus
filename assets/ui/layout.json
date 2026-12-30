@@ -1,8 +1,10 @@
 {
-  "about": "The interface's parts, each a tree of widgets. Edit freely, or put a file of the same shape in the config folder as layout.json: a part it names replaces the one here whole, its templates are added to these by name, and a file with something the interface does not know, or a tool row that leaves a tool out, is set aside for this arrangement. A node has a kind (stack, image_button, spacer, image, label, progress_bar, stage_list), a name (its key in widget paths), a size ([width, height], or one number for both) and, by its kind, more: a stack a direction (row or column), a gap between its children, a margin kept clear around them, a place (an anchor: top_left, top, top_right, left, centre, right, bottom_left, bottom, bottom_right; and an offset in from it) and children; an image_button an icon and what a press does (on.press.do names an action of the game, on.press.with hands it a word); a label, a progress_bar and a stage_list what they show (text and value bind a value the game keeps up to date). \"use\" starts a node from a template; its own settings win.",
+  "about": "The interface's parts, each a tree of widgets. Edit freely, or put a file of the same shape in the config folder as layout.json: a part it names replaces the one here whole, its templates are added to these by name, and a file with something the interface does not know, or a tool row that leaves a tool out, is set aside for this arrangement. A node has a kind (stack, group, button, image_button, panel, spacer, image, label, progress_bar, stage_list), a name (its key in widget paths), a size ([width, height], or one number for both) and, by its kind, more: a stack a direction (row or column), a gap between its children, a margin kept clear around them, a place (an anchor: top_left, top, top_right, left, centre, right, bottom_left, bottom, bottom_right; and an offset in from it) and children; a group children that each have a place in it; a button an icon, and a panel an image; help names the string shown while the pointer rests on a widget; an image_button an icon and what a press does (on.press.do names an action of the game, on.press.with hands it a word); a label, a progress_bar and a stage_list what they show (text and value bind a value the game keeps up to date). \"use\" starts a node from a template; its own settings win.",
   "templates": {
     "tool_button": { "kind": "image_button", "size": [40, 40] },
-    "loading_line": { "kind": "label", "size": [560, 22], "font": "small" }
+    "loading_line": { "kind": "label", "size": [560, 22], "font": "small" },
+    "bar_readout": { "kind": "label", "align": "centre", "colour": "text_on_band" },
+    "bar_small_button": { "kind": "button", "icon_fit": 16 }
   },
   "park.tool_row": {
     "about": "The park view's large buttons: every tool once, named Delete, Land, Paths, Scenery, Shops, Rides, Management, Leave, Files, View and Map. Menus open above a row, and to the right of a column. A tool's menu lists its items left to right, each an item of the game (every one must be there once) with its icon; a switch of the view controls also has the icon while what it controls is shown (shown_icon), its help string and whether it starts shown, and an item with a menu of its own opens that instead of being picked. A tool without a menu (Paths, Leave, Map) needs an action: park.toggle_paths, park.leave, park.toggle_map.",
@@ -86,6 +88,33 @@
           { "item": "GuestPayments", "icon": "Guest_Cash", "shown_icon": "Guest_Cash", "help": "Rct3pp_View_GuestPaymentsHelp" }
         ] },
       { "use": "tool_button", "name": "Map", "icon": "Map", "on": { "press": { "do": "park.toggle_map" } } }
+    ]
+  },
+  "park.bar": {
+    "about": "The bar along the top of the park view, centred on the screen's top edge, 680 by 28 as its frame is drawn: a group, each child placed in it from the bar's top-left corner. The game finds these by name, so each must stay, as the kind it is: the buttons objective, day_mode, Top_Pause, Top_Play, Top_FastForward, Top_SuperFastForward, money, rating, escaped_animals, watch_display and highlight; the panels money_rose, money_fell, thumb_down, thumb_up, weather, forecast_arrow and forecast; the labels guests, temperature and date. The places are those while the day mode button is hidden; where the player may choose the day's mode it shows where it is placed, and what follows it up to the bar's divider moves right to make room, the money narrowing by 10. The frame behind, the divider's notch, the rating's bar and the pictures that change (the speed picked, the weather, the day's modes) are drawn in code.",
+    "kind": "group",
+    "children": [
+      { "kind": "button", "name": "objective", "icon": "Difficulty_Hat_Apprentice", "icon_scale": 0.4, "help": "PID_TT_ObjectiveTabPopUp", "place": { "anchor": "top_left", "offset": [5, 5], "size": 16 } },
+      { "kind": "button", "name": "day_mode", "help": "Toolbar_TT_DayNight", "place": { "anchor": "top_left", "offset": [26, 5], "size": 16 } },
+      { "kind": "button", "name": "Top_Pause", "icon": "Top_Pause", "help": "Playing_PauseHelp", "place": { "anchor": "top_left", "offset": [26, 6], "size": [8, 13] } },
+      { "kind": "button", "name": "Top_Play", "icon": "Top_Play", "help": "Playing_PlayHelp", "place": { "anchor": "top_left", "offset": [39, 6], "size": [8, 13] } },
+      { "kind": "button", "name": "Top_FastForward", "icon": "Top_FastForward", "help": "Playing_FastForwardHelp", "place": { "anchor": "top_left", "offset": [52, 6], "size": [13, 13] } },
+      { "kind": "button", "name": "Top_SuperFastForward", "icon": "Top_SuperFastForward", "help": "Playing_SuperFastForwardHelp", "place": { "anchor": "top_left", "offset": [70, 6], "size": [17, 13] } },
+      { "kind": "panel", "name": "money_rose", "image": "ArrowUp", "place": { "anchor": "top_left", "offset": [89, 8], "size": 9 } },
+      { "kind": "panel", "name": "money_fell", "image": "ArrowDown", "place": { "anchor": "top_left", "offset": [89, 8], "size": 9 } },
+      { "kind": "button", "name": "money", "colour": "text_on_band", "place": { "anchor": "top_left", "offset": [98, 0], "size": [91, 25] } },
+      { "use": "bar_readout", "name": "guests", "help": "Toolbar_TT_GuestsInPark", "place": { "anchor": "top_left", "offset": [191, 0], "size": [40, 25] } },
+      { "kind": "panel", "name": "thumb_down", "image": "Top_ThumbsDown", "place": { "anchor": "top_left", "offset": [236, 5], "size": [12, 15] } },
+      { "kind": "button", "name": "rating", "place": { "anchor": "top_left", "offset": [250, 8], "size": [25, 10] } },
+      { "kind": "panel", "name": "thumb_up", "image": "Top_ThumbsUp", "place": { "anchor": "top_left", "offset": [277, 5], "size": [12, 15] } },
+      { "use": "bar_readout", "name": "temperature", "place": { "anchor": "top_left", "offset": [342, 0], "size": [35, 25] } },
+      { "kind": "panel", "name": "weather", "place": { "anchor": "top_left", "offset": [377, 3], "size": 20 } },
+      { "kind": "panel", "name": "forecast_arrow", "image": "IconWeatherArrow", "place": { "anchor": "top_left", "offset": [397, 3], "size": [9, 20] } },
+      { "kind": "panel", "name": "forecast", "place": { "anchor": "top_left", "offset": [406, 3], "size": 20 } },
+      { "use": "bar_readout", "name": "date", "place": { "anchor": "top_left", "offset": [426, 0], "size": [210, 25] } },
+      { "use": "bar_small_button", "name": "escaped_animals", "icon": "DartCam_TopButton", "place": { "anchor": "top_left", "offset": [621, 5], "size": 16 } },
+      { "use": "bar_small_button", "name": "watch_display", "icon": "Firework_Icon", "place": { "anchor": "top_left", "offset": [639, 5], "size": 16 } },
+      { "use": "bar_small_button", "name": "highlight", "icon": "Guest_Group_Disabled", "toggle": true, "help": "Toolbar_TT_AvatarHighlight", "place": { "anchor": "top_left", "offset": [657, 5], "size": 16 } }
     ]
   },
   "front": {

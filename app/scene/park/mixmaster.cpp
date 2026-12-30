@@ -39,10 +39,6 @@ namespace rct3::scene::park
         {
             ui::screens::mixmaster::SequencerStyle s;
             s.window = ui::game_skins::window_style(palette);
-            s.button = std::string(ui::game_skins::kTextButton);
-            s.tabs = ui::game_skins::tabs_style(palette);
-            s.list = ui::game_skins::list_box_style(palette);
-            s.list_bar = ui::game_skins::scroll_bar_style(palette, ui::widgets::Orientation::Vertical);
             s.back = palette->sequencer_back;
             s.stripe = palette->sequencer_stripe;
             s.rule = palette->sequencer_rule;
@@ -114,7 +110,11 @@ namespace rct3::scene::park
             return;
         const auto style = sequencer_style(&assets->palette);
         std::vector<std::u16string> tunes = scene->tune_labels;
-        auto& window = desktop.root().add<ui::screens::mixmaster::DisplaysWindow>(std::string(kDisplaysName), &style, text(assets, "FireworkMaster_Displays_TT"), std::array { text(assets, "TT_FireworkDisplaysWindow_AddDisplay"), text(assets, "TT_FireworkDisplaysWindow_RemoveDisplay"), text(assets, "TT_FireworkDisplaysWindow_EditDisplay") }, text(assets, "FireworkMaster_SelectMusic_TT"), std::move(tunes));
+        // The interface's layout was checked when the program started.
+        auto held = ui::screens::mixmaster::build_mixmaster_window(scene->layout, ui::screens::mixmaster::MixMasterWindow::Displays, &*assets->strings);
+        if (!held)
+            return;
+        auto& window = desktop.root().add<ui::screens::mixmaster::DisplaysWindow>(std::string(kDisplaysName), &style, std::move(*held), text(assets, "FireworkMaster_Displays_TT"), std::move(tunes));
         window.icon = "ParkInfoDialogIcon_Fireworks";
     }
 
@@ -164,10 +164,13 @@ namespace rct3::scene::park
                 {
                     if (sequencer)
                         sequencer->close();
-                    mix.editing = *picked;
-                    sequencer = desktop.root().add<ui::screens::mixmaster::SequencerWindow>(
-                        std::string(kSequencerName), &style, strings::to_utf16(fireworks.displays[*picked].name), std::array { text(assets, "TT_GUI2_FireworkDisplayDialog_Play"), text(assets, "TT_GUI2_FireworkDisplayDialog_Pause"), text(assets, "TT_GUI2_FireworkDisplayDialog_Stop"), text(assets, "TT_GUI2_FireworkDisplayDialog_IncreaseTimeScale"), text(assets, "TT_GUI2_FireworkDisplayDialog_DecreaseTimeScale"), text(assets, "FireworkMaster_Wave_TT") });
-                    sequencer->icon = "ParkInfoDialogIcon_Fireworks";
+                    // The interface's layout was checked when the program started.
+                    if (auto held = ui::screens::mixmaster::build_mixmaster_window(scene->layout, ui::screens::mixmaster::MixMasterWindow::Sequencer, &*assets->strings))
+                    {
+                        mix.editing = *picked;
+                        sequencer = desktop.root().add<ui::screens::mixmaster::SequencerWindow>(std::string(kSequencerName), &style, std::move(*held), strings::to_utf16(fireworks.displays[*picked].name));
+                        sequencer->icon = "ParkInfoDialogIcon_Fireworks";
+                    }
                 }
             }
             if (const auto tune = displays->take_music(); tune && picked && *picked < fireworks.displays.size())
@@ -216,8 +219,11 @@ namespace rct3::scene::park
                 for (usize k = 0; k < names.size(); ++k)
                     for (const std::filesystem::path& path : mix.effects[k])
                         names[k].push_back(path.stem().u16string());
-                auto& palette = desktop.root().add<ui::screens::mixmaster::EffectPalette>(std::string(kPaletteName), &style, text(assets, "FireworkMaster_MixMaster_TT"), std::array { text(assets, "Mixmaster_EffectType0"), text(assets, "Mixmaster_EffectType1"), text(assets, "Mixmaster_EffectType2") }, std::move(names), text(assets, "SMB_Label_OK"));
-                palette.icon = "ParkInfoDialogIcon_Fireworks";
+                if (auto held = ui::screens::mixmaster::build_mixmaster_window(scene->layout, ui::screens::mixmaster::MixMasterWindow::Effects, &*assets->strings))
+                {
+                    auto& palette = desktop.root().add<ui::screens::mixmaster::EffectPalette>(std::string(kPaletteName), &style, std::move(*held), text(assets, "FireworkMaster_MixMaster_TT"), std::move(names), text(assets, "SMB_Label_OK"));
+                    palette.icon = "ParkInfoDialogIcon_Fireworks";
+                }
             }
         }
         if (auto palette = desktop.root().find_as<ui::screens::mixmaster::EffectPalette>(kPaletteName))

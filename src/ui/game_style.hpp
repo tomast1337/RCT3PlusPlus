@@ -695,11 +695,8 @@ namespace rct3::ui::game_skins
     {
         screens::park_view::RideCameraPanelStyle s;
         s.text_colour = p->text_on_band;
-        s.back = "CircularPanelDialog";
-        s.button = kMenuButtonSmall;
         s.pin = "RideCamGUI_Pin";
         s.unpin = "RideCamGUI_UnPin";
-        s.leave = "RideCamGUI_Exit";
         s.types = { "RideCamGUI_Nose", "RideCamGUI_Peep", "RideCamGUI_Rear", "RideCamGUI_FlatPeep", "RideCamGUI_FlatStatic" };
         s.steps = { "RideCamGUI_PrvCam", "RideCamGUI_NxtCam", "RideCamGUI_PrvRide", "RideCamGUI_NxtRide" };
         s.no_steps = { "RideCamGUI_PrvCamDis", "RideCamGUI_NxtCamDis", "RideCamGUI_PrvRideDis", "RideCamGUI_NxtRideDis" };
@@ -722,8 +719,6 @@ namespace rct3::ui::game_skins
         s.lip_left = kDrawerLipLeft;
         s.lip_right = kDrawerLipRight;
         s.back = kDrawerBack;
-        s.older = "SquareArrowUp";
-        s.newer = "SquareArrowDown";
         s.locate = "Guest_Rides_Camera";
         s.award = "ParkInfoDialogIcon_Awards";
         s.objective = "ParkInfoDialogIcon_Objective";

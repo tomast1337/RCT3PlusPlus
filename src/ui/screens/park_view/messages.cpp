@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/screens/park_view/messages.hpp"
 
+#include "core/maybe.hpp"
 #include "core/types.hpp"
 #include "simulation/awards.hpp"
 #include "strings/unicode.hpp"
@@ -10,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
 
 namespace rct3::ui::screens::park_view
 {
@@ -20,8 +22,6 @@ namespace rct3::ui::screens::park_view
         using namespace message_drawer;
 
         constexpr std::string_view kDragHelp = "MessageConsoleClickDrag";
-        constexpr std::string_view kOlderHelp = "TT_GUI2_MessageConsolePrevoiusMessages"; // Misspelt in the game
-        constexpr std::string_view kNewerHelp = "TT_GUI2_MessageConsoleNextMessages";
         constexpr std::u16string_view kNameField = u"NAME";
         constexpr std::u16string_view kOtherNameField = u"NAME2";
         // The text keys of the scenario goals' messages and of the park inspector's reports start so.
@@ -48,10 +48,6 @@ namespace rct3::ui::screens::park_view
         constexpr f32 kTextRight = 468;
         constexpr f32 kRowPadding = 4; ///< Added to the text's height; the text starts half of it down
         constexpr f32 kEmptyRow = 18;
-        constexpr f32 kArrowSize = 17;
-        constexpr f32 kArrowBottom = 5;
-        constexpr f32 kNewerLeft = 330;
-        constexpr f32 kOlderLeft = 350;
         /// Rows filling more than this from the first skipped one leave room to step to older messages.
         constexpr f32 kPage = 290;
         /// Above the newest rows when sliding down for them, for the part of the drawer behind the bar.
@@ -151,17 +147,29 @@ namespace rct3::ui::screens::park_view
         return out;
     }
 
-    MessageDrawer::MessageDrawer(std::string name, MessageDrawerStyle style, const StringTable* strings)
+    std::expected<std::unique_ptr<Widget>, std::string> build_message_drawer(const InterfaceLayout* layout, const StringTable* strings)
+    {
+        const BuildContext context { .strings = strings };
+        auto held = build_part(layout, kMessagesPart, &context);
+        if (!held)
+            return held;
+        for (const std::string_view button : { "newer", "older" })
+        {
+            if (!(*held)->find(button) || dynamic_cast<const widgets::Button*>(&*(*held)->find(button)) == nullptr)
+                return std::unexpected(std::format("{} needs a button named {}", kMessagesPart, button));
+        }
+        return held;
+    }
+
+    MessageDrawer::MessageDrawer(std::string name, MessageDrawerStyle style, std::unique_ptr<Widget> held, const StringTable* strings)
         : Widget(std::move(name))
         , style_(std::move(style))
     {
         tooltip = strings->get(kDragHelp);
-        newer_ = &add<widgets::Button>("newer", style_.newer);
-        newer_->placement = bottom_left(kNewerLeft, kArrowBottom, kArrowSize, kArrowSize);
-        newer_->tooltip = strings->get(kNewerHelp);
-        older_ = &add<widgets::Button>("older", style_.older);
-        older_->placement = bottom_left(kOlderLeft, kArrowBottom, kArrowSize, kArrowSize);
-        older_->tooltip = strings->get(kOlderHelp);
+        while (!held->children().empty())
+            adopt(held->remove(held->children().front().get()));
+        newer_ = core::as_pointer(find_as<widgets::Button>("newer"));
+        older_ = core::as_pointer(find_as<widgets::Button>("older"));
         set_height(kClosed);
     }
 

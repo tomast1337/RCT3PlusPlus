@@ -12,9 +12,13 @@
 //
 // The DartCam's sights cover the whole view behind the panel: a round scope, square in the middle, in four quarters,
 // and the screen dark on either side of it. They let the pointer through to the view, which aims and fires.
+//
+// The panel's back, line and buttons are the layout part "park.ride_camera" (build_ride_camera_panel); which
+// picture a button shows and whether it can be pressed is set here.
 #pragma once
 
 #include "core/types.hpp"
+#include "ui/layout.hpp"
 #include "ui/string_table.hpp"
 #include "ui/widgets/button.hpp"
 #include "ui/widgets/label.hpp"
@@ -22,6 +26,8 @@
 
 #include <array>
 #include <cstdint>
+#include <expected>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -31,11 +37,8 @@ namespace rct3::ui::screens::park_view
 
     struct RideCameraPanelStyle
     {
-        std::string back;   ///< Behind the whole panel
-        std::string button; ///< Each button's face
-        std::string pin;    ///< To pin it
-        std::string unpin;  ///< Pinned, to let it hide again
-        std::string leave;
+        std::string pin;   ///< To pin it
+        std::string unpin; ///< Pinned, to let it hide again
         /// By park::object::RideEye the nose, front seat and rear seat cameras, then a flat ride's seats and its fixed
         /// cameras (kFlatSeatType, kFlatFixedType).
         std::array<std::string, 5> types;
@@ -95,10 +98,19 @@ namespace rct3::ui::screens::park_view
         DartCamSightsStyle style_;
     };
 
+    inline constexpr std::string_view kRideCameraPart = "park.ride_camera";
+
+    /// The panel's widgets, built from the layout's "park.ride_camera" part: a group with a size, placed where
+    /// the panel rests while shown. An error when the part cannot be built, has no size, or lacks the label info,
+    /// the button pin or one of the six buttons named by what they do (RidecamGUI_Exit, RidecamGUI_PrevCam,
+    /// RidecamGUI_NextCam, RidecamGUI_PrevTrain, RidecamGUI_NextTrain, RidecamGUI_Type).
+    [[nodiscard]] std::expected<std::unique_ptr<Widget>, std::string> build_ride_camera_panel(const InterfaceLayout* layout, const StringTable* strings);
+
     class RideCameraPanel : public Widget
     {
     public:
-        RideCameraPanel(std::string name, RideCameraPanelStyle style, const StringTable* strings);
+        /// `held` is what build_ride_camera_panel gave.
+        RideCameraPanel(std::string name, RideCameraPanelStyle style, std::unique_ptr<Widget> held, const StringTable* strings);
 
         /// What its line says, and where its buttons can `step`; the train buttons name what they step to as
         /// `noun` (a train, or on a flat ride a ride). `next_type` is the
@@ -143,6 +155,7 @@ namespace rct3::ui::screens::park_view
     private:
         RideCameraPanelStyle style_;
         const StringTable& strings_;
+        Placement home_; ///< Where it rests while shown
         widgets::Label* info_ = nullptr;
         widgets::Button* pin_ = nullptr;
         std::array<widgets::Button*, 6> buttons_ { }; ///< By RideCameraAction

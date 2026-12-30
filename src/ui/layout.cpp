@@ -17,6 +17,8 @@
 #include "ui/screens/info/panel.hpp"
 #include "ui/screens/loading_screen.hpp"
 #include "ui/screens/options/dialog.hpp"
+#include "ui/screens/park_view/messages.hpp"
+#include "ui/screens/park_view/ride_camera.hpp"
 #include "ui/screens/park_view/tool_menus.hpp"
 #include "ui/screens/park_view/tool_row.hpp"
 #include "ui/screens/park_view/top_bar.hpp"
@@ -125,6 +127,8 @@ namespace rct3::ui
             // The options and career windows, the park's messages and ride camera.
             screens::options::kOptionsPart,
             screens::career::kCareerPickerPart,
+            screens::park_view::kRideCameraPart,
+            screens::park_view::kMessagesPart,
         };
         constexpr std::string_view kTemplates = "templates";
         constexpr std::string_view kBuiltinFolder = "ui/layout/";
@@ -765,6 +769,10 @@ namespace rct3::ui
             return std::unexpected(options.error());
         if (const auto careers = screens::career::build_career_dialog(layout, nullptr); !careers)
             return std::unexpected(careers.error());
+        if (const auto riding = build_ride_camera_panel(layout, nullptr); !riding)
+            return std::unexpected(riding.error());
+        if (const auto messages = build_message_drawer(layout, nullptr); !messages)
+            return std::unexpected(messages.error());
         return { };
     }
 

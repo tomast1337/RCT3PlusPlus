@@ -138,6 +138,12 @@ declare namespace ui {
     function toggle(path: string, on: boolean): Promise<void>;
     /** The names of the shown widgets in the one at `path` ("" for the top), in order; undefined when it is not shown. */
     function children(path: string): string[] | undefined;
+    /**
+     * Reads the layout files again now; resolves with the parts whose widgets were built again, and what was wrong
+     * when the files were set aside. `files` are written to the user's layout folder first, by name; one with no
+     * text is taken away.
+     */
+    function reloadLayout(files?: Record<string, string>): Promise<{ parts: string[]; problem?: string }>;
     /** The interface's string under `key` in the language shown, as its windows show it; undefined with no front end. */
     function text(key: string): string | undefined;
     /** Leaves the park's whole interface undrawn (bars, windows, the ride camera corner, messages, tooltips), or

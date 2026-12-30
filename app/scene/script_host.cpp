@@ -453,6 +453,24 @@ namespace rct3::scene
         });
         engine_.define("record.active", [this](const Json&) { return Json(recording_ || record_start_.has_value()); });
         engine_.define("record.result", [this](const Json&) { return recorded_; });
+        engine_.define("ui.reloadLayout", [this](const Json& a) {
+            LayoutReload asked;
+            if (!a.empty() && a[0].is_object())
+            {
+                for (const auto& [file, text] : a[0].items())
+                {
+                    if (!text.is_string())
+                        throw std::invalid_argument("ui.reloadLayout takes { file name: its text }");
+                    // Only a plain file name, as for screenshots.
+                    std::string name = file;
+                    std::ranges::replace_if(name, [](char c) { return !std::isalnum(static_cast<unsigned char>(c)) && c != '-' && c != '_' && c != '.'; }, '_');
+                    asked.files.emplace_back(std::move(name), text.get<std::string>());
+                }
+            }
+            layout_reload_ = std::move(asked);
+            return Json(nullptr);
+        });
+        engine_.define("ui.layoutResult", [this](const Json&) { return layout_reloaded_; });
         engine_.define("args", [this](const Json&) { return Json(args_); });
         engine_.define("report", [this](const Json& a) {
             if (a.size() < 2 || !a[0].is_string() || !a[1].is_string())

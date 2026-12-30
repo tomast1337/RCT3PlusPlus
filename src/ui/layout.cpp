@@ -574,6 +574,43 @@ namespace rct3::ui
         return base;
     }
 
+    std::vector<std::string_view> changed_parts(const InterfaceLayout* before, const InterfaceLayout* after)
+    {
+        const auto held = [](const InterfaceLayout* layout, std::string_view name) {
+            const auto found = layout->parts.find(std::string(name));
+            if (!layout->parts.is_object() || found == layout->parts.end())
+                return config::Json();
+            return *found;
+        };
+        const bool templates = held(before, kTemplates) != held(after, kTemplates);
+        std::vector<std::string_view> changed;
+        for (const std::string_view part : kParts)
+        {
+            if (templates || held(before, part) != held(after, part))
+                changed.push_back(part);
+        }
+        return changed;
+    }
+
+    LayoutStamp layout_stamp(std::span<const std::filesystem::path> folders)
+    {
+        LayoutStamp stamp;
+        for (const std::filesystem::path& folder : folders)
+        {
+            std::error_code error;
+            for (std::filesystem::directory_iterator it(folder, error), end; !error && it != end; it.increment(error))
+            {
+                if (it->path().extension() != ".json")
+                    continue;
+                std::error_code unread;
+                ++stamp.files;
+                stamp.bytes += it->file_size(unread);
+                stamp.newest = std::max(stamp.newest, it->last_write_time(unread));
+            }
+        }
+        return stamp;
+    }
+
     const InterfaceLayout& builtin_layout()
     {
         // Parsed once: the embedded files never change while the program runs.

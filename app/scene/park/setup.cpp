@@ -1553,6 +1553,62 @@ namespace rct3::scene::park
         }
     } // namespace
 
+    std::expected<void, std::string> build_park_layout_parts(ParkScene* scene, const ui::Palette* palette, const ui::StringTable* strings, ui::ActionTable* interface_actions, std::span<const std::string_view> parts)
+    {
+        ui::Widget& root = scene->desktop->root();
+        const auto wanted = [&](std::string_view part) { return parts.empty() || std::ranges::contains(parts, part); };
+        // A part built again takes the place among the root's widgets of the one it had.
+        const auto put = [&](std::string_view name, std::unique_ptr<ui::Widget> made) {
+            if (const auto old = root.find(name))
+                root.replace(&*old, std::move(made));
+            else
+                root.adopt(std::move(made));
+        };
+        const ui::BuildContext with { .actions = interface_actions, .palette = palette };
+        if (wanted(ui::kToolRowPart))
+        {
+            auto row = ui::build_part(scene->layout, ui::kToolRowPart, &with);
+            if (!row)
+                return std::unexpected(std::format("layout: {}", row.error()));
+            auto menus = ui::screens::park_view::read_tool_menus(scene->layout);
+            if (!menus)
+                return std::unexpected(std::format("layout: {}", menus.error()));
+            auto made = std::make_unique<ui::screens::park_view::ToolRow>(std::string(kToolsName), skins::tool_row_style(palette), std::move(*row), std::move(*menus), strings);
+            ui::screens::park_view::ToolRow& tools = *made;
+            put(kToolsName, std::move(made));
+            scene->tool_row_edge = tools.edge();
+            // Only these menu items do anything yet; the rest show faded until their tools exist.
+            for (usize t = 0; t < ui::screens::park_view::kParkToolCount; ++t)
+            {
+                for (const ui::screens::park_view::ToolMenuItem& entry : tools.menu(static_cast<ui::screens::park_view::ParkTool>(t)))
+                    tools.set_available(
+                        entry.item,
+                        entry.item == ui::screens::park_view::ToolItem::DeleteOne || entry.item == ui::screens::park_view::ToolItem::DeleteArea || entry.item == ui::screens::park_view::ToolItem::ShapeGround || entry.item == ui::screens::park_view::ToolItem::PaintGround || entry.item == ui::screens::park_view::ToolItem::Water || entry.item == ui::screens::park_view::ToolItem::Waterfalls || entry.item == ui::screens::park_view::ToolItem::People || entry.item == ui::screens::park_view::ToolItem::Scenery
+                            || entry.item == ui::screens::park_view::ToolItem::SeeThroughGround || entry.item == ui::screens::park_view::ToolItem::AnimalTiles || entry.item == ui::screens::park_view::ToolItem::Grid || entry.item == ui::screens::park_view::ToolItem::Contours || entry.item == ui::screens::park_view::ToolItem::PathHeights || entry.item == ui::screens::park_view::ToolItem::RideHeights || entry.item == ui::screens::park_view::ToolItem::Supports
+                            || entry.item == ui::screens::park_view::ToolItem::Options || entry.item == ui::screens::park_view::ToolItem::About || entry.item == ui::screens::park_view::ToolItem::Save || entry.item == ui::screens::park_view::ToolItem::Load || entry.item == ui::screens::park_view::ToolItem::SavedStructures || ui::screens::build::build_list(entry.item) || ui::screens::management::management_topic(entry.item));
+            }
+        }
+        if (wanted(ui::kParkBarPart))
+        {
+            auto bar = ui::screens::park_view::build_park_bar(scene->layout, palette, strings);
+            if (!bar)
+                return std::unexpected(std::format("layout: {}", bar.error()));
+            put(kBarName, std::make_unique<ui::screens::park_view::ParkBar>(std::string(kBarName), skins::park_bar_style(), std::move(*bar), strings));
+        }
+        // The round panels stand over the tool row, as the path and land panels do, so a new row moves them too.
+        for (const auto [panel, part] : { std::pair { kInfoName, ui::screens::info::kInfoPanelPart }, std::pair { kDesignPlacingName, ui::screens::info::kDesignPlacingPanelPart }, std::pair { kPlacingName, ui::screens::info::kPlacingPanelPart } })
+        {
+            if (!wanted(part) && !wanted(ui::kToolRowPart))
+                continue;
+            ui::screens::info::InfoPanelStyle style = skins::info_panel_style(palette);
+            if (const auto read = ui::screens::info::read_info_panel(scene->layout, part, &style); !read)
+                return std::unexpected(std::format("layout: {}", read.error()));
+            style.raise = std::max(0.0f, skins::over_tool_row(scene->tool_row_edge) - style.margin.y);
+            put(panel, std::make_unique<ui::screens::info::InfoPanel>(std::string(panel), std::move(style)));
+        }
+        return { };
+    }
+
     std::expected<ParkScene, std::string>
         create_park_scene(render::Device* device, const config::game::GameInstall* install, const ui::StringTable* strings, const ui::Palette* palette, const ui::InterfaceLayout* layout, ui::ActionTable* interface_actions, const config::game::GameOptions* options, const std::filesystem::path* path, random::Seed seed, const simulation::RatingModel* ratings, const simulation::BirdRates* bird_rates, const simulation::CrashTuning* crashes, const simulation::BalloonTuning* balloons, const ParkLoadReport& report)
     {
@@ -2110,38 +2166,8 @@ namespace rct3::scene::park
             // Behind the bar, which it hangs from.
             // Under the bar, even while it is dragged.
             scene.desktop->root().add<ui::screens::park_view::MessageDrawer>(std::string(kMessagesName), skins::message_drawer_style(palette), strings).stays_behind = true;
-            const ui::BuildContext with { .actions = interface_actions, .palette = palette };
-            auto row = ui::build_part(layout, ui::kToolRowPart, &with);
-            if (!row)
-                return std::unexpected(std::format("layout: {}", row.error()));
-            auto menus = ui::screens::park_view::read_tool_menus(layout);
-            if (!menus)
-                return std::unexpected(std::format("layout: {}", menus.error()));
-            auto& tools = scene.desktop->root().add<ui::screens::park_view::ToolRow>(std::string(kToolsName), skins::tool_row_style(palette), std::move(*row), std::move(*menus), strings);
-            scene.tool_row_edge = tools.edge();
-            // Only these menu items do anything yet; the rest show faded until their tools exist.
-            for (usize t = 0; t < ui::screens::park_view::kParkToolCount; ++t)
-            {
-                for (const ui::screens::park_view::ToolMenuItem& entry : tools.menu(static_cast<ui::screens::park_view::ParkTool>(t)))
-                    tools.set_available(
-                        entry.item,
-                        entry.item == ui::screens::park_view::ToolItem::DeleteOne || entry.item == ui::screens::park_view::ToolItem::DeleteArea || entry.item == ui::screens::park_view::ToolItem::ShapeGround || entry.item == ui::screens::park_view::ToolItem::PaintGround || entry.item == ui::screens::park_view::ToolItem::Water || entry.item == ui::screens::park_view::ToolItem::Waterfalls || entry.item == ui::screens::park_view::ToolItem::People || entry.item == ui::screens::park_view::ToolItem::Scenery
-                            || entry.item == ui::screens::park_view::ToolItem::SeeThroughGround || entry.item == ui::screens::park_view::ToolItem::AnimalTiles || entry.item == ui::screens::park_view::ToolItem::Grid || entry.item == ui::screens::park_view::ToolItem::Contours || entry.item == ui::screens::park_view::ToolItem::PathHeights || entry.item == ui::screens::park_view::ToolItem::RideHeights || entry.item == ui::screens::park_view::ToolItem::Supports
-                            || entry.item == ui::screens::park_view::ToolItem::Options || entry.item == ui::screens::park_view::ToolItem::About || entry.item == ui::screens::park_view::ToolItem::Save || entry.item == ui::screens::park_view::ToolItem::Load || entry.item == ui::screens::park_view::ToolItem::SavedStructures || ui::screens::build::build_list(entry.item) || ui::screens::management::management_topic(entry.item));
-            }
-            auto bar = ui::screens::park_view::build_park_bar(layout, palette, strings);
-            if (!bar)
-                return std::unexpected(std::format("layout: {}", bar.error()));
-            scene.desktop->root().add<ui::screens::park_view::ParkBar>(std::string(kBarName), skins::park_bar_style(), std::move(*bar), strings);
-            // Both round panels stand over the tool row, as the path and land panels do.
-            for (const auto [panel, part] : { std::pair { kInfoName, ui::screens::info::kInfoPanelPart }, std::pair { kDesignPlacingName, ui::screens::info::kDesignPlacingPanelPart }, std::pair { kPlacingName, ui::screens::info::kPlacingPanelPart } })
-            {
-                ui::screens::info::InfoPanelStyle style = skins::info_panel_style(palette);
-                if (const auto read = ui::screens::info::read_info_panel(layout, part, &style); !read)
-                    return std::unexpected(std::format("layout: {}", read.error()));
-                style.raise = std::max(0.0f, skins::over_tool_row(scene.tool_row_edge) - style.margin.y);
-                scene.desktop->root().add<ui::screens::info::InfoPanel>(std::string(panel), std::move(style));
-            }
+            if (const auto built = build_park_layout_parts(&scene, palette, strings, interface_actions, { }); !built)
+                return std::unexpected(built.error());
             scene.desktop->root().add<ui::screens::build::FootpathPanel>(std::string(kFootpathPanelName), skins::footpath_panel_style(palette, scene.tool_row_edge), strings);
         }
 

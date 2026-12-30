@@ -858,18 +858,39 @@ int main(int argc, char** argv)
     rct3::ui::ActionTable interface_actions;
     rct3::scene::park::add_park_actions(&interface_actions);
     rct3::ui::InterfaceLayout layout = rct3::ui::builtin_layout();
-    if (const auto folder = user_file(config::UserFile::Layout))
+    std::vector<std::filesystem::path> layout_folders; ///< Read over one another in this order, and watched for changes
+    bool layout_from_sources = false;
+#ifndef NDEBUG
+    // A developer's build run in the source tree reads the built-in files there, so an edit shows without a build.
+    if (std::error_code missing; std::filesystem::is_directory("assets/ui/layout", missing))
     {
-        std::string problem;
-        if (auto read = rct3::ui::read_layout_folder(&*folder, layout); !read)
-            problem = read.error();
-        else if (const auto built = rct3::ui::check_layout(&*read, &interface_actions); !built)
-            problem = std::format("{}: {}", folder->string(), built.error());
-        else
-            layout = std::move(*read);
-        if (!problem.empty())
-            log.warning("{}; the interface keeps its own arrangement", problem);
+        layout_folders.emplace_back("assets/ui/layout");
+        layout_from_sources = true;
     }
+#endif
+    if (const auto folder = user_file(config::UserFile::Layout))
+        layout_folders.push_back(*folder);
+    const auto read_layout = [&]() -> std::expected<rct3::ui::InterfaceLayout, std::string> {
+        rct3::ui::InterfaceLayout read;
+        if (!layout_from_sources)
+            read = rct3::ui::builtin_layout();
+        for (const std::filesystem::path& folder : layout_folders)
+        {
+            auto over = rct3::ui::read_layout_folder(&folder, std::move(read));
+            if (!over)
+                return std::unexpected(over.error());
+            read = std::move(*over);
+        }
+        if (const auto built = rct3::ui::check_layout(&read, &interface_actions); !built)
+            return std::unexpected(std::format("layout: {}", built.error()));
+        return read;
+    };
+    rct3::ui::LayoutStamp layout_seen = rct3::ui::layout_stamp(layout_folders);
+    f64 layout_check_at = 0;
+    if (auto read = read_layout())
+        layout = std::move(*read);
+    else
+        log.warning("{}; the interface keeps its own arrangement", read.error());
     auto loading_view = rct3::ui::screens::loading_screen::build_view(&layout, &palette);
     if (!loading_view)
     {
@@ -1393,6 +1414,59 @@ int main(int argc, char** argv)
             prof::update(now - last_time);
             const rct3::units::Seconds elapsed = rct3::video::frame_step(recorder ? std::optional(recorder->settings().fps) : std::nullopt, script ? rct3::video::FramePace::Script : rct3::video::FramePace::Wall, { static_cast<f32>(now - last_time) });
             last_time = now;
+            // The layout files, looked at about once a second; read again only when one changed.
+            if (const auto asked = script ? script->take_layout_reload() : std::nullopt; asked || now >= layout_check_at)
+            {
+                layout_check_at = now + 1;
+                rct3::scripting::Json result { { "parts", rct3::scripting::Json::array() } };
+                if (const auto folder = user_file(config::UserFile::Layout); asked && folder)
+                {
+                    for (const auto& [name, text] : asked->files)
+                    {
+                        const std::filesystem::path file = *folder / name;
+                        std::error_code gone;
+                        if (text.empty())
+                            std::filesystem::remove(file, gone);
+                        else if (const auto written = config::write_text_file(&file, text); !written)
+                            log.warning("{}", written.error());
+                    }
+                }
+                if (const rct3::ui::LayoutStamp stamp = rct3::ui::layout_stamp(layout_folders); stamp != layout_seen)
+                {
+                    layout_seen = stamp;
+                    if (auto read = read_layout(); !read)
+                    {
+                        log.warning("{}; the interface keeps its arrangement", read.error());
+                        result["problem"] = read.error();
+                    }
+                    else
+                    {
+                        // shortcut: the front screen and open windows keep the widgets they have, and take the new
+                        // arrangement when next built; build them again here when editing them live is wanted.
+                        const std::vector<std::string_view> parts = rct3::ui::changed_parts(&layout, &*read);
+                        layout = std::move(*read);
+                        std::string problem;
+                        if (std::ranges::contains(parts, rct3::ui::kLoadingPart))
+                        {
+                            if (auto view = rct3::ui::screens::loading_screen::build_view(&layout, &palette))
+                                loading_view = std::move(view);
+                            else
+                                problem = view.error();
+                        }
+                        if (park && front && !parts.empty())
+                        {
+                            if (const auto built = rct3::scene::park::build_park_layout_parts(&*park, &front->assets.palette, &*front->assets.strings, &interface_actions, parts); !built)
+                                problem = built.error();
+                        }
+                        if (!problem.empty())
+                            log.warning("{}", problem);
+                        log.info("layout: read again, {} parts changed", parts.size());
+                        result["parts"] = parts;
+                    }
+                }
+                if (asked)
+                    script->set_layout_reloaded(std::move(result));
+            }
             // The Discord activity, looked at every couple of seconds; it is sent only when it changed.
             if (constexpr f64 kPresenceEvery = 2; presence && front && now >= presence_at)
             {

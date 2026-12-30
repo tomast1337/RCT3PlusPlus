@@ -14,6 +14,7 @@
 #pragma once
 
 #include "config/json_text.hpp"
+#include "core/types.hpp"
 #include "ui/actions.hpp"
 #include "ui/palette.hpp"
 #include "ui/string_table.hpp"
@@ -23,8 +24,10 @@
 #include <expected>
 #include <filesystem>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace rct3::ui
 {
@@ -78,6 +81,21 @@ namespace rct3::ui
     /// `base` with each .json file of `folder` read over it as parse_layout does, in the order of their names;
     /// `base` itself when there is no such folder. An error names the file it is in.
     [[nodiscard]] std::expected<InterfaceLayout, std::string> read_layout_folder(const std::filesystem::path* folder, InterfaceLayout base);
+
+    /// The parts whose trees differ between two layouts; every part when their templates differ.
+    [[nodiscard]] std::vector<std::string_view> changed_parts(const InterfaceLayout* before, const InterfaceLayout* after);
+
+    /// What folders of layout files hold at one moment; two that differ tell that a file was written, added or
+    /// taken away in between.
+    struct LayoutStamp
+    {
+        usize files = 0;
+        std::uintmax_t bytes = 0;
+        std::filesystem::file_time_type newest { };
+
+        [[nodiscard]] bool operator==(const LayoutStamp&) const = default;
+    };
+    [[nodiscard]] LayoutStamp layout_stamp(std::span<const std::filesystem::path> folders);
 
     /// The built-in arrangement (the files of assets/ui/layout/), read once.
     [[nodiscard]] const InterfaceLayout& builtin_layout();

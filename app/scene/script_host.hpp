@@ -24,6 +24,10 @@
 //   ui.toggle(path, on) clicks the switch at `path` when it is not already `on`
 //   ui.children(path)   the names of the shown widgets in the one at `path`, in order, or undefined when it is
 //                       not shown
+//   ui.reloadLayout(files)  reads the layout files again now (ui/layout.hpp) and resolves with { parts, problem? }:
+//                       the parts whose widgets were built again, and what was wrong when the files were set aside.
+//                       `files`, when given, are written to the user's layout folder first, { "mine.json": its
+//                       text }; one with no text is taken away
 //   screenshot(name)    saved to the screenshots folder, or as NN_name.png in the report folder when there is
 //                       one; resolves once it is written
 //   record.start({ path, fps, playbackFps, audio, size })  records a video with sound from the next frame
@@ -240,6 +244,20 @@ namespace rct3::scene
         {
             return std::exchange(record_stop_, false);
         }
+        struct LayoutReload
+        {
+            std::vector<std::pair<std::string, std::string>> files; ///< Name and text of each file to write first; no text takes the file away
+        };
+        /// The reading again of the layout files the script asked for, once.
+        [[nodiscard]] std::optional<LayoutReload> take_layout_reload()
+        {
+            return std::exchange(layout_reload_, std::nullopt);
+        }
+        /// What reading them again came to, for the script to see: { parts: the parts built again, problem? }.
+        void set_layout_reloaded(scripting::Json result)
+        {
+            layout_reloaded_ = std::move(result);
+        }
         /// A ride tune heard, as the park's sounds last set it.
         struct HeardMusic
         {
@@ -305,6 +323,8 @@ namespace rct3::scene
         bool record_stop_ = false;
         bool recording_ = false;
         scripting::Json recorded_; ///< What the last recording wrote; null before one ends
+        std::optional<LayoutReload> layout_reload_;
+        scripting::Json layout_reloaded_; ///< null before the layout was first read again
         f32 advance_ = 0;
         std::vector<HeardMusic> ride_music_;
         std::map<std::string, u32> park_sounds_;

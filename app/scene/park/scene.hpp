@@ -1205,6 +1205,13 @@ namespace rct3::scene::park
     [[nodiscard]] std::expected<ParkScene, std::string> create_park_scene(
         render::Device* device, const config::game::GameInstall* install, const ui::StringTable* strings, const ui::Palette* palette, const ui::InterfaceLayout* layout, ui::ActionTable* interface_actions, const config::game::GameOptions* options, const std::filesystem::path* path, random::Seed seed, const simulation::RatingModel* ratings, const simulation::BirdRates* bird_rates, const simulation::CrashTuning* crashes, const simulation::BalloonTuning* balloons, const ParkLoadReport& report = { });
 
+    /// Builds the widgets of the park view's parts of the scene's layout named in `parts` (all of them when it is
+    /// empty) onto its desktop, each in place of the one it had: the tool row, the bar and the round panels. What
+    /// a replaced widget showed is gone with it.
+    /// shortcut: the panels that stand beside the tool row keep the edge they were made for, build them here too
+    /// when a row can change its edge while a park is open.
+    [[nodiscard]] std::expected<void, std::string> build_park_layout_parts(ParkScene* scene, const ui::Palette* palette, const ui::StringTable* strings, ui::ActionTable* interface_actions, std::span<const std::string_view> parts);
+
     /// The parts of `scene` actions read and change, lent for applying them.
     [[nodiscard]] simulation::actions::World action_world(ParkScene* scene);
 

@@ -12,10 +12,13 @@
 #include "ui/widgets/label.hpp"
 #include "ui/widgets/stack.hpp"
 
+#include <array>
 #include <doctest/doctest.h>
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <string_view>
+#include <vector>
 
 using namespace rct3::ui;
 using namespace rct3::ui::screens;
@@ -244,10 +247,21 @@ TEST_CASE("a folder's layout files are read over the built-in ones, in the order
     CHECK(read->parts["loading"]["children"].size() == 2); // b.json after a.json, with a.json's template
     CHECK(read->parts[std::string(kToolRowPart)] == builtin_layout().parts[std::string(kToolRowPart)]);
 
+    // A part read again tells which widgets to build again; a template may be used anywhere.
+    CHECK(changed_parts(&builtin_layout(), &builtin_layout()).empty());
+    const auto one = parse_layout(R"({ "loading": { "kind": "stack" } })", builtin_layout());
+    CHECK(changed_parts(&builtin_layout(), &*one) == std::vector<std::string_view> { kLoadingPart });
+    CHECK(changed_parts(&builtin_layout(), &*read).size() > 1);
+
+    const std::array folders { folder };
+    const LayoutStamp before = layout_stamp(folders);
+    CHECK(before.files == 2);
+    CHECK(layout_stamp(folders) == before);
     write("c.json", R"({ "front.menu": { } })");
     const auto bad = read_layout_folder(&folder, builtin_layout());
     REQUIRE_FALSE(bad);
     CHECK(bad.error() == (folder / "c.json").string() + ": no part named front.menu");
+    CHECK_FALSE(layout_stamp(folders) == before);
     fs::remove_all(folder);
 }
 

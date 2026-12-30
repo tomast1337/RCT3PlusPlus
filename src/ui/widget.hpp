@@ -126,6 +126,9 @@ namespace rct3::ui
         void adopt(std::unique_ptr<Widget> child);
         /// Detaches `child`; nothing when it is not a direct child.
         std::unique_ptr<Widget> remove(const Widget* child);
+        /// Puts `with` where `child` is among its siblings and detaches `child`; nothing, and `with` is dropped, when
+        /// it is not a direct child.
+        std::unique_ptr<Widget> replace(const Widget* child, std::unique_ptr<Widget> with);
         /// Moves `child` to the end, above its siblings.
         void raise(const Widget* child);
         /// Moves `child` to the start, under its siblings.

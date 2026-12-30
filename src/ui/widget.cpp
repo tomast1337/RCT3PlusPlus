@@ -31,6 +31,17 @@ namespace rct3::ui
         return detached;
     }
 
+    std::unique_ptr<Widget> Widget::replace(const Widget* child, std::unique_ptr<Widget> with)
+    {
+        const auto it = std::ranges::find_if(children_, [&](const auto& c) { return c.get() == child; });
+        if (it == children_.end())
+            return nullptr;
+        with->parent_ = this;
+        std::swap(*it, with);
+        with->parent_ = nullptr;
+        return with;
+    }
+
     void Widget::raise(const Widget* child)
     {
         const auto it = std::ranges::find_if(children_, [&](const auto& c) { return c.get() == child; });

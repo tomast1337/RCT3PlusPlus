@@ -49,19 +49,19 @@ namespace rct3::scene::park::frame
         {
             const ui::screens::management::ManagementFacts facts = management_facts(scene);
             const ui::screens::info::InfoUnits units = info_units(assets, options);
-            open_management_window(&desktop, ui::screens::management::ManagementTopic::Objectives, 0, &facts, &*assets->strings, &assets->palette, &units);
+            open_management_window(&desktop, scene->layout, ui::screens::management::ManagementTopic::Objectives, 0, &facts, &*assets->strings, &assets->palette, &units);
         }
         if (bar->take_finances())
         {
             const ui::screens::management::ManagementFacts facts = management_facts(scene);
             const ui::screens::info::InfoUnits units = info_units(assets, options);
-            open_management_window(&desktop, ui::screens::management::ManagementTopic::Finances, 0, &facts, &*assets->strings, &assets->palette, &units);
+            open_management_window(&desktop, scene->layout, ui::screens::management::ManagementTopic::Finances, 0, &facts, &*assets->strings, &assets->palette, &units);
         }
         if (bar->rating_button().take_click())
         {
             const ui::screens::management::ManagementFacts facts = management_facts(scene);
             const ui::screens::info::InfoUnits units = info_units(assets, options);
-            open_management_window(&desktop, ui::screens::management::ManagementTopic::ParkOperations, ui::screens::management::kRatingTab, &facts, &*assets->strings, &assets->palette, &units);
+            open_management_window(&desktop, scene->layout, ui::screens::management::ManagementTopic::ParkOperations, ui::screens::management::kRatingTab, &facts, &*assets->strings, &assets->palette, &units);
         }
         if (const std::vector<entt::entity> loose = loose_animals(scene); bar->escaped_button().take_click() && !loose.empty())
             ride_animal(scene, assets, loose.front(), AnimalEye::DartCam);

@@ -217,7 +217,7 @@ namespace rct3::scene::park::frame
                 {
                     const ui::screens::management::ManagementFacts facts = management_facts(scene);
                     const ui::screens::info::InfoUnits units = info_units(assets, options);
-                    toggle_management_window(&desktop, *topic, &facts, &*assets->strings, &assets->palette, &units);
+                    toggle_management_window(&desktop, scene->layout, *topic, &facts, &*assets->strings, &assets->palette, &units);
                 }
                 else
                 {

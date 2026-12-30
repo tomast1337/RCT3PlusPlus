@@ -13,10 +13,14 @@
 // ticked last, and which series are hidden is kept across new pages. A new page with the same controls keeps
 // their widgets, so a bar dragged or an arrow held goes on working; the owner hears of changes through
 // take_change().
+//
+// The caption, the page's area and the table are the layout file's part "management.window"
+// (build_management_window); the tabs and all a page shows come from the owner, so they are placed in code.
 #pragma once
 
 #include "core/maybe.hpp"
 #include "core/types.hpp"
+#include "ui/layout.hpp"
 #include "ui/screens/info/panel.hpp"
 #include "ui/widgets/button.hpp"
 #include "ui/widgets/column_table.hpp"
@@ -30,9 +34,12 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -42,15 +49,8 @@ namespace rct3::ui::screens::management
     struct ManagementWindowStyle
     {
         widgets::WindowStyle window;
-        widgets::ColumnTableStyle table;
-        widgets::ScrollBarStyle scroll;
         f32 tab_size = 23;
         f32 tab_step = 20; ///< The tabs overlap a little, as the options window's do
-        f32 tab_bar_height = 25;
-        f32 caption_x = 59; ///< Right of the window's icon, under the title
-        f32 caption_height = 20;
-        font::FontRole caption_font = font::FontRole::Small;
-        Color caption_colour { };
         Color text_colour { };
         Color heading_colour { }; ///< Of a line that has no value: a heading over the lines below it
         f32 line_height = 15;
@@ -123,11 +123,18 @@ namespace rct3::ui::screens::management
         std::u16string note; ///< Under everything, across the page
     };
 
+    inline constexpr std::string_view kManagementWindowPart = "management.window";
+
+    /// The layout's management window part as widgets, for ManagementWindow; an error when it cannot be built or
+    /// lacks a widget the window finds by name.
+    [[nodiscard]] std::expected<std::unique_ptr<Widget>, std::string> build_management_window(const InterfaceLayout* layout, const Palette* palette);
+
     class ManagementWindow : public widgets::Window
     {
     public:
-        /// `width` x `height` with the frame, centred on the desktop, `tabs` along the top; `picked` open.
-        ManagementWindow(std::string name, const ManagementWindowStyle* style, f32 width, f32 height, std::vector<ManagementTab> tabs, usize picked);
+        /// `width` x `height` with the frame, centred on the desktop, `tabs` along the top; `picked` open. `held`
+        /// is what build_management_window gave.
+        ManagementWindow(std::string name, const ManagementWindowStyle* style, std::unique_ptr<Widget> held, f32 width, f32 height, std::vector<ManagementTab> tabs, usize picked);
 
         [[nodiscard]] usize tab() const
         {

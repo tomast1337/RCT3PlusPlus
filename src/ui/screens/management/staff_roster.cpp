@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/screens/management/staff_roster.hpp"
 
+#include "core/maybe.hpp"
 #include "core/types.hpp"
 #include "simulation/staff/care.hpp"
 #include "strings/unicode.hpp"
@@ -21,21 +22,21 @@ namespace rct3::ui::screens::management
     namespace
     {
         constexpr usize kHires = 5;
-        /// The hire buttons: the job each hires, its picture and help.
+        /// The hire buttons: the job each hires and its picture, which names it in the layout's part.
         struct Hire
         {
             save::model::StaffKind kind = save::model::StaffKind::Handyman;
             std::string_view icon;
-            std::string_view help;
         };
         constexpr std::array<Hire, kHires> kHireButtons = { {
-            { save::model::StaffKind::Handyman, "Staff_HireMaintenanceIcon", "Staff_Hire_Maintenance" },
-            { save::model::StaffKind::Mechanic, "Staff_HireMechanicIcon", "Staff_Hire_Mechanic" },
-            { save::model::StaffKind::SecurityGuard, "Staff_HireSecurityIcon", "Staff_Hire_Security" },
-            { save::model::StaffKind::Entertainer, "Staff_HireEntertainerIcon", "Staff_Hire_Entertainer" },
-            { save::model::StaffKind::AnimalKeeper, "Staff_HireAnimalKeeperIcon", "Staff_Hire_AnimalKeeper" },
+            { save::model::StaffKind::Handyman, "Staff_HireMaintenanceIcon" },
+            { save::model::StaffKind::Mechanic, "Staff_HireMechanicIcon" },
+            { save::model::StaffKind::SecurityGuard, "Staff_HireSecurityIcon" },
+            { save::model::StaffKind::Entertainer, "Staff_HireEntertainerIcon" },
+            { save::model::StaffKind::AnimalKeeper, "Staff_HireAnimalKeeperIcon" },
         } };
-        constexpr std::string_view kHireFrame = "Staff_HireStaff";
+        /// The labels the layout's part holds, whose words are written here.
+        constexpr std::array<std::string_view, 4> kLabels = { "Sort", "Staff_HireLabel", "Staff_Filter", "Staff_Panel_All" };
 
         // The info panel's words for the same tasks and costumes, kept here while that panel is reworked apart.
         constexpr std::array<RosterTask, 4> kHandymanTasks = { {
@@ -148,48 +149,80 @@ namespace rct3::ui::screens::management
         }
     }
 
-    StaffRoster::StaffRoster(std::string name, const StaffRosterStyle* style, const StringTable* strings, f32 width, f32 height)
+    std::expected<std::unique_ptr<Widget>, std::string> build_staff_roster(const InterfaceLayout* layout, const Palette* palette, const StringTable* strings)
+    {
+        const BuildContext context { .palette = palette, .strings = strings };
+        auto held = build_part(layout, kStaffRosterPart, &context);
+        if (!held)
+            return held;
+        for (const std::string_view label : kLabels)
+        {
+            if (!(*held)->find(label) || dynamic_cast<const widgets::Label*>(&*(*held)->find(label)) == nullptr)
+                return std::unexpected(std::format("{} needs a label named {}", kStaffRosterPart, label));
+        }
+        const auto button = [&](std::string_view name) -> std::expected<void, std::string> {
+            if (!(*held)->find(name) || dynamic_cast<const widgets::Button*>(&*(*held)->find(name)) == nullptr)
+                return std::unexpected(std::format("{} needs a button named {}", kStaffRosterPart, name));
+            return { };
+        };
+        for (const Hire& hire : kHireButtons)
+        {
+            if (const auto there = button(hire.icon); !there)
+                return std::unexpected(there.error());
+        }
+        for (const RosterJob& job : kRosterJobs)
+        {
+            if (const auto there = button(job.skin); !there)
+                return std::unexpected(there.error());
+        }
+        for (const std::string_view name : { "ExpandAll", "ContractAll" })
+        {
+            if (const auto there = button(name); !there)
+                return std::unexpected(there.error());
+        }
+        if (!(*held)->find("SortBy") || dynamic_cast<const widgets::Dropdown*>(&*(*held)->find("SortBy")) == nullptr)
+            return std::unexpected(std::format("{} needs a dropdown named SortBy", kStaffRosterPart));
+        if (!(*held)->find("ListBack") || dynamic_cast<const widgets::Panel*>(&*(*held)->find("ListBack")) == nullptr)
+            return std::unexpected(std::format("{} needs a panel named ListBack", kStaffRosterPart));
+        widgets::ScrollArea* list = nullptr;
+        if (const auto found = (*held)->find("table"))
+            list = dynamic_cast<widgets::ScrollArea*>(&*found);
+        if (list == nullptr || !list->vertical() || list->horizontal())
+            return std::unexpected(std::format("{} needs a scroll named table, with a bar down", kStaffRosterPart));
+        return held;
+    }
+
+    StaffRoster::StaffRoster(std::string name, const StaffRosterStyle* style, std::unique_ptr<Widget> held, const StringTable* strings, f32 width, f32 height)
         : widgets::Window(std::move(name), style->window, width, height)
         , style_(*style)
         , strings_(strings)
     {
         Widget& body = content();
-        // Room for the words and their colon, the drop-down after them.
-        constexpr f32 kSortLabel = 58;
-        add_label(&body, "Sort", text(strings, "StaffWindow_SortBy"), top_left(style->sort_x, 0, kSortLabel, style->sort_height), style->text_colour);
-        sort_box_ = &body.add<widgets::Dropdown>("SortBy", style->dropdown);
-        sort_box_->placement = { { 0, 0, 1, 0 }, { style->sort_x + kSortLabel, 0, 0, style->sort_height } };
+        while (!held->children().empty())
+            body.adopt(held->remove(held->children().front().get()));
+        // Each label is named by the string it shows.
+        for (const std::string_view label : kLabels)
+        {
+            auto& words = *core::as_pointer(body.find_as<widgets::Label>(label));
+            words.text = text(strings, label == "Sort" ? "StaffWindow_SortBy" : label);
+            words.style.colour = style->text_colour;
+        }
+        sort_box_ = core::as_pointer(body.find_as<widgets::Dropdown>("SortBy"));
         sort_box_->style.text_colour = style->accent_colour;
         for (const std::string_view key : kRosterSortNames)
             sort_box_->items.push_back(text(strings, key));
         sort_box_->select(0);
-
-        auto& back = body.add<widgets::Panel>("ListBack", style->list_back);
-        back.colour = style->plain;
-        const f32 bottom = 2 * style->bottom_line + 6;
-        back.placement = { { 0, 0, 1, 1 }, { 0, style->sort_height + 4, 0, -bottom } };
-        list_ = &body.add<widgets::ScrollArea>("table", style->scroll);
-        list_->placement = back.placement;
-
-        // Hire: above Show:, as the game stacks them.
-        const f32 hire_y = bottom - 2;
-        add_label(&body, "Staff_HireLabel", text(strings, "Staff_HireLabel"), bottom_left(0, hire_y - style->bottom_line, style->label_width, style->bottom_line), style->text_colour);
+        body.find_as<widgets::Panel>("ListBack")->colour = style->plain;
+        list_ = core::as_pointer(body.find_as<widgets::ScrollArea>("table"));
         for (usize i = 0; i < kHires; ++i)
-        {
-            widgets::Button& b = add_icon(&body, std::string(kHireButtons[i].icon), std::string(kHireFrame), std::string(kHireButtons[i].icon), bottom_left(style->label_width + static_cast<f32>(i) * (style->hire_size + 2), hire_y - style->bottom_line, style->hire_size, style->bottom_line), text(strings, kHireButtons[i].help));
-            hires_[i] = &b;
-        }
-        add_label(&body, "Staff_Filter", text(strings, "Staff_Filter"), bottom_left(0, 0, style->label_width, style->bottom_line), style->text_colour);
+            hires_[i] = core::as_pointer(body.find_as<widgets::Button>(kHireButtons[i].icon));
         for (usize i = 0; i < kRosterJobs.size(); ++i)
         {
-            widgets::Button& b = add_icon(&body, std::string(kRosterJobs[i].skin), std::string(kRosterJobs[i].skin), { }, bottom_left(style->label_width + static_cast<f32>(i) * style->job_size, 0, style->job_size, style->bottom_line), text(strings, kRosterJobs[i].help));
-            b.toggle = true;
-            b.on = (jobs_ & (1u << i)) != 0;
-            views_[i] = &b;
+            views_[i] = core::as_pointer(body.find_as<widgets::Button>(kRosterJobs[i].skin));
+            views_[i]->on = (jobs_ & (1u << i)) != 0;
         }
-        add_label(&body, "Staff_Panel_All", text(strings, "Staff_Panel_All"), bottom_right(kBox + 4, 0, 30, style->bottom_line), style->text_colour, Align::End);
-        expand_all_ = &add_icon(&body, "ExpandAll", "Box_Plus", { }, bottom_right(0, style->bottom_line / 2, kBox, kBox), text(strings, "Staff_Panel_ExpandAll"));
-        contract_all_ = &add_icon(&body, "ContractAll", "Box_Minus", { }, bottom_right(0, style->bottom_line / 2 - kBox - 1, kBox, kBox), text(strings, "Staff_Panel_ContractAll"));
+        expand_all_ = core::as_pointer(body.find_as<widgets::Button>("ExpandAll"));
+        contract_all_ = core::as_pointer(body.find_as<widgets::Button>("ContractAll"));
     }
 
     std::vector<StaffRoster::ShownRow> StaffRoster::rows() const

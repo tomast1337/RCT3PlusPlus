@@ -45,22 +45,21 @@ namespace rct3::ui::screens::management
         "StaffWindow_SortBy_Job", "StaffWindow_SortBy_Name", "StaffWindow_SortBy_PatrolArea", "StaffWindow_SortBy_Tasks", "StaffWindow_SortBy_Uniform", "StaffWindow_SortBy_Wage", "StaffWindow_SortBy_Activity", "StaffWindow_SortBy_Happiness", "StaffWindow_SortBy_Warnings", "StaffWindow_SortBy_Training", "StaffWindow_SortBy_StartDate", "StaffWindow_SortBy_Laziness",
     };
 
-    /// A job the window's switches show or hide: the switch's skin family and help. Their order is also the
-    /// order of the jobs when sorted by job.
+    /// A job the window's switches show or hide: the switch's skin family, which names it in the layout's
+    /// part too. Their order is also the order of the jobs when sorted by job.
     struct RosterJob
     {
         save::model::StaffKind kind = save::model::StaffKind::Handyman;
         std::string_view skin;
-        std::string_view help;
     };
     inline constexpr std::array<RosterJob, 7> kRosterJobs = { {
-        { save::model::StaffKind::Handyman, "Staff_ViewMaintenance", "StaffWindow_ViewMaintenanceHelp" },
-        { save::model::StaffKind::Mechanic, "Staff_ViewMechanic", "StaffWindow_ViewMechanicHelp" },
-        { save::model::StaffKind::SecurityGuard, "Staff_ViewSecurity", "StaffWindow_ViewSecurityHelp" },
-        { save::model::StaffKind::Entertainer, "Staff_ViewEntertainer", "StaffWindow_ViewEntertainerHelp" },
-        { save::model::StaffKind::Vendor, "Staff_ViewVendor", "StaffWindow_ViewVendorHelp" },
-        { save::model::StaffKind::ParkInspector, "Staff_ViewParkInspector", "StaffWindow_ViewParkInspectorHelp" },
-        { save::model::StaffKind::AnimalKeeper, "Staff_ViewAnimalKeeper", "StaffWindow_ViewAnimalKeeperHelp" },
+        { save::model::StaffKind::Handyman, "Staff_ViewMaintenance" },
+        { save::model::StaffKind::Mechanic, "Staff_ViewMechanic" },
+        { save::model::StaffKind::SecurityGuard, "Staff_ViewSecurity" },
+        { save::model::StaffKind::Entertainer, "Staff_ViewEntertainer" },
+        { save::model::StaffKind::Vendor, "Staff_ViewVendor" },
+        { save::model::StaffKind::ParkInspector, "Staff_ViewParkInspector" },
+        { save::model::StaffKind::AnimalKeeper, "Staff_ViewAnimalKeeper" },
     } };
 
     /// The jobs shown, one bit per kRosterJobs entry: everyone but the vendors, who stand at their stalls.

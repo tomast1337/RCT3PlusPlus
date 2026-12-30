@@ -1,31 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/screens/park_view/ride_camera.hpp"
 
+#include "core/maybe.hpp"
 #include "core/types.hpp"
 #include "ui/placement.hpp"
 #include "ui/skin/library.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <format>
 
 namespace rct3::ui::screens::park_view
 {
 
     namespace
     {
-        // In units of the desktop.
-        constexpr f32 kMargin = 10;
-        constexpr f32 kLineHeight = 18;
-        constexpr f32 kButtonsTop = 32;
-        constexpr f32 kButton = 32;
-        constexpr f32 kPin = 16;
-        constexpr f32 kGap = 6;
-        constexpr f32 kHeight = kButtonsTop + kButton + kMargin;
-        constexpr f32 kWidth = kMargin * 2 + kPin + kGap + 6 * (kButton + kGap) - kGap;
-
+        /// The buttons' names in the part, and their help, by RideCameraAction.
         constexpr std::array<std::string_view, 6> kHelp { "RidecamGUI_Exit", "RidecamGUI_PrevCam", "RidecamGUI_NextCam", "RidecamGUI_PrevTrain", "RidecamGUI_NextTrain", "RidecamGUI_Type" };
-        /// Left to right, after the pin: leave, change the kind, then the steps.
-        constexpr std::array<usize, 6> kSlot { 0, 2, 3, 4, 5, 1 };
     } // namespace
 
     DartCamSights::DartCamSights(std::string name, DartCamSightsStyle style)
@@ -61,27 +52,40 @@ namespace rct3::ui::screens::park_view
         }
     }
 
-    RideCameraPanel::RideCameraPanel(std::string name, RideCameraPanelStyle style, const StringTable* strings)
+    std::expected<std::unique_ptr<Widget>, std::string> build_ride_camera_panel(const InterfaceLayout* layout, const StringTable* strings)
+    {
+        const BuildContext context { .strings = strings };
+        auto held = build_part(layout, kRideCameraPart, &context);
+        if (!held)
+            return held;
+        if ((*held)->placement.offsets.width() <= 0 || (*held)->placement.offsets.height() <= 0)
+            return std::unexpected(std::format("{} needs a size", kRideCameraPart));
+        if (!(*held)->find("info") || dynamic_cast<const widgets::Label*>(&*(*held)->find("info")) == nullptr)
+            return std::unexpected(std::format("{} needs a label named info", kRideCameraPart));
+        if (!(*held)->find("pin") || dynamic_cast<const widgets::Button*>(&*(*held)->find("pin")) == nullptr)
+            return std::unexpected(std::format("{} needs a button named pin", kRideCameraPart));
+        for (const std::string_view button : kHelp)
+        {
+            if (!(*held)->find(button) || dynamic_cast<const widgets::Button*>(&*(*held)->find(button)) == nullptr)
+                return std::unexpected(std::format("{} needs a button named {}", kRideCameraPart, button));
+        }
+        return held;
+    }
+
+    RideCameraPanel::RideCameraPanel(std::string name, RideCameraPanelStyle style, std::unique_ptr<Widget> held, const StringTable* strings)
         : Widget(std::move(name))
         , style_(std::move(style))
         , strings_(*strings)
+        , home_(held->placement)
     {
-        placement = bottom_right(0, 0, kWidth, kHeight);
-        add<widgets::Panel>("back", style_.back);
-        info_ = &add<widgets::Label>("info", std::u16string { });
-        info_->style = { style_.text_colour, Align::Start, Align::Centre, false };
-        info_->placement = top_left(kMargin, kMargin, kWidth - kMargin * 2, kLineHeight);
-        pin_ = &add<widgets::Button>("pin", style_.button, style_.pin);
-        pin_->toggle = true;
-        pin_->tooltip = strings_.get("RidecamGUI_Stick");
-        pin_->placement = top_left(kMargin, kButtonsTop + (kButton - kPin) / 2, kPin, kPin);
-        const f32 x = kMargin + kPin + kGap;
+        placement = home_;
+        while (!held->children().empty())
+            adopt(held->remove(held->children().front().get()));
+        info_ = core::as_pointer(find_as<widgets::Label>("info"));
+        info_->style.colour = style_.text_colour;
+        pin_ = core::as_pointer(find_as<widgets::Button>("pin"));
         for (usize i = 0; i < buttons_.size(); ++i)
-        {
-            buttons_[i] = &add<widgets::Button>(std::string(kHelp[i]), style_.button, i == 0 ? style_.leave : i <= 4 ? style_.steps[i - 1] : style_.types[1]);
-            buttons_[i]->tooltip = strings_.get(kHelp[i]);
-            buttons_[i]->placement = top_left(x + static_cast<f32>(kSlot[i]) * (kButton + kGap), kButtonsTop, kButton, kButton);
-        }
+            buttons_[i] = core::as_pointer(find_as<widgets::Button>(kHelp[i]));
         buttons_[5]->enabled = false;
     }
 
@@ -135,7 +139,11 @@ namespace rct3::ui::screens::park_view
         shown_ = std::clamp(shown_ + (wanted ? step : -step), 0.0f, 1.0f);
         // Eased, so it slows as it comes to rest at either end.
         const f32 eased = shown_ * (2 - shown_);
-        placement = bottom_right(0, -(1 - eased) * kHeight, kWidth, kHeight);
+        // Down out of sight by its own height, wherever it rests.
+        const f32 down = (1 - eased) * home_.offsets.height();
+        placement = home_;
+        placement.offsets.y0 += down;
+        placement.offsets.y1 += down;
     }
 
 } // namespace rct3::ui::screens::park_view

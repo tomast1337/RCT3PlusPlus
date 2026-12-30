@@ -2165,7 +2165,7 @@ namespace rct3::scene::park
             scene.desktop->root().add<ui::widgets::MoneyFloaters>(std::string(kMoneyName)).stays_behind = true;
             // Behind the bar, which it hangs from.
             // Under the bar, even while it is dragged.
-            scene.desktop->root().add<ui::screens::park_view::MessageDrawer>(std::string(kMessagesName), skins::message_drawer_style(palette), strings).stays_behind = true;
+            scene.desktop->root().add<ui::screens::park_view::MessageDrawer>(std::string(kMessagesName), skins::message_drawer_style(palette), *ui::screens::park_view::build_message_drawer(scene.layout, strings), strings).stays_behind = true;
             if (const auto built = build_park_layout_parts(&scene, palette, strings, interface_actions, { }); !built)
                 return std::unexpected(built.error());
             scene.desktop->root().add<ui::screens::build::FootpathPanel>(std::string(kFootpathPanelName), skins::footpath_panel_style(palette, scene.tool_row_edge), strings);

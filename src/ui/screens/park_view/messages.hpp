@@ -11,16 +11,21 @@
 // the messages with show(), as text ready to draw, and hears of new ones through take_alert(). Every message has
 // an icon before its text, standing for what it is about; a click on an icon that leads somewhere is heard
 // through take_clicked().
+//
+// The two arrows are the layout part "park.messages" (build_message_drawer); the rest is drawn here.
 #pragma once
 
 #include "core/types.hpp"
 #include "save/model/rides.hpp"
 #include "simulation/park/messages.hpp"
+#include "ui/layout.hpp"
 #include "ui/string_table.hpp"
 #include "ui/widgets/button.hpp"
 
 #include <cstddef>
 #include <cstdint>
+#include <expected>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -35,8 +40,6 @@ namespace rct3::ui::screens::park_view
         std::string lip_left;  ///< The left half of the lip along the bottom
         std::string lip_right; ///< And its right half
         std::string back;      ///< Repeated up the drawer above the lip
-        std::string older;     ///< The arrow to older messages; its family has a disabled member
-        std::string newer;     ///< And to newer ones
         std::string locate;    ///< The camera: the icon of a message about something with no icon of its own
         std::string award;     ///< Of award and fine messages; it opens the park's awards
         std::string objective; ///< Of messages about the scenario's goals
@@ -85,10 +88,17 @@ namespace rct3::ui::screens::park_view
     /// The drawer's back and lip over `rect`, the drawer's own rectangle, without its messages.
     void draw_drawer_frame(DrawContext* context, const MessageDrawerStyle* style, Rect rect);
 
+    inline constexpr std::string_view kMessagesPart = "park.messages";
+
+    /// The drawer's arrows, built from the layout's "park.messages" part: a group. An error when the part cannot
+    /// be built or lacks the button newer or older.
+    [[nodiscard]] std::expected<std::unique_ptr<Widget>, std::string> build_message_drawer(const InterfaceLayout* layout, const StringTable* strings);
+
     class MessageDrawer : public Widget
     {
     public:
-        MessageDrawer(std::string name, MessageDrawerStyle style, const StringTable* strings);
+        /// `held` is what build_message_drawer gave.
+        MessageDrawer(std::string name, MessageDrawerStyle style, std::unique_ptr<Widget> held, const StringTable* strings);
 
         /// The messages to show, oldest first. Those with a serial above any shown before are new; the
         /// first call takes all it is given as already seen.

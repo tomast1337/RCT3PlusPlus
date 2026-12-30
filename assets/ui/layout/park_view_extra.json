@@ -1,0 +1,27 @@
+{
+  "about": "Parts of the park view beside the tool row and the bar: the panel shown while riding along, and the message drawer's arrows. The file templates.json beside this one tells how these files are read.",
+  "park.ride_camera": {
+    "about": "The panel shown while the view rides along in a car: a group, placed where it rests while shown; it slides down out of sight by its own height. The game finds the label info (the ride, the train, the car and the kind of camera), the button pin, and the buttons RidecamGUI_Exit, RidecamGUI_Type (to the next kind of camera), RidecamGUI_PrevCam, RidecamGUI_NextCam, RidecamGUI_PrevTrain and RidecamGUI_NextTrain by the names they have here. The pictures of pin, RidecamGUI_Type and the four steps change in code with what they would do.",
+    "kind": "group",
+    "place": { "anchor": "bottom_right", "offset": [0, 0], "size": [264, 74] },
+    "children": [
+      { "kind": "panel", "name": "back", "image": "CircularPanelDialog" },
+      { "kind": "label", "name": "info", "place": { "anchor": "top_left", "offset": [10, 10], "size": [244, 18] } },
+      { "kind": "button", "name": "pin", "skin": "MenuButtonSmall", "icon": "RideCamGUI_Pin", "toggle": true, "help": "RidecamGUI_Stick", "place": { "anchor": "top_left", "offset": [10, 40], "size": 16 } },
+      { "kind": "button", "name": "RidecamGUI_Exit", "skin": "MenuButtonSmall", "icon": "RideCamGUI_Exit", "help": "RidecamGUI_Exit", "place": { "anchor": "top_left", "offset": [32, 32], "size": 32 } },
+      { "kind": "button", "name": "RidecamGUI_Type", "skin": "MenuButtonSmall", "icon": "RideCamGUI_Peep", "help": "RidecamGUI_Type", "place": { "anchor": "top_left", "offset": [70, 32], "size": 32 } },
+      { "kind": "button", "name": "RidecamGUI_PrevCam", "skin": "MenuButtonSmall", "icon": "RideCamGUI_PrvCam", "help": "RidecamGUI_PrevCam", "place": { "anchor": "top_left", "offset": [108, 32], "size": 32 } },
+      { "kind": "button", "name": "RidecamGUI_NextCam", "skin": "MenuButtonSmall", "icon": "RideCamGUI_NxtCam", "help": "RidecamGUI_NextCam", "place": { "anchor": "top_left", "offset": [146, 32], "size": 32 } },
+      { "kind": "button", "name": "RidecamGUI_PrevTrain", "skin": "MenuButtonSmall", "icon": "RideCamGUI_PrvRide", "help": "RidecamGUI_PrevTrain", "place": { "anchor": "top_left", "offset": [184, 32], "size": 32 } },
+      { "kind": "button", "name": "RidecamGUI_NextTrain", "skin": "MenuButtonSmall", "icon": "RideCamGUI_NxtRide", "help": "RidecamGUI_NextTrain", "place": { "anchor": "top_left", "offset": [222, 32], "size": 32 } }
+    ]
+  },
+  "park.messages": {
+    "about": "What the message drawer holds beside its messages: the arrows on its lip, placed from the drawer's bottom-left corner. The game finds the buttons newer and older by the names they have here. The drawer itself, its lip and its rows are drawn and laid out in code.",
+    "kind": "group",
+    "children": [
+      { "kind": "button", "name": "newer", "skin": "SquareArrowDown", "help": "TT_GUI2_MessageConsoleNextMessages", "place": { "anchor": "bottom_left", "offset": [330, 5], "size": 17 } },
+      { "kind": "button", "name": "older", "skin": "SquareArrowUp", "help": "TT_GUI2_MessageConsolePrevoiusMessages", "place": { "anchor": "bottom_left", "offset": [350, 5], "size": 17 } }
+    ]
+  }
+}

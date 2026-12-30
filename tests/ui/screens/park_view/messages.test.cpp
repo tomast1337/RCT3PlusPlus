@@ -29,7 +29,7 @@ namespace
 
         Fixture()
         {
-            drawer = &desktop.root().add<MessageDrawer>("messages", game_skins::message_drawer_style(&builtin_palette()), &strings);
+            drawer = &desktop.root().add<MessageDrawer>("messages", game_skins::message_drawer_style(&builtin_palette()), *build_message_drawer(&rct3::ui::builtin_layout(), &strings), &strings);
             bar = &desktop.root().add<ParkBar>("bar", game_skins::park_bar_style(), *build_park_bar(&rct3::ui::builtin_layout(), &builtin_palette(), &strings), &strings);
             desktop.layout({ 0, 0, 1000, 700 });
             desktop.update({ });
@@ -297,4 +297,37 @@ TEST_CASE("a clickable icon is heard when pressed; an icon that leads nowhere dr
     CHECK(f.drawer->take_clicked() == 2u);
     CHECK_FALSE(f.drawer->take_clicked());
     CHECK(f.drawer->height() == message_drawer::kOpen);
+}
+
+TEST_CASE("the layout file's message drawer puts its arrows where the drawer has them on a 1280 by 720 screen")
+{
+    Fixture f;
+    f.desktop.layout({ 0, 0, 1280, 720 });
+    const Rect drawer = f.drawer->rect();
+    CHECK(drawer.x0 == 640 - 258);
+    CHECK(drawer.width() == 480);
+    struct Want
+    {
+        std::string_view name;
+        f32 left; ///< From the drawer's left edge; 17 square, 5 above its bottom
+    };
+    for (const Want& want : { Want { "newer", 330 }, Want { "older", 350 } })
+    {
+        CAPTURE(want.name);
+        const auto found = f.drawer->find(want.name);
+        REQUIRE(found);
+        CHECK(found->rect().x0 == drawer.x0 + want.left);
+        CHECK(found->rect().x1 == drawer.x0 + want.left + 17);
+        CHECK(found->rect().y0 == drawer.y1 - 5 - 17);
+        CHECK(found->rect().y1 == drawer.y1 - 5);
+    }
+}
+
+TEST_CASE("a message drawer part without an arrow is an error")
+{
+    const auto without = rct3::ui::parse_layout(R"({ "park.messages": { "kind": "group", "children": [ { "kind": "button", "name": "newer" } ] } })", rct3::ui::builtin_layout());
+    REQUIRE(without);
+    const auto held = build_message_drawer(&*without, nullptr);
+    REQUIRE(!held);
+    CHECK(held.error() == "park.messages needs a button named older");
 }

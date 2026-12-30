@@ -72,7 +72,8 @@ namespace rct3::scene::park
                     child->visible = false;
                     scene->hidden_for_ride.emplace_back(child->name());
                 }
-            root.add<ui::screens::park_view::RideCameraPanel>(std::string(kRideCameraName), skins::ride_camera_panel_style(&assets->palette), &*assets->strings);
+            // The layout was checked when the program started.
+            root.add<ui::screens::park_view::RideCameraPanel>(std::string(kRideCameraName), skins::ride_camera_panel_style(&assets->palette), *ui::screens::park_view::build_ride_camera_panel(scene->layout, &*assets->strings), &*assets->strings);
             scene->paused_for_ride = scene->park.speed.paused;
             scene->park.speed.paused = false;
         }

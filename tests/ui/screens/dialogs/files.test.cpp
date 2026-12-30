@@ -6,7 +6,9 @@
 #include "ui/desktop.hpp"
 #include "ui/game_style.hpp"
 
+#include <array>
 #include <doctest/doctest.h>
+#include <span>
 
 using namespace rct3;
 using namespace rct3::ui;
@@ -40,7 +42,7 @@ namespace
             strings.add("Year", u"Season");
             strings.add("ManyGuests", u"# visitors");
             const auto dialog_style = game_skins::file_dialog_style(&builtin_palette());
-            dialog = &desktop.root().add<FileDialog>("files", &dialog_style, &strings, mode, true);
+            dialog = &desktop.root().add<FileDialog>("files", &dialog_style, *build_file_dialog(&rct3::ui::builtin_layout(), mode, &strings), &strings, mode, true);
             desktop.layout({ 0, 0, 1024, 768 });
             desktop.update({ });
         }
@@ -290,4 +292,48 @@ TEST_CASE("with saving switched off the save button is greyed and nothing is sav
     Fixture load;
     load.dialog->set_can_save(false); // Loading is not saving
     CHECK(load.dialog->open_button().enabled);
+}
+
+TEST_CASE("the layout file's file windows put their buttons, lines, list and save box where the windows have them on a 1280 by 720 screen")
+{
+    struct Want
+    {
+        std::string_view name;
+        Rect rect; ///< From the top-left corner of the window's inside
+    };
+    const std::array loading { Want { "open", { 300, 265, 330, 295 } }, Want { "cancel", { 334, 265, 364, 295 } }, Want { "delete", { 368, 265, 398, 295 } }, Want { "hover", { 8, 271, 300, 289 } }, Want { "status", { 8, 243, 408, 261 } }, Want { "list_border", { 6, 3, 408, 239 } }, Want { "list", { 7, 4, 407, 238 } } };
+    const std::array saving { Want { "open", { 300, 265, 330, 295 } }, Want { "status", { 8, 243, 408, 261 } }, Want { "file_name", { 6, 221, 408, 239 } }, Want { "list_border", { 6, 3, 408, 217 } }, Want { "list", { 7, 4, 407, 216 } } };
+    for (const FileDialogMode mode : { FileDialogMode::Load, FileDialogMode::Save })
+    {
+        Fixture f { mode };
+        f.desktop.layout({ 0, 0, 1280, 720 });
+        f.desktop.update({ });
+        f.desktop.layout({ 0, 0, 1280, 720 });
+        const Rect in = game_skins::file_dialog_style(&builtin_palette()).window.content_inset;
+        CHECK(f.dialog->rect().width() == 410 + in.x0 + in.x1);
+        CHECK(f.dialog->rect().height() == 296 + in.y0 + in.y1);
+        const Rect body = f.dialog->content().rect();
+        std::span<const Want> wants = loading;
+        if (mode == FileDialogMode::Save)
+            wants = saving;
+        for (const Want& want : wants)
+        {
+            CAPTURE(want.name);
+            const auto found = f.dialog->content().find(want.name);
+            REQUIRE(found);
+            CHECK(found->rect().x0 == body.x0 + want.rect.x0);
+            CHECK(found->rect().y0 == body.y0 + want.rect.y0);
+            CHECK(found->rect().x1 == body.x0 + want.rect.x1);
+            CHECK(found->rect().y1 == body.y0 + want.rect.y1);
+        }
+    }
+}
+
+TEST_CASE("a file window part without the room for its list is an error")
+{
+    const auto without = rct3::ui::parse_layout(R"({ "dialogs.load_file": { "kind": "group", "size": [300, 200], "children": [ { "kind": "button", "name": "open" }, { "kind": "button", "name": "cancel" }, { "kind": "button", "name": "delete" }, { "kind": "label", "name": "hover" }, { "kind": "label", "name": "status" } ] } })", rct3::ui::builtin_layout());
+    REQUIRE(without);
+    const auto held = build_file_dialog(&*without, FileDialogMode::Load, nullptr);
+    REQUIRE(!held);
+    CHECK(held.error() == "dialogs.load_file needs room named list");
 }

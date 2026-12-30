@@ -71,7 +71,10 @@ namespace rct3::ui::screens::front
         file_folder_ = folder;
         file_action_ = action;
         ++file_dialogs_opened_;
-        desktop_.root().add<dialogs::FileDialog>(std::string(kFilesName), &style_.files, &strings_, dialogs::FileDialogMode::Load, setup_.twelve_hour);
+        const InterfaceLayout* layout = setup_.layout;
+        if (layout == nullptr)
+            layout = &builtin_layout();
+        desktop_.root().add<dialogs::FileDialog>(std::string(kFilesName), &style_.files, *dialogs::build_file_dialog(layout, dialogs::FileDialogMode::Load, &strings_), &strings_, dialogs::FileDialogMode::Load, setup_.twelve_hour);
     }
 
     std::optional<career::CareerDialog&> FrontEnd::career_dialog() const

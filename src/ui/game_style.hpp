@@ -563,9 +563,6 @@ namespace rct3::ui::game_skins
         s.scroll = scroll_bar_style(p, widgets::Orientation::Vertical);
         s.load_icon = kLoadIcon;
         s.save_icon = kSaveIcon;
-        s.cancel_icon = kFileCancelIcon;
-        s.delete_icon = kFileDeleteIcon;
-        s.button = kButton;
         s.border = kStandardBorder;
         s.name_box = kListBox;
         s.name_box_focused = kListBoxFocused;

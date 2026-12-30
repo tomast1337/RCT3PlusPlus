@@ -28,6 +28,7 @@
 #include "core/types.hpp"
 #include "save/summary.hpp"
 #include "ui/draw_list.hpp"
+#include "ui/layout.hpp"
 #include "ui/string_table.hpp"
 #include "ui/widgets/button.hpp"
 #include "ui/widgets/edit_box.hpp"
@@ -38,6 +39,8 @@
 
 #include <array>
 #include <cstddef>
+#include <expected>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -61,9 +64,6 @@ namespace rct3::ui::screens::dialogs
         widgets::ScrollBarStyle scroll;
         std::string load_icon; ///< On the window and its open button
         std::string save_icon;
-        std::string cancel_icon;
-        std::string delete_icon;
-        std::string button; ///< Skin family of the round buttons
         std::string border; ///< Around the list and each picture
         std::string name_box;
         std::string name_box_focused;
@@ -73,17 +73,7 @@ namespace rct3::ui::screens::dialogs
         Color selected_colour { };
         Color faded_colour { }; ///< What the end of the reading fades to
 
-        f32 width = 410;
-        f32 height = 296;
-        f32 list_x = 6;
-        f32 list_right = 408;
-        f32 list_top = 3;
-        f32 gap = 4; ///< Between the list, the save box, the line and the buttons
         f32 line_height = 18;
-        f32 line_x = 8;
-        f32 button_size = 30;
-        f32 bottom = 1; ///< Under the buttons
-        std::array<f32, 3> button_x { 300, 334, 368 };
         f32 row_width = 385;
         f32 row_height = 78;
         Rect picture { 8, 7, 88, 71 }; ///< In a row, with its border
@@ -98,10 +88,19 @@ namespace rct3::ui::screens::dialogs
         units::Seconds complete_time { 3 };   ///< The end of the reading shows this long, the last second fading
     };
 
+    inline constexpr std::string_view kLoadFilePart = "dialogs.load_file";
+    inline constexpr std::string_view kSaveFilePart = "dialogs.save_file";
+
+    /// What the layout says a file window of `mode` holds, as widgets, for FileDialog; an error when the part
+    /// cannot be built, has no size or lacks a widget the window finds by name. Without `strings` nothing has
+    /// a tooltip.
+    [[nodiscard]] std::expected<std::unique_ptr<Widget>, std::string> build_file_dialog(const InterfaceLayout* layout, FileDialogMode mode, const StringTable* strings);
+
     class FileDialog : public widgets::Window
     {
     public:
-        FileDialog(std::string name, const FileDialogStyle* style, const StringTable* strings, FileDialogMode mode, bool twelve_hour);
+        /// `held` is what build_file_dialog gave for `mode`.
+        FileDialog(std::string name, const FileDialogStyle* style, std::unique_ptr<Widget> held, const StringTable* strings, FileDialogMode mode, bool twelve_hour);
 
         /// The folder's files, by name with their extension, in the order to show. Starts reading again.
         /// `kept[i]` true marks file i as one the window must not delete, rename or save over; missing

@@ -8,10 +8,14 @@
 // The panel does not know what it tells about. The owner gives it the tabs with show(), hears which tab the
 // player picked through take_picked(), fills body() with that tab's content and gives its size with
 // set_body_size(). Showing other tabs replaces the old ones, so only one thing is ever told about.
+//
+// Which corner a panel stands in and how far from the screen's edges is the layout file's: read_info_panel
+// takes a part of kind "round_panel" into the panel's style.
 #pragma once
 
 #include "core/maybe.hpp"
 #include "core/types.hpp"
+#include "ui/layout.hpp"
 #include "ui/panel_look.hpp"
 #include "ui/screens/info/stall_menu.hpp"
 #include "ui/widgets/button.hpp"
@@ -25,14 +29,27 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <format>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 namespace rct3::ui::screens::info
 {
+
+    namespace info_panel
+    {
+        /// From the screen's edges to the disc, where the layout file says nothing else; the build panels in the
+        /// other corner keep to it.
+        inline constexpr f32 kDiscMargin = 18;
+    } // namespace info_panel
+
+    inline constexpr std::string_view kInfoPanelPart = "park.info_panel";
+    inline constexpr std::string_view kPlacingPanelPart = "park.placing_panel";
+    inline constexpr std::string_view kDesignPlacingPanelPart = "park.design_placing_panel";
 
     /// The panel's frame drawn in code: the colours and measures of its shapes, in units. The strip is a slab
     /// with a round top-left corner and a darker band along its top; the disc is flat on the left, where it
@@ -94,16 +111,18 @@ namespace rct3::ui::screens::info
         /// In the bottom-left corner instead, turned the other way: tabs mirrored, the strip on the right.
         /// Drawn only in code.
         bool left = false;
-        f32 raise = 0; ///< Of the disc and its close button, clear of what stands below them
+        Point margin { info_panel::kDiscMargin, info_panel::kDiscMargin }; ///< From the corner's two screen edges to the disc
+        f32 raise = 0;                                                     ///< Of the disc and its close button, clear of what stands below them
         Color text_colour { };
         Color paper_text_colour { }; ///< Of a page on paper
-        /// On the button in the band that puts the strip away, pointing at the disc: the right-hand panel's and the
-        /// left-hand one's.
-        std::string hide_icon;
-        std::string hide_icon_left;
+        std::string hide_icon;       ///< On the button in the band that puts the strip away, pointing at the disc
         /// The colours of a graph's series, in turn.
         std::vector<Color> series_colours { hex("#ffe14a"), hex("#6be36b"), hex("#ff7a5c"), hex("#7ac8ff") };
     };
+
+    /// Takes into `style` what the layout's `part` says of a round panel: its corner (left), its margin and its
+    /// hide_icon. An error when the part is not a round_panel with a place in a bottom corner.
+    [[nodiscard]] std::expected<void, std::string> read_info_panel(const InterfaceLayout* layout, std::string_view part, InfoPanelStyle* style);
 
     /// One of the small buttons that fan out from a tab that offers choices instead of a page.
     struct InfoChoice
@@ -139,7 +158,6 @@ namespace rct3::ui::screens::info
     namespace info_panel
     {
         inline constexpr f32 kDisc = 128;       ///< Width and height of the disc
-        inline constexpr f32 kDiscMargin = 18;  ///< From the screen's right and bottom edges to the disc
         inline constexpr f32 kShadowOffset = 3; ///< Of the shadows, right and down
         /// Across the round view of the thing, centred on the disc, within the disc's plain middle.
         inline constexpr f32 kView = 106;

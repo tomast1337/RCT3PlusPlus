@@ -588,3 +588,49 @@ TEST_CASE("a page taller than the strip scrolls with the wheel, and its bar show
     f.desktop.update(s);
     CHECK(f.desktop.root().find("info/body/row0_label")->rect().y0 == doctest::Approx(top - 2 * info_panel::kScrollStep));
 }
+
+TEST_CASE("the layout file puts each round panel's disc in its corner on a 1280 by 720 screen")
+{
+    struct Want
+    {
+        std::string_view part;
+        Rect disc;
+    };
+    for (const Want& want : { Want { kInfoPanelPart, { 1134, 574, 1262, 702 } }, Want { kPlacingPanelPart, { 18, 574, 146, 702 } }, Want { kDesignPlacingPanelPart, { 18, 574, 146, 702 } } })
+    {
+        CAPTURE(want.part);
+        InfoPanelStyle style = game_skins::info_panel_style(&builtin_palette());
+        REQUIRE(read_info_panel(&rct3::ui::builtin_layout(), want.part, &style));
+        Desktop desktop;
+        auto& panel = desktop.root().add<InfoPanel>("panel", style);
+        desktop.layout({ 0, 0, 1280, 720 });
+        panel.show(three(), 1);
+        desktop.update({ });
+        const Rect disc = panel.disc();
+        CHECK(disc.x0 == want.disc.x0);
+        CHECK(disc.y0 == want.disc.y0);
+        CHECK(disc.x1 == want.disc.x1);
+        CHECK(disc.y1 == want.disc.y1);
+    }
+}
+
+TEST_CASE("a round panel part takes a bottom corner and an offset, and nothing it does not know")
+{
+    InfoPanelStyle style;
+    const auto moved = rct3::ui::parse_layout(R"({ "park.info_panel": { "kind": "round_panel", "place": { "anchor": "bottom_left", "offset": [30, 40] } } })", rct3::ui::builtin_layout());
+    REQUIRE(moved);
+    REQUIRE(read_info_panel(&*moved, kInfoPanelPart, &style));
+    CHECK(style.left);
+    CHECK(style.margin.x == 30);
+    CHECK(style.margin.y == 40);
+
+    const auto top = rct3::ui::parse_layout(R"({ "park.info_panel": { "kind": "round_panel", "place": { "anchor": "top" } } })", rct3::ui::builtin_layout());
+    REQUIRE(top);
+    CHECK(read_info_panel(&*top, kInfoPanelPart, &style).error() == "park.info_panel: a round_panel's anchor is bottom_left or bottom_right");
+    const auto extra = rct3::ui::parse_layout(R"({ "park.info_panel": { "kind": "round_panel", "place": { "anchor": "bottom_right" }, "tabs": 3 } })", rct3::ui::builtin_layout());
+    REQUIRE(extra);
+    CHECK(read_info_panel(&*extra, kInfoPanelPart, &style).error() == "park.info_panel: a round_panel has no setting named tabs, or it is not text");
+    const auto stack = rct3::ui::parse_layout(R"({ "park.info_panel": { "kind": "stack" } })", rct3::ui::builtin_layout());
+    REQUIRE(stack);
+    CHECK(read_info_panel(&*stack, kInfoPanelPart, &style).error() == "park.info_panel: its kind is round_panel, with a place");
+}

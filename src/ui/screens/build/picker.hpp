@@ -25,10 +25,14 @@
 //
 // Picking an item marks it; the owner asks for it with take_picked(). The window knows nothing of the items:
 // the owner hands it rows (rows.hpp makes them) and gets back the number it gave the row picked.
+//
+// The window's first size, its search box and its list are the layout file's part "build.picker"
+// (build_picker_window); the filters and the tiles are laid out here, from what the window shows.
 #pragma once
 
 #include "core/maybe.hpp"
 #include "core/types.hpp"
+#include "ui/layout.hpp"
 #include "ui/string_table.hpp"
 #include "ui/widget.hpp"
 #include "ui/widgets/button.hpp"
@@ -39,6 +43,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <expected>
+#include <memory>
 #include <optional>
 #include <set>
 #include <span>
@@ -51,11 +57,7 @@ namespace rct3::ui::screens::build
 
     namespace build_picker
     {
-        /// The window's size when first opened, and the parts above the grid.
-        inline constexpr f32 kWidth = 380;
-        inline constexpr f32 kHeight = 400;
-        inline constexpr f32 kCaptionX = 59;  ///< Right of the window's icon, under the title
-        inline constexpr f32 kBarHeight = 20; ///< Of the search box and of the filters' row
+        /// The filters between the search box and the grid.
         inline constexpr f32 kGap = 4;
         inline constexpr f32 kFilter = 30;  ///< Width and height of a filter: the kinds' icons are this big
         inline constexpr f32 kGroupGap = 8; ///< Between the object, theme and pack filters
@@ -99,8 +101,6 @@ namespace rct3::ui::screens::build
         widgets::WindowStyle window;
         std::string open_heading; ///< On an open heading
         std::string closed_heading;
-        std::string search_box; ///< Behind the search box, and while it has the keyboard focus
-        std::string search_box_focused;
         std::string object_filter;     ///< + an object filter's name: its skin while on
         std::string object_filter_off; ///< ... and while off
         std::string object_help;       ///< + an object filter's name: the string key of its help
@@ -110,7 +110,6 @@ namespace rct3::ui::screens::build
         f32 pack_icon_scale = 0.5f;    ///< The pictures are badges drawn larger elsewhere
         std::string pack_name;         ///< + the pack's number from 0: the string key of its name
         std::string style_help;        ///< String key of the theme filters' help, under the theme's name
-        widgets::ScrollBarStyle scroll_bar;
         Color text_colour { };
         Color hint_colour { };
         Color hover_colour { };
@@ -124,11 +123,18 @@ namespace rct3::ui::screens::build
 
     class BuildPickerRow;
 
+    inline constexpr std::string_view kPickerPart = "build.picker";
+
+    /// The layout's part "build.picker", built: an error when it has no size, no text_input named search or no
+    /// scroll named list with a bar down only.
+    [[nodiscard]] std::expected<std::unique_ptr<Widget>, std::string> build_picker_window(const InterfaceLayout* layout, const Palette* palette);
+
     class BuildPicker : public widgets::Window
     {
     public:
-        /// `icon`: the skin in the window's corner. `themes`: those to offer filters for.
-        BuildPicker(std::string name, BuildPickerStyle style, const StringTable* strings, std::u16string title, std::string icon, std::vector<PickerRow> rows, std::vector<PickerTheme> themes = { });
+        /// `held` is what build_picker_window gave. `icon`: the skin in the window's corner. `themes`: those to
+        /// offer filters for.
+        BuildPicker(std::string name, BuildPickerStyle style, std::unique_ptr<Widget> held, const StringTable* strings, std::u16string title, std::string icon, std::vector<PickerRow> rows, std::vector<PickerTheme> themes = { });
 
         /// The item of each row picked since the last call, the last one.
         [[nodiscard]] std::optional<usize> take_picked();
@@ -200,6 +206,8 @@ namespace rct3::ui::screens::build
         widgets::ScrollArea* list_ = nullptr;
         std::u16string query_; ///< Folded, as the layout last filtered by
         bool dirty_ = true;
+        f32 filters_top_ = 0;       ///< Of the first row of filters, and of the list with none: the part's list's top
+        f32 list_foot_ = 0;         ///< From the content's bottom edge to the list's, without a note
         f32 laid_width_ = 0;        ///< Of the grid when it was laid out
         f32 laid_filter_width_ = 0; ///< Of the window's content when the filters were wrapped
         bool laid_note_ = false;

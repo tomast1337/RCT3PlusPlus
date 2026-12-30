@@ -25,7 +25,7 @@ namespace
             std::vector<TableColumn> columns { { u"Name", 0, Align::Start, true }, { u"Excitement", 80, Align::End, true } };
             std::vector<TableRow> rows { { { u"Zephyr", u"3.00" }, { std::nullopt, 3 }, 1 }, { { u"Custom track", u"" }, { }, 0 }, { { u"Avalanche", u"7.00" }, { std::nullopt, 7 }, 2 } };
             const auto browser_style = game_skins::design_browser_style(&builtin_palette());
-            window = &desktop.root().add<DesignBrowser>("designs", &browser_style, u"Designs", "", std::move(columns), std::move(rows), u"Build", u"Cancel");
+            window = &desktop.root().add<DesignBrowser>("designs", &browser_style, *build_design_browser(&rct3::ui::builtin_layout(), &builtin_palette()), u"Designs", "", std::move(columns), std::move(rows), u"Build", u"Cancel");
             desktop.layout({ 0, 0, 1024, 768 });
             desktop.update({ });
         }
@@ -84,4 +84,55 @@ TEST_CASE("a locked design cannot be built")
     build->click();
     f.desktop.update({ });
     CHECK(f.window->take_build() == std::optional<usize>(2));
+}
+
+TEST_CASE("the layout file's designs window puts its parts where the window has them on a 1280 by 720 screen")
+{
+    Desktop desktop;
+    const auto browser_style = game_skins::design_browser_style(&builtin_palette());
+    auto& window = desktop.root().add<DesignBrowser>("designs", &browser_style, *build_design_browser(&rct3::ui::builtin_layout(), &builtin_palette()), u"Designs", "", std::vector<TableColumn> { { u"Name", 0, Align::Start, true } }, std::vector<TableRow> { { { u"Custom track" }, { }, 0 } }, u"Build", u"Cancel");
+    desktop.layout({ 0, 0, 1280, 720 });
+    desktop.update({ });
+    desktop.layout({ 0, 0, 1280, 720 });
+
+    CHECK(window.rect() == Rect { 250, 80, 1030, 640 });
+    const Rect body = window.content().rect();
+    // As the window laid them out in code: the list on the left six tenths, 8 units between the parts, the
+    // buttons 22 units tall along the foot.
+    const f32 split = body.width() * 0.6f;
+    struct Want
+    {
+        std::string_view name;
+        Rect rect; ///< From the top-left corner of the window's inside
+    };
+    for (const Want& want : {
+             Want { "list", { 0, 0, split - 4, 468 } },
+             Want { "details", { split + 4, 0, 759, 468 } },
+             Want { "details/picture", { split + 4 + 299.6f / 2 - 70, 0, split + 4 + 299.6f / 2 + 70, 140 } },
+             Want { "details/lines", { split + 4, 148, 759, 440 } },
+             Want { "details/previous_train", { split + 4, 448, split + 24, 468 } },
+             Want { "details/next_train", { 739, 448, 759, 468 } },
+             Want { "details/train", { split + 32, 448, 731, 468 } },
+             Want { "build", { 551, 476, 651, 498 } },
+             Want { "cancel", { 659, 476, 759, 498 } },
+         })
+    {
+        CAPTURE(want.name);
+        const auto found = window.content().find(want.name);
+        REQUIRE(found);
+        CHECK(found->rect().x0 == doctest::Approx(body.x0 + want.rect.x0).epsilon(0.00001));
+        CHECK(found->rect().y0 == doctest::Approx(body.y0 + want.rect.y0).epsilon(0.00001));
+        CHECK(found->rect().x1 == doctest::Approx(body.x0 + want.rect.x1).epsilon(0.00001));
+        CHECK(found->rect().y1 == doctest::Approx(body.y0 + want.rect.y1).epsilon(0.00001));
+    }
+    CHECK(window.content().find_as<Label>("details/train")->style.horizontal == Align::Centre);
+}
+
+TEST_CASE("a designs part without its build button is an error")
+{
+    const auto without = rct3::ui::parse_layout(R"({ "build.designs": { "kind": "group", "size": [300, 200], "children": [ { "kind": "table", "name": "list" }, { "kind": "group", "name": "details", "children": [ { "kind": "group", "name": "picture" }, { "kind": "group", "name": "lines" }, { "kind": "button", "name": "previous_train" }, { "kind": "button", "name": "next_train" } ] } ] } })", rct3::ui::builtin_layout());
+    REQUIRE(without);
+    const auto held = build_design_browser(&*without, &builtin_palette());
+    REQUIRE(!held);
+    CHECK(held.error() == "build.designs needs a button named build");
 }

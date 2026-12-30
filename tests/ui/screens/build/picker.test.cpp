@@ -26,8 +26,8 @@ namespace
 
         explicit Fixture(std::vector<PickerRow> rows, std::vector<PickerTheme> themes = { })
         {
-            picker = &desktop.root().add<BuildPicker>("list", game_skins::build_picker_style(&builtin_palette()), &strings, u"Things", "ThingsIcon", std::move(rows), std::move(themes));
-            picker->placement = top_left(10, 10, build_picker::kWidth, build_picker::kHeight);
+            picker = &desktop.root().add<BuildPicker>("list", game_skins::build_picker_style(&builtin_palette()), *build_picker_window(&rct3::ui::builtin_layout(), &builtin_palette()), &strings, u"Things", "ThingsIcon", std::move(rows), std::move(themes));
+            picker->placement = top_left(10, 10, 380, 400);
             step();
         }
 
@@ -235,7 +235,7 @@ TEST_CASE("filters set by the owner before the first update hold")
     sea.style = "Sea";
     StringTable strings;
     Desktop desktop;
-    auto& picker = desktop.root().add<BuildPicker>("list", game_skins::build_picker_style(&builtin_palette()), &strings, u"Things", "ThingsIcon", std::vector { moon, sea }, std::vector<PickerTheme> { { "Moon", u"Lunar" }, { "Sea", u"Ocean" } });
+    auto& picker = desktop.root().add<BuildPicker>("list", game_skins::build_picker_style(&builtin_palette()), *build_picker_window(&rct3::ui::builtin_layout(), &builtin_palette()), &strings, u"Things", "ThingsIcon", std::vector { moon, sea }, std::vector<PickerTheme> { { "Moon", u"Lunar" }, { "Sea", u"Ocean" } });
     picker.styles_off = { "Sea" };
     desktop.layout({ 0, 0, 800, 600 });
     desktop.update({ });
@@ -292,11 +292,49 @@ TEST_CASE("theme filters too many for the window's width wrap onto more rows, th
     CHECK(bottom > f.picker->filters()[0]->rect().y1); // More than one row
     CHECK(f.picker->rows()[0]->rect().y0 >= bottom);
     // Wider, they take fewer rows.
-    f.picker->placement = top_left(10, 10, 2 * build_picker::kWidth, build_picker::kHeight);
+    f.picker->placement = top_left(10, 10, 760, 400);
     f.step();
     f.step();
     f32 wide_bottom = 0;
     for (const Button* b : f.picker->filters())
         wide_bottom = std::max(wide_bottom, b->rect().y1);
     CHECK(wide_bottom < bottom);
+}
+
+TEST_CASE("the layout file's picker puts the search box and the list where the window has them on a 1280 by 720 screen")
+{
+    StringTable strings;
+    Desktop desktop;
+    const auto picker_style = game_skins::build_picker_style(&builtin_palette());
+    auto& picker = desktop.root().add<BuildPicker>("list", picker_style, *build_picker_window(&rct3::ui::builtin_layout(), &builtin_palette()), &strings, u"Things", "ThingsIcon", std::vector { row(u"Thing", 0) });
+    desktop.layout({ 0, 0, 1280, 720 });
+    desktop.update({ });
+    desktop.layout({ 0, 0, 1280, 720 });
+
+    CHECK(picker.rect() == Rect { 450, 160, 830, 560 });
+    CHECK(picker.min_size.x == 59 + 3 * build_picker::kTile);
+    CHECK(picker.min_size.y == 200);
+    const Rect body = picker.content().rect();
+    CHECK(body.width() == 359);
+    CHECK(picker.search_box().rect() == Rect { body.x0 + 59, body.y0, body.x1, body.y0 + 20 });
+    CHECK(picker.content().find("list")->rect() == Rect { body.x0, body.y0 + 24, body.x1, body.y1 });
+
+    // Both follow the window's edges, and a note takes the list's foot.
+    picker.placement = top_left(10, 10, 500, 300);
+    picker.note = u"All shown";
+    desktop.layout({ 0, 0, 1280, 720 });
+    desktop.update({ });
+    desktop.layout({ 0, 0, 1280, 720 });
+    const Rect wide = picker.content().rect();
+    CHECK(picker.search_box().rect() == Rect { wide.x0 + 59, wide.y0, wide.x1, wide.y0 + 20 });
+    CHECK(picker.content().find("list")->rect() == Rect { wide.x0, wide.y0 + 24, wide.x1, wide.y1 - build_picker::kNote });
+}
+
+TEST_CASE("a picker part without its list is an error")
+{
+    const auto without = rct3::ui::parse_layout(R"({ "build.picker": { "kind": "group", "size": [300, 200], "children": [ { "kind": "text_input", "name": "search" } ] } })", rct3::ui::builtin_layout());
+    REQUIRE(without);
+    const auto held = build_picker_window(&*without, &builtin_palette());
+    REQUIRE(!held);
+    CHECK(held.error() == "build.picker needs a scroll named list, with a bar down");
 }

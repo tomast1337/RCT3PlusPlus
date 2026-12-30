@@ -551,12 +551,7 @@ namespace rct3::ui::game_skins
         screens::build::DesignBrowserStyle s;
         s.text_colour = p->text;
         s.window = window_style(p);
-        s.scroll = scroll_bar_style(p, widgets::Orientation::Vertical);
-        s.table = column_table_style(p);
-        s.button = kTextButton;
         s.button_inset = kLozengeInset;
-        s.previous = kScrollLeft;
-        s.next = kScrollRight;
         s.border = kStandardBorder;
         return s;
     }
@@ -810,8 +805,6 @@ namespace rct3::ui::game_skins
         s.window = window_style(p);
         s.open_heading = kOpenHeading;
         s.closed_heading = kClosedHeading;
-        s.search_box = kListBox;
-        s.search_box_focused = kListBoxFocused;
         s.object_filter = kObjectFilter;
         s.object_filter_off = kObjectFilterOff;
         s.object_help = kObjectFilterHelp;
@@ -820,7 +813,6 @@ namespace rct3::ui::game_skins
         s.pack_filter = kPackBadge;
         s.pack_name = kPackName;
         s.style_help = kStyleFilterHelp;
-        s.scroll_bar = scroll_bar_style(p, widgets::Orientation::Vertical);
         return s;
     }
 

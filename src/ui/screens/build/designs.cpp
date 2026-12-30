@@ -5,6 +5,7 @@
 #include "ui/skin/library.hpp"
 
 #include <algorithm>
+#include <format>
 
 namespace rct3::ui::screens::build
 {
@@ -14,43 +15,58 @@ namespace rct3::ui::screens::build
         constexpr usize kCustomRow = 0; ///< Id of the row that builds a custom track; it stays first
     } // namespace
 
-    DesignBrowser::DesignBrowser(std::string name, const DesignBrowserStyle* style, std::u16string title, std::string icon, std::vector<widgets::TableColumn> columns, std::vector<widgets::TableRow> rows, std::u16string build_text, std::u16string cancel_text)
-        : widgets::Window(std::move(name), style->window, style->width, style->height)
+    std::expected<std::unique_ptr<Widget>, std::string> build_design_browser(const InterfaceLayout* layout, const Palette* palette)
+    {
+        const BuildContext context { .palette = palette };
+        auto held = build_part(layout, kDesignsPart, &context);
+        if (!held)
+            return held;
+        if ((*held)->placement.offsets.width() <= 0 || (*held)->placement.offsets.height() <= 0)
+            return std::unexpected(std::format("{} needs a size", kDesignsPart));
+        if (!(*held)->find("list") || dynamic_cast<const widgets::ColumnTable*>(&*(*held)->find("list")) == nullptr)
+            return std::unexpected(std::format("{} needs a table named list", kDesignsPart));
+        for (const std::string_view group : { "details", "details/picture", "details/lines" })
+        {
+            if (!(*held)->find(group))
+                return std::unexpected(std::format("{} needs a group named {}", kDesignsPart, group));
+        }
+        for (const std::string_view button : { "details/previous_train", "details/next_train", "build", "cancel" })
+        {
+            if (!(*held)->find(button) || dynamic_cast<const widgets::Button*>(&*(*held)->find(button)) == nullptr)
+                return std::unexpected(std::format("{} needs a button named {}", kDesignsPart, button));
+        }
+        if (!(*held)->find("details/train") || dynamic_cast<const widgets::Label*>(&*(*held)->find("details/train")) == nullptr)
+            return std::unexpected(std::format("{} needs a label named details/train", kDesignsPart));
+        return held;
+    }
+
+    DesignBrowser::DesignBrowser(std::string name, const DesignBrowserStyle* style, std::unique_ptr<Widget> held, std::u16string title, std::string icon, std::vector<widgets::TableColumn> columns, std::vector<widgets::TableRow> rows, std::u16string build_text, std::u16string cancel_text)
+        : widgets::Window(std::move(name), style->window, held->placement.offsets.width() + style->window.content_inset.x0 + style->window.content_inset.x1, held->placement.offsets.height() + style->window.content_inset.y0 + style->window.content_inset.y1)
         , style_(*style)
     {
         this->title = std::move(title);
         this->icon = std::move(icon);
         Widget& body = content();
-        const f32 bottom = style->button_height + style->gap;
-        table_ = &body.add<widgets::ColumnTable>("list", style->table, style->scroll);
-        table_->placement = { { 0, 0, style->list_share, 1 }, { 0, 0, -style->gap / 2, -bottom } };
+        while (!held->children().empty())
+            body.adopt(held->remove(held->children().front().get()));
+        table_ = &*body.find_as<widgets::ColumnTable>("list");
         table_->columns = std::move(columns);
         table_->rows = std::move(rows);
 
-        details_ = &body.add<Widget>("details");
-        details_->placement = { { style->list_share, 0, 1, 1 }, { style->gap / 2, 0, 0, -bottom } };
-        auto& picture = details_->add<Widget>("picture");
-        picture.placement = { { 0.5f, 0, 0.5f, 0 }, { -style->picture / 2, 0, style->picture / 2, style->picture } };
-        lines_ = &details_->add<Widget>("lines");
-        lines_->placement = { { 0, 0, 1, 1 }, { 0, style->picture + style->gap, 0, -style->arrow - style->gap } };
-        previous_ = &details_->add<widgets::Button>("previous_train", style->previous);
-        previous_->placement = bottom_left(0, 0, style->arrow, style->arrow);
-        next_ = &details_->add<widgets::Button>("next_train", style->next);
-        next_->placement = bottom_right(0, 0, style->arrow, style->arrow);
-        train_ = &details_->add<widgets::Label>("train", std::u16string { });
-        train_->placement = { { 0, 1, 1, 1 }, { style->arrow + style->gap, -style->arrow, -style->arrow - style->gap, 0 } };
-        train_->style.horizontal = Align::Centre;
-        train_->style.vertical = Align::Centre;
+        details_ = &*body.find("details");
+        picture_box_ = &*details_->find("picture");
+        lines_ = &*details_->find("lines");
+        previous_ = &*details_->find_as<widgets::Button>("previous_train");
+        next_ = &*details_->find_as<widgets::Button>("next_train");
+        train_ = &*details_->find_as<widgets::Label>("train");
         train_->style.colour = style->text_colour;
 
-        build_button_ = &body.add<widgets::Button>("build", style->button);
+        build_button_ = &*body.find_as<widgets::Button>("build");
         build_button_->text = std::move(build_text);
         build_button_->text_inset = style->button_inset;
-        build_button_->placement = bottom_right(style->button_width + style->gap, 0, style->button_width, style->button_height);
-        cancel_button_ = &body.add<widgets::Button>("cancel", style->button);
+        cancel_button_ = &*body.find_as<widgets::Button>("cancel");
         cancel_button_->text = std::move(cancel_text);
         cancel_button_->text_inset = style->button_inset;
-        cancel_button_->placement = bottom_right(0, 0, style->button_width, style->button_height);
         default_button = build_button_;
         cancel_button = cancel_button_;
 
@@ -129,10 +145,7 @@ namespace rct3::ui::screens::build
         widgets::Window::draw(context);
         if (picture_ == 0 || !details_->visible)
             return;
-        const auto picture = details_->find("picture");
-        if (!picture)
-            return;
-        const Rect& r = picture->rect();
+        const Rect& r = picture_box_->rect();
         skin::draw_skin(&context.list, context.skins.find(style_.border), r);
         context.list.image({ r.x0 + 2, r.y0 + 2, r.x1 - 2, r.y1 - 2 }, picture_, { 0, 0, 1, 1 });
     }

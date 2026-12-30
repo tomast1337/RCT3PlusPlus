@@ -1,0 +1,35 @@
+{
+  "about": "The loading screen. The file templates.json beside this one tells how these files are read.",
+  "loading": {
+    "about": "The screen shown while the game starts and while a park loads: one column in the middle of the screen, over a backdrop drawn in code around the child named logo. Sizes are in screen units on a screen 720 high and grow and shrink with the screen's height; a part with nothing to show is left out. The game writes the values loading.heading, loading.percent, loading.progress (0 to 1), loading.detail and loading.warning, and gives the child named stages its rows; a stage_list's size is that of one row.",
+    "kind": "stack",
+    "direction": "column",
+    "place": { "anchor": "centre" },
+    "gap": 14,
+    "margin": 24,
+    "children": [
+      { "kind": "image", "name": "logo", "image": "RCT3Logo", "size": [560, 220] },
+      {
+        "kind": "stack",
+        "name": "heading",
+        "direction": "row",
+        "children": [
+          { "kind": "label", "name": "text", "size": [280, 34], "font": "large", "text": { "bind": "loading.heading" } },
+          { "kind": "label", "name": "share", "size": [280, 34], "font": "large", "align": "end", "text": { "bind": "loading.percent" } }
+        ]
+      },
+      { "kind": "progress_bar", "name": "bar", "size": [560, 16], "value": { "bind": "loading.progress" } },
+      { "kind": "stage_list", "name": "stages", "size": [560, 26], "font": "medium", "marker": 10 },
+      {
+        "kind": "stack",
+        "name": "details",
+        "direction": "column",
+        "clip": true,
+        "children": [
+          { "use": "loading_line", "name": "detail", "colour": "text_faint", "text": { "bind": "loading.detail" } },
+          { "use": "loading_line", "name": "warning", "colour": "text_warning", "text": { "bind": "loading.warning" } }
+        ]
+      }
+    ]
+  }
+}

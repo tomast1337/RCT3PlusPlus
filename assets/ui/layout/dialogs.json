@@ -1,0 +1,44 @@
+{
+  "about": "The windows the Files menu opens: about the game, and the lists of files to open and to save. The file templates.json beside this one tells how these files are read.",
+  "dialogs.about": {
+    "about": "What the window that tells about the game holds, opened from the park's Files menu: a group as large as the window's inside, with the caption that names the open page, a picture tab for each page in the top-right corner, and the two pages. The game finds the label caption, the buttons File_AboutRCT and File_Credits_Stars, and the pages by the names they have here. The info page's lines and the rolling credits are put in by code, and the window is as tall as the info page's lines while that page is open.",
+    "kind": "group",
+    "size": [530, 272],
+    "children": [
+      { "kind": "label", "name": "caption", "colour": "accent", "place": { "anchor": "top_left", "offset": [59, 0], "size": [280, 20] } },
+      { "kind": "button", "name": "File_AboutRCT", "skin": "File_AboutRCT", "toggle": true, "help": "ProgramInfoDialog_ProgramInfoTabHelp", "place": { "anchor": "top_left", "offset": [490, 0], "size": 20 } },
+      { "kind": "button", "name": "File_Credits_Stars", "skin": "File_Credits_Stars", "toggle": true, "help": "ProgramInfoDialog_CreditsPanelTabHelp", "place": { "anchor": "top_left", "offset": [510, 0], "size": 20 } },
+      { "kind": "group", "name": "ProgramInfoDialog_ProgramInfoTabHelp", "place": { "anchor": "top_left", "offset": [0, 22], "size": [530, 250] } },
+      { "kind": "group", "name": "ProgramInfoDialog_CreditsPanelTabHelp", "place": { "anchor": "top_left", "offset": [0, 22], "size": [530, 250] } }
+    ]
+  },
+  "dialogs.load_file": {
+    "about": "What the window that lists files to open holds: a group as large as the window's inside. The game finds the buttons open, cancel and delete, the labels hover (the name of the button under the pointer) and status, and the room named list, which it fills with the list of files; the rows of that list are laid out in code.",
+    "kind": "group",
+    "size": [410, 296],
+    "children": [
+      { "kind": "button", "name": "open", "skin": "GUI2Button", "icon": "GUI2_Load", "help": "FD_TT_Open", "place": { "anchor": "top_left", "offset": [300, 265], "size": 30 } },
+      { "kind": "button", "name": "cancel", "skin": "GUI2Button", "icon": "GUI2LoadSave_Cancel", "help": "FD_TT_Cancel", "place": { "anchor": "top_left", "offset": [334, 265], "size": 30 } },
+      { "kind": "button", "name": "delete", "skin": "GUI2Button", "icon": "GUI2LoadSave_DeleteDat", "place": { "anchor": "top_left", "offset": [368, 265], "size": 30 } },
+      { "kind": "label", "name": "hover", "place": { "anchor": "top_left", "offset": [8, 271], "size": [292, 18] } },
+      { "kind": "label", "name": "status", "place": { "anchor": "top_left", "offset": [8, 243], "size": [400, 18] } },
+      { "kind": "panel", "name": "list_border", "image": "GUI2StandardBorder", "place": { "anchor": "top_left", "offset": [6, 3], "size": [402, 236] } },
+      { "kind": "spacer", "name": "list", "place": { "anchor": "top_left", "offset": [7, 4], "size": [400, 234] } }
+    ]
+  },
+  "dialogs.save_file": {
+    "about": "What the window that saves a file holds: as dialogs.load_file, with the room named file_name, which the game fills with the box the name is typed in.",
+    "kind": "group",
+    "size": [410, 296],
+    "children": [
+      { "kind": "button", "name": "open", "skin": "GUI2Button", "icon": "GUI2_Save", "help": "FD_TT_Save", "place": { "anchor": "top_left", "offset": [300, 265], "size": 30 } },
+      { "kind": "button", "name": "cancel", "skin": "GUI2Button", "icon": "GUI2LoadSave_Cancel", "help": "FD_TT_Cancel", "place": { "anchor": "top_left", "offset": [334, 265], "size": 30 } },
+      { "kind": "button", "name": "delete", "skin": "GUI2Button", "icon": "GUI2LoadSave_DeleteDat", "place": { "anchor": "top_left", "offset": [368, 265], "size": 30 } },
+      { "kind": "label", "name": "hover", "place": { "anchor": "top_left", "offset": [8, 271], "size": [292, 18] } },
+      { "kind": "label", "name": "status", "place": { "anchor": "top_left", "offset": [8, 243], "size": [400, 18] } },
+      { "kind": "spacer", "name": "file_name", "help": "FD_TT_FileName", "place": { "anchor": "top_left", "offset": [6, 221], "size": [402, 18] } },
+      { "kind": "panel", "name": "list_border", "image": "GUI2StandardBorder", "place": { "anchor": "top_left", "offset": [6, 3], "size": [402, 214] } },
+      { "kind": "spacer", "name": "list", "place": { "anchor": "top_left", "offset": [7, 4], "size": [400, 212] } }
+    ]
+  }
+}

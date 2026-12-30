@@ -2,6 +2,7 @@
 #include "ui/layout.hpp"
 
 #include "assets/embedded_files.hpp"
+#include "config/text_file.hpp"
 #include "core/maybe.hpp"
 #include "core/types.hpp"
 #include "logging/log.hpp"
@@ -25,10 +26,12 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <filesystem>
 #include <format>
 #include <optional>
 #include <ranges>
 #include <utility>
+#include <vector>
 
 namespace rct3::ui
 {
@@ -83,6 +86,7 @@ namespace rct3::ui
 
         constexpr std::array kParts { kToolRowPart, kParkBarPart, screens::info::kInfoPanelPart, screens::info::kPlacingPanelPart, screens::info::kDesignPlacingPanelPart, screens::dialogs::kAboutPart, screens::dialogs::kLoadFilePart, screens::dialogs::kSaveFilePart, kLoadingPart, screens::front::kFrontPart };
         constexpr std::string_view kTemplates = "templates";
+        constexpr std::string_view kBuiltinFolder = "ui/layout/";
     } // namespace
 
     std::expected<std::unique_ptr<Widget>, std::string> build_widget(const config::Json* given, const BuildContext* context, std::string_view path)
@@ -545,23 +549,51 @@ namespace rct3::ui
         return { };
     }
 
+    std::expected<InterfaceLayout, std::string> read_layout_folder(const std::filesystem::path* folder, InterfaceLayout base)
+    {
+        std::error_code error;
+        std::vector<std::filesystem::path> files;
+        for (std::filesystem::directory_iterator it(*folder, error), end; !error && it != end; it.increment(error))
+        {
+            if (it->is_regular_file(error) && it->path().extension() == ".json")
+                files.push_back(it->path());
+        }
+        std::ranges::sort(files); // So which file wins a part named twice does not depend on the file system
+        for (const std::filesystem::path& file : files)
+        {
+            const auto text = config::read_text_file(&file);
+            if (!text)
+                return std::unexpected(text.error());
+            if (!*text)
+                continue;
+            auto parsed = parse_layout(**text, std::move(base));
+            if (!parsed)
+                return std::unexpected(std::format("{}: {}", file.string(), parsed.error()));
+            base = std::move(*parsed);
+        }
+        return base;
+    }
+
     const InterfaceLayout& builtin_layout()
     {
-        // Parsed once: the embedded file never changes while the program runs.
+        // Parsed once: the embedded files never change while the program runs.
         static const InterfaceLayout layout = [] {
-            const auto file = assets::embedded_file("ui/layout.json");
-            if (!file)
+            InterfaceLayout read;
+            for (const assets::EmbeddedFile& file : assets::embedded_files())
             {
+                if (!file.path.starts_with(kBuiltinFolder) || !file.path.ends_with(".json"))
+                    continue;
+                auto parsed = parse_layout(assets::as_text(file.bytes), std::move(read));
+                if (!parsed)
+                {
+                    logging::logger("ui").error("{}: {}", file.path, parsed.error());
+                    return InterfaceLayout { };
+                }
+                read = std::move(*parsed);
+            }
+            if (read.parts.is_null())
                 logging::logger("ui").error("layout: not built in");
-                return InterfaceLayout { };
-            }
-            auto parsed = parse_layout(assets::as_text(*file), InterfaceLayout { });
-            if (!parsed)
-            {
-                logging::logger("ui").error("layout: {}", parsed.error());
-                return InterfaceLayout { };
-            }
-            return *parsed;
+            return read;
         }();
         return layout;
     }

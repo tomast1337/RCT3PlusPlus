@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The interface's parts as data: assets/ui/layout.json describes each part as a tree of widgets, and a file of
-// the same shape in the user's config folder replaces the parts it names, whole. A node says what it is ("kind"),
+// The interface's parts as data: the files of assets/ui/layout/ describe each part as a tree of widgets (one file
+// per group of parts, and templates.json), and files of the same shape in the layout folder of the user's
+// config folder replace the parts they name, whole. A node says what it is ("kind"),
 // what it is called in widget paths ("name"), how large ("size") and where ("place") it is, what it holds
 // ("children"), which action a press runs ("on": the code names its actions, see ui/actions.hpp), and which
 // value the code keeps up to date it shows ("bind", see ui/values.hpp). "use" starts a node from a template of
@@ -20,6 +21,7 @@
 #include "ui/widget.hpp"
 
 #include <expected>
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -73,7 +75,11 @@ namespace rct3::ui
     /// tool once, as an image button that opens a menu or runs an action.
     [[nodiscard]] std::expected<void, std::string> check_layout(const InterfaceLayout* layout, ActionTable* actions);
 
-    /// The built-in arrangement (assets/ui/layout.json), read once.
+    /// `base` with each .json file of `folder` read over it as parse_layout does, in the order of their names;
+    /// `base` itself when there is no such folder. An error names the file it is in.
+    [[nodiscard]] std::expected<InterfaceLayout, std::string> read_layout_folder(const std::filesystem::path* folder, InterfaceLayout base);
+
+    /// The built-in arrangement (the files of assets/ui/layout/), read once.
     [[nodiscard]] const InterfaceLayout& builtin_layout();
 
 } // namespace rct3::ui

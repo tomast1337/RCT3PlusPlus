@@ -1,0 +1,9 @@
+{
+  "about": "The interface's parts, each a tree of widgets, in the files of this folder: one per group of parts, and this one with the templates they share. Edit freely, or put files of the same shape in the config folder's layout folder: a part one names replaces the one here whole, its templates are added to these by name, and files with something the interface does not know, or a tool row that leaves a tool out, is set aside for this arrangement. A node has a kind (stack, group, button, image_button, panel, spacer, image, label, progress_bar, stage_list), a name (its key in widget paths), a size ([width, height], or one number for both) and, by its kind, more: a stack a direction (row or column), a gap between its children, a margin kept clear around them, a place (an anchor: top_left, top, top_right, left, centre, right, bottom_left, bottom, bottom_right; and an offset in from it) and children; a group children that each have a place in it; a button an icon, and a panel an image; help names the string shown while the pointer rests on a widget; an image_button an icon and what a press does (on.press.do names an action of the game, on.press.with hands it a word); a label, a progress_bar and a stage_list what they show (text and value bind a value the game keeps up to date). \"use\" starts a node from a template; its own settings win.",
+  "templates": {
+    "tool_button": { "kind": "image_button", "size": [40, 40] },
+    "loading_line": { "kind": "label", "size": [560, 22], "font": "small" },
+    "bar_readout": { "kind": "label", "align": "centre", "colour": "text_on_band" },
+    "bar_small_button": { "kind": "button", "icon_fit": 16 }
+  }
+}

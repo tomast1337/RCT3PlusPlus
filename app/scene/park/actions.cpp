@@ -21,17 +21,17 @@ namespace rct3::scene::park
     void add_park_actions(ui::ActionTable* table)
     {
         table->add("park.leave", [](ui::ActionCall* call) {
-            const auto* context = static_cast<ActionContext*>(call->context);
+            const ui::ActionContext* context = call->context;
             ask_leave(context->scene, &*context->assets->strings, &context->assets->palette);
         });
         table->add("park.toggle_map", [](ui::ActionCall* call) {
-            const auto* context = static_cast<ActionContext*>(call->context);
+            const ui::ActionContext* context = call->context;
             frame::put_tools_away(context->scene);
             frame::hide_info(context->scene);
             toggle_park_map(&context->scene->map, &*context->scene->desktop, &*context->assets->strings, &context->assets->palette);
         });
         table->add("park.toggle_paths", [](ui::ActionCall* call) {
-            const auto* context = static_cast<ActionContext*>(call->context);
+            const ui::ActionContext* context = call->context;
             ParkScene* scene = context->scene;
             if (auto tools = scene->desktop->root().find_as<ui::screens::park_view::ToolRow>(kToolsName))
                 tools->close_menu();

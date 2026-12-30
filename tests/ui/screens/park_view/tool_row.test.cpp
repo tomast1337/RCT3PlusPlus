@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/screens/park_view/tool_row.hpp"
 
+#include "../../action_context.hpp"
 #include "core/maybe.hpp"
 #include "core/types.hpp"
 #include "ui/desktop.hpp"
@@ -31,7 +32,7 @@ namespace
         Fixture(f32 width, f32 height, ToolRowEdge edge = ToolRowEdge::Bottom)
         {
             for (const char* name : { "park.leave", "park.toggle_map", "park.toggle_paths" })
-                actions.add(name, [](ActionCall* call) { *static_cast<std::string*>(call->context) += "ran;"; });
+                actions.add(name, [](ActionCall* call) { ++call->context->runs; });
             // Down the left edge: the built-in row as a column from the top-left corner.
             InterfaceLayout layout = builtin_layout();
             if (edge == ToolRowEdge::Left)
@@ -145,12 +146,12 @@ TEST_CASE("all buttons fit on a narrow screen")
 TEST_CASE("a press of a button without a menu runs its action once, and the leave button follows the career")
 {
     Fixture f(1000, 800);
-    std::string heard;
+    ActionContext heard;
     f.actions.context = &heard;
     f.press(&f.row->button(ParkTool::Map));
     f.actions.run_pressed();
     f.actions.run_pressed();
-    CHECK(heard == "ran;");
+    CHECK(heard.runs == 1);
     CHECK_FALSE(f.row->open_menu());
 
     CHECK(f.row->button(ParkTool::Leave).icon == "File_Quit");

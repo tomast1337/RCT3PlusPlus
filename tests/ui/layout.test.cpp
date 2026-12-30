@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/layout.hpp"
 
+#include "action_context.hpp"
 #include "core/maybe.hpp"
 #include "core/types.hpp"
 #include "ui/desktop.hpp"
@@ -31,7 +32,7 @@ namespace
             table.add(name, [](ActionCall* call) {
                 ++runs;
                 last_arg = call->arg;
-                *static_cast<i32*>(call->context) += 1;
+                ++call->context->runs;
             });
         return table;
     }
@@ -156,13 +157,13 @@ TEST_CASE("a press runs the action its button names, found when the button is bu
     CHECK(button.on_press.run != nullptr);
 
     runs = 0;
-    i32 context = 0;
+    ActionContext context;
     actions.context = &context;
     button.click();
     CHECK(runs == 0); // Noted, and run when the table's owner says
     actions.run_pressed();
     CHECK(runs == 1);
-    CHECK(context == 1);
+    CHECK(context.runs == 1);
     CHECK(last_arg == "rides");
     actions.run_pressed();
     CHECK(runs == 1);

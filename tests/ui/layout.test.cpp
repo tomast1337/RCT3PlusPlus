@@ -425,7 +425,7 @@ TEST_CASE("a folder's layout files are read over the built-in ones, in the order
     write("c.json", R"({ "front.menu": { } })");
     const auto bad = read_layout_folder(&folder, builtin_layout());
     REQUIRE_FALSE(bad);
-    CHECK(bad.error() == (folder / "c.json").string() + ": no part named front.menu");
+    CHECK(bad.error() == "c.json: no part named front.menu");
     CHECK_FALSE(layout_stamp(folders) == before);
     fs::remove_all(folder);
 }

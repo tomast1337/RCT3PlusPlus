@@ -223,6 +223,30 @@ TEST_CASE("picking an item reports it and leaves the menu open; switches turn ov
     CHECK_FALSE(f.row->take_item());
 }
 
+TEST_CASE("a menu's menu holds no menu")
+{
+    rct3::ui::InterfaceLayout layout = builtin_layout();
+    // Give the first sub-menu item a menu of its own, holding an item taken from its neighbour.
+    rct3::config::Json* sub = nullptr;
+    for (rct3::config::Json& child : layout.parts["park.tool_row"]["children"])
+    {
+        if (!child.contains("menu"))
+            continue;
+        for (rct3::config::Json& item : child["menu"])
+        {
+            if (item.contains("menu") && item["menu"].size() >= 2)
+                sub = &item["menu"];
+        }
+    }
+    REQUIRE(sub != nullptr);
+    rct3::config::Json moved = (*sub)[1];
+    sub->erase(1);
+    (*sub)[0]["menu"] = rct3::config::Json::array({ moved });
+    const auto menus = read_tool_menus(&layout);
+    REQUIRE_FALSE(menus);
+    CHECK(menus.error().contains("which holds no menu"));
+}
+
 TEST_CASE("every tool but paths, the map and leaving has a menu, and no item is in two")
 {
     const ToolMenus menus = *read_tool_menus(&builtin_layout());

@@ -9,8 +9,14 @@ namespace rct3::ui::screens::park_view
 
     namespace
     {
+        enum class MenuDepth : u8
+        {
+            Top,
+            Sub,
+        };
+
         // `list`'s items into `menu`, each ticked off in `seen`; the first thing wrong, or nothing.
-        std::string read_menu(const config::Json* list, std::string_view path, std::vector<ToolMenuItem>* menu, std::array<bool, kToolItemNames.size()>* seen)
+        std::string read_menu(const config::Json* list, std::string_view path, MenuDepth depth, std::vector<ToolMenuItem>* menu, std::array<bool, kToolItemNames.size()>* seen)
         {
             if (!list->is_array())
                 return std::format("{}: menu is not a list", path);
@@ -60,7 +66,10 @@ namespace rct3::ui::screens::park_view
                     item.shown_icon = item.icon;
                 if (const auto below = entry.find("menu"); below != entry.end())
                 {
-                    if (std::string problem = read_menu(&*below, std::format("{}/{}", path, name), &item.menu, seen); !problem.empty())
+                    // The tool row shows one level of menus below its own; a deeper item could never be found.
+                    if (depth == MenuDepth::Sub)
+                        return std::format("{}: the menu item {} is in a menu's menu, which holds no menu", path, name);
+                    if (std::string problem = read_menu(&*below, std::format("{}/{}", path, name), MenuDepth::Sub, &item.menu, seen); !problem.empty())
                         return problem;
                 }
                 menu->push_back(std::move(item));
@@ -100,7 +109,7 @@ namespace rct3::ui::screens::park_view
                 }
                 if (menu == nullptr)
                     continue;
-                if (std::string problem = read_menu(menu, std::format("{}/{}", kToolRowPart, *tool), &menus.of_tool[static_cast<usize>(tool - kParkToolNames.begin())], &seen); !problem.empty())
+                if (std::string problem = read_menu(menu, std::format("{}/{}", kToolRowPart, *tool), MenuDepth::Top, &menus.of_tool[static_cast<usize>(tool - kParkToolNames.begin())], &seen); !problem.empty())
                     return std::unexpected(problem);
             }
         }

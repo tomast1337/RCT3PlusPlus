@@ -633,4 +633,11 @@ TEST_CASE("a round panel part takes a bottom corner and an offset, and nothing i
     const auto stack = rct3::ui::parse_layout(R"({ "park.info_panel": { "kind": "stack" } })", rct3::ui::builtin_layout());
     REQUIRE(stack);
     CHECK(read_info_panel(&*stack, kInfoPanelPart, &style).error() == "park.info_panel: its kind is round_panel, with a place");
+    // Settings of the wrong type are turned away, not thrown.
+    const auto number_kind = rct3::ui::parse_layout(R"({ "park.info_panel": { "kind": 3, "place": { "anchor": "bottom_left" } } })", rct3::ui::builtin_layout());
+    REQUIRE(number_kind);
+    CHECK(read_info_panel(&*number_kind, kInfoPanelPart, &style).error() == "park.info_panel: its kind is round_panel, with a place");
+    const auto number_anchor = rct3::ui::parse_layout(R"({ "park.info_panel": { "kind": "round_panel", "place": { "anchor": 1 } } })", rct3::ui::builtin_layout());
+    REQUIRE(number_anchor);
+    CHECK(read_info_panel(&*number_anchor, kInfoPanelPart, &style).error() == "park.info_panel: a round_panel's anchor is bottom_left or bottom_right");
 }

@@ -43,7 +43,7 @@ namespace rct3::ui::screens::info
         if (!layout->parts.is_object() || node == layout->parts.end() || !node->is_object())
             return std::unexpected(std::format("no part named {}", part));
         const auto place = node->find("place");
-        if (node->value("kind", std::string { }) != "round_panel" || place == node->end() || !place->is_object())
+        if (const auto kind = node->find("kind"); kind == node->end() || *kind != "round_panel" || place == node->end() || !place->is_object())
             return std::unexpected(std::format("{}: its kind is round_panel, with a place", part));
         for (const auto& [setting, value] : node->items())
         {
@@ -52,10 +52,10 @@ namespace rct3::ui::screens::info
             else if (setting != "about" && setting != "kind" && setting != "place")
                 return std::unexpected(std::format("{}: a round_panel has no setting named {}, or it is not text", part, setting));
         }
-        const std::string anchor = place->value("anchor", std::string { });
-        if (anchor != "bottom_left" && anchor != "bottom_right")
+        const auto anchor = place->find("anchor");
+        if (anchor == place->end() || (*anchor != "bottom_left" && *anchor != "bottom_right"))
             return std::unexpected(std::format("{}: a round_panel's anchor is bottom_left or bottom_right", part));
-        style->left = anchor == "bottom_left";
+        style->left = *anchor == "bottom_left";
         for (const auto& [setting, value] : place->items())
         {
             if (setting == "anchor" || setting == "about")

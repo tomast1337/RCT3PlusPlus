@@ -48,6 +48,15 @@ ui.click = async (path) => {
     await frames(1);
 };
 {
+    // The files are read as the next frame starts.
+    const ask = ui.reloadLayout;
+    ui.reloadLayout = async (files) => {
+        ask(files ?? {});
+        await frames(2);
+        return ui.layoutResult();
+    };
+}
+{
     // Read from the screen as the frame ends and written a frame later.
     const take = screenshot;
     globalThis.screenshot = async (name = "shot") => {

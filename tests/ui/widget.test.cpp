@@ -2,6 +2,7 @@
 #include "ui/widget.hpp"
 
 #include <doctest/doctest.h>
+#include <memory>
 
 using namespace rct3::ui;
 
@@ -19,6 +20,17 @@ TEST_CASE("children are kept in drawing order")
     root.lower(&a);
     CHECK(root.children()[0].get() == &a);
     root.raise(&a);
+
+    // b is first; what replaces it stays first.
+    auto fresh = std::make_unique<Widget>("c");
+    const Widget* c = fresh.get();
+    const auto replaced = root.replace(&b, std::move(fresh));
+    REQUIRE(replaced);
+    CHECK(replaced.get() == &b);
+    CHECK(replaced->parent() == nullptr);
+    CHECK(root.children()[0].get() == c);
+    CHECK(c->parent() == &root);
+    CHECK_FALSE(root.replace(&b, std::make_unique<Widget>("d")));
 
     auto detached = root.remove(&a);
     REQUIRE(detached);

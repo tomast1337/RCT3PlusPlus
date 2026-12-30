@@ -196,6 +196,16 @@ namespace rct3::ui
             wrong(std::format("{} is not a number or a pair of numbers", name));
             return std::nullopt;
         };
+        // [x0, y0, x1, y1].
+        const auto four = [&](const config::Json* from, const char* name) -> std::optional<Rect> {
+            const auto found = from->find(name);
+            if (found == from->end())
+                return std::nullopt;
+            if (found->is_array() && found->size() == 4 && std::ranges::all_of(*found, [](const config::Json& held) { return held.is_number() && std::isfinite(held.get<f32>()); }))
+                return Rect { (*found)[0].get<f32>(), (*found)[1].get<f32>(), (*found)[2].get<f32>(), (*found)[3].get<f32>() };
+            wrong(std::format("{} is not four numbers", name));
+            return std::nullopt;
+        };
         // One of `names` by the text at `name`, or `without` when the node has none.
         const auto named = [&](const char* name, const auto& names, auto without) {
             const std::string chosen = text(&node, name);
@@ -514,9 +524,22 @@ namespace rct3::ui
             {
                 for (const auto& [setting, _] : place->items())
                 {
-                    if (setting != "anchor" && setting != "offset" && setting != "size" && setting != "about")
+                    if (setting != "anchor" && setting != "offset" && setting != "size" && setting != "anchors" && setting != "offsets" && setting != "about")
                         wrong(std::format("place has no setting named {}", setting));
                 }
+            }
+            if (place->is_object() && place->contains("anchors"))
+            {
+                // Each edge tied to a fraction of the parent, so the widget follows a window that is resized.
+                if (stack)
+                    wrong("place.anchors: a stack is as large as what it holds");
+                else if (place->contains("anchor") || place->contains("offset") || place->contains("size"))
+                    wrong("place has anchors and offsets, or an anchor, an offset and a size");
+                else if (const auto anchors = four(&*place, "anchors"))
+                    made->placement = { *anchors, four(&*place, "offsets").value_or(Rect { }) };
+            }
+            else if (place->is_object())
+            {
                 const std::string anchor_name = text(&*place, "anchor");
                 const auto anchor = std::ranges::find(kAnchors, anchor_name, &AnchorName::name);
                 const Point offset = pair(&*place, "offset").value_or(Point { });

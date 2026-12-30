@@ -151,6 +151,12 @@ TEST_CASE("a place ties a widget to its parent as the placement helpers do")
     CHECK(low.anchors == bottom_right(8, 12, 100, 40).anchors);
     CHECK(low.offsets == bottom_right(8, 12, 100, 40).offsets);
     CHECK(mentions(error_of(R"({ "kind": "spacer", "place": { "anchor": "top" } })"), "a place needs a size"));
+    const rct3::config::Json stretched = json(R"({ "kind": "spacer", "place": { "anchors": [0, 0, 0.5, 1], "offsets": [4, 8, -2, -30] } })");
+    const Placement follows = (*build_widget(&stretched, &none, "part"))->placement;
+    CHECK(follows.anchors == Rect { 0, 0, 0.5f, 1 });
+    CHECK(follows.offsets == Rect { 4, 8, -2, -30 });
+    CHECK(mentions(error_of(R"({ "kind": "spacer", "place": { "anchors": [0, 0, 1] } })"), "anchors is not four numbers"));
+    CHECK(mentions(error_of(R"({ "kind": "spacer", "place": { "anchors": [0, 0, 1, 1], "size": 4 } })"), "place has anchors and offsets, or"));
 }
 
 TEST_CASE("a press runs the action its button names, found when the button is built")

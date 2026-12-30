@@ -1,0 +1,34 @@
+{
+  "about": "The game options window. The file templates.json beside this one tells how these files are read.",
+  "options.dialog": {
+    "about": "What the options window holds: a group as large as the window's inside, with the caption that names the open page, a picture tab for each of the five pages, and the pages, each as large as the window may grow. The game finds the label caption, the tabs and the pages by the names they have here; in the keys page the panel key_back behind the list, the scroll key_list and the button usual_keys; in the graphics page the button auto_detect and the scroll custom, which the game moves under the rows above it and whose height here is the most it gets. The rows of every page, the list of keys and the line under auto_detect are put in by code, and the window is as tall as the open page's rows.",
+    "kind": "group",
+    "size": [460, 353],
+    "children": [
+      { "kind": "label", "name": "caption", "place": { "anchor": "top_left", "offset": [59, 0], "size": [160, 20] } },
+      { "kind": "button", "name": "File_GameOptions_Game", "skin": "File_GameOptions_Game", "toggle": true, "help": "GameOptionsDialog_GameSettingsTabHelp", "place": { "anchor": "top_left", "offset": [304, 0], "size": 23 } },
+      { "kind": "button", "name": "File_GameOptions_Keyboard", "skin": "File_GameOptions_Keyboard", "toggle": true, "help": "GameOptionsDialog_KeyBindingsHelp", "place": { "anchor": "top_left", "offset": [324, 0], "size": 23 } },
+      { "kind": "button", "name": "File_GameOptions_Graphics", "skin": "File_GameOptions_Graphics", "toggle": true, "help": "GameOptionsDialog_GraphicSettingsTabHelp", "place": { "anchor": "top_left", "offset": [344, 0], "size": 23 } },
+      { "kind": "button", "name": "File_GameOptions_Scenic", "skin": "File_GameOptions_Scenic", "toggle": true, "help": "GameOptionsDialog_ScenicSettingsTabHelp", "place": { "anchor": "top_left", "offset": [364, 0], "size": 23 } },
+      { "kind": "button", "name": "File_GameOptions_Camera", "skin": "File_GameOptions_Camera", "toggle": true, "help": "GameOptionsDialog_CameraSettingsTabHelp", "place": { "anchor": "top_left", "offset": [384, 0], "size": 23 } },
+      { "kind": "group", "name": "GameOptionsDialog_GameSettingsTabHelp", "place": { "anchor": "top_left", "offset": [0, 23], "size": [460, 330] } },
+      {
+        "kind": "group", "name": "GameOptionsDialog_KeyBindingsHelp", "place": { "anchor": "top_left", "offset": [0, 23], "size": [460, 330] },
+        "children": [
+          { "kind": "panel", "name": "key_back", "place": { "anchor": "top_left", "offset": [0, 0], "size": [460, 270] } },
+          { "kind": "scroll", "name": "key_list", "place": { "anchor": "top_left", "offset": [0, 0], "size": [460, 270] } },
+          { "kind": "button", "name": "usual_keys", "skin": "GUI2Swatch_Background", "place": { "anchor": "top_left", "offset": [345, 276], "size": [110, 22] } }
+        ]
+      },
+      {
+        "kind": "group", "name": "GameOptionsDialog_GraphicSettingsTabHelp", "place": { "anchor": "top_left", "offset": [0, 23], "size": [460, 330] },
+        "children": [
+          { "kind": "button", "name": "auto_detect", "icon": "GameOptionsDialog_AutoConfigIcon", "help": "GameOptionsDialog_GraphicsDetailLevel", "place": { "anchor": "top_left", "offset": [380, 0], "size": 40 } },
+          { "kind": "scroll", "name": "custom", "place": { "anchor": "top_left", "offset": [0, 0], "size": [460, 230] } }
+        ]
+      },
+      { "kind": "group", "name": "GameOptionsDialog_ScenicSettingsTabHelp", "place": { "anchor": "top_left", "offset": [0, 23], "size": [460, 330] } },
+      { "kind": "group", "name": "GameOptionsDialog_CameraSettingsTabHelp", "place": { "anchor": "top_left", "offset": [0, 23], "size": [460, 330] } }
+    ]
+  }
+}

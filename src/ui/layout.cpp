@@ -15,6 +15,7 @@
 #include "ui/screens/front/screen.hpp"
 #include "ui/screens/info/panel.hpp"
 #include "ui/screens/loading_screen.hpp"
+#include "ui/screens/options/dialog.hpp"
 #include "ui/screens/park_view/tool_menus.hpp"
 #include "ui/screens/park_view/tool_row.hpp"
 #include "ui/screens/park_view/top_bar.hpp"
@@ -109,7 +110,20 @@ namespace rct3::ui
         constexpr std::array<std::pair<std::string_view, font::FontRole>, 4> kFonts { { { "tiny", font::FontRole::Tiny }, { "small", font::FontRole::Small }, { "medium", font::FontRole::Medium }, { "large", font::FontRole::Large } } };
         constexpr std::array<std::pair<std::string_view, Align>, 3> kAligns { { { "start", Align::Start }, { "centre", Align::Centre }, { "end", Align::End } } };
 
-        constexpr std::array kParts { kToolRowPart, kParkBarPart, screens::info::kInfoPanelPart, screens::info::kPlacingPanelPart, screens::info::kDesignPlacingPanelPart, screens::dialogs::kAboutPart, screens::dialogs::kLoadFilePart, screens::dialogs::kSaveFilePart, kLoadingPart, screens::front::kFrontPart };
+        constexpr std::array kParts {
+            kToolRowPart,
+            kParkBarPart,
+            screens::info::kInfoPanelPart,
+            screens::info::kPlacingPanelPart,
+            screens::info::kDesignPlacingPanelPart,
+            screens::dialogs::kAboutPart,
+            screens::dialogs::kLoadFilePart,
+            screens::dialogs::kSaveFilePart,
+            kLoadingPart,
+            screens::front::kFrontPart,
+            // The options and career windows, the park's messages and ride camera.
+            screens::options::kOptionsPart,
+        };
         constexpr std::string_view kTemplates = "templates";
         constexpr std::string_view kBuiltinFolder = "ui/layout/";
     } // namespace
@@ -743,6 +757,10 @@ namespace rct3::ui
         // ── 6. The loading screen ──
         if (const auto view = screens::loading_screen::build_view(layout, &builtin_palette()); !view)
             return std::unexpected(view.error());
+
+        // ── 7. The options and career windows, the park's messages and ride camera ──
+        if (const auto options = screens::options::build_options_dialog(layout, nullptr); !options)
+            return std::unexpected(options.error());
         return { };
     }
 

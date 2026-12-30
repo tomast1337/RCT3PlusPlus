@@ -72,7 +72,7 @@ namespace rct3::scene::park
                 // What the front end's window offers, its keys and screen size as they are now.
                 ui::screens::options::OptionsChoices choices = front->live->front->options().choices();
                 choices.language_locked = true;
-                park->options = std::make_unique<ui::screens::options::OptionsSession>(&*park->desktop, skins::options_dialog_style(&front->assets.palette), &*front->assets.strings, &front->live->options, std::move(choices));
+                park->options = std::make_unique<ui::screens::options::OptionsSession>(&*park->desktop, skins::options_dialog_style(&front->assets.palette), park->layout, &*front->assets.strings, &front->live->options, std::move(choices));
             }
             park->options->open();
         }

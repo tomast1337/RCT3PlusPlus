@@ -30,7 +30,7 @@ namespace
             strings.add("GameOptionsDialog_GraphicSettingsTabHelp", u"Pictures");
             strings.add("Language_Dutch", u"Nederlands");
             const auto dialog_style = game_skins::options_dialog_style(&builtin_palette());
-            dialog = &desktop.root().add<OptionsDialog>("options", &dialog_style, &strings, &options, std::move(choices));
+            dialog = &desktop.root().add<OptionsDialog>("options", &dialog_style, *build_options_dialog(&rct3::ui::builtin_layout(), &strings), &strings, &options, std::move(choices));
             desktop.layout({ 0, 0, 1024, 768 });
             desktop.update({ });
         }
@@ -332,7 +332,7 @@ TEST_CASE("the camera page says what the mouse does in the chosen mode")
     // The strings are read when the window is made.
     f.desktop.root().remove(f.dialog);
     const auto dialog_style = game_skins::options_dialog_style(&builtin_palette());
-    f.dialog = &f.desktop.root().add<OptionsDialog>("options", &dialog_style, &f.strings, &f.options, OptionsChoices { });
+    f.dialog = &f.desktop.root().add<OptionsDialog>("options", &dialog_style, *build_options_dialog(&rct3::ui::builtin_layout(), &f.strings), &f.strings, &f.options, OptionsChoices { });
     f.dialog->show_page(OptionsPage::Camera);
     f.options.set(O::CameraMode, 3); // Normal
     f.desktop.update({ });
@@ -347,4 +347,51 @@ TEST_CASE("the graphics page's auto detect shows but does nothing")
 {
     Fixture f;
     CHECK_FALSE(f.dialog->auto_detect().enabled);
+}
+
+TEST_CASE("the layout file's options window puts the caption, the tabs, the pages and what they hold where the window has them on a 1280 by 720 screen")
+{
+    Fixture f;
+    f.dialog->show_page(OptionsPage::Keys);
+    f.desktop.layout({ 0, 0, 1280, 720 });
+    f.desktop.update({ });
+    f.desktop.layout({ 0, 0, 1280, 720 });
+
+    const Rect in = game_skins::options_dialog_style(&builtin_palette()).window.content_inset;
+    CHECK(f.dialog->rect().width() == 460 + in.x0 + in.x1);
+    // As tall as the keys page: its list, a gap and the button.
+    CHECK(f.dialog->rect().height() == 23 + 298 + in.y0 + in.y1);
+    const Rect body = f.dialog->content().rect();
+    struct Want
+    {
+        std::string_view name;
+        Rect rect; ///< From the top-left corner of the window's inside
+    };
+    for (const Want& want : { Want { "caption", { 59, 0, 219, 20 } }, Want { "File_GameOptions_Game", { 304, 0, 327, 23 } }, Want { "File_GameOptions_Camera", { 384, 0, 407, 23 } }, Want { "GameOptionsDialog_KeyBindingsHelp", { 0, 23, 460, 353 } }, Want { "GameOptionsDialog_KeyBindingsHelp/key_back", { 0, 23, 460, 293 } }, Want { "GameOptionsDialog_KeyBindingsHelp/key_list", { 0, 23, 460, 293 } }, Want { "GameOptionsDialog_KeyBindingsHelp/usual_keys", { 345, 299, 455, 321 } },
+                              Want { "GameOptionsDialog_GraphicSettingsTabHelp/auto_detect", { 380, 23, 420, 63 } }, Want { "GameOptionsDialog_GraphicSettingsTabHelp/auto_detect_name", { 360, 63, 440, 78 } } })
+    {
+        CAPTURE(want.name);
+        const auto found = f.dialog->content().find(want.name);
+        REQUIRE(found);
+        CHECK(found->rect().x0 == body.x0 + want.rect.x0);
+        CHECK(found->rect().y0 == body.y0 + want.rect.y0);
+        CHECK(found->rect().x1 == body.x0 + want.rect.x1);
+        CHECK(found->rect().y1 == body.y0 + want.rect.y1);
+    }
+    CHECK(f.dialog->tab(OptionsPage::General).tooltip == u"General");
+    CHECK(f.dialog->custom_graphics().rect().height() <= 230);
+}
+
+TEST_CASE("an options window part without the keys page's list is an error")
+{
+    auto parts = rct3::ui::builtin_layout();
+    auto& pages = parts.parts["options.dialog"]["children"];
+    for (auto& page : pages)
+    {
+        if (page["name"] == "GameOptionsDialog_KeyBindingsHelp")
+            page["children"].erase(1);
+    }
+    const auto held = build_options_dialog(&parts, nullptr);
+    REQUIRE(!held);
+    CHECK(held.error() == "options.dialog needs a scroll named key_list, with a bar down");
 }

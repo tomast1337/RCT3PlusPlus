@@ -9,6 +9,7 @@
 #include "ui/font/set.hpp"
 #include "ui/placement.hpp"
 #include "ui/screens/front/screen.hpp"
+#include "ui/screens/info/panel.hpp"
 #include "ui/screens/loading_screen.hpp"
 #include "ui/screens/park_view/tool_menus.hpp"
 #include "ui/screens/park_view/tool_row.hpp"
@@ -78,7 +79,7 @@ namespace rct3::ui
         constexpr std::array<std::pair<std::string_view, font::FontRole>, 4> kFonts { { { "tiny", font::FontRole::Tiny }, { "small", font::FontRole::Small }, { "medium", font::FontRole::Medium }, { "large", font::FontRole::Large } } };
         constexpr std::array<std::pair<std::string_view, Align>, 3> kAligns { { { "start", Align::Start }, { "centre", Align::Centre }, { "end", Align::End } } };
 
-        constexpr std::array kParts { kToolRowPart, kParkBarPart, kLoadingPart, screens::front::kFrontPart };
+        constexpr std::array kParts { kToolRowPart, kParkBarPart, screens::info::kInfoPanelPart, screens::info::kPlacingPanelPart, screens::info::kDesignPlacingPanelPart, kLoadingPart, screens::front::kFrontPart };
         constexpr std::string_view kTemplates = "templates";
     } // namespace
 
@@ -515,11 +516,19 @@ namespace rct3::ui
         if (const auto bar = build_park_bar(layout, &builtin_palette(), nullptr); !bar)
             return std::unexpected(bar.error());
 
-        // ── 3. The front screen's menus ──
+        // ── 3. The round panels ──
+        for (const std::string_view part : { screens::info::kInfoPanelPart, screens::info::kPlacingPanelPart, screens::info::kDesignPlacingPanelPart })
+        {
+            screens::info::InfoPanelStyle unused;
+            if (const auto read = screens::info::read_info_panel(layout, part, &unused); !read)
+                return std::unexpected(read.error());
+        }
+
+        // ── 4. The front screen's menus ──
         if (const auto front = screens::front::read_front_menus(layout); !front)
             return std::unexpected(front.error());
 
-        // ── 4. The loading screen ──
+        // ── 5. The loading screen ──
         if (const auto view = screens::loading_screen::build_view(layout, &builtin_palette()); !view)
             return std::unexpected(view.error());
         return { };

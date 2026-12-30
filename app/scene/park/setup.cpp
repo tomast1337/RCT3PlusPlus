@@ -2133,13 +2133,14 @@ namespace rct3::scene::park
                 return std::unexpected(std::format("layout: {}", bar.error()));
             scene.desktop->root().add<ui::screens::park_view::ParkBar>(std::string(kBarName), skins::park_bar_style(), std::move(*bar), strings);
             // Both round panels stand over the tool row, as the path and land panels do.
-            ui::screens::info::InfoPanelStyle info = skins::info_panel_style(palette);
-            info.raise = skins::over_tool_row(scene.tool_row_edge) - ui::screens::info::info_panel::kDiscMargin;
-            scene.desktop->root().add<ui::screens::info::InfoPanel>(std::string(kInfoName), info);
-            ui::screens::info::InfoPanelStyle placing = std::move(info);
-            placing.left = true;
-            scene.desktop->root().add<ui::screens::info::InfoPanel>(std::string(kDesignPlacingName), placing);
-            scene.desktop->root().add<ui::screens::info::InfoPanel>(std::string(kPlacingName), std::move(placing));
+            for (const auto [panel, part] : { std::pair { kInfoName, ui::screens::info::kInfoPanelPart }, std::pair { kDesignPlacingName, ui::screens::info::kDesignPlacingPanelPart }, std::pair { kPlacingName, ui::screens::info::kPlacingPanelPart } })
+            {
+                ui::screens::info::InfoPanelStyle style = skins::info_panel_style(palette);
+                if (const auto read = ui::screens::info::read_info_panel(layout, part, &style); !read)
+                    return std::unexpected(std::format("layout: {}", read.error()));
+                style.raise = std::max(0.0f, skins::over_tool_row(scene.tool_row_edge) - style.margin.y);
+                scene.desktop->root().add<ui::screens::info::InfoPanel>(std::string(panel), std::move(style));
+            }
             scene.desktop->root().add<ui::screens::build::FootpathPanel>(std::string(kFootpathPanelName), skins::footpath_panel_style(palette, scene.tool_row_edge), strings);
         }
 

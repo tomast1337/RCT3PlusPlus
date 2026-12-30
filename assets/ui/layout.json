@@ -117,6 +117,24 @@
       { "use": "bar_small_button", "name": "highlight", "icon": "Guest_Group_Disabled", "toggle": true, "help": "Toolbar_TT_AvatarHighlight", "place": { "anchor": "top_left", "offset": [657, 5], "size": 16 } }
     ]
   },
+  "park.info_panel": {
+    "about": "The round panel that tells about one thing at a time: a ride, a stall, a person, an animal. place says which bottom corner its disc stands in (bottom_right, or bottom_left, where the panel is turned the other way: tabs mirrored, the strip on the right) and how far the disc is from the screen's two edges there; above the tool row the panel stands clear of the row and its menu, whatever the offset says. hide_icon is the arrow on the button that puts the strip away. The disc, the ring of tabs and the strip are worked out in code from what the panel shows.",
+    "kind": "round_panel",
+    "place": { "anchor": "bottom_right", "offset": [18, 18] },
+    "hide_icon": "WhiteArrow_Right"
+  },
+  "park.placing_panel": {
+    "about": "The round panel shown while something is being placed in the park. Its settings are park.info_panel's.",
+    "kind": "round_panel",
+    "place": { "anchor": "bottom_left", "offset": [18, 18] },
+    "hide_icon": "WhiteArrow_Left"
+  },
+  "park.design_placing_panel": {
+    "about": "The round panel shown while a saved design is being placed. Its settings are park.info_panel's.",
+    "kind": "round_panel",
+    "place": { "anchor": "bottom_left", "offset": [18, 18] },
+    "hide_icon": "WhiteArrow_Left"
+  },
   "front": {
     "about": "The front screen's menus: Main, Play, Tools, Sandbox, CustomScenario, Campaigns and Tutorials, each once, with the menu Back returns to (parent), the string shown along the bottom while no button is under the pointer (title) and up to five round buttons, the first at the top. A button has its icon, the strings of its name (label) and its line of help, and what a press does: front.open_menu with a menu's name, front.campaign or front.tutorial with a game (0 the original, then each expansion), or front.options, front.people_designer, front.scenario_editor, front.coaster_designer, front.building_designer, front.new_sandbox, front.load_sandbox, front.new_custom_scenario, front.load_custom_scenario. Where the buttons lie on the screen's ring is worked out in code.",
     "kind": "front_screen",

@@ -37,6 +37,37 @@ namespace rct3::ui::screens::info
         return { std::round(info_panel::kChoiceRadius * std::cos(a)), std::round(-info_panel::kChoiceRadius * std::sin(a)) };
     }
 
+    std::expected<void, std::string> read_info_panel(const InterfaceLayout* layout, std::string_view part, InfoPanelStyle* style)
+    {
+        const auto node = layout->parts.find(std::string(part));
+        if (!layout->parts.is_object() || node == layout->parts.end() || !node->is_object())
+            return std::unexpected(std::format("no part named {}", part));
+        const auto place = node->find("place");
+        if (node->value("kind", std::string { }) != "round_panel" || place == node->end() || !place->is_object())
+            return std::unexpected(std::format("{}: its kind is round_panel, with a place", part));
+        for (const auto& [setting, value] : node->items())
+        {
+            if (setting == "hide_icon" && value.is_string())
+                style->hide_icon = value.get<std::string>();
+            else if (setting != "about" && setting != "kind" && setting != "place")
+                return std::unexpected(std::format("{}: a round_panel has no setting named {}, or it is not text", part, setting));
+        }
+        const std::string anchor = place->value("anchor", std::string { });
+        if (anchor != "bottom_left" && anchor != "bottom_right")
+            return std::unexpected(std::format("{}: a round_panel's anchor is bottom_left or bottom_right", part));
+        style->left = anchor == "bottom_left";
+        for (const auto& [setting, value] : place->items())
+        {
+            if (setting == "anchor" || setting == "about")
+                continue;
+            const auto measure = [&](usize i) { return value[i].is_number() && std::isfinite(value[i].get<f32>()) && value[i].get<f32>() >= 0; };
+            if (setting != "offset" || !value.is_array() || value.size() != 2 || !measure(0) || !measure(1))
+                return std::unexpected(std::format("{}: place takes an anchor and an offset of two measures", part));
+            style->margin = { value[0].get<f32>(), value[1].get<f32>() };
+        }
+        return { };
+    }
+
     InfoPanel::InfoPanel(std::string name, InfoPanelStyle style)
         : Widget(std::move(name))
         , style_(std::move(style))
@@ -57,7 +88,7 @@ namespace rct3::ui::screens::info
         view_text_->style.horizontal = Align::Centre;
         view_text_->style.vertical = Align::Centre;
         close_ = &add<widgets::Button>("close", std::string { }, style_.close_icon);
-        hide_ = &add<widgets::Button>("hide", std::string { }, style_.left ? style_.hide_icon_left : style_.hide_icon);
+        hide_ = &add<widgets::Button>("hide", std::string { }, style_.hide_icon);
         hide_->icon_scale = 0.5f; // The arrow's picture is twice the band's room
         const f32 close_bottom = info_panel::kCloseBottom + style_.raise;
         close_->placement = style_.left ? bottom_left(info_panel::kCloseRight, close_bottom, info_panel::kCloseSize, info_panel::kCloseSize) : bottom_right(info_panel::kCloseRight, close_bottom, info_panel::kCloseSize, info_panel::kCloseSize);
@@ -775,8 +806,8 @@ namespace rct3::ui::screens::info
     Rect InfoPanel::disc() const
     {
         const Rect r = rect();
-        const f32 right = style_.left ? r.x0 + info_panel::kDiscMargin + info_panel::kDisc : r.x1 - info_panel::kDiscMargin;
-        const f32 bottom = r.y1 - info_panel::kDiscMargin - style_.raise;
+        const f32 right = style_.left ? r.x0 + style_.margin.x + info_panel::kDisc : r.x1 - style_.margin.x;
+        const f32 bottom = r.y1 - style_.margin.y - style_.raise;
         return { right - info_panel::kDisc, bottom - info_panel::kDisc, right, bottom };
     }
 

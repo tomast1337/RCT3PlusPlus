@@ -9,8 +9,11 @@
 #include "ui/screens/loading_screen.hpp"
 #include "ui/screens/park_view/tool_row.hpp"
 #include "ui/widgets/button.hpp"
+#include "ui/widgets/edit_box.hpp"
 #include "ui/widgets/label.hpp"
+#include "ui/widgets/scroll_area.hpp"
 #include "ui/widgets/stack.hpp"
+#include "ui/widgets/tickbox.hpp"
 
 #include <array>
 #include <doctest/doctest.h>
@@ -260,6 +263,117 @@ TEST_CASE("a built tree is dumped with each widget's path, kind and rectangle")
     CHECK(row["children"][0]["kind"] == "group");
     // Every path leads back to its widget.
     CHECK(desktop.root().find(row["children"][0]["path"].get<std::string>()).has_value());
+}
+
+TEST_CASE("the kinds windows are made of wrap their widgets, in the style they name")
+{
+    const BuildContext none;
+    const auto built = [&](std::string_view text) {
+        const rct3::config::Json node = json(text);
+        auto made = build_widget(&node, &none, "part");
+        REQUIRE_MESSAGE(made, made.error());
+        return std::move(*made);
+    };
+    const auto kind_of = [](const Widget* widget) { return dump_tree(widget, "")["kind"].get<std::string>(); };
+
+    SUBCASE("scroll: what it holds goes in what it scrolls")
+    {
+        const auto made = built(R"({ "kind": "scroll", "name": "rows", "bars": "both", "children": [ { "kind": "spacer", "name": "row", "size": 10 } ] })");
+        auto& area = dynamic_cast<widgets::ScrollArea&>(*made);
+        CHECK(area.vertical().has_value());
+        CHECK(area.horizontal().has_value());
+        CHECK(area.content().find("row").has_value());
+        CHECK(kind_of(made.get()) == "scroll");
+        CHECK_FALSE(dynamic_cast<widgets::ScrollArea&>(*built(R"({ "kind": "scroll" })")).horizontal().has_value());
+        CHECK(mentions(error_of(R"({ "kind": "scroll", "bars": "up" })"), "bars is not"));
+    }
+    SUBCASE("text_input")
+    {
+        const auto made = built(R"({ "kind": "text_input", "name": "typed", "font": "medium", "max_length": 12 })");
+        const auto& box = dynamic_cast<const widgets::EditBox&>(*made);
+        CHECK(box.skin == game_skins::kListBox);
+        CHECK(box.focused_skin == game_skins::kListBoxFocused);
+        CHECK(box.font == rct3::ui::font::FontRole::Medium);
+        CHECK(box.max_length == 12);
+        CHECK(kind_of(made.get()) == "text_input");
+    }
+    SUBCASE("checkbox")
+    {
+        const auto made = built(R"({ "kind": "checkbox", "name": "on" })");
+        CHECK(dynamic_cast<const widgets::Tickbox&>(*made).box == game_skins::kTickbox);
+        CHECK(kind_of(made.get()) == "checkbox");
+    }
+    SUBCASE("slider: a style named, or the kind's first")
+    {
+        const auto made = built(R"({ "kind": "slider", "name": "level", "style": "level_bar", "maximum": 10, "step": 1, "value": 4 })");
+        const auto& slider = dynamic_cast<const widgets::Slider&>(*made);
+        CHECK(slider.style.bar);
+        CHECK(slider.value() == 4);
+        CHECK_FALSE(dynamic_cast<const widgets::Slider&>(*built(R"({ "kind": "slider" })")).style.bar);
+        CHECK(kind_of(made.get()) == "slider");
+        CHECK(mentions(error_of(R"({ "kind": "slider", "style": "nope" })"), "no style named \"nope\""));
+        CHECK(mentions(error_of(R"({ "kind": "label", "style": "slider" })"), "a label has no setting named style"));
+    }
+    SUBCASE("dropdown")
+    {
+        const auto made = built(R"({ "kind": "dropdown", "name": "choice" })");
+        CHECK(dynamic_cast<const widgets::Dropdown&>(*made).style.opener == game_skins::kDropdownOpener);
+        CHECK(kind_of(made.get()) == "dropdown");
+    }
+    SUBCASE("spinner")
+    {
+        const auto made = built(R"({ "kind": "spinner", "name": "count", "minimum": 1, "maximum": 9, "value": 5, "decimals": 1 })");
+        const auto& spinner = dynamic_cast<const widgets::Spinner&>(*made);
+        CHECK(spinner.minimum == 1);
+        CHECK(spinner.maximum == 9);
+        CHECK(spinner.value() == 5);
+        CHECK(spinner.decimals == 1);
+        CHECK(kind_of(made.get()) == "spinner");
+    }
+    SUBCASE("table: its columns")
+    {
+        const auto made = built(R"({ "kind": "table", "name": "rides", "columns": [ { "heading": "Name", "width": 80 }, { "heading": "Cost", "align": "end", "sortable": false } ] })");
+        const auto& table = dynamic_cast<const widgets::ColumnTable&>(*made);
+        REQUIRE(table.columns.size() == 2);
+        CHECK(table.columns[0].heading == u"Name"); // The key itself, with no strings to look in
+        CHECK(table.columns[0].width.value == 80);
+        CHECK(table.columns[0].sortable);
+        CHECK(table.columns[1].align == Align::End);
+        CHECK_FALSE(table.columns[1].sortable);
+        CHECK(kind_of(made.get()) == "table");
+        CHECK(mentions(error_of(R"({ "kind": "table", "columns": [ { "colour": "text" } ] })"), "a column has no setting named colour"));
+    }
+    SUBCASE("tabs: a page for each child, under the tab its string labels")
+    {
+        const auto made = built(R"({ "kind": "tabs", "name": "pages", "tabs": [ "First", "Second" ], "children": [
+            { "kind": "group", "name": "first" }, { "kind": "group", "name": "second", "children": [ { "kind": "label", "name": "inside" } ] } ] })");
+        auto& tabs = dynamic_cast<widgets::Tabs&>(*made);
+        REQUIRE(tabs.count() == 2);
+        CHECK(tabs.page(0).name() == "first");
+        CHECK(tabs.page(1).find("inside").has_value());
+        CHECK(tabs.tab(1).text == u"Second");
+        CHECK(kind_of(made.get()) == "tabs");
+        CHECK(mentions(error_of(R"({ "kind": "tabs", "tabs": [ "First" ], "children": [ { "kind": "group" }, { "kind": "group" } ] })"), "tabs does not name a string for each child"));
+        CHECK(mentions(error_of(R"({ "kind": "tabs", "tabs": [ "First" ], "children": [ { "kind": "label" } ] })"), "a tabs' child is a group"));
+    }
+    SUBCASE("list")
+    {
+        const auto made = built(R"({ "kind": "list", "name": "names" })");
+        CHECK(dynamic_cast<const widgets::ListBox&>(*made).style.background == game_skins::kListBox);
+        CHECK(kind_of(made.get()) == "list");
+    }
+    SUBCASE("window: centred at its size, what it holds in its content")
+    {
+        const auto made = built(R"({ "kind": "window", "name": "box", "style": "mini_window", "size": [300, 200], "title": "Hello", "children": [ { "kind": "label", "name": "line" } ] })");
+        auto& window = dynamic_cast<widgets::Window&>(*made);
+        CHECK(window.title == u"Hello");
+        CHECK(window.content().find("line").has_value());
+        const widgets::Window plain("plain", game_skins::mini_window_style(&builtin_palette()), 300, 200);
+        CHECK(window.placement.anchors == plain.placement.anchors);
+        CHECK(window.placement.offsets == plain.placement.offsets);
+        CHECK(kind_of(made.get()) == "window");
+        CHECK(mentions(error_of(R"({ "kind": "window", "name": "box" })"), "a window needs a size"));
+    }
 }
 
 TEST_CASE("the game's styles are made once from a palette, each kind's usual one first")

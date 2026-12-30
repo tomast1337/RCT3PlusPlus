@@ -103,7 +103,13 @@ namespace rct3::ui
     /// (children, each with a place in it), "button" (icon, icon_scale, icon_fit, skin, toggle, colour of its
     /// text), "image_button" (icon; the widget named `name` holds the button, named by its icon, so what the
     /// button opens can live beside it), "panel" (image), "spacer", "image" (image), "label" (text, font, align,
-    /// colour), "progress_bar" (value) and "stage_list" (font, marker). "help" names the string a widget shows
+    /// colour), "progress_bar" (value) and "stage_list" (font, marker); and the widgets windows are made of, each
+    /// taking a "style" of the StyleTable: "scroll" (bars "down", "across" or "both"; children, in what it
+    /// scrolls), "text_input" (font, max_length), "checkbox", "slider" (minimum, maximum, step, value), "dropdown",
+    /// "spinner" (minimum, maximum, step, decimals, value), "table" (columns, each a heading's string, width, align
+    /// and sortable), "tabs" (children, each a group that becomes a page, and tabs, the string of each one's tab),
+    /// "list" and "window" (size, title's string, icon, children, in its content; centred unless placed). What
+    /// such a widget holds and tells (rows, items, a change) is its owner's code to set and read. "help" names the string a widget shows
     /// while the pointer rests on it. An image_button's "menu" is for the code that owns the button to read (the tool
     /// row's: screens/park_view/tool_menus.hpp). "size" is [width, height] or one number for both. "place" is an anchor
     /// ("top_left", "top", "top_right", "left", "centre", "right", "bottom_left", "bottom", "bottom_right") with

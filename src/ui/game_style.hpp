@@ -579,7 +579,6 @@ namespace rct3::ui::game_skins
         s.faded_colour = p->paper;
         s.window = window_style(p);
         s.question = question_box_style(p);
-        s.scroll = scroll_bar_style(p, widgets::Orientation::Vertical);
         s.load_icon = kLoadIcon;
         s.save_icon = kSaveIcon;
         s.border = kStandardBorder;

@@ -13,6 +13,8 @@
 #include "ui/widgets/stack.hpp"
 
 #include <doctest/doctest.h>
+#include <filesystem>
+#include <fstream>
 #include <string>
 
 using namespace rct3::ui;
@@ -224,6 +226,29 @@ TEST_CASE("a layout file replaces the parts it names whole, and adds its templat
     CHECK(parse_layout(R"({ "front.menu": { "kind": "stack" } })", builtin_layout()).error() == "no part named front.menu");
     CHECK(parse_layout(R"({ "loading": 4 })", builtin_layout()).error() == "loading is not a group of settings");
     CHECK_FALSE(parse_layout("[]", builtin_layout()));
+}
+
+TEST_CASE("a folder's layout files are read over the built-in ones, in the order of their names")
+{
+    namespace fs = std::filesystem;
+    const fs::path folder = fs::temp_directory_path() / "rct3pp_layout_folder";
+    fs::remove_all(folder);
+    CHECK(read_layout_folder(&folder, builtin_layout())->parts == builtin_layout().parts); // No folder, nothing changed
+    fs::create_directories(folder);
+    const auto write = [&](std::string_view name, std::string_view text) { std::ofstream(folder / name, std::ios::binary) << text; };
+    write("a.json", R"({ "templates": { "big": { "kind": "spacer", "size": 90 } }, "loading": { "kind": "stack", "children": [ { "use": "big" } ] } })");
+    write("b.json", R"({ "loading": { "kind": "stack", "children": [ { "use": "big" }, { "use": "big" } ] } })");
+    write("notes.txt", "not a layout file");
+    const auto read = read_layout_folder(&folder, builtin_layout());
+    REQUIRE(read);
+    CHECK(read->parts["loading"]["children"].size() == 2); // b.json after a.json, with a.json's template
+    CHECK(read->parts[std::string(kToolRowPart)] == builtin_layout().parts[std::string(kToolRowPart)]);
+
+    write("c.json", R"({ "front.menu": { } })");
+    const auto bad = read_layout_folder(&folder, builtin_layout());
+    REQUIRE_FALSE(bad);
+    CHECK(bad.error() == (folder / "c.json").string() + ": no part named front.menu");
+    fs::remove_all(folder);
 }
 
 TEST_CASE("a tool row must hold every tool once, each one doing something")

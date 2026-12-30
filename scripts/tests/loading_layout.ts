@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The loading screen as the layout file measures it: the frame drawn as a park starts to load, with the logo,
-// the heading, the bar and the stages in one column. A layout.json in the data folder's config/ that sets
+// the heading, the bar and the stages in one column. A file in the layout folder of the data folder's config/ that sets
 // measures under "loading" changes that column.
 //
 //   ./nob script scripts/tests/loading_layout.ts -- --no-intro --no-audio --seed 1
-//   RCT3PP_DATA=<a folder holding config/layout.json> ./nob script scripts/tests/loading_layout.ts -- ...
+//   RCT3PP_DATA=<a folder holding config/layout/NAME.json> ./nob script scripts/tests/loading_layout.ts -- ...
 
 export {};
 

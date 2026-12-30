@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The park view's tool row as the layout file arranges it: a row along the bottom edge with menus opening in
-// rows above and the corner panels standing over it, as built in, or, with a layout.json in the data folder's
+// rows above and the corner panels standing over it, as built in, or, with a file in the layout folder of the data folder's
 // config/ that sets tool_row.edge to "left", a column down the left edge with menus opening in columns to the
 // right, the lists of things to build opening beside them, and the corner panels down on the bottom edge.
 //
 //   ./nob script scripts/tests/tool_row_layout.ts -- --no-intro --no-audio --seed 1
-//   RCT3PP_DATA=<a folder holding config/layout.json> ./nob script scripts/tests/tool_row_layout.ts -- ...
+//   RCT3PP_DATA=<a folder holding config/layout/NAME.json> ./nob script scripts/tests/tool_row_layout.ts -- ...
 
 export {};
 

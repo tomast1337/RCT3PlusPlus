@@ -61,7 +61,7 @@ namespace rct3::config
         PoolSlides,     ///< The user's own numbers pool slides' cars ride by, when they keep them (simulation/slide_tuning.hpp)
         Palette,        ///< The user's own interface colours, when they keep them (ui/palette.hpp)
         Balloons,       ///< The user's own values for balloons, when they keep them (simulation/balloons.hpp)
-        Layout,         ///< The user's own arrangement of the interface, when they keep one (ui/layout.hpp)
+        Layout,         ///< The folder of the user's own arrangement of the interface, when they keep one (ui/layout.hpp)
         Count_,         ///< Number of files; not a file
     };
     inline constexpr usize kUserFileCount = static_cast<usize>(UserFile::Count_);

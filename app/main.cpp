@@ -858,23 +858,17 @@ int main(int argc, char** argv)
     rct3::ui::ActionTable interface_actions;
     rct3::scene::park::add_park_actions(&interface_actions);
     rct3::ui::InterfaceLayout layout = rct3::ui::builtin_layout();
-    if (const auto path = user_file(config::UserFile::Layout))
+    if (const auto folder = user_file(config::UserFile::Layout))
     {
-        const auto text = config::read_text_file(&*path);
-        if (!text)
-            log.warning("{}", text.error());
-        else if (*text)
-        {
-            std::string problem;
-            if (auto parsed = rct3::ui::parse_layout(**text, layout); !parsed)
-                problem = parsed.error();
-            else if (const auto built = rct3::ui::check_layout(&*parsed, &interface_actions); !built)
-                problem = built.error();
-            else
-                layout = *parsed;
-            if (!problem.empty())
-                log.warning("{}: {}; the interface keeps its own arrangement", path->string(), problem);
-        }
+        std::string problem;
+        if (auto read = rct3::ui::read_layout_folder(&*folder, layout); !read)
+            problem = read.error();
+        else if (const auto built = rct3::ui::check_layout(&*read, &interface_actions); !built)
+            problem = std::format("{}: {}", folder->string(), built.error());
+        else
+            layout = std::move(*read);
+        if (!problem.empty())
+            log.warning("{}; the interface keeps its own arrangement", problem);
     }
     auto loading_view = rct3::ui::screens::loading_screen::build_view(&layout, &palette);
     if (!loading_view)

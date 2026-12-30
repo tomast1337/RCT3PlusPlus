@@ -155,6 +155,15 @@ declare namespace ui {
      * text is taken away.
      */
     function reloadLayout(files?: Record<string, string>): Promise<{ parts: string[]; problem?: string }>;
+    /**
+     * What the layout inspector (--layout-inspector) shows in its developer windows: the part built in its frame
+     * (the widgets "stage" holds), the widgets under the pointer and picked as told there ("Over: ..." with path,
+     * kind and rectangle), what was wrong with the layout files while they are turned away, and every part with
+     * whether it builds alone. Undefined without the inspector.
+     */
+    function layoutInspector():
+        | { part: string; hovered: string; picked: string; problem?: string; parts: { name: string; built: boolean }[] }
+        | undefined;
     /** The interface's string under `key` in the language shown, as its windows show it; undefined with no front end. */
     function text(key: string): string | undefined;
     /** Leaves the park's whole interface undrawn (bars, windows, the ride camera corner, messages, tooltips), or

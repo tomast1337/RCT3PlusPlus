@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The layout inspector, for whoever edits the layout files (ui/layout.hpp): every part the files hold in a
-// list, and the one picked built alone by the game's builder with the game's skins, in a frame of 1280 by 720
-// units fitted to the window. Every widget of it is outlined; the one under the pointer and the one clicked are
-// told by path, kind and rectangle. A part is built again as soon as its file changes, and a file turned away
-// is told on screen over the last arrangement that built.
+// The layout inspector, for whoever edits the layout files (ui/layout.hpp): the part picked is built alone by the
+// game's builder with the game's skins, in a frame of 1280 by 720 units fitted to the space its own windows leave.
+// Those are developer windows (Dear ImGui), moved, sized and docked like the others: "Parts" lists every part the
+// files hold, "Inspector" tells the part's widgets as a tree, and the one under the pointer and the one picked (by
+// a click on it or on its line in the tree) by path, kind and rectangle, and "Layout problem" tells of a file
+// turned away, over the last arrangement that built. Every widget of the part is outlined. A part is built again
+// as soon as its file changes.
 //
 // A part shows what its file gives it: what the game fills in (rows, texts, values) stays empty, and actions
 // and bound values are stood in for by ones that do nothing. A part its screen reads rather than builds as one
@@ -26,7 +28,6 @@
 #include "ui/palette.hpp"
 #include "ui/values.hpp"
 #include "ui/widgets/label.hpp"
-#include "ui/widgets/list_box.hpp"
 #include "units/units.hpp"
 
 #include <expected>
@@ -35,6 +36,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace rct3::scene
 {
@@ -55,19 +57,18 @@ namespace rct3::scene
         std::unique_ptr<ui::ActionTable> actions = std::make_unique<ui::ActionTable>();
         std::unique_ptr<ui::ValueTable> values = std::make_unique<ui::ValueTable>();
 
+        std::vector<bool> builds_alone; ///< By part: whether it builds as one tree, or its screen reads it piece by piece
+        std::string problem;            ///< What was wrong with the files last read, their folder left out; empty when they were taken
+        std::string hovered_told;       ///< Path, kind and rectangle of the widget under the pointer, as shown
+        std::string picked_told;
+
         // In the desktop's tree, which lives as long as the inspector.
-        ui::widgets::ListBox* parts = nullptr;
-        ui::widgets::Label* part_label = nullptr;
-        ui::widgets::Label* hover_label = nullptr;
-        ui::widgets::Label* picked_label = nullptr;
-        ui::widgets::Label* note = nullptr; ///< In place of a part that is not built here
-        ui::Widget* problem = nullptr;      ///< Holds the text of what was wrong with the files; hidden without
-        ui::widgets::Label* problem_text = nullptr;
+        ui::widgets::Label* note = nullptr;  ///< In place of a part that is not built here
         ui::Widget* stage = nullptr;         ///< The frame the part is built in
         ui::Widget* built = nullptr;         ///< The part, in the stage; nullptr when it is not built here
         const ui::Widget* hovered = nullptr; ///< In `built`
         const ui::Widget* picked = nullptr;
-        bool told_stale = true; ///< The labels tell of widgets since built again
+        bool told_stale = true; ///< The texts tell of widgets since built again
         bool was_down = false;
     };
 
@@ -80,11 +81,15 @@ namespace rct3::scene
     /// over what was built last.
     void inspect_layout(LayoutInspector* inspector, const ui::InterfaceLayout* layout, std::string_view problem);
 
-    /// Pixels to a unit of the inspector's desktop, so its list and the frame fit the device's view.
+    /// The inspector's developer windows, between ImGui::NewFrame() and the frame's end, before the update: a
+    /// part or a widget picked in them is taken there.
+    void draw_layout_inspector_windows(LayoutInspector* inspector);
+
+    /// Pixels to a unit of the inspector's desktop, so the frame fits the device's view.
     [[nodiscard]] f32 layout_inspector_scale(const render::Device* device);
 
-    /// Lays out for the device's size and routes the pointer, given in framebuffer pixels, and the keys: Up and
-    /// Down move through the list of parts.
+    /// Lays out for the device's view and takes the pointer, given in its pixels, and the keys the developer
+    /// windows left: Up, Down, Home and End move through the parts.
     void update_layout_inspector(render::Device* device, LayoutInspector* inspector, const ui::PointerState* pointer_pixels, const ui::KeyboardState* keyboard, units::Seconds elapsed);
 
     /// Records the inspector into the current pass.

@@ -2186,7 +2186,9 @@ namespace rct3::scene::park
             else if (*tutorial)
             {
                 const auto guide_style = skins::tutorial_guide_style(palette);
-                scene.desktop->root().add<ui::screens::tutorial::TutorialGuide>(std::string(kGuideName), &guide_style, strings, std::move(**tutorial));
+                // The interface's layout was checked when the program started.
+                if (auto held = ui::screens::tutorial::build_tutorial_guide(layout, palette))
+                    scene.desktop->root().add<ui::screens::tutorial::TutorialGuide>(std::string(kGuideName), &guide_style, std::move(*held), strings, std::move(**tutorial));
             }
             scene.desktop->tooltip_style = skins::tooltip_style(palette);
             scene.map = park_map(&scene.grid, world->paths, &world->water, scene.objects, &scene.models, &scene.fitted, &scene.attractions, &scene.rides, &images, install);

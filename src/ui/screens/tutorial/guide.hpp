@@ -19,11 +19,15 @@
 // step asks. A step waiting on a control our interface does not have yet offers Continue instead, and one
 // naming a usable control we lack does not limit the desktop; such controls are logged once. A step may keep
 // the window above the others, and ask the owner to put the camera back to its usual view as it starts.
+//
+// The page's text and its two buttons are the layout file's part "tutorial.guide" (build_tutorial_guide). The
+// window's size and place follow each step's text, so they are worked out in code.
 #pragma once
 
 #include "core/types.hpp"
 #include "save/model/tutorial.hpp"
 #include "ui/desktop.hpp"
+#include "ui/layout.hpp"
 #include "ui/screens/tutorial/controls.hpp"
 #include "ui/string_table.hpp"
 #include "ui/widgets/label.hpp"
@@ -31,7 +35,10 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <expected>
+#include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace rct3::ui::screens::tutorial
@@ -61,10 +68,9 @@ namespace rct3::ui::screens::tutorial
         f32 min_width = 282;               ///< Of the window
         f32 min_page_width = 281;          ///< A step may ask for a wider page, not a narrower one
         f32 min_page_height = 220;
-        f32 text_top = 5;  ///< From the page's top to its text
-        f32 text_side = 3; ///< Each side of the text inside the page
-        f32 text_gap = 15; ///< Between the text's last line and the buttons
-        Point button_size { 90, 30 };
+        f32 text_top = 5;       ///< From the page's top to its text
+        f32 text_side = 3;      ///< Each side of the text inside the page
+        f32 text_gap = 15;      ///< Between the text's last line and the buttons
         f32 screen_margin = 24; ///< From the desktop's edges, for steps that go in a corner
     };
 
@@ -86,19 +92,25 @@ namespace rct3::ui::screens::tutorial
         Point window;
     };
     /// For a step that asks for a page `stored_width` wide (0 or less when it does not say) whose text is
-    /// `text_height` tall when wrapped at the page's text width.
-    [[nodiscard]] TutorialGuideSize tutorial_guide_size(const TutorialGuideStyle* style, f32 stored_width, f32 text_height);
+    /// `text_height` tall when wrapped at the page's text width, over buttons `buttons_height` tall.
+    [[nodiscard]] TutorialGuideSize tutorial_guide_size(const TutorialGuideStyle* style, f32 stored_width, f32 text_height, f32 buttons_height);
     /// Where the text of a page `page_width` wide wraps.
     [[nodiscard]] f32 tutorial_guide_text_width(const TutorialGuideStyle* style, f32 page_width);
 
     /// A window of `size` at `place` on the desktop.
     [[nodiscard]] Placement tutorial_guide_placement(const TutorialGuideStyle* style, TutorialGuidePlace place, Point size);
 
+    inline constexpr std::string_view kTutorialGuidePart = "tutorial.guide";
+
+    /// The layout's tutorial guide part as widgets, for TutorialGuide; an error when it cannot be built or lacks
+    /// a widget the window finds by name.
+    [[nodiscard]] std::expected<std::unique_ptr<Widget>, std::string> build_tutorial_guide(const InterfaceLayout* layout, const Palette* palette);
+
     class TutorialGuide : public widgets::Window
     {
     public:
         /// Shows step one of `script`.
-        TutorialGuide(std::string name, const TutorialGuideStyle* style, const StringTable* strings, save::model::TutorialScript script);
+        TutorialGuide(std::string name, const TutorialGuideStyle* style, std::unique_ptr<Widget> held, const StringTable* strings, save::model::TutorialScript script);
 
         [[nodiscard]] usize step() const
         {

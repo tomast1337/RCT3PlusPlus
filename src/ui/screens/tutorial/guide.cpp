@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/screens/tutorial/guide.hpp"
 
+#include "core/maybe.hpp"
 #include "core/types.hpp"
 #include "logging/log.hpp"
 #include "strings/unicode.hpp"
@@ -8,6 +9,7 @@
 #include "ui/widgets/button.hpp"
 
 #include <algorithm>
+#include <format>
 #include <utility>
 
 namespace rct3::ui::screens::tutorial
@@ -111,11 +113,11 @@ namespace rct3::ui::screens::tutorial
         }
     }
 
-    TutorialGuideSize tutorial_guide_size(const TutorialGuideStyle* style, f32 stored_width, f32 text_height)
+    TutorialGuideSize tutorial_guide_size(const TutorialGuideStyle* style, f32 stored_width, f32 text_height, f32 buttons_height)
     {
         const Rect& in = style->window.content_inset;
         const f32 page_width = std::max(style->min_page_width, stored_width);
-        const f32 page_height = std::max(style->min_page_height, style->text_top + text_height + style->text_gap + style->button_size.y);
+        const f32 page_height = std::max(style->min_page_height, style->text_top + text_height + style->text_gap + buttons_height);
         return { { page_width, page_height }, { std::max(style->min_width, page_width + in.x0 + in.x1), page_height + in.y0 + in.y1 } };
     }
 
@@ -139,7 +141,23 @@ namespace rct3::ui::screens::tutorial
         return centred(size.x, size.y);
     }
 
-    TutorialGuide::TutorialGuide(std::string name, const TutorialGuideStyle* style, const StringTable* strings, save::model::TutorialScript script)
+    std::expected<std::unique_ptr<Widget>, std::string> build_tutorial_guide(const InterfaceLayout* layout, const Palette* palette)
+    {
+        const BuildContext context { .palette = palette };
+        auto held = build_part(layout, kTutorialGuidePart, &context);
+        if (!held)
+            return held;
+        if (!(*held)->find("text") || dynamic_cast<const widgets::Label*>(&*(*held)->find("text")) == nullptr)
+            return std::unexpected(std::format("{} needs a label named text", kTutorialGuidePart));
+        for (const std::string_view button : { "quit", "continue" })
+        {
+            if (!(*held)->find(button) || dynamic_cast<const widgets::Button*>(&*(*held)->find(button)) == nullptr)
+                return std::unexpected(std::format("{} needs a button named {}", kTutorialGuidePart, button));
+        }
+        return held;
+    }
+
+    TutorialGuide::TutorialGuide(std::string name, const TutorialGuideStyle* style, std::unique_ptr<Widget> held, const StringTable* strings, save::model::TutorialScript script)
         : widgets::Window(std::move(name), style->window, style->min_width, 0)
         , style_(*style)
         , strings_(*strings)
@@ -156,11 +174,14 @@ namespace rct3::ui::screens::tutorial
         step_line_->style.colour = style->text_colour;
         step_line_->style.vertical = Align::Centre;
 
-        text_ = &content().add<widgets::Label>("text", std::u16string { }, style->font);
+        while (!held->children().empty())
+            content().adopt(held->remove(held->children().front().get()));
+        text_ = core::as_pointer(content().find_as<widgets::Label>("text"));
         text_->style.wrap = true;
+        text_->style.vertical = Align::Start;
         text_->style.colour = style->text_colour;
         const auto text_button = [&](std::string_view widget, std::string_view key) {
-            widgets::Button& b = content().add<widgets::Button>(std::string(widget), style->button);
+            widgets::Button& b = *core::as_pointer(content().find_as<widgets::Button>(widget));
             b.font = style->font;
             b.text = strings->get(key);
             b.text_inset = style->button_inset;
@@ -168,8 +189,6 @@ namespace rct3::ui::screens::tutorial
         };
         quit_ = text_button("quit", kQuit);
         continue_ = text_button("continue", kContinue);
-        quit_->placement = bottom_left(0, 0, style->button_size.x, style->button_size.y);
-        continue_->placement = bottom_right(0, 0, style->button_size.x, style->button_size.y);
         default_button = continue_;
         cancel_button = quit_;
         beyond_limits = true;
@@ -225,8 +244,9 @@ namespace rct3::ui::screens::tutorial
     void TutorialGuide::fit(f32 text_height, bool measured)
     {
         const f32 stored = step_ < script_.steps.size() ? static_cast<f32>(script_.steps[step_].window_width) : 0;
-        const TutorialGuideSize size = tutorial_guide_size(&style_, stored, text_height);
-        text_->placement = top_left(style_.text_side, style_.text_top, tutorial_guide_text_width(&style_, size.page.x), size.page.y - style_.text_top - style_.button_size.y);
+        const f32 buttons_height = quit_->placement.offsets.height();
+        const TutorialGuideSize size = tutorial_guide_size(&style_, stored, text_height, buttons_height);
+        text_->placement = top_left(style_.text_side, style_.text_top, tutorial_guide_text_width(&style_, size.page.x), size.page.y - style_.text_top - buttons_height);
         if (to_place_)
         {
             const TutorialGuidePlace place = step_ < script_.steps.size() ? tutorial_guide_place(script_.steps[step_].window_position) : TutorialGuidePlace::Centre;
@@ -398,7 +418,7 @@ namespace rct3::ui::screens::tutorial
             return;
         }
         const f32 stored = step_ < script_.steps.size() ? static_cast<f32>(script_.steps[step_].window_width) : 0;
-        const f32 page_width = tutorial_guide_size(&style_, stored, 0).page.x;
+        const f32 page_width = tutorial_guide_size(&style_, stored, 0, 0).page.x;
         const auto lines = break_lines(&*f, text_->text, tutorial_guide_text_width(&style_, page_width));
         fit(static_cast<f32>(lines.size()) * f->line_height(), true);
     }

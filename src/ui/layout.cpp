@@ -179,6 +179,9 @@ namespace rct3::ui
         // ── 1. Merge the template: the node's own settings win ──
         if (!given->is_object())
             return std::unexpected(std::format("{}: not a group of settings", path));
+        // Each level adds one part to the path; a user file nested without end would run out of stack below.
+        if (std::ranges::count(path, '/') > 32)
+            return std::unexpected(std::format("{}: nested too deep", path));
         config::Json node = *given;
         if (const auto use = given->find("use"); use != given->end())
         {
@@ -216,6 +219,8 @@ namespace rct3::ui
             }
             return found->get<f32>();
         };
+        // A whole number from the file, kept in range so the cast is defined.
+        const auto whole = [&](const char* name, i32 without, i32 low, i32 high) -> i32 { return static_cast<i32>(std::clamp(number(&node, name, static_cast<f32>(without)), static_cast<f32>(low), static_cast<f32>(high))); };
         // [x, y], or one number for both.
         const auto pair = [&](const config::Json* from, const char* name) -> std::optional<Point> {
             const auto found = from->find(name);
@@ -434,7 +439,7 @@ namespace rct3::ui
                 widget->skin = look.skin;
                 widget->focused_skin = look.focused_skin;
                 widget->font = named("font", kFonts, widget->font);
-                widget->max_length = static_cast<usize>(std::max(0.0f, number(&node, "max_length", 0)));
+                widget->max_length = static_cast<usize>(whole("max_length", 0, 0, 1 << 16));
                 made = std::move(widget);
                 break;
             }
@@ -460,11 +465,12 @@ namespace rct3::ui
             case Kind::Spinner:
             {
                 auto widget = std::make_unique<widgets::Spinner>(name, style(styles->spinner));
-                widget->minimum = static_cast<i32>(number(&node, "minimum", static_cast<f32>(widget->minimum)));
-                widget->maximum = static_cast<i32>(number(&node, "maximum", static_cast<f32>(widget->maximum)));
-                widget->step = static_cast<i32>(number(&node, "step", static_cast<f32>(widget->step)));
-                widget->decimals = static_cast<i32>(number(&node, "decimals", 0));
-                widget->set_value(static_cast<i32>(number(&node, "value", static_cast<f32>(widget->minimum))));
+                constexpr i32 kLimit = 1'000'000'000;
+                widget->minimum = whole("minimum", widget->minimum, -kLimit, kLimit);
+                widget->maximum = whole("maximum", widget->maximum, -kLimit, kLimit);
+                widget->step = whole("step", widget->step, -kLimit, kLimit);
+                widget->decimals = whole("decimals", 0, 0, 9);
+                widget->set_value(whole("value", widget->minimum, -kLimit, kLimit));
                 made = std::move(widget);
                 break;
             }
@@ -885,7 +891,7 @@ namespace rct3::ui
                 continue;
             auto parsed = parse_layout(**text, std::move(base));
             if (!parsed)
-                return std::unexpected(std::format("{}: {}", file.string(), parsed.error()));
+                return std::unexpected(std::format("{}: {}", file.filename().string(), parsed.error()));
             base = std::move(*parsed);
         }
         return base;

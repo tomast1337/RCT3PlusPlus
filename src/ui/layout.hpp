@@ -9,8 +9,38 @@
 // the file's "templates"; the node's own settings win. Names are looked up when the widgets are built, never
 // while they are used.
 //
-// shortcut: only the parts named below are built from the file, and the kinds are the ones they need; give
-// the next screen a part, and add its kinds to build_widget, when its arrangement is wanted as data.
+// shortcut: only the parts listed in layout.cpp are built from the files; a screen still laid out in code moves
+// here as told below, when its arrangement is wanted as data.
+//
+// How to move a screen
+//
+// 1. The part. Name it group.screen ("dialogs.about", "park.bar"); a window with several faces gets a part for
+//    each ("dialogs.load_file", "dialogs.save_file"). Declare the name as a k...Part constant in the screen's
+//    header and list it in kParts in layout.cpp. Its tree goes in assets/ui/layout/<group>.json, the file of
+//    its group; a new group gets a new file, nothing else to register. Shared shapes go in templates.json.
+// 2. The tree. Write the widgets the screen makes in code as nodes, with the sizes and offsets the code used, so
+//    the screen looks as before. Every widget keeps its name: widget paths ("files/open") are what scripts,
+//    tests and the screen's own code find widgets by. "about" tells a reader of the file what the part is and
+//    which names the game looks for.
+// 3. The screen's code. Give it a build_...(layout, ...) function that builds the part (build_part) and checks,
+//    with dynamic_cast, that each widget its class finds by name is there and of the right class; the class
+//    takes the built tree, adopts its children and finds them once, in its constructor. check_layout calls the
+//    function, so a user's file that breaks the screen is set aside at start instead of failing later. Measures
+//    that moved to the file leave the screen's style struct.
+// 4. What stays in code. Rows made from data (a list's lines, a table's rows), what a widget shows from the game,
+//    and what a change does: the owner fills and reads its widgets (take_change and the like) as before. A press
+//    that only starts something the game names is an action: "on": { "press": { "do": "park.leave" } }, added
+//    to the ActionTable by the code that owns it (ui/actions.hpp). A text or a bar the code only writes to
+//    is a bound value (ui/values.hpp). Strings the file names ("help", a window's "title", a table's
+//    "heading", "tabs") are keys of the string table.
+// 5. Looks. A kind that has styles takes "style", a name in the StyleTable (game_style.hpp's style_table makes
+//    it); leave it out for the kind's usual look. A look the table lacks is added there, with its name, not
+//    spelt out in a file. A widget class the builder has no kind for gets one: an entry in Kind and kKinds and
+//    a case in build_widget's switch (and in dump_tree), with a test in tests/ui/layout.test.cpp.
+// 6. The proof. A test builds the part on a 1280x720 desktop and checks the rectangles the widgets had before
+//    the move, and that a part missing a widget the screen needs is an error; a script takes a screenshot. While
+//    working, a developer's build reads the files of assets/ui/layout/ again as they change (no build needed),
+//    a script can do so at once with ui.reloadLayout(), and ui.tree(path) gives the built tree's rectangles.
 #pragma once
 
 #include "config/json_text.hpp"

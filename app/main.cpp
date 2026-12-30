@@ -519,6 +519,10 @@ namespace
             ImGui::DockBuilderDockWindow("Editor", right_top);
             ImGui::DockBuilderDockWindow("Debug", right_top);
             ImGui::DockBuilderDockWindow("Widgets", right_bottom);
+            // The layout inspector's own (scene/layout_inspector.hpp).
+            ImGui::DockBuilderDockWindow("Parts", left);
+            ImGui::DockBuilderDockWindow("Inspector", right_top);
+            ImGui::DockBuilderDockWindow("Layout problem", bottom);
             ImGui::DockBuilderFinish(space);
         }
         const ImVec2 to_px = ImGui::GetIO().DisplayFramebufferScale;
@@ -1541,6 +1545,7 @@ int main(int argc, char** argv)
                             script->show_first_run(&inspector->desktop, rct3::scene::layout_inspector_scale(&*device));
                         else
                             script->show_first_run(nullptr, 1);
+                        script->show_layout_inspector(inspector ? &*inspector : nullptr);
                         script->tick(&*device, phase == Phase::Running && park ? &*park : nullptr, phase == Phase::Running && front ? &*front : nullptr);
                         // Asked for before the front end is up, it waits for it.
                         if (const auto wanted = phase == Phase::Running && front ? script->take_career() : std::nullopt)
@@ -1639,6 +1644,16 @@ int main(int argc, char** argv)
                     device->set_view(std::nullopt);
                     if (park)
                         park->editor.shown = false;
+                    // The layout inspector's windows are its interface, so they show without being asked for.
+                    if (phase == Phase::Running && inspector && !developer_windows)
+                    {
+                        const render::ScreenView view = dock_developer_windows();
+                        const auto scaled = [&](u32 n) { return static_cast<u32>(std::lround(static_cast<f32>(n) * device->render_scale())); };
+                        const u32 left = scaled(view.x);
+                        const u32 top = scaled(view.y);
+                        device->set_view(render::ScreenView { left, top, { scaled(view.x + view.size.width) - left, scaled(view.y + view.size.height) - top } });
+                        rct3::scene::draw_layout_inspector_windows(&*inspector);
+                    }
                     if (phase == Phase::Running && developer_windows && (!recorder || record_developer_windows))
                     {
                         const prof::Scope zone("DeveloperWindows");
@@ -1651,6 +1666,8 @@ int main(int argc, char** argv)
                         device->set_view(render::ScreenView { left, top, { scaled(view.x + view.size.width) - left, scaled(view.y + view.size.height) - top } });
                         developer_window("Profiler", [&] { draw_profiler(&*device); });
                         developer_window("Log", draw_log);
+                        if (inspector)
+                            rct3::scene::draw_layout_inspector_windows(&*inspector);
                         if (park)
                             developer_window("Park", [&] { draw_park_debug(&*park); });
                         // The editor and the Debug tab change the park, so they are cheats: shut while the player has

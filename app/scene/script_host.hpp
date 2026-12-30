@@ -27,6 +27,8 @@
 //   ui.tree(path)       the widget at `path` ("" for the top) and all it holds, as laid out: { name, path, kind, rect:
 //                       [left, top, right, bottom] in the units layout files measure in, hidden?, children? }, or
 //                       undefined when there is none (ui/layout.hpp)
+//   ui.layoutInspector()    what the layout inspector (scene/layout_inspector.hpp) shows in its developer windows, which
+//                           ui.find does not reach: { part, hovered, picked, problem?, parts: [{ name, built }] }
 //   ui.reloadLayout(files)  reads the layout files again now (ui/layout.hpp) and resolves with { parts, problem? }:
 //                       the parts whose widgets were built again, and what was wrong when the files were set aside.
 //                       `files`, when given, are written to the user's layout folder first, { "mine.json": its
@@ -159,6 +161,7 @@ namespace rct3::scene
 {
 
     struct FrontEndScene;
+    struct LayoutInspector;
     namespace park
     {
         struct ParkScene;
@@ -180,6 +183,11 @@ namespace rct3::scene
         {
             first_run_ = desktop;
             first_run_scale_ = scale;
+        }
+        /// The layout inspector, for ui.layoutInspector; nullptr without one.
+        void show_layout_inspector(const LayoutInspector* inspector)
+        {
+            layout_inspector_ = inspector;
         }
 
         /// The pointer the script holds, in the game view's pixels, and whether its button is down; none
@@ -337,6 +345,7 @@ namespace rct3::scene
         park::ParkScene* park_ = nullptr;
         FrontEndScene* front_ = nullptr;
         ui::Desktop* first_run_ = nullptr;
+        const LayoutInspector* layout_inspector_ = nullptr;
         f32 first_run_scale_ = 1;
     };
 

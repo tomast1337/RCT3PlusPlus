@@ -16,6 +16,7 @@
 #include "random/generator.hpp"
 #include "scene/enclosure_tools.hpp"
 #include "scene/front_end_scene.hpp"
+#include "scene/layout_inspector.hpp"
 #include "scene/park/animal_sale.hpp"
 #include "scene/park/attraction_state.hpp"
 #include "scene/park/debug_tab.hpp"
@@ -482,6 +483,16 @@ namespace rct3::scene
             }
             layout_reload_ = std::move(asked);
             return Json(nullptr);
+        });
+        engine_.define("ui.layoutInspector", [this](const Json&) -> Json {
+            if (layout_inspector_ == nullptr)
+                return nullptr;
+            Json shown { { "part", ui::layout_parts()[layout_inspector_->part] }, { "hovered", layout_inspector_->hovered_told }, { "picked", layout_inspector_->picked_told }, { "parts", Json::array() } };
+            if (!layout_inspector_->problem.empty())
+                shown["problem"] = layout_inspector_->problem;
+            for (usize i = 0; i < ui::layout_parts().size(); ++i)
+                shown["parts"].push_back({ { "name", ui::layout_parts()[i] }, { "built", static_cast<bool>(layout_inspector_->builds_alone[i]) } });
+            return shown;
         });
         engine_.define("ui.layoutResult", [this](const Json&) { return layout_reloaded_; });
         engine_.define("args", [this](const Json&) { return Json(args_); });

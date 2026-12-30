@@ -105,6 +105,7 @@
 #include "ui/screens/management/pages.hpp"
 #include "ui/screens/options/session.hpp"
 #include "ui/screens/park_view/tool_menus.hpp"
+#include "ui/screens/park_view/tool_row.hpp"
 #include "ui/screens/park_view/top_bar.hpp"
 #include "ui/ui_textures.hpp"
 #include "units/units.hpp"

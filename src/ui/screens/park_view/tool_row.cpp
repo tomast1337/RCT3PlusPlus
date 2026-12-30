@@ -28,17 +28,12 @@ namespace rct3::ui::screens::park_view
         {
             return item->help.empty() ? help(strings, item->icon) : std::u16string(strings->get(item->help));
         }
-
-        const ToolMenuItem& menu_entry(ParkTool tool, ToolItem item)
-        {
-            const auto menu = tool_menu(tool);
-            return *std::ranges::find(menu, item, &ToolMenuItem::item);
-        }
     } // namespace
 
-    ToolRow::ToolRow(std::string name, ToolRowStyle style, std::unique_ptr<Widget> row, const StringTable* strings)
+    ToolRow::ToolRow(std::string name, ToolRowStyle style, std::unique_ptr<Widget> row, ToolMenus menus, const StringTable* strings)
         : Stack(std::move(name))
         , style_(std::move(style))
+        , menus_(std::move(menus))
         , strings_(*strings)
     {
         // The row itself is only a frame for its buttons: it covers the screen and lets the pointer through.
@@ -55,23 +50,23 @@ namespace rct3::ui::screens::park_view
             b.tooltip = help(&strings_, b.icon);
             buttons_[i] = &b;
             const auto tool = static_cast<ParkTool>(i);
-            for (const ToolMenuItem& entry : tool_menu(tool))
+            for (const ToolMenuItem& entry : menu(tool))
             {
-                widgets::Button& item = group.add<widgets::Button>(std::string(entry.icon), style_.item_face, std::string(entry.icon));
+                widgets::Button& item = group.add<widgets::Button>(entry.icon, style_.item_face, entry.icon);
                 item.swell = style_.item_swell;
                 item.icon_scale = tool_row::kItemIconScale;
                 item.tooltip = help(&strings_, &entry);
                 item.visible = false;
-                items_.push_back({ entry.item, &item, tool, entry.shown });
+                items_.push_back({ .item = entry.item, .entry = &entry, .button = &item, .tool = tool, .on = entry.shown });
                 show_switch(&items_.back());
-                for (const ToolMenuItem& sub : tool_submenu(entry.item))
+                for (const ToolMenuItem& sub : entry.menu)
                 {
-                    widgets::Button& below = group.add<widgets::Button>(std::string(sub.icon), style_.item_face, std::string(sub.icon));
+                    widgets::Button& below = group.add<widgets::Button>(sub.icon, style_.item_face, sub.icon);
                     below.swell = style_.item_swell;
                     below.icon_scale = tool_row::kItemIconScale;
                     below.tooltip = help(&strings_, &sub);
                     below.visible = false;
-                    items_.push_back({ .item = sub.item, .button = &below, .tool = tool, .under = entry.item });
+                    items_.push_back({ .item = sub.item, .entry = &sub, .button = &below, .tool = tool, .under = entry.item });
                 }
             }
         }
@@ -115,8 +110,10 @@ namespace rct3::ui::screens::park_view
     {
         if (!is_switch(item->item))
             return;
-        const ToolMenuItem& entry = menu_entry(item->tool, item->item);
-        item->button->icon = std::string(item->on ? entry.shown_icon : entry.icon);
+        const ToolMenuItem& entry = *item->entry;
+        item->button->icon = entry.icon;
+        if (item->on)
+            item->button->icon = entry.shown_icon;
         // A switch with one picture shows its state as a toggle does.
         item->button->toggle = entry.shown_icon == entry.icon;
         item->button->on = item->on;
@@ -234,7 +231,7 @@ namespace rct3::ui::screens::park_view
                 continue;
             const auto tool = static_cast<ParkTool>(i);
             // A button without a menu runs its action, which its click noted (ui/actions.hpp).
-            if (tool_menu(tool).empty())
+            if (menu(tool).empty())
                 continue;
             const bool again = open_ == tool;
             close_menu();
@@ -248,7 +245,7 @@ namespace rct3::ui::screens::park_view
         {
             if (!m.button->take_click())
                 continue;
-            if (!tool_submenu(m.item).empty())
+            if (!m.entry->menu.empty())
             {
                 const bool again = sub_open_ == m.item;
                 for (MenuItem& sub : items_)

@@ -2113,12 +2113,15 @@ namespace rct3::scene::park
             auto row = ui::build_part(layout, ui::kToolRowPart, &with);
             if (!row)
                 return std::unexpected(std::format("layout: {}", row.error()));
-            auto& tools = scene.desktop->root().add<ui::screens::park_view::ToolRow>(std::string(kToolsName), skins::tool_row_style(palette), std::move(*row), strings);
+            auto menus = ui::screens::park_view::read_tool_menus(layout);
+            if (!menus)
+                return std::unexpected(std::format("layout: {}", menus.error()));
+            auto& tools = scene.desktop->root().add<ui::screens::park_view::ToolRow>(std::string(kToolsName), skins::tool_row_style(palette), std::move(*row), std::move(*menus), strings);
             scene.tool_row_edge = tools.edge();
             // Only these menu items do anything yet; the rest show faded until their tools exist.
             for (usize t = 0; t < ui::screens::park_view::kParkToolCount; ++t)
             {
-                for (const ui::screens::park_view::ToolMenuItem& entry : ui::screens::park_view::tool_menu(static_cast<ui::screens::park_view::ParkTool>(t)))
+                for (const ui::screens::park_view::ToolMenuItem& entry : tools.menu(static_cast<ui::screens::park_view::ParkTool>(t)))
                     tools.set_available(
                         entry.item,
                         entry.item == ui::screens::park_view::ToolItem::DeleteOne || entry.item == ui::screens::park_view::ToolItem::DeleteArea || entry.item == ui::screens::park_view::ToolItem::ShapeGround || entry.item == ui::screens::park_view::ToolItem::PaintGround || entry.item == ui::screens::park_view::ToolItem::Water || entry.item == ui::screens::park_view::ToolItem::Waterfalls || entry.item == ui::screens::park_view::ToolItem::People || entry.item == ui::screens::park_view::ToolItem::Scenery

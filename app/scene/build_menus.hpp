@@ -19,6 +19,7 @@
 #include "ui/money_text.hpp"
 #include "ui/screens/build/rows.hpp"
 #include "ui/screens/park_view/tool_menus.hpp"
+#include "ui/screens/park_view/tool_row.hpp"
 #include "ui/string_table.hpp"
 #include "ui/widget.hpp"
 

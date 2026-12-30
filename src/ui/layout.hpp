@@ -51,7 +51,8 @@ namespace rct3::ui
     /// Kinds: "stack" (direction "row" or "column", gap, margin, children, see widgets/stack.hpp), "image_button"
     /// (icon; the widget named `name` holds the button, named by its icon, so what the button opens can live
     /// beside it), "spacer", "image" (image), "label" (text, font, align, colour), "progress_bar" (value) and
-    /// "stage_list" (font, marker). "size" is [width, height] or one number for both. "place" is an anchor
+    /// "stage_list" (font, marker). An image_button's "menu" is for the code that owns the button to read (the tool
+    /// row's: screens/park_view/tool_menus.hpp). "size" is [width, height] or one number for both. "place" is an anchor
     /// ("top_left", "top", "top_right", "left", "centre", "right", "bottom_left", "bottom", "bottom_right") with
     /// an "offset" in from it: for a stack, where its run lies; for another widget with a "size", where it lies
     /// in its parent.

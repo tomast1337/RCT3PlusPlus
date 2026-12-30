@@ -1,18 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// What each button of the tool row offers when pressed: a row of smaller buttons that opens above it. The
-// paths, map and leave buttons have no menu; they act at once. Items are listed left to right. Each shows
-// its icon and, as help, the string named after the icon with "Help" added, unless it names its own.
+// What each button of the tool row offers when pressed: a row of smaller buttons that opens above it. Which
+// items a tool has, in what order and with what icons is data: the "menu" of the tool's button in the layout
+// file's tool row (ui/layout.hpp). Built in, the paths, map and leave buttons have no menu; they act at once.
+// Items are listed left to right. Each shows its icon and, as help, the string named after the icon with "Help"
+// added, unless it names its own.
 //
 // The view controls are switches: each has a second icon for while what it controls is shown.
 #pragma once
 
 #include "core/types.hpp"
-#include "ui/screens/park_view/tool_row.hpp"
+#include "ui/layout.hpp"
+#include "ui/screens/park_view/park_tool.hpp"
 
+#include <array>
 #include <cstdint>
-#include <span>
+#include <expected>
+#include <string>
 #include <string_view>
+#include <vector>
 
 namespace rct3::ui::screens::park_view
 {
@@ -86,20 +92,33 @@ namespace rct3::ui::screens::park_view
         GuestPayments, ///< Amounts floating up where guests pay
     };
 
+    /// What each item is called in a layout file, in the order of ToolItem.
+    inline constexpr std::array<std::string_view, 57> kToolItemNames = {
+        "DeleteOne",   "DeleteArea", "Waterfalls",  "Water",       "PaintGround", "ShapeGround", "Fireworks", "SavedStructures", "StructureGrab", "StructureList", "Billboards", "GroundSurfaces", "RideEvents",     "SceneryItems", "PathExtras", "Buildings", "Fences", "Plants",      "Facilities",       "Stalls",  "DrinkShops", "FoodShops", "Enclosures",  "Animals",     "Pools",    "ImportedTracks", "OtherRides", "PoolRides",     "TransportRides",
+        "GentleRides", "WaterRides", "ThrillRides", "JuniorRides", "Coasters",    "Challenges",  "Guests",    "Attractions",     "Research",      "Objectives",    "Staff",      "Finances",       "ParkOperations", "Save",         "Load",       "Options",   "About",  "AnimalTiles", "SeeThroughGround", "Scenery", "Supports",   "People",    "PathHeights", "RideHeights", "Contours", "Grid",           "Money",      "GuestPayments",
+    };
+
     struct ToolMenuItem
     {
         ToolItem item = ToolItem::DeleteOne;
-        std::string_view icon;
-        std::string_view shown_icon; ///< Switches only: the icon while what it controls is shown; the same icon shows it pressed in
-        std::string_view help;       ///< String key, when not the icon's name and "Help"
-        bool shown = false;          ///< Switches only: whether what it controls starts shown
+        std::string icon;
+        std::string shown_icon;             ///< Switches only: the icon while what it controls is shown; the same icon shows it pressed in
+        std::string help;                   ///< String key, when not the icon's name and "Help"
+        bool shown = false;                 ///< Switches only: whether what it controls starts shown
+        std::vector<ToolMenuItem> menu { }; ///< The smaller menu it opens above itself instead of being picked; none for most items
     };
 
-    /// The items of `tool`'s menu, left to right; none for a tool that acts at once.
-    [[nodiscard]] std::span<const ToolMenuItem> tool_menu(ParkTool tool);
+    /// Each tool's menu, left to right; none for a tool that acts at once.
+    struct ToolMenus
+    {
+        std::array<std::vector<ToolMenuItem>, kParkToolCount> of_tool { };
+    };
 
-    /// The items of the smaller menu that `item` opens above itself, left to right; none for most items.
-    [[nodiscard]] std::span<const ToolMenuItem> tool_submenu(ToolItem item);
+    /// The menus the tool row part of `layout` gives its tools: a tool's "menu" lists its items, each an "item"
+    /// (one of kToolItemNames) with its "icon" and, for a switch, "shown_icon", "help" and "shown"; an item's own
+    /// "menu" lists the smaller menu it opens. An error when an item is unknown, has no icon, or is not there
+    /// exactly once: the code finds every item by name.
+    [[nodiscard]] std::expected<ToolMenus, std::string> read_tool_menus(const InterfaceLayout* layout);
 
     /// Whether `item` is a switch of the view controls.
     [[nodiscard]] bool is_switch(ToolItem item);

@@ -45,7 +45,7 @@ namespace
             strings.add("MapHelp", u"Karten");
             strings.add("File_QuitHelp", u"Ende");
             strings.add("File_CareerMapHelp", u"Karriere");
-            row = &desktop.root().add<ToolRow>("tools", game_skins::tool_row_style(&builtin_palette()), std::move(*built), &strings);
+            row = &desktop.root().add<ToolRow>("tools", game_skins::tool_row_style(&builtin_palette()), std::move(*built), *read_tool_menus(&layout), &strings);
             desktop.layout({ 0, 0, width, height });
             desktop.update({ });
         }
@@ -110,11 +110,11 @@ TEST_CASE("on the left edge the buttons stack from the top, and menus open in co
 
     f.press(&f.row->button(ParkTool::Scenery));
     const Rect button = f.row->button(ParkTool::Scenery).rect();
-    const Rect item = f.row->item(tool_menu(ParkTool::Scenery).front().item).rect();
-    const Rect last = f.row->item(tool_menu(ParkTool::Scenery).back().item).rect();
+    const Rect item = f.row->item(f.row->menu(ParkTool::Scenery).front().item).rect();
+    const Rect last = f.row->item(f.row->menu(ParkTool::Scenery).back().item).rect();
     CHECK(item.x0 == button.x1 + tool_row::kItemGap);
     CHECK(last.x0 == item.x0);
-    CHECK(last.y0 - item.y0 == tool_row::kItemStep * static_cast<f32>(tool_menu(ParkTool::Scenery).size() - 1));
+    CHECK(last.y0 - item.y0 == tool_row::kItemStep * static_cast<f32>(f.row->menu(ParkTool::Scenery).size() - 1));
     CHECK(item.y0 >= tool_row::kMargin); // Kept on the screen, though the button is near the top
     // The smaller menu is a column too, a step further right, about its item.
     f.press(&f.row->item(ToolItem::SavedStructures));
@@ -129,7 +129,7 @@ TEST_CASE("on the left edge the buttons stack from the top, and menus open in co
     Fixture low(1000, 300, ToolRowEdge::Left);
     CHECK(low.row->button(ParkTool::Map).rect().y1 <= 300);
     low.press(&low.row->button(ParkTool::Rides));
-    const Rect ride_first = low.row->item(tool_menu(ParkTool::Rides).front().item).rect();
+    const Rect ride_first = low.row->item(low.row->menu(ParkTool::Rides).front().item).rect();
     const Rect ride_last = low.row->item(ToolItem::Coasters).rect();
     CHECK(ride_last.x0 > ride_first.x1);
     CHECK(ride_last.y1 <= 300);
@@ -169,7 +169,7 @@ TEST_CASE("a tool's menu opens in a row above its button, one at a time, and clo
     CHECK(f.row->open_menu() == ParkTool::Rides);
     CHECK(f.actions.pressed.empty()); // Opening a menu is the row's own doing
     const Rect button = f.row->button(ParkTool::Rides).rect();
-    const Rect first = f.row->item(tool_menu(ParkTool::Rides).front().item).rect();
+    const Rect first = f.row->item(f.row->menu(ParkTool::Rides).front().item).rect();
     const Rect last = f.row->item(ToolItem::Coasters).rect();
     CHECK(first.y1 == button.y0 - tool_row::kItemGap);
     CHECK(last.y0 == first.y0);
@@ -195,7 +195,7 @@ TEST_CASE("a menu stays on the screen, and one too wide for it goes on in anothe
 
     Fixture narrow(320, 600);
     narrow.press(&narrow.row->button(ParkTool::Rides));
-    const Rect first = narrow.row->item(tool_menu(ParkTool::Rides).front().item).rect();
+    const Rect first = narrow.row->item(narrow.row->menu(ParkTool::Rides).front().item).rect();
     const Rect last = narrow.row->item(ToolItem::Coasters).rect();
     CHECK(last.y1 < first.y0);
     CHECK(first.x0 >= 0);
@@ -225,6 +225,8 @@ TEST_CASE("picking an item reports it and leaves the menu open; switches turn ov
 
 TEST_CASE("every tool but paths, the map and leaving has a menu, and no item is in two")
 {
+    const ToolMenus menus = *read_tool_menus(&builtin_layout());
+    const auto tool_menu = [&](ParkTool tool) -> const std::vector<ToolMenuItem>& { return menus.of_tool[static_cast<usize>(tool)]; };
     std::vector<ToolItem> all;
     for (usize t = 0; t < kParkToolCount; ++t)
     {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/screens/dialogs/about.hpp"
 
+#include "core/maybe.hpp"
 #include "core/types.hpp"
 
 #include <algorithm>
@@ -196,12 +197,12 @@ namespace rct3::ui::screens::dialogs
         while (!held->children().empty())
             body.adopt(held->remove(held->children().front().get()));
 
-        caption_ = &*body.find_as<widgets::Label>("caption");
+        caption_ = core::as_pointer(body.find_as<widgets::Label>("caption"));
         for (usize i = 0; i < kAboutPageCount; ++i)
         {
-            tabs_.at(i) = &*body.find_as<widgets::Button>(kTabNames[i]);
+            tabs_.at(i) = core::as_pointer(body.find_as<widgets::Button>(kTabNames[i]));
             captions_.at(i) = tabs_.at(i)->tooltip;
-            pages_.at(i) = &*body.find(kPageNames[i]);
+            pages_.at(i) = core::as_pointer(body.find(kPageNames[i]));
             page_home_.at(i) = pages_.at(i)->placement.offsets;
         }
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/screens/build/designs.hpp"
 
+#include "core/maybe.hpp"
 #include "core/types.hpp"
 #include "ui/skin/library.hpp"
 
@@ -49,22 +50,22 @@ namespace rct3::ui::screens::build
         Widget& body = content();
         while (!held->children().empty())
             body.adopt(held->remove(held->children().front().get()));
-        table_ = &*body.find_as<widgets::ColumnTable>("list");
+        table_ = core::as_pointer(body.find_as<widgets::ColumnTable>("list"));
         table_->columns = std::move(columns);
         table_->rows = std::move(rows);
 
-        details_ = &*body.find("details");
-        picture_box_ = &*details_->find("picture");
-        lines_ = &*details_->find("lines");
-        previous_ = &*details_->find_as<widgets::Button>("previous_train");
-        next_ = &*details_->find_as<widgets::Button>("next_train");
-        train_ = &*details_->find_as<widgets::Label>("train");
+        details_ = core::as_pointer(body.find("details"));
+        picture_box_ = core::as_pointer(details_->find("picture"));
+        lines_ = core::as_pointer(details_->find("lines"));
+        previous_ = core::as_pointer(details_->find_as<widgets::Button>("previous_train"));
+        next_ = core::as_pointer(details_->find_as<widgets::Button>("next_train"));
+        train_ = core::as_pointer(details_->find_as<widgets::Label>("train"));
         train_->style.colour = style->text_colour;
 
-        build_button_ = &*body.find_as<widgets::Button>("build");
+        build_button_ = core::as_pointer(body.find_as<widgets::Button>("build"));
         build_button_->text = std::move(build_text);
         build_button_->text_inset = style->button_inset;
-        cancel_button_ = &*body.find_as<widgets::Button>("cancel");
+        cancel_button_ = core::as_pointer(body.find_as<widgets::Button>("cancel"));
         cancel_button_->text = std::move(cancel_text);
         cancel_button_->text_inset = style->button_inset;
         default_button = build_button_;

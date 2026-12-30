@@ -700,7 +700,8 @@ namespace rct3::ui
                 {
                     // The page is the tabs' own widget, so it takes the child's name and what the child holds.
                     const config::Json& label = (*labels)[place - 1];
-                    if (!label.is_string() || typeid(**built) != typeid(Widget))
+                    const Widget& child = **built;
+                    if (!label.is_string() || typeid(child) != typeid(Widget))
                         return std::unexpected(std::format("{}/{}: a tabs' child is a group, with a string named for it in tabs", path, called));
                     Widget& page = tabs->add_page(called, shown(label.get<std::string>()));
                     while (!(*built)->children().empty())

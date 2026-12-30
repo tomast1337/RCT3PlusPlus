@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/screens/park_view/top_bar.hpp"
 
+#include "core/maybe.hpp"
 #include "core/types.hpp"
 #include "strings/unicode.hpp"
 #include "ui/save_text.hpp"
@@ -167,8 +168,8 @@ namespace rct3::ui::screens::park_view
         while (!bar->children().empty())
             adopt(bar->remove(bar->children().front().get()));
 
-        objective_ = &*find_as<widgets::Button>("objective");
-        day_mode_ = &*find_as<widgets::Button>("day_mode");
+        objective_ = core::as_pointer(find_as<widgets::Button>("objective"));
+        day_mode_ = core::as_pointer(find_as<widgets::Button>("day_mode"));
         day_mode_->visible = false;
         // The modes open in an arc below the button, from Day on the left round to Night on the right.
         constexpr std::array<std::string_view, 3> kChoiceNames = { "park_hours", "day", "night" };
@@ -184,23 +185,23 @@ namespace rct3::ui::screens::park_view
         }
         for (usize i = 0; i < speeds_.size(); ++i)
         {
-            speeds_[i] = &*find_as<widgets::Button>(kSpeedNames[i]);
+            speeds_[i] = core::as_pointer(find_as<widgets::Button>(kSpeedNames[i]));
             speed_icons_[i] = speeds_[i]->icon;
         }
-        money_trend_ = { &*find_as<widgets::Panel>("money_rose"), &*find_as<widgets::Panel>("money_fell") };
-        money_ = &*find_as<widgets::Button>("money");
-        guests_ = &*find_as<widgets::Label>("guests");
-        thumb_down_ = &*find_as<widgets::Panel>("thumb_down");
-        rating_area_ = &*find_as<widgets::Button>("rating");
-        thumb_up_ = &*find_as<widgets::Panel>("thumb_up");
-        temperature_ = &*find_as<widgets::Label>("temperature");
-        weather_ = &*find_as<widgets::Panel>("weather");
-        arrow_ = &*find_as<widgets::Panel>("forecast_arrow");
-        forecast_ = &*find_as<widgets::Panel>("forecast");
-        date_ = &*find_as<widgets::Label>("date");
-        escaped_ = &*find_as<widgets::Button>("escaped_animals");
-        display_ = &*find_as<widgets::Button>("watch_display");
-        highlight_ = &*find_as<widgets::Button>("highlight");
+        money_trend_ = { core::as_pointer(find_as<widgets::Panel>("money_rose")), core::as_pointer(find_as<widgets::Panel>("money_fell")) };
+        money_ = core::as_pointer(find_as<widgets::Button>("money"));
+        guests_ = core::as_pointer(find_as<widgets::Label>("guests"));
+        thumb_down_ = core::as_pointer(find_as<widgets::Panel>("thumb_down"));
+        rating_area_ = core::as_pointer(find_as<widgets::Button>("rating"));
+        thumb_up_ = core::as_pointer(find_as<widgets::Panel>("thumb_up"));
+        temperature_ = core::as_pointer(find_as<widgets::Label>("temperature"));
+        weather_ = core::as_pointer(find_as<widgets::Panel>("weather"));
+        arrow_ = core::as_pointer(find_as<widgets::Panel>("forecast_arrow"));
+        forecast_ = core::as_pointer(find_as<widgets::Panel>("forecast"));
+        date_ = core::as_pointer(find_as<widgets::Label>("date"));
+        escaped_ = core::as_pointer(find_as<widgets::Button>("escaped_animals"));
+        display_ = core::as_pointer(find_as<widgets::Button>("watch_display"));
+        highlight_ = core::as_pointer(find_as<widgets::Button>("highlight"));
         highlight_off_icon_ = highlight_->icon;
 
         after_day_mode_ = { speeds_[0], speeds_[1], speeds_[2], speeds_[3], money_trend_[0], money_trend_[1], money_, guests_, thumb_down_, rating_area_, thumb_up_ };

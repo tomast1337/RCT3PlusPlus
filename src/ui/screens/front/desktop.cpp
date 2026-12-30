@@ -26,7 +26,7 @@ namespace rct3::ui::screens::front
         , style_(std::move(style))
         , strings_(*strings)
         , setup_(std::move(setup))
-        , options_(desktop, style_.options, strings, options, setup_.choices)
+        , options_(desktop, style_.options, setup_.layout, strings, options, setup_.choices)
     {
         const InterfaceLayout* layout = setup_.layout;
         if (layout == nullptr)

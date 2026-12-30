@@ -109,7 +109,6 @@ namespace rct3::ui::game_skins
     inline constexpr std::string_view kDropdownOpener = "ListBoxOpener"; ///< Family: "ListBoxOpenerDisabled"
     inline constexpr std::string_view kSliderThumb = "LeftRight_SliderArrows";
     inline constexpr std::string_view kOptionsIcon = "File_GameOptions";
-    inline constexpr std::string_view kAutoDetectIcon = "GameOptionsDialog_AutoConfigIcon";
     inline constexpr std::string_view kAboutIcon = "File_AboutRCT";
     inline constexpr std::string_view kSpinnerUp = "SpinnerUp"; ///< Family: "SpinnerUpDisabled"
     inline constexpr std::string_view kSpinnerDown = "SpinnerDown";
@@ -479,9 +478,7 @@ namespace rct3::ui::game_skins
         s.rows.key_box_focused = kListBoxFocused;
         s.keys.focused = kListBoxFocused; // A blue outline
         s.scroll = scroll_bar_style(p, widgets::Orientation::Vertical);
-        s.button = kTextButton;
         s.button_inset = kLozengeInset;
-        s.auto_detect_icon = kAutoDetectIcon;
         return s;
     }
 

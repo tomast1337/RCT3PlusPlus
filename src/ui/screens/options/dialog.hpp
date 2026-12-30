@@ -22,13 +22,16 @@
 // mode, as the game tells it.
 //
 // The layout is ours, after the game's: a 460 unit wide page, names on the left and controls in a column
-// on the right.
+// on the right. The window's frame (the caption, the tabs, the pages, the keys page's list and button, the
+// graphics page's picture button and scrolling settings) is the layout part "options.dialog"
+// (build_options_dialog); the rows of each page are made here.
 #pragma once
 
 #include "config/game/options.hpp"
 #include "core/maybe.hpp"
 #include "core/types.hpp"
 #include "ui/key_map.hpp"
+#include "ui/layout.hpp"
 #include "ui/screens/options/rows.hpp"
 #include "ui/string_table.hpp"
 #include "ui/widgets/button.hpp"
@@ -40,6 +43,7 @@
 #include <bitset>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <memory>
 #include <optional>
 #include <string>
@@ -76,7 +80,6 @@ namespace rct3::ui::screens::options
     /// The keys page: one scrolling list, the commands in groups under blue bars.
     struct KeyListStyle
     {
-        f32 height = 270;
         Color background { };
         f32 top = 10;       ///< Before the first group
         f32 group_gap = 10; ///< Above each group's bar
@@ -100,26 +103,9 @@ namespace rct3::ui::screens::options
         OptionRowsStyle rows;
         KeyListStyle keys;
         widgets::ScrollBarStyle scroll;
-        f32 page_width = 460;
-        f32 page_height = 330;
-        f32 tab_size = 23;
-        f32 tab_step = 20; ///< The tabs overlap a little, as in the game
-        f32 tabs_x = 304;  ///< Where the tabs start, from the page's left
-        f32 tab_bar_height = 23;
-        f32 caption_x = 59; ///< Right of the window's icon, under the title
-        f32 caption_width = 160;
-        f32 caption_height = 20;
-        f32 scroll_height = 230; ///< Of the custom graphics settings
-        font::FontRole caption_font = font::FontRole::Small;
         Color caption_colour { };
-        std::string icon;   ///< In the window's corner
-        std::string button; ///< Skin family of the text buttons
-        Rect button_inset;  ///< Of their text; see Button::text_inset
-        f32 button_width = 110;
-        f32 button_height = 22;
-        std::string auto_detect_icon; ///< On the graphics page, top right
-        f32 auto_detect_size = 40;
-        f32 auto_detect_right = 40; ///< From the page's right edge to the icon's
+        std::string icon;  ///< In the window's corner
+        Rect button_inset; ///< Of the text buttons' text; see Button::text_inset
     };
 
     enum class OptionsPage : u8
@@ -133,11 +119,19 @@ namespace rct3::ui::screens::options
     };
     inline constexpr usize kOptionsPageCount = static_cast<usize>(OptionsPage::Count_);
 
+    inline constexpr std::string_view kOptionsPart = "options.dialog";
+
+    /// What the options window holds, built from the layout's "options.dialog" part: a group as large as the
+    /// window's inside. An error when the part cannot be built, has no size, or lacks the label caption, a
+    /// page's tab or page, the keys page's panel key_back, scroll key_list or button usual_keys, or the graphics
+    /// page's button auto_detect or scroll custom.
+    [[nodiscard]] std::expected<std::unique_ptr<Widget>, std::string> build_options_dialog(const InterfaceLayout* layout, const StringTable* strings);
+
     class OptionsDialog : public widgets::Window
     {
     public:
-        /// The window writes to `options`, which must outlive it.
-        OptionsDialog(std::string name, const OptionsDialogStyle* style, const StringTable* strings, config::game::GameOptions* options, OptionsChoices choices);
+        /// The window writes to `options`, which must outlive it. `held` is what build_options_dialog gave.
+        OptionsDialog(std::string name, const OptionsDialogStyle* style, std::unique_ptr<Widget> held, const StringTable* strings, config::game::GameOptions* options, OptionsChoices choices);
 
         [[nodiscard]] OptionsPage page() const
         {
@@ -208,6 +202,10 @@ namespace rct3::ui::screens::options
         void update_camera_help();
 
         OptionsDialogStyle style_;
+        f32 page_width_ = 0;
+        f32 page_height_ = 0;
+        f32 tab_bar_height_ = 0; ///< Above the pages
+        f32 scroll_height_ = 0;  ///< Of the custom graphics settings, at most
         config::game::GameOptions& options_;
         OptionsChoices choices_;
         KeyMap keys_;

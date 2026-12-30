@@ -9,13 +9,16 @@
 namespace rct3::ui::screens::options
 {
 
-    OptionsSession::OptionsSession(Desktop* desktop, OptionsDialogStyle style, const StringTable* strings, config::game::GameOptions* options, OptionsChoices choices)
+    OptionsSession::OptionsSession(Desktop* desktop, OptionsDialogStyle style, const InterfaceLayout* layout, const StringTable* strings, config::game::GameOptions* options, OptionsChoices choices)
         : desktop_(*desktop)
         , style_(std::move(style))
+        , layout_(layout)
         , strings_(*strings)
         , options_(*options)
         , choices_(std::move(choices))
     {
+        if (layout_ == nullptr)
+            layout_ = &builtin_layout();
     }
 
     std::optional<OptionsDialog&> OptionsSession::window() const
@@ -30,7 +33,11 @@ namespace rct3::ui::screens::options
             desktop_.root().raise(&*shown);
             return;
         }
-        desktop_.root().add<OptionsDialog>(std::string(kName), &style_, &strings_, &options_, choices_);
+        // The layout was checked when the program started.
+        auto held = build_options_dialog(layout_, &strings_);
+        if (!held)
+            return;
+        desktop_.root().add<OptionsDialog>(std::string(kName), &style_, std::move(*held), &strings_, &options_, choices_);
         open_ = true;
     }
 

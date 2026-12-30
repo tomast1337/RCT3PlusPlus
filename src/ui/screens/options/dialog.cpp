@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/screens/options/dialog.hpp"
 
+#include "core/maybe.hpp"
 #include "core/types.hpp"
 #include "ui/money_text.hpp"
 
@@ -65,7 +66,6 @@ namespace rct3::ui::screens::options
         constexpr std::string_view kSmoothScalingHelp = "Rct3pp_SmoothScalingHelp";
 
         constexpr std::string_view kAutoDetect = "AutoDetectLabel";
-        constexpr std::string_view kAutoDetectTip = "GameOptionsDialog_GraphicsDetailLevel";
 
         // The camera page's help: what each mouse button and the wheel does in each control mode, as the game
         // tells it. The lines start with the button's name; a button with nothing to do shows only that.
@@ -135,8 +135,44 @@ namespace rct3::ui::screens::options
 
     } // namespace
 
-    OptionsDialog::OptionsDialog(std::string name, const OptionsDialogStyle* style, const StringTable* strings, config::game::GameOptions* options, OptionsChoices choices)
-        : widgets::Window(std::move(name), style->window, style->page_width + style->window.content_inset.x0 + style->window.content_inset.x1, style->tab_bar_height + style->page_height + style->window.content_inset.y0 + style->window.content_inset.y1)
+    std::expected<std::unique_ptr<Widget>, std::string> build_options_dialog(const InterfaceLayout* layout, const StringTable* strings)
+    {
+        const BuildContext context { .strings = strings };
+        auto held = build_part(layout, kOptionsPart, &context);
+        if (!held)
+            return held;
+        if ((*held)->placement.offsets.width() <= 0 || (*held)->placement.offsets.height() <= 0)
+            return std::unexpected(std::format("{} needs a size", kOptionsPart));
+        if (!(*held)->find("caption") || dynamic_cast<const widgets::Label*>(&*(*held)->find("caption")) == nullptr)
+            return std::unexpected(std::format("{} needs a label named caption", kOptionsPart));
+        for (const TabInfo& tab : kTabs)
+        {
+            if (!(*held)->find(tab.icon) || dynamic_cast<const widgets::Button*>(&*(*held)->find(tab.icon)) == nullptr)
+                return std::unexpected(std::format("{} needs a button named {}", kOptionsPart, tab.icon));
+            if (!(*held)->find(tab.caption_key))
+                return std::unexpected(std::format("{} needs a page named {}", kOptionsPart, tab.caption_key));
+        }
+        Widget& keys = *core::as_pointer((*held)->find(kTabs[static_cast<usize>(OptionsPage::Keys)].caption_key));
+        if (!keys.find("key_back") || dynamic_cast<const widgets::Panel*>(&*keys.find("key_back")) == nullptr)
+            return std::unexpected(std::format("{} needs a panel named key_back in its keys page", kOptionsPart));
+        if (!keys.find("usual_keys") || dynamic_cast<const widgets::Button*>(&*keys.find("usual_keys")) == nullptr)
+            return std::unexpected(std::format("{} needs a button named usual_keys in its keys page", kOptionsPart));
+        Widget& graphics = *core::as_pointer((*held)->find(kTabs[static_cast<usize>(OptionsPage::Graphics)].caption_key));
+        if (!graphics.find("auto_detect") || dynamic_cast<const widgets::Button*>(&*graphics.find("auto_detect")) == nullptr)
+            return std::unexpected(std::format("{} needs a button named auto_detect in its graphics page", kOptionsPart));
+        for (const auto& [page, name] : { std::pair { &keys, "key_list" }, std::pair { &graphics, "custom" } })
+        {
+            widgets::ScrollArea* scroll = nullptr;
+            if (const auto found = page->find(name))
+                scroll = dynamic_cast<widgets::ScrollArea*>(&*found);
+            if (scroll == nullptr || !scroll->vertical() || scroll->horizontal())
+                return std::unexpected(std::format("{} needs a scroll named {}, with a bar down", kOptionsPart, name));
+        }
+        return held;
+    }
+
+    OptionsDialog::OptionsDialog(std::string name, const OptionsDialogStyle* style, std::unique_ptr<Widget> held, const StringTable* strings, config::game::GameOptions* options, OptionsChoices choices)
+        : widgets::Window(std::move(name), style->window, held->placement.offsets.width() + style->window.content_inset.x0 + style->window.content_inset.x1, held->placement.offsets.height() + style->window.content_inset.y0 + style->window.content_inset.y1)
         , style_(*style)
         , options_(*options)
         , choices_(std::move(choices))
@@ -145,24 +181,20 @@ namespace rct3::ui::screens::options
         title = strings->get(kTitle);
         icon = style->icon;
         Widget& body = content();
+        while (!held->children().empty())
+            body.adopt(held->remove(held->children().front().get()));
 
-        caption_ = &body.add<widgets::Label>("caption", std::u16string { }, style->caption_font);
-        caption_->style.vertical = Align::Centre;
+        caption_ = core::as_pointer(body.find_as<widgets::Label>("caption"));
         caption_->style.colour = style->caption_colour;
-        caption_->placement = top_left(style->caption_x, 0, style->caption_width, style->caption_height);
         for (usize i = 0; i < kOptionsPageCount; ++i)
         {
-            auto& tab = body.add<widgets::Button>(std::string(kTabs[i].icon), std::string(kTabs[i].icon));
-            tab.toggle = true;
-            tab.tooltip = str(strings, kTabs[i].caption_key);
-            tab.placement = top_left(style->tabs_x + style->tab_step * static_cast<f32>(i), 0, style->tab_size, style->tab_size);
-            tabs_[i] = &tab;
-            captions_[i] = tab.tooltip;
-
-            auto& page = body.add<Widget>(std::string(kTabs[i].caption_key));
-            page.placement = top_left(0, style->tab_bar_height, style->page_width, style->page_height);
-            pages_[i] = &page;
+            tabs_[i] = core::as_pointer(body.find_as<widgets::Button>(kTabs[i].icon));
+            captions_[i] = tabs_[i]->tooltip;
+            pages_[i] = core::as_pointer(body.find(kTabs[i].caption_key));
         }
+        page_width_ = pages_[0]->placement.offsets.width();
+        page_height_ = pages_[0]->placement.offsets.height();
+        tab_bar_height_ = pages_[0]->placement.offsets.y0;
         build_general(pages_[0], strings);
         build_keys(pages_[1], strings);
         build_graphics(pages_[2], strings);
@@ -184,12 +216,12 @@ namespace rct3::ui::screens::options
                 bottom = std::max(bottom, child->placement.offsets.y1);
         }
         const Rect& in = style_.window.content_inset;
-        set_height(in.y0 + style_.tab_bar_height + bottom + in.y1);
+        set_height(in.y0 + tab_bar_height_ + bottom + in.y1);
     }
 
     void OptionsDialog::build_general(Widget* page, const StringTable* strings)
     {
-        auto& rows = *rows_.emplace_back(std::make_unique<OptionRows>(page, style_.page_width, style_.rows, &options_, choices_.inert));
+        auto& rows = *rows_.emplace_back(std::make_unique<OptionRows>(page, page_width_, style_.rows, &options_, choices_.inert));
         if (choices_.languages.size() > 1)
         {
             // Each language by its own name, so it can be found whatever the current one.
@@ -279,12 +311,9 @@ namespace rct3::ui::screens::options
     void OptionsDialog::build_keys(Widget* page, const StringTable* strings)
     {
         const KeyListStyle& k = style_.keys;
-        const f32 width = style_.page_width;
-        auto& back = page->add<widgets::Panel>("key_back", std::string { });
-        back.colour = k.background;
-        back.placement = top_left(0, 0, width, k.height);
-        auto& area = page->add<widgets::ScrollArea>("key_list", style_.scroll);
-        area.placement = top_left(0, 0, width, k.height);
+        const f32 width = page_width_;
+        core::as_pointer(page->find_as<widgets::Panel>("key_back"))->colour = k.background;
+        auto& area = *core::as_pointer(page->find_as<widgets::ScrollArea>("key_list"));
         Widget& list = area.content();
 
         // Each row named by its string key: the box or the fixed keys by the key, its name with "_label".
@@ -375,18 +404,17 @@ namespace rct3::ui::screens::options
         auto& end = list.add<Widget>("end");
         end.placement = top_left(0, y, 1, k.bottom);
 
-        usual_keys_ = &page->add<widgets::Button>("usual_keys", style_.button);
+        usual_keys_ = core::as_pointer(page->find_as<widgets::Button>("usual_keys"));
         usual_keys_->text = str(strings, kUsualKeys);
         usual_keys_->font = style_.rows.font;
         usual_keys_->text_inset = style_.button_inset;
-        usual_keys_->placement = top_left(style_.page_width - style_.button_width - style_.rows.left, k.height + style_.rows.section_gap, style_.button_width, style_.button_height);
     }
 
     void OptionsDialog::build_graphics(Widget* page, const StringTable* strings)
     {
         OptionRowsStyle top_style = style_.rows;
         top_style.control_x = 170; // The screen sizes are short; the lists sit nearer their names
-        auto& top = *rows_.emplace_back(std::make_unique<OptionRows>(page, style_.page_width, top_style, &options_, choices_.inert));
+        auto& top = *rows_.emplace_back(std::make_unique<OptionRows>(page, page_width_, top_style, &options_, choices_.inert));
         // With the screen size, not on the general page as in the game.
         top.tick(O::Fullscreen, str(strings, "GameOptionsDialog_Fullscreen"));
         std::vector<std::u16string> sizes;
@@ -401,19 +429,18 @@ namespace rct3::ui::screens::options
         graphics_top_ = &top;
 
         // The game picks a quality level for the computer here; we cannot tell yet, so it shows unusable.
-        const f32 icon_x = style_.page_width - style_.auto_detect_right - style_.auto_detect_size;
-        auto_detect_ = &page->add<widgets::Button>("auto_detect", std::string { }, style_.auto_detect_icon);
-        auto_detect_->tooltip = str(strings, kAutoDetectTip);
-        auto_detect_->placement = top_left(icon_x, 0, style_.auto_detect_size, style_.auto_detect_size);
+        auto_detect_ = core::as_pointer(page->find_as<widgets::Button>("auto_detect"));
         auto_detect_->enabled = false;
+        const Rect icon = auto_detect_->placement.offsets;
         auto& detect = page->add<widgets::Label>("auto_detect_name", str(strings, kAutoDetect), style_.rows.font);
         detect.style.colour = style_.rows.disabled_colour;
         detect.style.horizontal = Align::Centre;
-        detect.placement = top_left(icon_x - style_.auto_detect_size / 2, style_.auto_detect_size, 2 * style_.auto_detect_size, style_.rows.row_height);
+        detect.placement = top_left(icon.x0 - icon.width() / 2, icon.y1, 2 * icon.width(), style_.rows.row_height);
 
         // The custom settings scroll below, usable only at the custom quality level.
-        custom_ = &page->add<widgets::ScrollArea>("custom", style_.scroll);
-        auto& rows = *rows_.emplace_back(std::make_unique<OptionRows>(&custom_->content(), style_.page_width - style_.scroll.thickness, style_.rows, &options_, choices_.inert));
+        custom_ = core::as_pointer(page->find_as<widgets::ScrollArea>("custom"));
+        scroll_height_ = custom_->placement.offsets.height();
+        auto& rows = *rows_.emplace_back(std::make_unique<OptionRows>(&custom_->content(), page_width_ - style_.scroll.thickness, style_.rows, &options_, choices_.inert));
         custom_rows_ = &rows;
         std::vector<std::u16string> samples = { str(strings, "GameOptionsDialog_AntiAliasNone") };
         for (const i32 level : choices_.anti_aliasing_levels)
@@ -457,7 +484,7 @@ namespace rct3::ui::screens::options
     void OptionsDialog::build_scenic(Widget* page, const StringTable* strings)
     {
         // Ours, after the game's manual: the scenery and surroundings, whatever the quality level.
-        auto& rows = *rows_.emplace_back(std::make_unique<OptionRows>(page, style_.page_width, style_.rows, &options_, choices_.inert));
+        auto& rows = *rows_.emplace_back(std::make_unique<OptionRows>(page, page_width_, style_.rows, &options_, choices_.inert));
         rows.tick(O::Trees3D, str(strings, "GameOptionsDialog_3DTreesAndPlants"), str(strings, "GameOptionsDialog_3DTreesAndPlantsHelp"));
         rows.tick(O::OffMapTrees, str(strings, "GameOptionsDialog_SkirtTrees"), str(strings, "GameOptionsDialog_SkirtTreesHelp"));
         rows.tick(O::SimpleTerrain, str(strings, "GameOptionsDialog_UntexturedTerrain"), str(strings, "GameOptionsDialog_UntexturedTerrainHelp"));
@@ -488,7 +515,7 @@ namespace rct3::ui::screens::options
 
     void OptionsDialog::build_camera(Widget* page, const StringTable* strings)
     {
-        auto& rows = *rows_.emplace_back(std::make_unique<OptionRows>(page, style_.page_width, style_.rows, &options_, choices_.inert));
+        auto& rows = *rows_.emplace_back(std::make_unique<OptionRows>(page, page_width_, style_.rows, &options_, choices_.inert));
         rows.tick(O::InvertRideCameraY, str(strings, "GameOptionsDialog_InvertRidecam"), str(strings, "GameOptionsDialog_InvertRidecamTT"));
         rows.tick(O::AllPhotos, str(strings, "GameOptionsDialog_AllowAllPhotos"), str(strings, "GameOptionsDialog_AllowAllPhotosTT"));
         rows.tick(O::PhotoSpotPhotos, str(strings, "GameOptionsDialog_AllowVistaPhotos"), str(strings, "GameOptionsDialog_AllowVistaPhotosTT"));
@@ -644,7 +671,7 @@ namespace rct3::ui::screens::options
         update_camera_help();
 
         const f32 top = graphics_top_->height() + style_.rows.section_gap;
-        custom_->placement = top_left(0, top, style_.page_width, std::min(style_.scroll_height, style_.page_height - top));
+        custom_->placement = top_left(0, top, page_width_, std::min(scroll_height_, page_height_ - top));
         fit_page();
     }
 

@@ -7,6 +7,7 @@
 #include "core/types.hpp"
 #include "math/glm.hpp"
 #include "profiling/profiler.hpp"
+#include "simulation/entt.hpp"
 #include "units/units.hpp"
 
 #include <cstddef>
@@ -44,8 +45,12 @@ namespace rct3::simulation
         std::optional<GestureKind> gesture { }; ///< Shown once off, on the paths
     };
 
-    /// One tick of the riders on their feet: they walk on along their points, standing a moment at the ticket
-    /// spot, and once off a ride go on from its exit. Times the phase on `phase`.
+    /// Whether `rider` is past the ticket spot on the way to their seat, which they run to. Those walking through
+    /// a ride or playing a golf course walk.
+    [[nodiscard]] bool running_to_seat(const entt::registry* r, entt::entity rider);
+
+    /// One tick of the riders on their feet: they go on along their points, standing a moment at the ticket
+    /// spot and running from it to their seat, and once off a ride go on from its exit. Times the phase on `phase`.
     void step_ride_walks(SimWorld* world, std::optional<profiling::Scope>* phase);
 
 } // namespace rct3::simulation

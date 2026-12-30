@@ -191,7 +191,7 @@ namespace rct3::simulation::tuning
         units::Seconds give_up_after { 480 };                       ///< Of queueing, after which an unhappy guest may give up
         units::Share give_up_mood { 0.3f };                         ///< Happiness below which they may
         units::Frequency give_up = units::Frequency::every({ 30 }); ///< How often they do then
-        units::Seconds ticket { 2.5f };                             ///< A guest stands handing over their ticket at a ride's entrance
+        units::Seconds ticket { 1.25f };                            ///< A guest stands handing over their ticket at a ride's entrance. Fitted to saved parks, whose rides sell one every 1 to 1.6 s while guests wait
         units::Distance beside { 0.8f };                            ///< Chosen by eye: least across the line between two of a party side by side
     };
 

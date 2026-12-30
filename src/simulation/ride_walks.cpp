@@ -4,6 +4,8 @@
 #include "core/types.hpp"
 #include "math/portable.hpp"
 #include "simulation/components.hpp"
+#include "simulation/golf.hpp"
+#include "simulation/guests.hpp"
 #include "simulation/rides.hpp"
 #include "simulation/sim_world.hpp"
 #include "simulation/systems.hpp"
@@ -12,6 +14,13 @@
 
 namespace rct3::simulation
 {
+
+    bool running_to_seat(const entt::registry* r, entt::entity rider)
+    {
+        const auto* walk = r->try_get<RideWalk>(rider);
+        const auto* errand = r->try_get<Errand>(rider);
+        return walk != nullptr && !walk->off && walk->next > 0 && walk->pause.value <= 0 && errand != nullptr && r->valid(errand->target) && !r->all_of<WalkThrough>(errand->target) && !r->all_of<Golfer>(rider);
+    }
 
     void step_ride_walks(SimWorld* world, std::optional<profiling::Scope>* phase)
     {
@@ -33,7 +42,9 @@ namespace rct3::simulation
                     pose.heading.value = walks->ticket_heading.value;
                 continue;
             }
-            f32 stride = r.get<Stride>(g).speed.value * dt;
+            const auto* mood = r.try_get<Mood>(g);
+            const units::Pace walks_at = r.get<Stride>(g).speed;
+            f32 stride = (mood != nullptr && running_to_seat(&r, g) ? gait_pace(walks_at, mood->energy, Gait::Run) : walks_at).value * dt;
             while (stride > 0 && walk.next < walk.points.size())
             {
                 const glm::vec3 to = walk.points[walk.next] - pose.position;

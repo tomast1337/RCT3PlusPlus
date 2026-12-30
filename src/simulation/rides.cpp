@@ -1021,14 +1021,19 @@ namespace rct3::simulation
             }
 
             // On a ride with ways on, riders walk to their seats one by one past the ticket spot, the next
-            // stepping up once the one ahead has handed over their ticket.
+            // setting off in time to step up as the one ahead has handed over their ticket.
             const auto on_their_way = [&](entt::entity g) {
                 const auto* walk = r.valid(g) ? r.try_get<RideWalk>(g) : nullptr;
                 return walk != nullptr && !walk->off;
             };
-            const auto at_ticket = [&](entt::entity g) {
-                const auto* walk = r.valid(g) ? r.try_get<RideWalk>(g) : nullptr;
-                return on_their_way(g) && (walk->next == 0 || walk->pause.value > 0);
+            const auto holds_ticket_spot = [&](entt::entity g, entt::entity next) {
+                if (!on_their_way(g))
+                    return false;
+                const auto& walk = r.get<RideWalk>(g);
+                if (walk.pause.value <= 0 || !r.valid(next))
+                    return walk.next == 0 || walk.pause.value > 0;
+                const auto to_spot = [&](entt::entity who) { return glm::distance(r.get<Pose>(who).position, walk.points.front()) / std::max(r.get<Stride>(who).speed.value, 0.1f); };
+                return (walk.next == 0 ? to_spot(g) : 0.0f) + walk.pause.value > to_spot(next);
             };
 
             // 6. Loads once the first in line has reached the front, as many as there are seats left, and leaves when
@@ -1055,7 +1060,7 @@ namespace rct3::simulation
                 const Departure race_rules { .wait_for = LoadWait::Full, .min_wait = settings != nullptr ? settings->min_wait : std::nullopt };
                 const Departure* departure = race != nullptr ? &race_rules : settings;
                 const bool leaving_soon = walk_on && fleet != nullptr && riders != nullptr && !attraction.testing && departure != nullptr && departs(departure, 0, ride.capacity, timer.value);
-                if (riders != nullptr && at_front && riders->size() < ride.capacity && !(walk_on && std::ranges::any_of(*riders, at_ticket)) && !leaving_soon)
+                if (riders != nullptr && at_front && riders->size() < ride.capacity && !(walk_on && std::ranges::any_of(*riders, [&](entt::entity g) { return holds_ticket_spot(g, queue.front()); })) && !leaving_soon)
                 {
                     usize boarding = std::min<usize>(ride.capacity - riders->size(), queue.size());
                     // A party in line boards as far as the seats go, as in the game: one cut through by the seats left

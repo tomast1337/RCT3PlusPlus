@@ -95,6 +95,14 @@ namespace rct3::scene::park
         constexpr f32 kBiteSeconds = 1.5f; ///< Chosen by eye: how long a bite or a sip shows
         /// How a guest hands over their ticket at a ride's entrance, as the game's motions name it.
         const i32 kTicketMotion = rct3::park::person::motion_number("handticket").value_or(rct3::park::person::motion::kIdle);
+        constexpr units::Seconds kTicketMotionTime { 2.5f }; ///< Chosen by eye: of the motion, and the vendor's taking the money, shown at a ride's entrance
+        /// How far into the motion handing over their ticket a rider at the ticket spot is: all of it goes by in the
+        /// time they stand there.
+        f32 into_ticket_motion(const simulation::RideWalk* walk)
+        {
+            const f32 stands = simulation::kTuning.queues.ticket.value;
+            return (stands - walk->pause.value) / stands * kTicketMotionTime.value;
+        }
         /// How a crazy golf player strikes the ball, as the game's motions name it.
         const i32 kGolfMotion = rct3::park::person::motion_number("golf").value_or(rct3::park::person::motion::kIdle);
         /// How a guest counts the cash a cash machine gave them, as the game's motions name it.
@@ -191,7 +199,7 @@ namespace rct3::scene::park
             }
         for (const auto [g, walk, pose] : scene->sim.registry.view<const simulation::RideWalk, const simulation::Pose>().each())
             if (!walk.off && walk.next == 1 && walk.pause.value > 0)
-                scene->serving_spots.push_back({ pose.position, kTakeMoneyMotion, simulation::kTuning.queues.ticket.value - walk.pause.value });
+                scene->serving_spots.push_back({ pose.position, kTakeMoneyMotion, into_ticket_motion(&walk) });
     }
 
     rct3::park::person::PlacedPerson dressed(const ShownPerson* shown)
@@ -665,9 +673,9 @@ namespace rct3::scene::park
             const bool watching = r.all_of<simulation::Watching>(shown.guest); // Mid-step, stopped to watch
             const bool walking = !at_ticket && (ride_walk != nullptr || (stride.from != stride.to && !watching) || now.was != now.position);
             // Out on the paths they go in their gait, running or dragging their feet; on the way on to a ride
-            // or in its queue they walk.
+            // or in its queue they walk, but for the run from the ticket spot to their seat.
             const bool own_gait = kind == simulation::ErrandKind::Wandering || kind == simulation::ErrandKind::Heading || kind == simulation::ErrandKind::Waiting || kind == simulation::ErrandKind::Following;
-            const auto gait = std::to_underlying(own_gait && ride_walk == nullptr ? stride.gait : simulation::Gait::Walk);
+            const auto gait = std::to_underlying(own_gait && ride_walk == nullptr ? stride.gait : simulation::running_to_seat(&r, shown.guest) ? simulation::Gait::Run : simulation::Gait::Walk);
             const usize way = shown.paces[gait] > 0 ? gait : 0;
             // The walk goes as far into its motion as the ground covered allows, so the feet stay put
             // however fast the guest goes.
@@ -679,7 +687,7 @@ namespace rct3::scene::park
             if (at_ticket)
             {
                 pose.motion = kTicketMotion;
-                pose.time = simulation::kTuning.queues.ticket.value - ride_walk->pause.value;
+                pose.time = into_ticket_motion(ride_walk);
             }
             // At a stall's counter: waiting while served, then paying. At a cash machine counting the money out. A
             // toilet or first aid they step into, out of sight while there, and step out of for the last of it.

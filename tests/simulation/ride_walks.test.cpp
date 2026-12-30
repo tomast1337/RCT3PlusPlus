@@ -280,3 +280,75 @@ TEST_CASE("riders keep walking on to a train that waits for any load while other
     REQUIRE(park.run_until([&] { return r.get<Trains>(ride).trains[0].running; }, 55));
     CHECK(r.get<Trains>(ride).riders[0].size() == 4);
 }
+
+TEST_CASE("the next rider sets off in time to step up as the one ahead is through, so tickets follow one another by the time each takes")
+{
+    // Four tiles of path to queue on; the ticket spot is a way off, a longer walk than handing over a ticket.
+    Sandbox park;
+    park.path({ 0, 0 }, { 4, 0 });
+    const auto ride = park.flat_ride("Twirl", { 4, 0 }, 100, { .capacity = 6, .cycle_seconds = 10 });
+    auto& r = park.world().registry;
+    const glm::vec3 entrance = park.world().paths.centre(*r.get<Attraction>(ride).entrance);
+    const glm::vec3 ticket = entrance + glm::vec3(4, 0, 0);
+    RideWalks walks { .ticket = ticket };
+    for (i32 seat = 0; seat < 6; ++seat)
+        walks.on.push_back({ ticket + glm::vec3(40, 0, static_cast<f32>(seat)) });
+    r.emplace<RideWalks>(ride, std::move(walks));
+    std::vector<entt::entity> line;
+    for (i32 i = 0; i < 6; ++i)
+    {
+        line.push_back(park.guest({ 4, 0 }, { .cash = { 1000 } }));
+        r.get<Errand>(line.back()) = { ErrandKind::Heading, ride, 0 };
+        r.get<Stride>(line.back()).speed = { 1.2f };
+    }
+    const auto at_spot = [&](entt::entity g) {
+        const auto* walk = r.try_get<RideWalk>(g);
+        return walk != nullptr && walk->next == 1 && walk->pause.value > 0;
+    };
+    std::vector<u64> through(line.size(), 0);
+    usize most = 0;
+    REQUIRE(park.run_until(
+        [&] {
+            most = std::max<usize>(most, static_cast<usize>(std::ranges::count_if(line, at_spot)));
+            for (usize i = 0; i < line.size(); ++i)
+                if (const auto* walk = r.try_get<RideWalk>(line[i]); through[i] == 0 && walk != nullptr && walk->next == 1 && walk->pause.value <= 0)
+                    through[i] = park.world().tick;
+            return std::ranges::none_of(through, [](u64 t) { return t == 0; });
+        },
+        60));
+    CHECK(most == 1); // Never two at the spot
+    std::ranges::sort(through);
+    const f32 each = static_cast<f32>(through.back() - through.front()) * kTickSeconds / static_cast<f32>(line.size() - 1);
+    CHECK(each >= kTuning.queues.ticket.value);
+    CHECK(each < kTuning.queues.ticket.value + 0.6f); // Not the walk to the spot as well, over 3 s
+}
+
+TEST_CASE("riders run from the ticket spot to their seat and walk off; through a walk-through they walk")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 4, 0 });
+    const auto ride = park.flat_ride("Twirl", { 4, 0 }, 100, { .capacity = 1, .cycle_seconds = 4 });
+    auto& r = park.world().registry;
+    const glm::vec3 entrance = park.world().paths.centre(*r.get<Attraction>(ride).entrance);
+    const std::vector<glm::vec3> way { entrance + glm::vec3(30, 0, 0) };
+    r.emplace<RideWalks>(ride, RideWalks { .ticket = entrance, .on = { way }, .off = { { way.front(), entrance + glm::vec3(0, 0, 1) } } });
+    const auto g = park.guest({ 4, 0 }, { .cash = { 1000 } });
+    r.get<Errand>(g) = { ErrandKind::Heading, ride, 0 };
+    const auto pace = [&] {
+        const glm::vec3 was = r.get<Pose>(g).position;
+        park.run(1);
+        return glm::distance(r.get<Pose>(g).position, was) / kTickSeconds;
+    };
+    REQUIRE(park.run_until([&] { return r.all_of<RideWalk>(g) && r.get<RideWalk>(g).next == 1; }, 30));
+    CHECK_FALSE(running_to_seat(&r, g)); // Handing over their ticket
+    REQUIRE(park.run_until([&] { return running_to_seat(&r, g); }, 5));
+    const f32 walk = r.get<Stride>(g).speed.value;
+    CHECK(pace() > 1.5f * walk);
+    REQUIRE(park.run_until([&] { return r.all_of<RideWalk>(g) && r.get<RideWalk>(g).off; }, 60));
+    CHECK_FALSE(running_to_seat(&r, g));
+    CHECK(pace() == doctest::Approx(walk));
+
+    r.emplace<WalkThrough>(ride);
+    r.emplace_or_replace<RideWalk>(g, RideWalk { .points = { entrance, way.front() }, .next = 1 });
+    CHECK_FALSE(running_to_seat(&r, g));
+}

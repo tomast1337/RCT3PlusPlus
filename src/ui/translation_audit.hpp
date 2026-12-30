@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // How our code reaches translation keys, read from the source tree. The lang-audit tool reports it for every
-// key, and a test uses it to guard the files. Only C++ under src/, app/ and tools/ counts: tests and scripts
-// name keys to check them, not to show them. Comments are skipped.
+// key, and a test uses it to guard the files. Only C++ under src/, app/ and tools/ and the interface's layout
+// files under assets/ui/ count: tests and scripts name keys to check them, not to show them. Comments are
+// skipped.
 //
 // A key is reached by a string literal that equals it, or by a literal it is built from: a format string
 // ("Scenario{}_Title"), each '{...}' standing for any text, or one ending in '_' ("SceneryItem_"), followed by

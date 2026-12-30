@@ -10,7 +10,7 @@
 // The row packs its buttons closer on small screens, so all of them always fit (see widgets/stack.hpp). Most
 // buttons open a menu (see tool_menus.hpp): in a row above a row's button, in a column to the right of a
 // column's. One menu is open at a time, pressing its button again closes it, and pressing another button opens
-// that one's instead. Picking an item leaves the menu open. An item with a smaller menu of its own (tool_submenu)
+// that one's instead. Picking an item leaves the menu open. An item with a smaller menu of its own
 // opens it a step further out, the same way round, instead of being picked, and closes it when pressed again.
 // The owner hears of an item picked through take_item(), and decides what it does; a button without a menu runs
 // the action the layout file gives it.
@@ -20,6 +20,7 @@
 #pragma once
 
 #include "core/types.hpp"
+#include "ui/screens/park_view/tool_menus.hpp"
 #include "ui/string_table.hpp"
 #include "ui/widgets/button.hpp"
 #include "ui/widgets/stack.hpp"
@@ -30,6 +31,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -37,26 +39,6 @@
 
 namespace rct3::ui::screens::park_view
 {
-
-    enum class ToolItem : u8;
-
-    enum class ParkTool : u8
-    {
-        Delete,
-        Land,
-        Paths,
-        Scenery,
-        Shops,
-        Rides,
-        Management,
-        Leave, ///< Quit to the main menu, or back to the career screen in a career
-        Files,
-        View,
-        Map,
-    };
-    inline constexpr usize kParkToolCount = 11;
-    /// What each tool is called in a layout file and in widget paths, in the order of ParkTool.
-    inline constexpr std::array<std::string_view, kParkToolCount> kParkToolNames = { "Delete", "Land", "Paths", "Scenery", "Shops", "Rides", "Management", "Leave", "Files", "View", "Map" };
 
     /// The screen edge the row lies along, for what must keep clear of it and its menus.
     enum class ToolRowEdge : u8
@@ -87,9 +69,9 @@ namespace rct3::ui::screens::park_view
     class ToolRow : public widgets::Stack
     {
     public:
-        /// `row`: the layout file's "park.tool_row" as built, one that check_layout() passes. The row takes its
-        /// buttons.
-        ToolRow(std::string name, ToolRowStyle style, std::unique_ptr<Widget> row, const StringTable* strings);
+        /// `row`: the layout file's "park.tool_row" as built, one that check_layout() passes, and `menus` what
+        /// read_tool_menus() makes of it. The row takes its buttons.
+        ToolRow(std::string name, ToolRowStyle style, std::unique_ptr<Widget> row, ToolMenus menus, const StringTable* strings);
 
         /// In a career the leave button goes back to the career screen instead of the main menu.
         void set_career(bool career);
@@ -97,6 +79,11 @@ namespace rct3::ui::screens::park_view
         [[nodiscard]] widgets::Button& button(ParkTool tool) const
         {
             return *buttons_.at(static_cast<usize>(tool));
+        }
+        /// `tool`'s menu, left to right; none for a tool that acts at once.
+        [[nodiscard]] std::span<const ToolMenuItem> menu(ParkTool tool) const
+        {
+            return menus_.of_tool[static_cast<usize>(tool)];
         }
         /// The item picked from a menu since the last call.
         [[nodiscard]] std::optional<ToolItem> take_item()
@@ -126,6 +113,7 @@ namespace rct3::ui::screens::park_view
         struct MenuItem
         {
             ToolItem item;
+            const ToolMenuItem* entry = nullptr; ///< In menus_
             widgets::Button* button = nullptr;
             ParkTool tool;
             bool on = false;                   ///< Switches only
@@ -142,6 +130,7 @@ namespace rct3::ui::screens::park_view
         [[nodiscard]] const MenuItem& find(ToolItem item) const;
 
         ToolRowStyle style_;
+        ToolMenus menus_;
         std::string leave_icon_; ///< The leave button's outside a career
         const StringTable& strings_;
         std::array<widgets::Button*, kParkToolCount> buttons_ { };

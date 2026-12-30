@@ -46,7 +46,7 @@ namespace rct3::ui
             std::string_view settings; ///< Its own, beside those every kind takes
         };
         constexpr std::array kKinds {
-            KindName { "stack", Kind::Stack, "direction gap margin children" }, KindName { "image_button", Kind::ImageButton, "icon skin on" }, KindName { "spacer", Kind::Spacer, "" }, KindName { "image", Kind::Image, "image" }, KindName { "label", Kind::Label, "text font align colour" }, KindName { "progress_bar", Kind::ProgressBar, "value" }, KindName { "stage_list", Kind::StageList, "font marker" },
+            KindName { "stack", Kind::Stack, "direction gap margin children" }, KindName { "image_button", Kind::ImageButton, "icon skin on menu" }, KindName { "spacer", Kind::Spacer, "" }, KindName { "image", Kind::Image, "image" }, KindName { "label", Kind::Label, "text font align colour" }, KindName { "progress_bar", Kind::ProgressBar, "value" }, KindName { "stage_list", Kind::StageList, "font marker" },
         };
         constexpr std::string_view kEveryKindsSettings = "about use kind name size place clip";
 
@@ -438,6 +438,8 @@ namespace rct3::ui
         const auto row = build_part(layout, kToolRowPart, &context);
         if (!row)
             return std::unexpected(row.error());
+        // What is wrong with the menus is told after what is wrong with the tools themselves.
+        const auto menus = read_tool_menus(layout);
         if (dynamic_cast<const widgets::Stack*>(row->get()) == nullptr)
             return std::unexpected(std::format("{} is not a stack", kToolRowPart));
         for (usize i = 0; i < kParkToolCount; ++i)
@@ -454,9 +456,12 @@ namespace rct3::ui
                 button = dynamic_cast<const widgets::Button*>(slot.children().front().get());
             if (button == nullptr)
                 return std::unexpected(std::format("{}/{} is not an image_button", kToolRowPart, tool));
-            if (tool_menu(static_cast<ParkTool>(i)).empty() && button->on_press.run == nullptr)
+            if (menus && menus->of_tool[i].empty() && button->on_press.run == nullptr)
                 return std::unexpected(std::format("{}/{} has no menu, and no on.press says what it does", kToolRowPart, tool));
         }
+
+        if (!menus)
+            return std::unexpected(menus.error());
 
         // ── 2. The loading screen ──
         if (const auto view = screens::loading_screen::build_view(layout, &builtin_palette()); !view)

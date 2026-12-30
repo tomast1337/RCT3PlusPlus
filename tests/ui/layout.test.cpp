@@ -69,7 +69,7 @@ TEST_CASE("the built-in layout file builds, and its trees put everything where i
         const BuildContext with { .actions = &actions };
         auto built = build_part(&builtin_layout(), kToolRowPart, &with);
         REQUIRE(built);
-        auto& row = desktop.root().add<ToolRow>("tools", game_skins::tool_row_style(&builtin_palette()), std::move(*built), &strings);
+        auto& row = desktop.root().add<ToolRow>("tools", game_skins::tool_row_style(&builtin_palette()), std::move(*built), *read_tool_menus(&builtin_layout()), &strings);
         desktop.layout({ 0, 0, 1280, 720 });
         desktop.update({ });
         CHECK(row.button(ParkTool::Delete).rect() == Rect { 410, 672, 450, 712 });
@@ -242,6 +242,11 @@ TEST_CASE("a tool row must hold every tool once, each one doing something")
     CHECK(checked_with([](rct3::config::Json* row) { (*row)["children"][11]["on"]["press"]["do"] = "park.fly"; }) == "park.tool_row/Map: on.press: no action named \"park.fly\"");
     CHECK(checked_with([](rct3::config::Json* row) { (*row)["children"][0] = { { "kind", "spacer" }, { "name", "Delete" } }; }) == "park.tool_row/Delete is not an image_button");
     CHECK(checked_with([](rct3::config::Json* row) { *row = { { "kind", "spacer" } }; }) == "park.tool_row is not a stack");
+    // Every menu item once: the code finds each by name.
+    CHECK(checked_with([](rct3::config::Json* row) { (*row)["children"][0]["menu"].erase(1); }) == "park.tool_row leaves out the menu item DeleteArea");
+    CHECK(checked_with([](rct3::config::Json* row) { (*row)["children"][1]["menu"].push_back((*row)["children"][0]["menu"][0]); }) == "park.tool_row/Land: the menu item DeleteOne is there twice");
+    CHECK(checked_with([](rct3::config::Json* row) { (*row)["children"][0]["menu"][0]["item"] = "Mow"; }) == "park.tool_row/Delete: no menu item named \"Mow\"");
+    CHECK(checked_with([](rct3::config::Json* row) { (*row)["children"][0]["menu"][0].erase("icon"); }) == "park.tool_row/Delete: the menu item DeleteOne has no icon");
     // Any order, any gaps, a column: still every tool.
     CHECK(checked_with([](rct3::config::Json* row) {
               (*row)["direction"] = "column";

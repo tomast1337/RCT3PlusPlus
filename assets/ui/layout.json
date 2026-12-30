@@ -5,23 +5,86 @@
     "loading_line": { "kind": "label", "size": [560, 22], "font": "small" }
   },
   "park.tool_row": {
-    "about": "The park view's large buttons: every tool once, named Delete, Land, Paths, Scenery, Shops, Rides, Management, Leave, Files, View and Map. Menus open above a row, and to the right of a column. A tool without a menu (Paths, Leave, Map) needs an action: park.toggle_paths, park.leave, park.toggle_map.",
+    "about": "The park view's large buttons: every tool once, named Delete, Land, Paths, Scenery, Shops, Rides, Management, Leave, Files, View and Map. Menus open above a row, and to the right of a column. A tool's menu lists its items left to right, each an item of the game (every one must be there once) with its icon; a switch of the view controls also has the icon while what it controls is shown (shown_icon), its help string and whether it starts shown, and an item with a menu of its own opens that instead of being picked. A tool without a menu (Paths, Leave, Map) needs an action: park.toggle_paths, park.leave, park.toggle_map.",
     "kind": "stack",
     "direction": "row",
     "place": { "anchor": "bottom", "offset": [0, 8] },
     "margin": 8,
     "children": [
-      { "use": "tool_button", "name": "Delete", "icon": "Obj_Delete" },
-      { "use": "tool_button", "name": "Land", "icon": "Land" },
+      { "use": "tool_button", "name": "Delete", "icon": "Obj_Delete", "menu": [
+          { "item": "DeleteOne", "icon": "GUI2_DeleteSingleItem" },
+          { "item": "DeleteArea", "icon": "GUI2_DeleteSelection" }
+        ] },
+      { "use": "tool_button", "name": "Land", "icon": "Land", "menu": [
+          { "item": "Waterfalls", "icon": "Land_Waterfall" },
+          { "item": "Water", "icon": "Land_Water" },
+          { "item": "PaintGround", "icon": "Land_Brush_Paint" },
+          { "item": "ShapeGround", "icon": "Land_Brush_Height" }
+        ] },
       { "use": "tool_button", "name": "Paths", "icon": "Obj_Paths", "on": { "press": { "do": "park.toggle_paths" } } },
-      { "use": "tool_button", "name": "Scenery", "icon": "Obj_Scenery" },
-      { "use": "tool_button", "name": "Shops", "icon": "Obj_Shops" },
-      { "use": "tool_button", "name": "Rides", "icon": "Obj_Rides" },
-      { "use": "tool_button", "name": "Management", "icon": "Man" },
+      { "use": "tool_button", "name": "Scenery", "icon": "Obj_Scenery", "menu": [
+          { "item": "Fireworks", "icon": "Obj_Scenery_FireworkSources" },
+          { "item": "SavedStructures", "icon": "SavedSelection_SubMenu", "menu": [{ "item": "StructureGrab", "icon": "SavedSelection_Grab" }, { "item": "StructureList", "icon": "SavedSelection_List" }] },
+          { "item": "Billboards", "icon": "Obj_Scenery_Adverts" },
+          { "item": "GroundSurfaces", "icon": "Obj_Scenery_TerrainSurfaces" },
+          { "item": "RideEvents", "icon": "Obj_Scenery_RideEvents" },
+          { "item": "SceneryItems", "icon": "Obj_Scenery_ThemeProps" },
+          { "item": "PathExtras", "icon": "Obj_Scenery_PathExtras" },
+          { "item": "Buildings", "icon": "Obj_Scenery_WallsRoofsAndBuildings" },
+          { "item": "Fences", "icon": "Obj_Scenery_Fences" },
+          { "item": "Plants", "icon": "Obj_Scenery_TreesNPlants" }
+        ] },
+      { "use": "tool_button", "name": "Shops", "icon": "Obj_Shops", "menu": [
+          { "item": "Facilities", "icon": "Obj_Shops_Utilities" },
+          { "item": "Stalls", "icon": "Obj_Shops_Stalls" },
+          { "item": "DrinkShops", "icon": "Obj_Shops_DrinkShops" },
+          { "item": "FoodShops", "icon": "Obj_Shops_FoodShops" }
+        ] },
+      { "use": "tool_button", "name": "Rides", "icon": "Obj_Rides", "menu": [
+          { "item": "Enclosures", "icon": "Obj_Enclosures" },
+          { "item": "Animals", "icon": "Obj_Rides_Animals" },
+          { "item": "Pools", "icon": "Obj_Pools" },
+          { "item": "ImportedTracks", "icon": "Obj_Rides_TrackImport" },
+          { "item": "OtherRides", "icon": "Obj_Rides_OtherRides" },
+          { "item": "PoolRides", "icon": "Obj_Rides_PoolRides" },
+          { "item": "TransportRides", "icon": "Obj_Rides_TransportRides" },
+          { "item": "GentleRides", "icon": "Obj_Rides_GentleRides" },
+          { "item": "WaterRides", "icon": "Obj_Rides_WaterRides" },
+          { "item": "ThrillRides", "icon": "Obj_Rides_ThrillRides" },
+          { "item": "JuniorRides", "icon": "Obj_Rides_JuniorCoasters" },
+          { "item": "Coasters", "icon": "Obj_Rides_RollerCoasters" }
+        ] },
+      { "use": "tool_button", "name": "Management", "icon": "Man", "menu": [
+          { "item": "Challenges", "icon": "Man_Challenges" },
+          { "item": "Guests", "icon": "Man_Guests" },
+          { "item": "Attractions", "icon": "Man_Rides" },
+          { "item": "Research", "icon": "Man_Research" },
+          { "item": "Objectives", "icon": "Man_Objectives" },
+          { "item": "Staff", "icon": "Man_Staff" },
+          { "item": "Finances", "icon": "Man_Finances" },
+          { "item": "ParkOperations", "icon": "Man_Park" }
+        ] },
       { "kind": "spacer", "size": 20 },
       { "use": "tool_button", "name": "Leave", "icon": "File_Quit", "on": { "press": { "do": "park.leave" } } },
-      { "use": "tool_button", "name": "Files", "icon": "File" },
-      { "use": "tool_button", "name": "View", "icon": "View" },
+      { "use": "tool_button", "name": "Files", "icon": "File", "menu": [
+          { "item": "Save", "icon": "File_SaveGame" },
+          { "item": "Load", "icon": "File_LoadGame" },
+          { "item": "Options", "icon": "File_GameOptions" },
+          { "item": "About", "icon": "File_AboutRCT" }
+        ] },
+      { "use": "tool_button", "name": "View", "icon": "View", "menu": [
+          { "item": "AnimalTiles", "icon": "AnimalWalkingGridOff", "shown_icon": "AnimalWalkingGridOn", "help": "ToggleEnclosureWalkInfo_TT" },
+          { "item": "SeeThroughGround", "icon": "Land_TerrainVisibleOff", "shown_icon": "Land_TerrainVisible", "help": "Land_TerrainVisibleHelp", "shown": true },
+          { "item": "Scenery", "icon": "Land_SceneryVisibleOff", "shown_icon": "Land_SceneryVisible", "help": "Land_SceneryVisibleHelp", "shown": true },
+          { "item": "Supports", "icon": "Land_SupportsOff", "shown_icon": "Land_Supports", "help": "Land_SupportsHelp", "shown": true },
+          { "item": "People", "icon": "Land_PeopleOff", "shown_icon": "Land_People", "help": "Land_PeopleHelp", "shown": true },
+          { "item": "PathHeights", "icon": "Land_PathHeights", "shown_icon": "Land_PathHeightsOn", "help": "Land_PathHeightsHelp" },
+          { "item": "RideHeights", "icon": "Land_RideHeights", "shown_icon": "Land_RideHeightsOn", "help": "Land_RideHeightsHelp" },
+          { "item": "Contours", "icon": "Land_Contours", "shown_icon": "Land_ContoursOn", "help": "Land_ContoursHelp" },
+          { "item": "Grid", "icon": "Land_Grid", "shown_icon": "Land_GridOn", "help": "Land_GridHelp" },
+          { "item": "Money", "icon": "Man_Finances", "shown_icon": "Man_Finances", "help": "Rct3pp_View_MoneyHelp", "shown": true },
+          { "item": "GuestPayments", "icon": "Guest_Cash", "shown_icon": "Guest_Cash", "help": "Rct3pp_View_GuestPaymentsHelp" }
+        ] },
       { "use": "tool_button", "name": "Map", "icon": "Map", "on": { "press": { "do": "park.toggle_map" } } }
     ]
   },

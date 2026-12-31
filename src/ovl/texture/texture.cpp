@@ -14,14 +14,21 @@ namespace rct3::ovl::texture
 
         constexpr std::string_view kTextureTag = "tex";
         constexpr std::string_view kStyleTag = "txs";
-        constexpr usize kHeaderSize = 0x38; // up to and including the node pointer
-        constexpr usize kTableOffset = 0;
-        constexpr usize kParametersOffset = 0x20;
-        constexpr usize kStyleOffset = 0x2c;
-        constexpr usize kCountsOffset = 0x30;
-        constexpr usize kNodeOffset = 0x34;
+        // Where the fields sit. Two shipped items use an older, packed record: the leading table is sixteen
+        // bytes instead of sixteen u16, so everything after it sits 0x10 earlier.
+        struct Layout
+        {
+            usize header_size = 0; ///< Up to and including the node pointer
+            usize table_entry = 0; ///< Bytes per value of the leading table
+            u16 table_value = 0;
+            usize parameters = 0;
+            usize style = 0;
+            usize counts = 0;
+            usize node = 0;
+        };
+        constexpr Layout kLayout { .header_size = 0x38, .table_entry = 2, .table_value = 7, .parameters = 0x20, .style = 0x2c, .counts = 0x30, .node = 0x34 };
+        constexpr Layout kPackedLayout { .header_size = 0x28, .table_entry = 1, .table_value = 6, .parameters = 0x10, .style = 0x1c, .counts = 0x20, .node = 0x24 };
         constexpr usize kNodeSize = 12;
-        constexpr u16 kTableValue = 7;
 
         u32 u32_at(std::span<const std::byte> b, usize at)
         {
@@ -39,28 +46,37 @@ namespace rct3::ovl::texture
 
         std::optional<Texture> read_texture(const AddressSpace* space, const ReferenceNames* refs, u32 address)
         {
-            const auto raw = space->bytes_at(address, kHeaderSize);
+            // Read as much as the smaller packed record first: its leading bytes tell which layout this is.
+            const auto packed = space->bytes_at(address, kPackedLayout.header_size);
+            if (!packed)
+                return std::nullopt;
+            const Layout* layout = &kLayout;
+            if (std::to_integer<u8>((*packed)[0]) == kPackedLayout.table_value && std::to_integer<u8>((*packed)[1]) == kPackedLayout.table_value)
+                layout = &kPackedLayout;
+            const auto raw = space->bytes_at(address, layout->header_size);
             if (!raw)
                 return std::nullopt;
 
             Texture texture;
             for (usize i = 0; i < texture.table.size(); ++i)
             {
-                texture.table[i] = u16_at(*raw, kTableOffset + i * 2);
-                // The one other record seen starts with bytes of a different value and is laid out differently.
-                if (texture.table[i] != kTableValue)
+                if (layout->table_entry == 1)
+                    texture.table[i] = std::to_integer<u8>((*raw)[i]);
+                else
+                    texture.table[i] = u16_at(*raw, i * 2);
+                if (texture.table[i] != layout->table_value)
                     return std::nullopt;
             }
             for (usize i = 0; i < texture.parameters.size(); ++i)
             {
-                texture.parameters[i] = u32_at(*raw, kParametersOffset + i * 4);
+                texture.parameters[i] = u32_at(*raw, layout->parameters + i * 4);
             }
-            texture.style = refs->find(address + kStyleOffset, kStyleTag);
-            texture.first = u16_at(*raw, kCountsOffset);
-            texture.count = u16_at(*raw, kCountsOffset + 2);
+            texture.style = refs->find(address + layout->style, kStyleTag);
+            texture.first = u16_at(*raw, layout->counts);
+            texture.count = u16_at(*raw, layout->counts + 2);
 
             // A pointer to a cell that holds the address of the node, or 0.
-            if (const u32 cell_address = u32_at(*raw, kNodeOffset); cell_address != 0)
+            if (const u32 cell_address = u32_at(*raw, layout->node); cell_address != 0)
             {
                 const auto cell = space->bytes_at(cell_address, 4);
                 if (!cell)

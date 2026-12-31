@@ -1,13 +1,15 @@
 {
   "about": "The park's management windows.",
   "templates": {
-    "staff_hire_button": { "kind": "button", "skin": "Staff_HireStaff" }
+    "staff_hire_button": { "kind": "button", "skin": "Staff_HireStaff" },
+    "management_tab": { "about": "A tab of a management window, its picture the tab's.", "kind": "button", "toggle": true, "size": 23 }
   },
   "management.window": {
-    "about": "Management window; needs label caption and group page (lines, controls, table table); page contents are code.",
+    "about": "Management window; needs label caption, group tabs with rows, group page (lines, controls, table table).",
     "kind": "group",
     "children": [
       { "kind": "label", "name": "caption", "colour": "accent", "place": { "anchors": [0, 0, 1, 0], "offsets": [59, 0, 0, 20] } },
+      { "kind": "group", "name": "tabs", "rows": { "use": "management_tab", "bind": "management.tabs", "direction": "row", "gap": -3, "align": "end" }, "place": { "anchors": [0, 0, 1, 0], "offsets": [0, 0, 0, 23] } },
       {
         "kind": "group",
         "name": "page",

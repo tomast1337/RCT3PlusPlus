@@ -14,8 +14,8 @@
 // their widgets, so a bar dragged or an arrow held goes on working; the owner hears of changes through
 // take_change().
 //
-// The caption, the page's area and the table are the layout file's part "management.window"
-// (build_management_window); the tabs and all a page shows come from the owner, so they are placed in code.
+// The caption, the tabs' row, the page's area and the table are the layout file's part "management.window"
+// (build_management_window); all a page shows comes from the owner, so it is placed in code.
 #pragma once
 
 #include "core/maybe.hpp"
@@ -26,6 +26,7 @@
 #include "ui/widgets/column_table.hpp"
 #include "ui/widgets/label.hpp"
 #include "ui/widgets/line_plot.hpp"
+#include "ui/widgets/rows.hpp"
 #include "ui/widgets/slider.hpp"
 #include "ui/widgets/spinner.hpp"
 #include "ui/widgets/tickbox.hpp"
@@ -49,8 +50,6 @@ namespace rct3::ui::screens::management
     struct ManagementWindowStyle
     {
         widgets::WindowStyle window;
-        f32 tab_size = 23;
-        f32 tab_step = 20; ///< The tabs overlap a little, as the options window's do
         Color text_colour { };
         Color heading_colour { }; ///< Of a line that has no value: a heading over the lines below it
         f32 line_height = 15;
@@ -124,9 +123,11 @@ namespace rct3::ui::screens::management
     };
 
     inline constexpr std::string_view kManagementWindowPart = "management.window";
+    /// The list the tabs' rows bind, a row a tab, each a button; a tab has no fields.
+    inline constexpr std::string_view kManagementTabRows = "management.tabs";
 
     /// The layout's management window part as widgets, for ManagementWindow; an error when it cannot be built or
-    /// lacks a widget the window finds by name.
+    /// lacks a widget the window finds by name, the group tabs with rows that are buttons among them.
     [[nodiscard]] std::expected<std::unique_ptr<Widget>, std::string> build_management_window(const InterfaceLayout* layout, const Palette* palette);
 
     class ManagementWindow : public widgets::Window
@@ -226,6 +227,7 @@ namespace rct3::ui::screens::management
         void span_graph();
 
         ManagementWindowStyle style_;
+        widgets::Rows* tab_list_ = nullptr;
         std::vector<widgets::Button*> tabs_;
         std::vector<std::u16string> names_;
         widgets::Label* caption_ = nullptr;

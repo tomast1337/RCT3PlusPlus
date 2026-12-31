@@ -84,7 +84,11 @@ TEST_CASE("picking takes the scenery on the marked tiles, its box round them, it
     objects[0].quadrant = 3;
     objects[0].colours = { 1, 2, 3 };
     const std::vector<save::model::Tile> marked { { 2, 2 }, { 3, 3 } };
-    const save::model::Structure s = pick_structure(marked, objects, &m, &g);
+    for (usize i = 0; i < objects.size(); ++i)
+        objects[i].id = objects[i].owner_ref = 10 + i;
+    std::vector<u64> ids;
+    const save::model::Structure s = pick_structure(marked, objects, &m, &g, &ids);
+    CHECK(ids == std::vector<u64> { 10, 12 });
     CHECK(s.cols == 2);
     CHECK(s.rows == 2);
     CHECK(s.tiles == std::vector<u8> { 1, 0, 0, 1 });

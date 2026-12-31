@@ -31,11 +31,9 @@ namespace rct3::ui::screens::build
         {
             Widget* child = held->children().front().get();
             adopt(held->remove(child));
-            // The first button clears, the second deletes.
-            if (auto* button = dynamic_cast<widgets::Button*>(child); button && clear_ == nullptr)
-                clear_ = button;
-            else if (button && delete_ == nullptr)
-                delete_ = button;
+            if (auto* button = dynamic_cast<widgets::Button*>(child))
+                if (const auto free = std::ranges::find(buttons_, nullptr); free != buttons_.end())
+                    *free = button;
         }
         set_marked(false);
     }
@@ -43,18 +41,16 @@ namespace rct3::ui::screens::build
     void DeleteAreaPanel::set_marked(bool marked)
     {
         // A panel built straight from a tree may have no button; the layout check turns such files away.
-        if (clear_)
-            clear_->enabled = marked;
-        if (delete_)
-            delete_->enabled = marked;
+        for (widgets::Button* button : buttons_)
+            if (button)
+                button->enabled = marked;
     }
 
     void DeleteAreaPanel::update(const UpdateContext&)
     {
-        if (clear_ && clear_->take_click())
-            asked_ = DeleteAreaAction::Clear;
-        if (delete_ && delete_->take_click())
-            asked_ = DeleteAreaAction::Delete;
+        for (usize i = 0; i < buttons_.size(); ++i)
+            if (buttons_[i] && buttons_[i]->take_click())
+                asked_ = static_cast<DeleteAreaAction>(i);
     }
 
 } // namespace rct3::ui::screens::build

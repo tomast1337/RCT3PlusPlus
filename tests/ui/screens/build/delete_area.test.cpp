@@ -7,6 +7,7 @@
 
 #include <doctest/doctest.h>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 using namespace rct3;
@@ -64,6 +65,25 @@ TEST_CASE("the area panel tells which button was pressed, once")
     CHECK(f.panel->take_action() == DeleteAreaAction::Delete);
 }
 
+TEST_CASE("the structure pick-out panel asks to move and to copy with its last two buttons")
+{
+    StringTable strings;
+    Desktop desktop;
+    auto& panel = desktop.root().add<DeleteAreaPanel>("structure_grab", *build_delete_area_panel(&rct3::ui::builtin_layout(), kStructureGrabPart, &strings), game_skins::over_tool_row(park_view::ToolRowEdge::Bottom, 1));
+    panel.set_marked(true);
+    const KeyboardState keyboard_state;
+    for (const auto& [name, action] : { std::pair { "Staff_MovePincerLarge", DeleteAreaAction::Move }, std::pair { "SavedSelection_List", DeleteAreaAction::Copy } })
+    {
+        CAPTURE(name);
+        desktop.layout({ 0, 0, 1000, 700 });
+        const Rect r = panel.find(name)->rect();
+        const Point p { (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2 };
+        desktop.update({ p, true }, &keyboard_state, { .elapsed = units::Seconds { } });
+        desktop.update({ p, false }, &keyboard_state, { .elapsed = units::Seconds { } });
+        CHECK(panel.take_action() == action);
+    }
+}
+
 TEST_CASE("the layout file's small panels put their back and buttons where the panels have them on a 1280 by 720 screen")
 {
     struct Want
@@ -75,7 +95,7 @@ TEST_CASE("the layout file's small panels put their back and buttons where the p
     };
     for (const Want& want : {
              Want { kDeleteAreaPart, 0, { 0, 576, 92, 628 }, { "GUI2_DeleteSelection_ClearIcon", "GUI2_DeleteSelection_DeleteIcon" } },
-             Want { kStructureGrabPart, 1, { 0, 536, 92, 588 }, { "SavedSelectionGrabber_ClearIcon", "SavedSelectionGrabber_SaveIcon" } },
+             Want { kStructureGrabPart, 1, { 0, 536, 172, 588 }, { "SavedSelectionGrabber_ClearIcon", "SavedSelectionGrabber_SaveIcon", "Staff_MovePincerLarge", "SavedSelection_List" } },
              Want { kStructurePlacePart, 1, { 0, 536, 52, 588 }, { "IconAttractionEditorRotate" } },
          })
     {

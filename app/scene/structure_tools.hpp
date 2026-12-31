@@ -4,7 +4,9 @@
 //
 // Picking out: a drag over the ground marks the tiles it spans, or unmarks them when it starts on a marked
 // tile, so several drags make any shape. The panel over the tool row clears the marks or saves the scenery on
-// them as a structure, through a save window on the structures folder that asks for its name.
+// them as a structure, through a save window on the structures folder that asks for its name. Its other two
+// buttons place what stands on the marked tiles straight away, as a structure would be: copies, paid for, or the
+// items themselves, moved together for nothing and set down once.
 //
 // Placing: a load window lists the structures, ours and the original game's. The one picked follows the
 // pointer as a see-through ghost, centred on the tile pointed at, on the ground there; the turn keys and the
@@ -58,6 +60,7 @@ namespace rct3::scene
         bool marks_changed = false;              ///< The marks shown are not the marks
         // Placing
         std::optional<save::model::Structure> structure; ///< Picked out to save, or being placed
+        std::vector<u64> moving;                         ///< Of the items it is, piece by piece, when they are being moved
         rct3::park::ModelTurn turn;
         std::optional<save::model::Tile> pointed_tile;
         i32 ground = 0; ///< The ground's height there

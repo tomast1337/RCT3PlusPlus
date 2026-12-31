@@ -6,6 +6,8 @@
         "NoFenceHelp": "Take the fence away from round the attraction",
         "MoveSceneryHelp": "Pick this item up to place it somewhere else, turned or raised, at no cost",
         "CopySceneryHelp": "Place more of this item, in the same colours",
+        "MoveMarkedHelp": "Pick up the scenery on the marked tiles to set it down together somewhere else, turned or raised, at no cost",
+        "CopyMarkedHelp": "Place copies of the scenery on the marked tiles, paying for each item",
         "WaterRefused": "Water can only go on land the park owns, away from paths, and not under a higher lake.",
         "PartyLeader": "Leads the party: chooses where they all go",
         "RatingHappiness": "Happy guests:",

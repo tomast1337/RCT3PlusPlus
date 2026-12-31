@@ -30,8 +30,9 @@ namespace rct3::park
     [[nodiscard]] bool goes_in_structure(u32 category) noexcept;
 
     /// The structure of the scenery in `objects` on the `marked` tiles, its heights above its lowest item. Empty
-    /// (no tiles) when nothing is marked.
-    [[nodiscard]] save::model::Structure pick_structure(std::span<const save::model::Tile> marked, std::span<const save::model::PlacedObject> objects, const object::ObjectModels* models, const save::model::TerrainGrid* grid);
+    /// (no tiles) when nothing is marked. The ids of the objects its pieces come from go in `ids`, piece by piece,
+    /// when given.
+    [[nodiscard]] save::model::Structure pick_structure(std::span<const save::model::Tile> marked, std::span<const save::model::PlacedObject> objects, const object::ObjectModels* models, const save::model::TerrainGrid* grid, std::vector<u64>* ids = nullptr);
 
     /// Where `structure`'s tile (col, row) lands when it is centred on `at` and turned `turn`.
     [[nodiscard]] save::model::Tile structure_tile(const save::model::Structure* structure, save::model::Tile at, ModelTurn turn, i32 col, i32 row);

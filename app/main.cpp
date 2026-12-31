@@ -1707,9 +1707,16 @@ int main(int argc, char** argv)
                             draw_widget_outline(&view);
                         }
                     }
-                    // The frame rate name cheat shows it in the game's top left corner.
+                    // The frame rate name cheat shows it in the game's top left corner, white with a black outline so it
+                    // reads over sky, snow and grass alike.
                     if (phase == Phase::Running && park && park->sim.cheats.frame_rate)
-                        ImGui::GetForegroundDrawList()->AddText({ 8, 8 }, IM_COL32(255, 255, 255, 255), std::format("{:.0f} FPS", ImGui::GetIO().Framerate).c_str());
+                    {
+                        const std::string text = std::format("{:.0f} FPS", ImGui::GetIO().Framerate);
+                        ImDrawList* draw = ImGui::GetForegroundDrawList();
+                        for (const ImVec2 offset : { ImVec2 { -1, -1 }, ImVec2 { 0, -1 }, ImVec2 { 1, -1 }, ImVec2 { -1, 0 }, ImVec2 { 1, 0 }, ImVec2 { -1, 1 }, ImVec2 { 0, 1 }, ImVec2 { 1, 1 } })
+                            draw->AddText({ 8 + offset.x, 8 + offset.y }, IM_COL32(0, 0, 0, 255), text.c_str());
+                        draw->AddText({ 8, 8 }, IM_COL32(255, 255, 255, 255), text.c_str());
+                    }
                     if (phase == Phase::Running && park && front)
                     {
                         const auto p = game_pointer();

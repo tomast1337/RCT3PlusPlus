@@ -280,38 +280,49 @@ namespace rct3::simulation::actions
 
     Outcome check(const World* world, const MoveScenery* action)
     {
-        const auto from = standing(world, action->object);
-        if (from == world->objects.end() || !known(world, std::span(&action->to, 1)))
+        if (action->objects.size() != action->to.size() || !known(world, action->to))
             return std::unexpected(Refusal::Missing);
-        // Picked up, it leaves its own room free.
+        // Picked up, they leave their own room free.
         std::vector<save::model::PlacedObject> others = world->objects;
-        others[static_cast<usize>(from - world->objects.begin())].hidden = true;
+        for (const u64 id : action->objects)
+        {
+            const auto from = standing(world, id);
+            if (from == world->objects.end())
+                return std::unexpected(Refusal::Missing);
+            others[static_cast<usize>(from - world->objects.begin())].hidden = true;
+        }
         const auto room = rct3::park::scenery_room(others, &world->models, &world->grid, fit_rules(world));
-        if (!fits(world, &action->to, others, &room))
+        if (!std::ranges::all_of(action->to, [&](const save::model::PlacedObject& to) { return fits(world, &to, others, &room); }))
             return std::unexpected(Refusal::Forbidden);
         return Checked { };
     }
 
     void apply(World* world, const MoveScenery* action)
     {
-        const auto from = std::ranges::find(world->objects, action->object, &save::model::PlacedObject::id);
-        const auto bin = std::ranges::find(world->bins, action->object, &save::model::BinState::object_ref);
-        const auto sign = std::ranges::find(world->signs, action->object, &save::model::SignState::object_ref);
-        const std::optional<save::model::BinState> kept_bin = bin != world->bins.end() ? std::optional(*bin) : std::nullopt;
-        const std::optional<save::model::SignState> kept_sign = sign != world->signs.end() ? std::optional(*sign) : std::nullopt;
-        // A photo spot or a speaker keeps its name and music.
-        std::optional<ItemSetup> kept_setup;
-        for (const auto [e, item, setup] : world->sim.registry.view<const PathItem, const ItemSetup>().each())
-            if (item.object == action->object)
-                kept_setup = setup;
-        take_away(world, &*from);
-        world->changed.taken_scenery.push_back({ .by = TakenScenery::By::Moved, .objects = { action->object }, .paid = { } });
-        const u64 id = last_object_id(world->objects, &world->rides) + 1;
-        put_down(world, action->to, id, kept_bin, kept_sign);
-        for (auto [e, item, setup] : world->sim.registry.view<const PathItem, ItemSetup>().each())
-            if (kept_setup && item.object == id)
-                setup = *kept_setup;
-        world->changed.put_scenery.push_back({ .by = PutScenery::By::Move, .objects = { id }, .cost = { } });
+        TakenScenery taken { .by = TakenScenery::By::Moved, .objects = action->objects, .paid = { } };
+        PutScenery put { .by = PutScenery::By::Move, .objects = { }, .cost = { } };
+        for (usize i = 0; i < action->objects.size(); ++i)
+        {
+            const u64 object = action->objects[i];
+            const auto bin = std::ranges::find(world->bins, object, &save::model::BinState::object_ref);
+            const auto sign = std::ranges::find(world->signs, object, &save::model::SignState::object_ref);
+            const std::optional<save::model::BinState> kept_bin = bin != world->bins.end() ? std::optional(*bin) : std::nullopt;
+            const std::optional<save::model::SignState> kept_sign = sign != world->signs.end() ? std::optional(*sign) : std::nullopt;
+            // A photo spot or a speaker keeps its name and music.
+            std::optional<ItemSetup> kept_setup;
+            for (const auto [e, item, setup] : world->sim.registry.view<const PathItem, const ItemSetup>().each())
+                if (item.object == object)
+                    kept_setup = setup;
+            take_away(world, &*std::ranges::find(world->objects, object, &save::model::PlacedObject::id));
+            const u64 id = last_object_id(world->objects, &world->rides) + 1;
+            put_down(world, action->to[i], id, kept_bin, kept_sign);
+            for (auto [e, item, setup] : world->sim.registry.view<const PathItem, ItemSetup>().each())
+                if (kept_setup && item.object == id)
+                    setup = *kept_setup;
+            put.objects.push_back(id);
+        }
+        world->changed.taken_scenery.push_back(std::move(taken));
+        world->changed.put_scenery.push_back(std::move(put));
     }
 
     Outcome check(const World* world, const RemoveScenery* action)

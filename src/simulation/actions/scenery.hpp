@@ -37,11 +37,13 @@ namespace rct3::simulation::actions
         std::vector<save::model::PlacedObject> pieces { };
     };
 
-    /// Sets the scenery saved under `object` down again as `to`, for nothing, keeping what a bin holds and a sign says.
+    /// Sets the scenery saved under each of `objects` down again as the `to` of the same place, together and for
+    /// nothing, keeping what a bin holds and a sign says. Picked up together, they leave their own room free for
+    /// each other.
     struct MoveScenery
     {
-        u64 object = 0;
-        save::model::PlacedObject to { };
+        std::vector<u64> objects { };
+        std::vector<save::model::PlacedObject> to { };
     };
 
     /// Pulls down the scenery saved under `objects`, paying what their items say that costs; those gone already are

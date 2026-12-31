@@ -1244,7 +1244,7 @@ namespace rct3::scene
                 if (!p.moving)
                     simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::PlaceScenery { .objects = { *o }, .flatten = p.flatten });
                 else if (p.moving->value < scene->objects.size() && !scene->objects[p.moving->value].hidden)
-                    simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::MoveScenery { .object = scene->objects[p.moving->value].id, .to = *o });
+                    simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::MoveScenery { .objects = { scene->objects[p.moving->value].id }, .to = { *o } });
                 else // Pulled down meanwhile
                     stop_ride_placing(scene);
                 p.ghost_mesh = { };

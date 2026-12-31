@@ -318,7 +318,7 @@ TEST_CASE("a moved item is set down again under a new id, for nothing")
     Park p;
     save::model::PlacedObject to = item("tree", 1, 0);
     to.rotation = 2;
-    const Action action { MoveScenery { .object = kTree, .to = to } };
+    const Action action { MoveScenery { .objects = { kTree }, .to = { to } } };
     REQUIRE(simulation::actions::apply(&p.world, &action));
     CHECK(p.object(kTree).hidden);
     CHECK(p.objects.back().id == kRideId + 1);
@@ -331,19 +331,48 @@ TEST_CASE("a moved item is set down again under a new id, for nothing")
     CHECK(p.changed.put_scenery[0].by == PutScenery::By::Move);
 
     // Gone already, it cannot be moved again.
-    const MoveScenery move_scenery { .object = kTree, .to = to };
+    const MoveScenery move_scenery { .objects = { kTree }, .to = { to } };
     CHECK(check(&p.world, &move_scenery).error() == Refusal::Missing);
 }
 
 TEST_CASE("a moved item needs room where it goes, though not from itself")
 {
     Park p;
-    const MoveScenery move_scenery { .object = kTree, .to = item("tree", 0, 0) };
+    const MoveScenery move_scenery { .objects = { kTree }, .to = { item("tree", 0, 0) } };
     CHECK(check(&p.world, &move_scenery));
     const Action action { PlaceScenery { .objects = { item("tree", 2, 0) } } };
     REQUIRE(simulation::actions::apply(&p.world, &action));
-    const MoveScenery move_tree { .object = kTree, .to = item("tree", 2, 0) };
+    const MoveScenery move_tree { .objects = { kTree }, .to = { item("tree", 2, 0) } };
     CHECK(check(&p.world, &move_tree).error() == Refusal::Forbidden);
+}
+
+TEST_CASE("items moved together leave their room free for each other")
+{
+    Park p;
+    const Action place { PlaceScenery { .objects = { item("tree", 2, 0) } } };
+    REQUIRE(simulation::actions::apply(&p.world, &place));
+    const u64 other = p.objects.back().id;
+    // Swapped: either alone is refused, the other standing where it goes.
+    const MoveScenery alone { .objects = { kTree }, .to = { item("tree", 2, 0) } };
+    CHECK(check(&p.world, &alone).error() == Refusal::Forbidden);
+    const Action swap { MoveScenery { .objects = { kTree, other }, .to = { item("tree", 2, 0), item("tree", 0, 0) } } };
+    REQUIRE(simulation::actions::apply(&p.world, &swap));
+    CHECK(p.object(kTree).hidden);
+    CHECK(p.object(other).hidden);
+    CHECK(p.objects[p.objects.size() - 2].col == 2);
+    CHECK(p.objects.back().col == 0);
+    REQUIRE(p.changed.put_scenery.size() == 2);
+    CHECK(p.changed.put_scenery[1].objects.size() == 2);
+    CHECK(p.changed.taken_scenery.back().objects == std::vector<u64> { kTree, other });
+}
+
+TEST_CASE("a move with a piece missing or one place too few is refused")
+{
+    Park p;
+    const MoveScenery gone { .objects = { kTree, 999 }, .to = { item("tree", 2, 0), item("tree", 0, 0) } };
+    CHECK(check(&p.world, &gone).error() == Refusal::Missing);
+    const MoveScenery short_of { .objects = { kTree }, .to = { } };
+    CHECK(check(&p.world, &short_of).error() == Refusal::Missing);
 }
 
 TEST_CASE("pulling scenery down pays what its item says, passing over what is gone")

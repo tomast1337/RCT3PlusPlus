@@ -102,7 +102,8 @@ namespace rct3::ui::widgets
                 case Align::Start:
                     return in;
                 case Align::Centre:
-                    return std::round((length - taken) / 2) + in;
+                    // Floored, not rounded: on an odd width the tool row keeps the place it always had.
+                    return std::floor((length - taken) / 2) + in;
                 case Align::End:
                     return length - taken - in;
             }

@@ -10,6 +10,7 @@
 #include "ui/screens/park_view/tool_menus.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <doctest/doctest.h>
 #include <string>
 #include <utility>
@@ -90,6 +91,12 @@ TEST_CASE("the buttons sit in a row in the middle of the bottom edge, with a gap
     CHECK(management.x0 - rides.x0 == tool_row::kButtonSize);
     CHECK(leave.x0 - management.x0 == tool_row::kButtonSize * 1.5f);
     CHECK(f.row->button(ParkTool::Map).tooltip == u"Karten");
+
+    // On an odd width the half unit left over goes to the right, as the row always had it.
+    Fixture odd(1001, 800);
+    const Rect odd_first = odd.row->button(ParkTool::Delete).rect();
+    const f32 run = odd.row->button(ParkTool::Map).rect().x1 - odd_first.x0;
+    CHECK(odd_first.x0 == std::floor((1001 - run) / 2));
 
     // Still in the middle once the window is wider.
     f.desktop.layout({ 0, 0, 1600, 800 });

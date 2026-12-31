@@ -1572,6 +1572,18 @@ TEST_CASE("a flat ride starts, runs its loops and stops, and its riders get off 
     CHECK(ride.loop == 0);
 }
 
+TEST_CASE("a ride far into its run, or before it, runs no more loops than it has")
+{
+    CycleRide ride { .start = { 2 }, .run = { 3 }, .stop = { 1 }, .loops = 2, .phase = RidePhase::Running, .in_phase = { 1e30f } };
+    advance_cycle(&ride, 0.1f, true); // Held, so it stays stopped
+    CHECK(ride.loop == 2);
+    CHECK(ride.phase == RidePhase::Stopping);
+    CycleRide early { .start = { 2 }, .run = { 3 }, .stop = { 1 }, .loops = 2, .phase = RidePhase::Running, .in_phase = { -1e30f } };
+    advance_cycle(&early, 0.1f, false);
+    CHECK(early.loop == 0);
+    CHECK(early.phase == RidePhase::Running);
+}
+
 TEST_CASE("a ride waiting for a full load sends a full train when the queue is long, a part-full one after its longest wait when short")
 {
     const auto train_ride = [](Sandbox& park, i32 guests) {

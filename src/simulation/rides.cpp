@@ -188,7 +188,8 @@ namespace rct3::simulation
         }
         if (ride->phase == RidePhase::Running)
         {
-            const auto passed = ride->run.value > 0 ? static_cast<u32>(ride->in_phase.value / ride->run.value) : ride->loops;
+            // Kept within the loops before the cast, which any other value (a file's) would overflow.
+            const auto passed = ride->run.value > 0 ? static_cast<u32>(std::max(0.0f, std::min(static_cast<f32>(ride->loops), ride->in_phase.value / ride->run.value))) : ride->loops;
             const u32 done = std::min(passed, ride->loops - std::min(ride->loop, ride->loops));
             ride->loop += done;
             ride->in_phase.value -= static_cast<f32>(done) * ride->run.value;

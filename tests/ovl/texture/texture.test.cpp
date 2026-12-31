@@ -50,10 +50,10 @@ namespace
         return out;
     }
 
-    std::vector<std::byte> reference_row()
+    std::vector<std::byte> reference_row(u32 style_field = 0x2c)
     {
         std::vector<std::byte> out;
-        words(&out, { kBase + kHeader + 0x2c, kNameStyle, 0, 0 });
+        words(&out, { kBase + kHeader + style_field, kNameStyle, 0, 0 });
         return out;
     }
 
@@ -72,9 +72,25 @@ namespace
         return out;
     }
 
-    Overlay make(std::vector<std::byte> block)
+    // The older packed record: sixteen bytes of 6, then the same fields 0x10 earlier, then its cell and node.
+    constexpr u32 kPackedCell = 40;
+    constexpr u32 kPackedNode = 44;
+
+    std::vector<std::byte> packed_structure()
     {
-        auto overlay = Overlay::from_bytes(build_file(5, { { names() }, { block }, { symbol_row(), { }, reference_row() } }, { }), std::nullopt);
+        std::vector<std::byte> out(16, std::byte { 6 });
+        words(&out, { 1, 20, 16, 0 }); // parameters and the style field
+        append_u16(&out, 1);           // first
+        append_u16(&out, 0);           // count
+        words(&out, { kBase + kPackedCell, kBase + kPackedNode });
+        words(&out, { 0, 1, std::bit_cast<u32>(1.0f) });
+        REQUIRE(out.size() == kPackedNode + 12);
+        return out;
+    }
+
+    Overlay make(std::vector<std::byte> block, u32 style_field = 0x2c)
+    {
+        auto overlay = Overlay::from_bytes(build_file(5, { { names() }, { block }, { symbol_row(), { }, reference_row(style_field) } }, { }), std::nullopt);
         REQUIRE(overlay.has_value());
         return std::move(*overlay);
     }
@@ -103,6 +119,25 @@ TEST_CASE("textures expose parameters, style and node")
     CHECK(t.node->first == 0);
     CHECK(t.node->second == 12);
     CHECK(t.node->scale == 30.0f);
+}
+
+TEST_CASE("textures in the older packed record read the same fields")
+{
+    const auto overlay = make(packed_structure(), 0x1c);
+    const auto items = read_textures(&overlay, &overlay.common());
+    REQUIRE(items.size() == 1);
+    REQUIRE(items[0].texture.has_value());
+
+    const auto& t = *items[0].texture;
+    CHECK(t.table[0] == 6);
+    CHECK(t.table[15] == 6);
+    CHECK(t.parameters[1] == 20);
+    CHECK(t.style == "Sty");
+    CHECK(t.first == 1);
+    CHECK(t.count == 0);
+    REQUIRE(t.node.has_value());
+    CHECK(t.node->address == kBase + kPackedNode);
+    CHECK(t.node->second == 1);
 }
 
 TEST_CASE("texture edge cases")

@@ -7,8 +7,9 @@
 // example).
 //
 // The record, in order: sixteen u16 (`table`), three u32 (`parameters`), a pointer to the style item, u16
-// `first`, u16 `count`, then, when `first` is non-zero, a pointer to the three-word node. Observations below
-// cover the 806 textures of a full install.
+// `first`, u16 `count`, then, when `first` is non-zero, a pointer to the three-word node. Two items of one shipped
+// file use an older packed record: the table is sixteen bytes of 6, and the fields after it sit 0x10 earlier.
+// Observations below cover the 808 textures of a full install.
 #pragma once
 
 #include "core/types.hpp"
@@ -36,11 +37,11 @@ namespace rct3::ovl::texture
 
     struct Texture
     {
-        /// Sixteen 16-bit values at the start of the record, 7 in every file seen. No reader was found, so their
+        /// Sixteen values at the start of the record: 7 in every file seen, 6 in the packed record. No reader was found, so their
         /// purpose is not confirmed.
         std::array<u16, 16> table { };
         /// Three words after the table: {0 or 1 or 2, 4 or 8 or 12, 0 or 13 or 16}. The first equals `first`
-        /// and the second is 4 + 4 * `first` in every file seen (so they hold no extra information). The
+        /// and the second is 4 + 4 * `first` in every file seen (20 in the packed record). The
         /// third is 0 for a few interface textures, 13 for water and environment cube-map textures and 16 for
         /// ordinary ones; what the engine does with it is not confirmed.
         std::array<u32, 3> parameters { };
@@ -57,7 +58,7 @@ namespace rct3::ovl::texture
     };
 
     /// Textures of one part of an overlay: pointer symbols tagged "tex". Views in the result point into the
-    /// overlay's bytes. Two old-format items in one file use a different record and read as unreadable.
+    /// overlay's bytes. Both record layouts are read.
     [[nodiscard]] std::vector<TextureItem> read_textures(const Overlay* overlay, const Part* part);
 
 } // namespace rct3::ovl::texture

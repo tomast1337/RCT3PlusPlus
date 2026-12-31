@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <doctest/doctest.h>
 #include <string>
 #include <vector>
@@ -139,7 +140,7 @@ TEST_CASE("animal care: an enclosure smaller than one animal of its species want
     CHECK_FALSE(world.registry.get<AnimalCare>(small).cramped);
 }
 
-TEST_CASE("animal care: water is room only as far as an animal uses it, and hard ground makes a poorer habitat")
+TEST_CASE("animal care: water is room only as far as an animal uses it, hard ground makes a poorer habitat, and plants count for nothing")
 {
     const auto habitat_in = [](EnclosureSite site, i32 water_use) {
         SimWorld world;
@@ -155,8 +156,9 @@ TEST_CASE("animal care: water is room only as far as an animal uses it, and hard
     const f32 swimmer = habitat_in({ .tiles = 100, .plants = 20, .water = 50 }, 20);
     const f32 walker = habitat_in({ .tiles = 100, .plants = 20, .water = 50 }, 0);
     CHECK(land == doctest::Approx(1));
-    CHECK(swimmer == doctest::Approx(0.8f * 0.7f + 0.2f));
-    CHECK(walker == doctest::Approx(0.8f * 0.5f + 0.2f));
+    CHECK(habitat_in({ .tiles = 100 }, 0) == doctest::Approx(1));
+    CHECK(swimmer == doctest::Approx(0.7f));
+    CHECK(walker == doctest::Approx(0.5f));
     // Concrete over half the ground (-1 a tile) halves the whole; natural ground (0 or more) takes nothing.
     CHECK(habitat_in({ .tiles = 100, .plants = 20, .ground = -50 }, 0) == doctest::Approx(0.5f));
     CHECK(habitat_in({ .tiles = 100, .plants = 20, .ground = 30 }, 0) == doctest::Approx(1));
@@ -171,8 +173,8 @@ TEST_CASE("animal care: a social animal alone loses health it does not mend, whe
     const entt::entity lone = animal(&world, "zebu", "", 10, 16, { 2, 0, 2 });
     auto& r = world.registry;
     r.get<Animal>(lone).health = { 1 };
-    run(&world, &ground, kRoomy, kAnimalRates.lonely.value * 2);
-    CHECK(r.get<Animal>(lone).loneliness.value >= 1);
+    run(&world, &ground, kRoomy, 300);
+    CHECK(r.get<Animal>(lone).loneliness.value == doctest::Approx(0.8f));
     CHECK(r.get<Animal>(lone).health.value < 0.8f);
 
     SimWorld herd_world;
@@ -180,7 +182,7 @@ TEST_CASE("animal care: a social animal alone loses health it does not mend, whe
     std::vector<entt::entity> herd;
     for (i32 i = 0; i < 5; ++i)
         herd.push_back(animal(&herd_world, "zebu", "", 10, 16, { 2, 0, static_cast<f32>(i) + 1 }));
-    run(&herd_world, &ground, kRoomy, kAnimalRates.lonely.value * 2);
+    run(&herd_world, &ground, kRoomy, 300);
     CHECK(herd_world.registry.get<Animal>(herd[0]).loneliness.value == 0);
     CHECK(herd_world.registry.get<Animal>(herd[0]).health.value > 0.9f);
 }
@@ -362,12 +364,44 @@ TEST_CASE("animal care: animals of a species differ a little in appetite and soc
         appetites.push_back(care.appetite);
     }
     CHECK(std::ranges::min(appetites) != std::ranges::max(appetites));
-    // A hungrier animal is hungry sooner.
+}
+
+TEST_CASE("animal care: an animal is content with a herd of its kind up to a size by its sociability, and a few others")
+{
+    // Sociability 10 welcomes a herd of 8, itself among them, and 3 of other kinds.
+    CHECK(contentment(10, { }).value == doctest::Approx(0.5f));
+    CHECK(contentment(10, { .own = 7 }).value == doctest::Approx(1));
+    CHECK(contentment(10, { .own = 8 }).value == doctest::Approx(0.95f)); // One beyond the herd
+    bool annoyed = true;
+    CHECK(contentment(10, { .others = 3 }, &annoyed).value == doctest::Approx(0.5f + 0.1f * std::pow(3.0f, 1.1f)));
+    CHECK_FALSE(annoyed);
+    CHECK(contentment(10, { .others = 4 }, &annoyed).value == doctest::Approx(0.5f + 0.1f * std::pow(3.0f, 1.1f) - 1.0f / 3));
+    CHECK(annoyed);
+    // The most sociable wants company most: alone it is not content at all, and its own young cheer it.
+    CHECK(contentment(20, { }).value == doctest::Approx(0));
+    CHECK(contentment(20, { .own = 1, .family = 1 }).value == doctest::Approx(0.25f + 0.3f));
+    CHECK(contentment(20, { .own = 2, .family = 2, .young = true }).value == doctest::Approx(0.25f * std::pow(2.0f, 0.7f) + 0.4f));
+    CHECK(contentment(20, { .own = 2, .family = 1, .young = true }).value == doctest::Approx(0.25f * std::pow(2.0f, 0.7f) + 0.3f));
+}
+
+TEST_CASE("animal care: hunger grows at the same pace whatever the appetite, and a tenth as fast asleep")
+{
     SimWorld world;
-    const Animal any_animal;
-    const entt::entity big = add_animal(&world, &any_animal, { });
-    const entt::entity small = add_animal(&world, &any_animal, { });
-    world.registry.emplace<AnimalCare>(big, AnimalCare { .appetite = 15 });
-    world.registry.emplace<AnimalCare>(small, AnimalCare { .appetite = 5 });
-    CHECK(hungry_after(&world.registry, big) < hungry_after(&world.registry, small));
+    const AnimalGround ground = pen();
+    const entt::entity big = animal(&world, "zebu", "", 10, 10, { 2, 0, 2 });
+    const entt::entity small = animal(&world, "zebu", "", 10, 10, { 3, 0, 3 });
+    auto& r = world.registry;
+    r.get<AnimalCare>(big).appetite = 15;
+    r.get<AnimalCare>(small).appetite = 5;
+    run(&world, &ground, kRoomy, 60);
+    CHECK(r.get<Animal>(big).hunger.value == doctest::Approx(60 / kAnimalRates.hungry.value));
+    CHECK(r.get<Animal>(small).hunger.value == doctest::Approx(r.get<Animal>(big).hunger.value));
+    // Asleep beside the troughs it reached.
+    Animal& sleeper = r.get<Animal>(big);
+    sleeper.job = AnimalJob::Sleeping;
+    sleeper.goal = r.get<Pose>(big).position;
+    sleeper.busy = { 1000 };
+    const f32 before = sleeper.hunger.value;
+    run(&world, &ground, kRoomy, 60);
+    CHECK(sleeper.hunger.value - before == doctest::Approx(0.1f * 60 / kAnimalRates.hungry.value).epsilon(0.02));
 }

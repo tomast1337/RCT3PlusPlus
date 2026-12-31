@@ -53,17 +53,25 @@ namespace rct3::simulation
         return care == nullptr || kind == nullptr || care->house.empty() || kind->kind.empty() || same_kind(care->house, kind->kind);
     }
 
-    i32 wanted_company(const entt::registry* r, entt::entity animal)
+    units::Share contentment(i32 sociability, Company company, bool* annoyed)
     {
-        const auto* care = r->try_get<AnimalCare>(animal);
-        return care != nullptr ? (care->sociability + kCare.per_companion / 2) / kCare.per_companion : 1;
-    }
-
-    units::Seconds hungry_after(const entt::registry* r, entt::entity animal)
-    {
-        const auto* care = r->try_get<AnimalCare>(animal);
-        // The middle appetite, 10, as hungry as kAnimalRates says.
-        return { care != nullptr ? kAnimalRates.hungry.value * 10.0f / static_cast<f32>(std::max(care->appetite, 1)) : kAnimalRates.hungry.value };
+        // As measured from the original's saves (#384): a herd of its kind up to a size growing with its sociability is
+        // welcome, and of other kinds half as many; those beyond take more away than the welcome ones add.
+        const f64 w = std::clamp(sociability, 0, 20);
+        const f64 e = 1.5 - 0.04 * w;
+        const auto herd = static_cast<i32>(std::floor(std::pow(8.0, w / 10) + 1e-9));
+        const auto by = [e](i32 n) { return std::pow(static_cast<f64>(n), e); };
+        const i32 own = std::min(company.own, herd - 1);
+        const i32 others = std::min(company.others, (herd - 1) / 2);
+        f64 content = std::max(0.0, std::min(1.2, 1 - 0.05 * w + 0.25 * by(own)) - 0.25 * by(company.own - own));
+        content += 0.1 * by(others) - by(company.others - others) / 3;
+        if (company.young)
+            content += company.family >= 2 ? 0.4 : company.family == 1 ? 0.3 : 0.0;
+        else
+            content += 0.3 * company.family;
+        if (annoyed != nullptr)
+            *annoyed = company.others > others;
+        return { static_cast<f32>(std::clamp(content, 0.0, 1.0)) };
     }
 
     units::Share most_health(const entt::registry* r, entt::entity animal)
@@ -182,7 +190,6 @@ namespace rct3::simulation
         // The room each enclosure's animals want, and how many there are of each species, out of their crates.
         const auto settled = [](const Animal& a) { return a.enclosure && a.job != AnimalJob::Crated; };
         std::map<std::pair<i32, std::string>, std::pair<i32, i32>> kinds; // Most space and head count, by enclosure and species
-        std::map<i32, i32> heads;
         const auto animals = r.view<Animal, AnimalCare>();
         for (const auto [e, animal, care] : animals.each())
             if (settled(animal))
@@ -190,7 +197,6 @@ namespace rct3::simulation
                 auto& [space, count] = kinds[{ *animal.enclosure, animal.species }];
                 space = std::max(space, care.space);
                 ++count;
-                ++heads[*animal.enclosure];
             }
         std::map<i32, f32> wanted;
         for (const auto& [at, kind] : kinds)
@@ -219,11 +225,9 @@ namespace rct3::simulation
                 // Its water is room only as far as it makes use of it; hard ground takes from the whole.
                 const i32 usable = site.tiles - site.water + std::min(site.water, care.water_use);
                 const f32 room = want > 0 ? std::min(1.0f, static_cast<f32>(usable) / want) : 1.0f;
-                const f32 planted = site.tiles > 0 ? std::min(1.0f, static_cast<f32>(site.plants) / (static_cast<f32>(site.tiles) * kCare.plants_per_tile)) : 0.0f;
+                // Plants count for nothing, as measured from the original's saves (#384).
                 const f32 land = site.tiles > 0 ? std::clamp(1 + site.ground / static_cast<f32>(site.tiles), 0.0f, 1.0f) : 1.0f;
-                care.habitat = { ((1 - kCare.planting.value) * room + kCare.planting.value * planted) * land };
-                const i32 others = heads[in] - kinds[{ in, animal.species }].second;
-                care.annoyed = wanted_company(&r, e) <= 1 && others > kCare.crowd;
+                care.habitat = { room * land };
                 care.cramped = site.tiles > 0 && site.tiles < care.space;
                 care.crowded = site.tiles > 0 && static_cast<f32>(usable) < want;
             }

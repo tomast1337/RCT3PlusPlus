@@ -49,6 +49,7 @@ namespace rct3::simulation
         f32 roomy = 120;                      ///< Tiles past which a bigger enclosure looks no better
         f32 watery = 0.15f;                   ///< Of its tiles under water, past which more water looks no better
         i32 lively = 4;                       ///< Animals past which more look no livelier
+        f32 plants_per_tile = 0.2f;           ///< Plants for each tile of an enclosure that looks fully planted
         units::Share size_weight { 0.3f };    ///< Of the habitat's look, its size
         units::Share plants_weight { 0.25f }; ///< Its plants
         units::Share water_weight { 0.15f };  ///< Its water

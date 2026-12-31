@@ -3,7 +3,7 @@
 // Each thought has a face before it: grinning when glad, plain when neither, red when put out. Guests dropped in the
 // game's Chequered Flag go round until one has a few thoughts; their window's thoughts page shows a face before
 // each. Then three messages telling thoughts are posted, a glad one, a plain one and a complaint, and the message
-// drawer shows each with its face, and the guest list a face by how happy each guest is.
+// drawer shows each with its face, and the guest list a face by how happy each guest is (one held glum and one glad).
 //
 //   ./nob script scripts/tests/thought_moods.ts -- --no-audio
 
@@ -53,6 +53,22 @@ const bands = () => {
     ];
 };
 log("bands", JSON.stringify(bands()));
+// Guests here hardly stray from the middle third, as in the original, so the editor holds one glum and one glad.
+const walked = people.list().filter((p) => !p.staff && p.state !== undefined);
+expect(walked.length >= 2, "two guests the simulation walks");
+keys.press("F12");
+await until(() => editor.shown(), 60, "the editor among the developer windows");
+for (const [p, level] of [
+    [walked[0], 0.3], // Glum, not so glum they go home
+    [walked[1], 0.9],
+] as const) {
+    editor.pick(p.index);
+    await frames(2);
+    expect(editor.set("happiness", level), "happiness set");
+    editor.hold("happiness", true);
+}
+keys.press("F12");
+await until(() => !editor.shown(), 60, "the editor hidden");
 await park.advanceUntil(() => bands().every((n) => n > 0), 1800, "guests in each third of happiness");
 log("bands", JSON.stringify(bands()));
 await ui.click(`tools/Management/${must(ui.children("tools/Management"), "tools/Management shown")[0]}`);

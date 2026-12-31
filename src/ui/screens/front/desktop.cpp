@@ -101,6 +101,28 @@ namespace rct3::ui::screens::front
         desktop_.root().add<career::CareerDialog>(std::string(kCareersName), &style_.careers, *career::build_career_dialog(layout, &strings_), &strings_);
     }
 
+    std::optional<PeepDesigner&> FrontEnd::peep_designer() const
+    {
+        return desktop_.root().find_as<PeepDesigner>(kPeepDesignerName);
+    }
+
+    void FrontEnd::open_peep_designer()
+    {
+        if (auto open = peep_designer())
+        {
+            desktop_.root().raise(&*open);
+            return;
+        }
+        const InterfaceLayout* layout = setup_.layout;
+        if (layout == nullptr)
+            layout = &builtin_layout();
+        auto held = build_peep_designer(layout, &strings_);
+        if (!held)
+            return;
+        ++peep_designers_opened_;
+        desktop_.root().add<PeepDesigner>(std::string(kPeepDesignerName), &style_.designer, std::move(*held), layout, &strings_, random::Seed { .value = setup_.seed.value + peep_designers_opened_ });
+    }
+
     career::CareerBoard& FrontEnd::open_career_board(std::vector<career::CareerBoardScenario> scenarios, usize picked)
     {
         if (auto dialog = career_dialog())
@@ -170,6 +192,9 @@ namespace rct3::ui::screens::front
                     break;
                 case FrontAction::NewCustomScenario:
                     open_files(request->action, config::UserFolder::NewScenarios);
+                    break;
+                case FrontAction::PeopleDesigner:
+                    open_peep_designer();
                     break;
                 case FrontAction::Quit:
                     ask_quit();

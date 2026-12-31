@@ -55,6 +55,8 @@ namespace rct3::scene
         scene.picture_seed = setup.picture_seed;
         scene.options_file = std::move(setup.options_file);
         scene.careers.data = setup.data;
+        scene.designer.data = setup.data;
+        scene.designer.game_saves = setup.game_saves;
         scene.saves.data = std::move(setup.data);
         scene.saves.game_saves = std::move(setup.game_saves);
         if (scene.options_file)
@@ -88,7 +90,9 @@ namespace rct3::scene
         front.twelve_hour = front.choices.language == ui::kDefaultLanguage;
         front.open_options = setup.reload;
         front.settled = setup.reload;
-        scene.live->front.emplace(&desktop, ui::screens::front::FrontEndStyle { skins::options_dialog_style(&scene.assets.palette), skins::question_box_style(&scene.assets.palette), skins::file_dialog_style(&scene.assets.palette), skins::career_dialog_style(&scene.assets.palette), skins::career_board_style(&scene.assets.palette), skins::tutorial_picker_style(&scene.assets.palette), skins::front_screen_round() }, &*scene.assets.strings, &scene.live->options, std::move(front));
+        front.seed = { .value = setup.picture_seed };
+        scene.live->front.emplace(
+            &desktop, ui::screens::front::FrontEndStyle { skins::options_dialog_style(&scene.assets.palette), skins::question_box_style(&scene.assets.palette), skins::file_dialog_style(&scene.assets.palette), skins::career_dialog_style(&scene.assets.palette), skins::career_board_style(&scene.assets.palette), skins::tutorial_picker_style(&scene.assets.palette), skins::peep_designer_style(&scene.assets.palette), skins::front_screen_round() }, &*scene.assets.strings, &scene.live->options, std::move(front));
         return scene;
     }
 
@@ -115,6 +119,7 @@ namespace rct3::scene
             if (files.folder == config::UserFolder::NewScenarios)
                 scene->game_to_play.folder = config::UserFolder::Scenarios;
         }
+        update_peep_designer_view(&scene->designer, front.peep_designer(), front.peep_designers_opened(), &*scene->assets.install, elapsed);
         update_career_browser(device, &scene->careers, &*scene->live->front, &*scene->assets.strings, &*scene->assets.install);
         if (auto park = std::exchange(scene->careers.park, std::nullopt))
         {
@@ -214,6 +219,7 @@ namespace rct3::scene
 
     void draw_front_end_scene(render::Device* device, FrontEndScene* scene)
     {
+        draw_peep_designer_view(device, &scene->designer, scene->live->front->peep_designer(), &*scene->assets.install, scale_for(device, scene));
         scene->list.clear();
         scene->list.set_scale(scale_for(device, scene));
         static const ui::font::FontSet kNoFonts;
@@ -232,6 +238,7 @@ namespace rct3::scene
         destroy_slideshow_view(device, &scene->slideshow);
         destroy_save_browser(device, &scene->saves);
         destroy_career_browser(device, &scene->careers);
+        destroy_peep_designer_view(device, &scene->designer);
         ui::destroy_interface_assets(device, &scene->assets);
         *scene = { };
     }

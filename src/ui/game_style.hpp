@@ -24,6 +24,7 @@
 #include "ui/screens/dialogs/about.hpp"
 #include "ui/screens/dialogs/files.hpp"
 #include "ui/screens/find_game.hpp"
+#include "ui/screens/front/peep_designer.hpp"
 #include "ui/screens/front/screen.hpp"
 #include "ui/screens/info/panel.hpp"
 #include "ui/screens/management/window.hpp"
@@ -608,6 +609,19 @@ namespace rct3::ui::game_skins
     }
 
     /// The window that picks a career in the game's frame, its rows framed like edit boxes.
+    /// The peep designer in the game's frame, its headings in the accent colour, the member on the paper.
+    [[nodiscard]] inline screens::front::PeepDesignerStyle peep_designer_style(const Palette* p)
+    {
+        return {
+            .window = window_style(p),
+            .question = question_box_style(p),
+            .icon = "AvatarEditor_TitleIcon",
+            .text_colour = p->text,
+            .heading_colour = p->accent,
+            .preview_back = p->stripe,
+        };
+    }
+
     [[nodiscard]] inline screens::career::CareerDialogStyle career_dialog_style(const Palette* p)
     {
         screens::career::CareerDialogStyle s;

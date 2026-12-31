@@ -21,6 +21,7 @@
 #include "ui/screens/career/picker.hpp"
 #include "ui/screens/dialogs/about.hpp"
 #include "ui/screens/dialogs/files.hpp"
+#include "ui/screens/front/peep_designer.hpp"
 #include "ui/screens/front/screen.hpp"
 #include "ui/screens/info/panel.hpp"
 #include "ui/screens/loading_screen.hpp"
@@ -138,6 +139,8 @@ namespace rct3::ui
             screens::dialogs::kSaveFilePart,
             kLoadingPart,
             screens::front::kFrontPart,
+            screens::front::kPeepDesignerPart,
+            screens::front::kPeepNamePart,
             // The options and career windows, the park's messages and ride camera.
             screens::options::kOptionsPart,
             screens::career::kCareerPickerPart,
@@ -947,6 +950,10 @@ namespace rct3::ui
         // ── 5. The front screen's menus ──
         if (const auto front = screens::front::read_front_menus(layout); !front)
             return std::unexpected(front.error());
+        if (const auto designer = screens::front::build_peep_designer(layout, nullptr); !designer)
+            return std::unexpected(designer.error());
+        if (const auto prompt = screens::front::build_peep_name(layout, nullptr); !prompt)
+            return std::unexpected(prompt.error());
 
         // ── 6. The loading screen ──
         if (const auto view = screens::loading_screen::build_view(layout, &builtin_palette()); !view)

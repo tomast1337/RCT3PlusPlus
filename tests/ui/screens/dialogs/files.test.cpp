@@ -66,7 +66,7 @@ namespace
         }
     };
 
-    save::SaveSummary park()
+    save::SaveSummary park_summary()
     {
         save::SaveSummary s;
         s.park_name = "Hilltop";
@@ -98,7 +98,7 @@ TEST_CASE("rows fill in as the files are read, the line under the list counting 
     CHECK(f.dialog->row_lines(0)[0] == u"<Scanning...>");
     CHECK(f.dialog->status().text == u"Reading 1 / 2");
 
-    const save::SaveSummary summary = park();
+    const save::SaveSummary summary = park_summary();
     f.dialog->set_summary(0, summary, 7);
     CHECK(f.dialog->row_lines(0)[0] == u"Hilltop");
     CHECK(f.dialog->row_lines(0)[1] == u"2 Sec, Season 3  10:00 am");

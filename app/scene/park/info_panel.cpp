@@ -263,7 +263,7 @@ namespace rct3::scene::park
                 f.stall = &scene->rides.stalls[ref.index];
                 f.common = &f.stall->base;
                 if (const rct3::park::BuildItem* kind = selling_kind(scene, f.stall))
-                    for (const rct3::park::BuildItem::Goods& g : kind->goods)
+                    for (const rct3::park::BuildItem::Goods& g : scene->build.offer.goods(kind))
                         f.offers.push_back(std::format("{}:cid", g.item));
                 // A custom stall's own kind sells nothing; it sells as another kind the player picks.
                 if (const rct3::park::BuildItem* own = stall_kind(&scene->build, f.stall->base.symbol, f.stall->base.overlay_path); own != nullptr && own->goods.empty())
@@ -968,7 +968,7 @@ namespace rct3::scene::park
                 edit.edit = StallEdit::SellAs;
                 edit.text = std::format("{}:sta", kind.symbol);
                 edit.overlay = kind.overlay;
-                for (const rct3::park::BuildItem::Goods& g : kind.goods)
+                for (const rct3::park::BuildItem::Goods& g : scene->build.offer.goods(&kind))
                     edit.items.push_back({ .kind_symbol = std::format("{}:cid", g.item), .price = { g.price }, .name = "%ME%" });
             }
             else if (const auto item = ui::screens::info::listed(change->id, ItemPrice))
@@ -978,9 +978,12 @@ namespace rct3::scene::park
             else if (const auto added = ui::screens::info::listed(change->id, ItemAdd))
             {
                 const rct3::park::BuildItem* kind = selling_kind(scene, stall);
-                if (kind == nullptr || *added >= kind->goods.size())
+                if (kind == nullptr)
                     return;
-                const rct3::park::BuildItem::Goods& g = kind->goods[*added];
+                const std::vector<rct3::park::BuildItem::Goods> goods = scene->build.offer.goods(kind);
+                if (*added >= goods.size())
+                    return;
+                const rct3::park::BuildItem::Goods& g = goods[*added];
                 // shortcut: it goes on at its kind's own price, as a new stall's items do; upgrade alongside them.
                 edit.edit = StallEdit::AddItem;
                 edit.items = { { .kind_symbol = std::format("{}:cid", g.item), .price = { g.price }, .name = "%ME%" } };

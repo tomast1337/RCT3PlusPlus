@@ -35,9 +35,9 @@ namespace rct3::scene::park::frame
     /// are read or when they lack it.
     [[nodiscard]] std::optional<usize> content_item(const save::model::ParkModel* park_model, const BuildMenus* build, u64 id);
 
-    /// The string key of the name of the park's content entry `id`, as its build list or path style names it;
-    /// empty when neither is known.
-    [[nodiscard]] std::string_view content_name(const save::model::ParkModel* park_model, const BuildMenus* build, const ParkFootpaths* footpaths, u64 id);
+    /// The string key of the name of the park's content entry `id`, as its build list, path style or carried item
+    /// names it; empty when none is known.
+    [[nodiscard]] std::string_view content_name(const save::model::ParkModel* park_model, const BuildMenus* build, const ParkFootpaths* footpaths, const rct3::park::CarriedKinds* carried, u64 id);
 
     /// The attraction whose saved id is `id`, as messages name their subject.
     [[nodiscard]] std::optional<rct3::park::AttractionRef> attraction_with(const save::model::RideModel* rides, u64 id);

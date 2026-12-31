@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <format>
 #include <utility>
 
 namespace rct3::simulation
@@ -88,6 +89,14 @@ namespace rct3::simulation
                 const auto item = std::ranges::find_if(catalogue, [&](const rct3::park::BuildItem& i) { return i.kind == BuildKind::Scenery && strings::equals_ignoring_case(i.symbol, e.symbol) && strings::equals_ignoring_case(i.overlay, e.overlay_stem); });
                 if (item != catalogue.end() && rct3::park::researchable(&*item))
                     items.push_back({ .id = e.id, .area = ResearchArea::Scenery, .cost = { std::min<i64>(std::llround(static_cast<f64>(item->price.value) * t.scenery_cost_per_price), t.scenery_cost_cap.value) } });
+                continue;
+            }
+            if (e.kind == AssetKind::CarriedItem)
+            {
+                // Under the shops, when a stall kind sells it.
+                const auto sells = [&](const rct3::park::BuildItem& i) { return i.stall && std::ranges::any_of(i.goods, [&](const rct3::park::BuildItem::Goods& g) { return strings::equals_ignoring_case(std::format("{}:cid", g.item), e.symbol); }); };
+                if (std::ranges::any_of(catalogue, sells))
+                    items.push_back({ .id = e.id, .area = ResearchArea::Shops, .cost = t.other_cost });
                 continue;
             }
             if (e.kind != AssetKind::Attraction || e.hidden)

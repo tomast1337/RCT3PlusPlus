@@ -595,12 +595,10 @@ namespace rct3::save::model
         AnimalSpecies, ///< Zoo animals; these record only whether the park has unlocked them
         PathType,      ///< Path styles, named by the style's own name with no overlay
         QueueType,     ///< Queue styles, the same
-        /// What stalls sell, named by the item's symbol (`Burger:cid`) with no overlay.
-        // shortcut: its research flags are kept but not acted on: stalls offer every item of their kind, and research
-        // invents none. Saves do not settle the rule (every item a stall sells is marked hidden; a stall kind that
-        // may be built can list its own items as neither available nor invented while none stands). Check in game
-        // which items research brings and when a stall's items become available, then act on them in research_items
-        // and the stall's offers.
+        /// What stalls sell, named by the item's symbol (`Burger:cid`) with no overlay. One available and not invented
+        /// is to be researched, and stalls do not offer it until then; the hidden mark says nothing here (every item
+        /// a stall sells carries it), and a stall kind that may be built can list its own items as neither available
+        /// nor invented while none stands, so those stay on sale.
         CarriedItem,
     };
 

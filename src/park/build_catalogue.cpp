@@ -21,6 +21,7 @@
 #include "strings/unicode.hpp"
 
 #include <algorithm>
+#include <format>
 #include <map>
 #include <system_error>
 #include <utility>
@@ -722,6 +723,10 @@ namespace rct3::park
             at = std::max(at, s);
             if (e.kind == AssetKind::Scenery || e.kind == AssetKind::PathType || e.kind == AssetKind::QueueType)
                 flags_[k] = { .available = e.available, .invented = e.invented };
+            // Only an item to be researched is held back: one the park leaves out altogether stays on sale where its
+            // stall stands, as parks mark the items of stalls not yet placed so.
+            if (e.kind == AssetKind::CarriedItem && e.available && !e.invented)
+                uninvented_goods_.insert(e.symbol);
         }
     }
 
@@ -760,6 +765,15 @@ namespace rct3::park
             return true;
         const bool young = item->age == AnimalAge::YoungMale || item->age == AnimalAge::YoungFemale;
         return young ? rules.young : rules.adults;
+    }
+
+    std::vector<BuildItem::Goods> BuildOffer::goods(const BuildItem* stall) const
+    {
+        std::vector<BuildItem::Goods> out;
+        for (const BuildItem::Goods& g : stall->goods)
+            if (!uninvented_goods_.contains(std::format("{}:cid", g.item)))
+                out.push_back(g);
+        return out;
     }
 
     bool BuildOffer::offers_path(std::string_view name, bool names_category) const

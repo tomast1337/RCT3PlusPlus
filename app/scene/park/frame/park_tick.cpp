@@ -119,9 +119,9 @@ namespace rct3::scene::park::frame
                         continue;
                     using save::model::AssetKind;
                     const auto item = content_item(&scene->park_model, &scene->build, entry->id);
-                    const std::string_view key = entry->kind == AssetKind::Scenery ? simulation::kInventedSceneryKey : entry->kind == AssetKind::PathType ? simulation::kInventedPathKey : entry->kind == AssetKind::QueueType ? simulation::kInventedQueueKey : simulation::kInventedKey;
+                    const std::string_view key = entry->kind == AssetKind::Scenery ? simulation::kInventedSceneryKey : entry->kind == AssetKind::PathType ? simulation::kInventedPathKey : entry->kind == AssetKind::QueueType ? simulation::kInventedQueueKey : entry->kind == AssetKind::CarriedItem ? simulation::kInventedGoodsKey : simulation::kInventedKey;
                     // Named as its build list names it.
-                    const std::u16string_view name = assets->strings->get_ignoring_case(content_name(&scene->park_model, &scene->build, &scene->footpaths, entry->id));
+                    const std::u16string_view name = assets->strings->get_ignoring_case(content_name(&scene->park_model, &scene->build, &scene->footpaths, &scene->carried, entry->id));
                     simulation::park::post(&scene->park.messages, { .text_key = std::string(key), .subject_name = name.empty() ? entry->symbol : strings::to_utf8(name), .build_item = item });
                 }
                 if (scene->research.invented.size() != had)

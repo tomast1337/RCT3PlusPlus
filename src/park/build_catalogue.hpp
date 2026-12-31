@@ -26,6 +26,7 @@
 #include "ovl/animal/species.hpp"
 #include "ovl/overlay.hpp"
 #include "save/model/park.hpp"
+#include "strings/ascii.hpp"
 #include "units/units.hpp"
 
 #include <array>
@@ -33,6 +34,7 @@
 #include <filesystem>
 #include <map>
 #include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -271,6 +273,8 @@ namespace rct3::park
         /// only made available when the style `names_category` (the plain path and queue, which research
         /// never invents). Styles the park does not list may be laid.
         [[nodiscard]] bool offers_path(std::string_view name, bool names_category) const;
+        /// What the stall kind `stall` may sell here: its goods but those the park has still to invent.
+        [[nodiscard]] std::vector<BuildItem::Goods> goods(const BuildItem* stall) const;
         /// Hides every ride, shop and animal but those of `list`, as the coaster designer offers coasters only.
         void offer_rides_of(BuildList list)
         {
@@ -290,6 +294,7 @@ namespace rct3::park
         /// Of scenery and of path and queue styles (by "|name"), the park's flags: other entries can share a scenery
         /// item's name, such as a stall's.
         std::map<std::string, Flags, std::less<>> flags_;
+        std::set<std::string, strings::LessIgnoringCase> uninvented_goods_; ///< Carried items left to research, as `Burger:cid`
     };
 
 } // namespace rct3::park

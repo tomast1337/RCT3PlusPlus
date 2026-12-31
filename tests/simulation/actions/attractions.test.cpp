@@ -5,6 +5,7 @@
 #include "simulation/actions/action.hpp"
 #include "simulation/actions/queue.hpp"
 #include "simulation/park/finance.hpp"
+#include "simulation/research.hpp"
 
 #include <algorithm>
 #include <array>
@@ -189,6 +190,30 @@ TEST_CASE("a stall set down is a new attraction past every id, built closed, and
         CHECK(p.state.cash == units::Money { 98'000 } + rct3::park::demolish_refund(units::Money { 0 }, false));
         CHECK(check(&p.world, DemolishAttraction { .attraction = kTree + 7, .stall = true }).error() == Refusal::Missing);
     }
+}
+
+TEST_CASE("a stall does not sell an item the park has still to invent, and sells it once research invents it")
+{
+    Park p;
+    p.build_items[0].goods.push_back({ .item = "Soda", .price = 120 });
+    p.model.content.entries.push_back({ .kind = save::model::AssetKind::CarriedItem, .symbol = "Soda:cid", .available = true, .invented = false, .id = 7 });
+    const Action first { Park::at("booth", 1) };
+    REQUIRE(simulation::actions::apply(&p.world, &first));
+    REQUIRE(p.rides.stalls.size() == 1);
+    CHECK(std::ranges::none_of(p.rides.stalls[0].items, [](const save::model::StallItem& i) { return i.kind_symbol == "Soda:cid"; }));
+
+    // Research has it under the shops, and invents it.
+    const std::vector<simulation::ResearchItem> left = simulation::research_items(&p.model.content, p.build_items, { });
+    REQUIRE(left.size() == 1);
+    CHECK(left[0].id == 7);
+    CHECK(left[0].area == simulation::ResearchArea::Shops);
+    simulation::mark_invented(&p.model.content, { }, left[0].id);
+    CHECK(simulation::research_items(&p.model.content, p.build_items, { }).empty());
+
+    const Action second { Park::at("booth", 2) };
+    REQUIRE(simulation::actions::apply(&p.world, &second));
+    REQUIRE(p.rides.stalls.size() == 2);
+    CHECK(std::ranges::any_of(p.rides.stalls[1].items, [](const save::model::StallItem& i) { return i.kind_symbol == "Soda:cid"; }));
 }
 
 TEST_CASE("an attraction needs its item, room, and the money")

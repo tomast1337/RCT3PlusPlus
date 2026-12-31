@@ -115,6 +115,10 @@ TEST_CASE("a coaster goal names its figure and how many rides of which kind must
     CHECK(t.asked == u"Thrill at least: 6.5");
     c.coaster->value = 3;
     CHECK(goal_text(&c, &s, &kUnits, &kNoNames).asked == u"Thrill at least: 3");
+    c.coaster->value = 3.9999983f; // A whole rating stored a hair under
+    CHECK(goal_text(&c, &s, &kUnits, &kNoNames).asked == u"Thrill at least: 4");
+    c.coaster->value = 6.4567f;
+    CHECK(goal_text(&c, &s, &kUnits, &kNoNames).asked == u"Thrill at least: 6.46");
     CHECK(t.details == std::vector<std::u16string> { u"A coaster." });
 
     c.coaster->rides = 4;

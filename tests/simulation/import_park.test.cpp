@@ -290,6 +290,9 @@ TEST_CASE("a toilet or other facility joins a path on any side of it, near its h
         CHECK(simulation::import_facilities(&world, &rides, kind_of) == 0);
         world.paths.add({ 5 + dc, 5 + dr, 0 });
         CHECK(simulation::import_facilities(&world, &rides, kind_of) == 1);
+        // Its guests stand on that path's side towards it.
+        const auto& shop = world.registry.get<simulation::Shop>(world.registry.view<simulation::Shop>().front());
+        CHECK(shop.counter == glm::vec2 { -dc, -dr });
     }
 }
 
@@ -314,6 +317,7 @@ TEST_CASE("a facility follows the paths beside it as they change; one pulled dow
     const auto south = world.paths.add({ 5, 6, 0 });
     CHECK(simulation::relink_attractions(&world, &rides) == 1);
     CHECK(world.registry.get<simulation::Attraction>(e).entrance == south);
+    CHECK(world.registry.get<simulation::Shop>(e).counter == glm::vec2 { 0, -1 });
 
     rides.rides.front().base.demolished = true;
     CHECK(simulation::import_facilities(&world, &rides, kind_of) == 0);

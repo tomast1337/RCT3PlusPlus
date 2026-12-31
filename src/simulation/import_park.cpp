@@ -286,6 +286,13 @@ namespace rct3::simulation
             return entrance;
         }
 
+        /// The way from the path tile `entrance` to what stands beside it at `spot`, one long: its counter's side.
+        glm::vec2 counter_side(const PathNetwork* paths, NodeId entrance, const save::model::PlacementSpot* spot)
+        {
+            const PathTileSpot& tile = paths->nodes()[entrance.value].tile;
+            return { static_cast<f32>(spot->col - tile.col), static_cast<f32>(spot->row - tile.row) };
+        }
+
         /// The path in front of a stall placed at `spot`, on the side it serves; its turns point that side at -row,
         /// -col, +row, +col.
         std::optional<NodeId> stall_front(const PathNetwork* paths, const save::model::PlacementSpot* spot)
@@ -758,7 +765,11 @@ namespace rct3::simulation
             if (stall != rides->stalls.end() && stall->base.spot)
                 entrance = stall_front(&world->paths, &*stall->base.spot);
             else if (facility != rides->rides.end() && facility->kind == save::model::RideKind::Special && facility->base.spot)
+            {
                 entrance = facility_door(&world->paths, &*facility->base.spot);
+                if (auto* shop = r.try_get<Shop>(e); shop != nullptr && entrance)
+                    shop->counter = counter_side(&world->paths, *entrance, &*facility->base.spot);
+            }
             else if (auto* gallery = r.try_get<Gallery>(e); gallery != nullptr && facility != rides->rides.end())
                 if (const auto door = gallery_door(&world->paths, &*facility))
                 {
@@ -1043,9 +1054,8 @@ namespace rct3::simulation
             const bool broken = (stall.base.flags & save::model::AttractionCommon::kBrokenDown) != 0;
             r.emplace<Attraction>(e, Attraction { .kind = AttractionKind::Shop, .name = stall.base.name, .entrance = entrance, .price = sale->price, .open = stall.base.state == save::model::AttractionState::Open && !broken, .saved = stall.base.id });
             r.emplace<Upkeep>(e, Upkeep { .broken = broken, .inspect_every = std::nullopt, .break_in = units::Seconds { 0 } });
-            const PathTileSpot& tile = world->paths.nodes()[entrance->value].tile;
             Shop shop = sale->shop;
-            shop.counter = { static_cast<f32>(stall.base.spot->col - tile.col), static_cast<f32>(stall.base.spot->row - tile.row) };
+            shop.counter = counter_side(&world->paths, *entrance, &*stall.base.spot);
             r.emplace<Shop>(e, shop);
             ++added;
         }
@@ -1365,7 +1375,7 @@ namespace rct3::simulation
             const bool breaks = *product == Product::CashMachine;
             const bool broken = breaks && (ride.base.flags & save::model::AttractionCommon::kBrokenDown) != 0;
             r.emplace<Attraction>(e, Attraction { .kind = AttractionKind::Shop, .name = ride.base.name, .entrance = entrance, .price = units::Money { std::max<i64>(ride.ticket_price.value, 0) }, .open = ride.base.state == save::model::AttractionState::Open && !broken, .saved = ride.base.id, .running_cost = ride.base.running_cost });
-            r.emplace<Shop>(e, *product);
+            r.emplace<Shop>(e, Shop { .product = *product, .counter = counter_side(&world->paths, *entrance, &*ride.base.spot) });
             if (breaks)
                 r.emplace<Upkeep>(e, Upkeep { .broken = broken, .inspect_every = std::nullopt, .break_in = units::Seconds { 0 } });
             ++added;

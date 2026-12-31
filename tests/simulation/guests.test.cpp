@@ -219,6 +219,37 @@ TEST_CASE("a guest in need sets out only for a stall or toilet within reach, as 
         }
 }
 
+TEST_CASE("a stall near as the crow flies but a long walk away is within reach")
+{
+    Sandbox park;
+    // Out along one side and back along the other: four tiles across, over sixty to walk.
+    park.path({ 0, 0 }, { 30, 0 }).path({ 30, 1 }, { 30, 4 }).path({ 0, 4 }, { 29, 4 });
+    park.shop("Drinks", Product::Drink, { 0, 4 }, 0);
+    const auto guest = park.guest({ 0, 0 }, { .thirst = 0.9f });
+    park.run_seconds(6);
+    CHECK(park.world().registry.get<Errand>(guest).kind == ErrandKind::Heading);
+}
+
+TEST_CASE("a guest passes over a stall in reach with no way to it for one they can walk to")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 6, 0 });
+    // Nearer, but on paths of its own.
+    park.path({ 3, 3 }, { 3, 4 });
+    park.shop("Cut off", Product::Drink, { 3, 3 }, 0);
+    const auto joined = park.shop("Joined", Product::Drink, { 6, 0 }, 0);
+    std::vector<entt::entity> guests;
+    for (i32 i = 0; i < 20; ++i)
+        guests.push_back(park.guest({ 2, 0 }, { .thirst = 0.9f }));
+    auto& r = park.world().registry;
+    park.run_seconds(6);
+    for (const entt::entity g : guests)
+    {
+        CHECK(r.get<Errand>(g).kind == ErrandKind::Heading);
+        CHECK(r.get<Errand>(g).target == joined);
+    }
+}
+
 TEST_CASE("a guest does not go back to the stall they were at last until they have been somewhere else")
 {
     Sandbox park;

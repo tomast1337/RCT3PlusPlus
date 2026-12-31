@@ -252,6 +252,7 @@ namespace rct3::save::model
             constexpr std::string_view kPieceHolding = "HoldingTime";
             constexpr std::string_view kPieceCarTurn = "UserAngleDegrees";
             constexpr std::string_view kPieceTunnelLights = "TunnelLightColours";
+            constexpr std::string_view kSpiralLift = "SpiralLiftHillDistance";
             constexpr std::string_view kArmAngles = "RobotArmAngles";
             constexpr std::string_view kArmAnglesList = "Angles";
             constexpr std::string_view kArmAnglesSet = "Set";
@@ -288,6 +289,8 @@ namespace rct3::save::model
             constexpr std::string_view kLength = "Length";
             constexpr std::string_view kTrainSymbol = "RideTrainSymbolName";
             constexpr std::string_view kTrainOverlay = "RideTrainOverlayName";
+            constexpr std::string_view kCarVariant = "WhichRideCarSIVVariant";
+            constexpr std::string_view kWaterWaves = "TrackWaterWaveFactors";
             constexpr std::string_view kCarTrain = "RideTrainInstance";
             constexpr std::string_view kWhichCar = "WhichCar";
             constexpr std::string_view kCarCount = "NCars";
@@ -647,6 +650,7 @@ namespace rct3::save::model
                                 .speed_class = core::none_if_negative(f[id::kPieceSpeed].read_i32(-1)),
                                 .car_turn = static_cast<f32>(f[id::kPieceCarTurn].read_i32(0)),
                                 .tunnel_light_colour = f[id::kPieceTunnelLights].read_i32(kPaleTunnelLight),
+                                .raw_spiral_lift_distance = core::none_if_negative(f[id::kSpiralLift].number(-1)),
                             },
                             .next = f[id::kNext].ref(),
                             .prev = f[id::kPrev].ref(),
@@ -1220,6 +1224,9 @@ namespace rct3::save::model
                         .length = { tf[id::kLength].number() },
                         .symbol = tf[id::kTrainSymbol].text(),
                         .overlay_path = tf[id::kTrainOverlay].text(),
+                        .raw_flags = static_cast<u32>(tf[id::kFlags].integer()),
+                        .raw_reversed = tf[id::kReversed].boolean(),
+                        .raw_car_variant = tf[id::kCarVariant].read_i32(),
                     };
                     // Out on the water, its sailing; in any other state those fields hold leftovers.
                     if (t.state == TrainState::Roaming || t.state == TrainState::Returning)
@@ -1305,6 +1312,7 @@ namespace rct3::save::model
                             .position_valid = st[id::kStatPosValid].boolean() && pos.size() == 3,
                             .front_piece = live(st[id::kStatPiece]),
                             .rear_piece = live(st[id::kRearPiece]),
+                            .raw_flags = static_cast<u32>(cf[id::kFlags].integer()),
                         };
                         if (car.position_valid)
                         {
@@ -1321,6 +1329,7 @@ namespace rct3::save::model
                             return out;
                         };
                         car.orientation = vec3(st[id::kStatOrient]);
+                        car.raw_water_waves = vec3(cf[id::kWaterWaves]);
                         // Read on every car, though only a thrown one keeps it.
                         const Car::Wreck wreck { .position = vec3(cf[id::kWreckPos]), .velocity = vec3(cf[id::kWreckVelocity]), .spin = vec3(cf[id::kWreckSpin]), .left = { std::max(cf[id::kWreckLeft].number(), 0.0f) }, .landings = cf[id::kWreckLandings].read_i32() };
                         if (car.crash == CarCrash::Flying || car.crash == CarCrash::Burning)

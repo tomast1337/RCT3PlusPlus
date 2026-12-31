@@ -357,6 +357,9 @@ namespace rct3::save::model
         /// from the highest down. Pale yellow, as parks keep it, till the player paints them.
         /// shortcut: tunnel lights are not drawn; light tunnels in it once they are.
         i32 tunnel_light_colour = kPaleTunnelLight;
+        /// Of a piece of a spiral lift, as the park kept it (a few metres on the pieces seen, none on the rest).
+        /// shortcut: kept for later, not used; use it once its meaning is checked in game.
+        std::optional<f32> raw_spiral_lift_distance { };
         u32 segment = 0; ///< Index of the owning segment within Track::segments
     };
 
@@ -454,6 +457,10 @@ namespace rct3::save::model
         std::array<f32, 3> orientation { };
         ObjectId front_piece = 0;
         ObjectId rear_piece = 0;
+        /// As the park kept them: its flag bits and its three water wave factors (0 on most cars, near 1 on some
+        /// boats). shortcut: kept for later, not used; use them once their meaning is checked in game.
+        u32 raw_flags = 0;
+        std::array<f32, 3> raw_water_waves { };
         /// Of a car thrown off its track (crash Flying or Burning), how it flies or lies.
         struct Wreck
         {
@@ -491,6 +498,12 @@ namespace rct3::save::model
         std::string symbol { }; ///< Train design asset symbol
         std::string overlay_path { };
         std::vector<Car> cars { }; ///< Front to back
+        /// As the park kept them: its flag bits, whether it runs reversed, and which look of its cars it has (1 on
+        /// a few trains, 0 on the rest). shortcut: kept for later, not used; use them once trains run backwards and
+        /// their meaning is checked in game.
+        u32 raw_flags = 0;
+        bool raw_reversed = false;
+        i32 raw_car_variant = 0;
         /// Of a boat out on open water (Roaming or Returning), where it is and the way it sails.
         struct OffTrack
         {

@@ -14,6 +14,7 @@
 #include "scene/park/animal_sale.hpp"
 #include "scene/park/attraction_state.hpp"
 #include "scene/park/camera_controls.hpp"
+#include "scene/park/camera_recorder.hpp"
 #include "scene/park/debug_tab.hpp"
 #include "scene/park/deleting.hpp"
 #include "scene/park/footpaths.hpp"
@@ -297,6 +298,7 @@ namespace rct3::scene::park::frame
             money->floats = money_floats(scene, { view.width(), view.height() }, &currency, elapsed);
         }
         update_mixmaster(scene, assets);
+        update_camera_recorder(scene, assets, elapsed);
         if (const auto picked = update_park_map(device, &scene->map, &desktop, &scene->grid, &scene->camera, aspect(device), [&] { return map_people(scene->shown_people, &scene->sim); }, elapsed))
         {
             scene->camera.target = { picked->x, scene->camera.target.y, picked->y };

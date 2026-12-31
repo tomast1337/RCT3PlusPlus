@@ -69,6 +69,7 @@
 #include "ui/widgets/dropdown.hpp"
 #include "ui/widgets/edit_box.hpp"
 #include "ui/widgets/label.hpp"
+#include "ui/widgets/list_box.hpp"
 #include "ui/widgets/tickbox.hpp"
 
 #include <algorithm>
@@ -358,6 +359,15 @@ namespace rct3::scene
                     rows.push_back(std::move(cells));
                 }
                 found["rows"] = std::move(rows);
+            }
+            if (const auto* l = dynamic_cast<const ui::widgets::ListBox*>(core::as_pointer(w)); l != nullptr)
+            {
+                Json items = Json::array();
+                for (const std::u16string& item : l->items)
+                    items.push_back(strings::to_utf8(item));
+                found["items"] = std::move(items);
+                if (l->selected())
+                    found["selected"] = *l->selected();
             }
             if (!w->tooltip.empty())
                 found["tooltip"] = strings::to_utf8(w->tooltip);

@@ -45,6 +45,7 @@ namespace rct3::config
         WaterJetEffects, ///< water_jet_effects/: the player's own water jet effects
         Logs,            ///< logs/: a log of each run, ending with a crash report when it crashed
         Exports,         ///< exports/: what the player writes out of a park, such as its ledger
+        CameraFlights,   ///< camera_flights/: flights of the flying camera (park/camera_flight.hpp)
 
         Count_, ///< Number of folders; not a folder
     };

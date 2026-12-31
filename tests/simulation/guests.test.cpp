@@ -5,6 +5,7 @@
 #include "simulation/coaster.hpp"
 #include "simulation/guest_moods.hpp"
 #include "simulation/holding.hpp"
+#include "simulation/opinion.hpp"
 #include "simulation/parties.hpp"
 #include "simulation/race.hpp"
 #include "simulation/rides.hpp"
@@ -136,6 +137,49 @@ TEST_CASE("a stall serves four at once, and those who find it full go without an
     const auto late = park.guest({ 4, 0 }, { .thirst = 0.9f });
     CHECK(park.run_until([&] { return r.all_of<Thoughts>(late) && std::ranges::any_of(r.get<Thoughts>(late).recent, [](const Thought& t) { return t.kind == ThoughtKind::TooBusy; }); }, kTuning.facilities.served.value));
     CHECK(park.run_until([&] { return r.get<Errand>(late).kind == ErrandKind::Buying; }, 60));
+}
+
+TEST_CASE("a guest who finds a stall full makes it no less popular, one who wants nothing there does")
+{
+    for (const bool full : { true, false })
+    {
+        CAPTURE(full);
+        Sandbox park;
+        park.path({ 0, 0 }, { 4, 0 });
+        const auto stall = park.shop("Drinks", Product::Drink, { 4, 0 }, 100);
+        auto& r = park.world().registry;
+        std::vector<entt::entity> members;
+        for (i32 i = 0; i < 5; ++i)
+            members.push_back(park.guest({ 0, 0 }, { .thirst = full || i > 0 ? 0.9f : 0.0f }));
+        park.party(&members);
+        r.emplace<Opinion>(stall, Opinion { .popularity = 50 });
+        CHECK(park.run_until([&] { return r.get<Attraction>(stall).customers == kTuning.facilities.places; }, 60));
+        // Four served in turn, and with one turned away a step back.
+        Opinion took_four { .popularity = 50 };
+        for (i32 i = 0; i < 4; ++i)
+            took(&took_four);
+        CHECK((r.get<Opinion>(stall).popularity == took_four.popularity) == full);
+    }
+}
+
+TEST_CASE("a cash machine serves four at once too, each for a shorter turn")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 4, 0 });
+    const auto machine = park.shop("Cash", Product::CashMachine, { 4, 0 }, 0);
+    auto& r = park.world().registry;
+    std::vector<entt::entity> members;
+    for (i32 i = 0; i < 6; ++i)
+    {
+        members.push_back(park.guest({ 0, 0 }, { }));
+        r.get<Wallet>(members.back()) = { .cash = { 0 }, .bank = { 10'000 } };
+    }
+    park.party(&members);
+    const auto served = [&] { return std::ranges::count_if(members, [&](entt::entity m) { return r.get<Errand>(m).kind == ErrandKind::Buying && r.get<Errand>(m).target == machine; }); };
+    CHECK(park.run_until([&] { return served() > 0; }, 60));
+    CHECK(served() == kTuning.facilities.places);
+    park.run_seconds(kTuning.facilities.withdrawing.value + 1);
+    CHECK(served() == 0);
 }
 
 TEST_CASE("a guest goes for what they need most")

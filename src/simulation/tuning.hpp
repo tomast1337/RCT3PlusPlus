@@ -205,10 +205,13 @@ namespace rct3::simulation::tuning
         units::Seconds rise { 2.5f };       ///< Chosen by eye: getting up off a bench and stepping back to the path
         units::Chance watch_chance { 0.3 }; ///< Of stopping at a sight passed
         units::Seconds watch { 15 };
-        /// Measured from saves: a stall or toilet serves this many at once, each in a place of their own, and who finds all
-        /// taken goes without. On 17 parks one was seen full 108 times, and 5 times with one past that.
+        /// Measured from saves: a stall, toilet or cash machine serves this many at once, each in a place of their own, and
+        /// who finds all taken goes without. Stalls and toilets of 17 parks were seen full 108 times (106 of them on the
+        /// four most looked at), and 5 times with one past that.
         i32 places = 4;
-        units::Seconds served { 13 }; ///< Measured from saves: how long a guest has their place at a stall, 10 to 16 by stall
+        units::Seconds served { 13 };        ///< Measured from saves: how long a guest has their place at a stall, 10 to 16 by stall
+        units::Seconds withdrawing { 7.5f }; ///< Measured from saves: the same at a cash machine
+        units::Seconds paying { 1.25f };     ///< Measured from saves: the last of it, handing over the money or counting what the machine gave
         /// At a toilet or first aid, for a guest needing it fully. That it goes by the need is chosen by eye; at toilets it
         /// comes to about 15 a guest, as measured from saves.
         units::Seconds relief { 20 };

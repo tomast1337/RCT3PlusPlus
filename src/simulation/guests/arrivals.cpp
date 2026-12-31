@@ -293,8 +293,9 @@ namespace rct3::simulation::guests
                 // aid the longer the more they needed it. The rest of a party waits nearby (step_parties).
                 const auto need = [&](entt::entity m) { return r.all_of<Staff>(m) ? 0.0f : shop->product == Product::Toilet ? r.get<Needs>(m).bladder.value : shop->product == Product::FirstAid ? r.get<Mood>(m).nausea.value : 0.0f; };
                 // Its places taken by those being served; who finds none free goes without, whatever they need.
-                auto taken = std::ranges::count_if(r.view<const Errand>(), [&](entt::entity g) {
-                    const auto& theirs = r.get<Errand>(g);
+                const auto errands = r.view<const Errand>();
+                auto taken = std::ranges::count_if(errands, [&](entt::entity g) {
+                    const auto& theirs = errands.get<const Errand>(g);
                     return theirs.kind == ErrandKind::Buying && theirs.target == arrived[i];
                 });
                 const auto place_free = [&](entt::entity m) {
@@ -307,7 +308,8 @@ namespace rct3::simulation::guests
                     ++taken;
                     if (!r.all_of<Staff>(m))
                         r.emplace_or_replace<LastVisit>(m, LastVisit { arrived[i] });
-                    const units::Seconds turn { std::max(kTuning.facilities.served.value, needed * kTuning.facilities.relief.value) };
+                    const units::Seconds least = shop->product == Product::CashMachine ? kTuning.facilities.withdrawing : kTuning.facilities.served;
+                    const units::Seconds turn { std::max(least.value, needed * kTuning.facilities.relief.value) };
                     r.get<Errand>(m) = { .kind = ErrandKind::Buying, .target = arrived[i], .rest = ticks(turn.value), .turn = turn };
                     auto& stride = r.get<Stride>(m);
                     const NodeId at = *r.get<Attraction>(arrived[i]).entrance;
@@ -322,17 +324,27 @@ namespace rct3::simulation::guests
                     place(&paths, &stride, &pose);
                 };
                 // An inspector only stands at the counter a while; they judged its prices on the way.
-                // Each who goes away with nothing makes the stall less popular.
+                // Each who could have been served and goes away with nothing makes the stall less popular; those who find
+                // it full do not, as measured from saves.
                 auto* opinion = r.try_get<Opinion>(arrived[i]);
-                if (const f32 needed = need(guest); r.all_of<Staff>(guest) || (place_free(guest) && buy(&r, guest, arrived[i], shop, r.all_of<Member>(guest) ? Came::WithParty : Came::ByChoice, weather, now)))
-                    served(guest, needed);
-                else if (opinion != nullptr)
-                    turned_away(&*opinion);
+                const auto serve = [&](entt::entity m, Came came) {
+                    const f32 needed = need(m);
+                    if (!r.all_of<Staff>(m))
+                    {
+                        if (!place_free(m))
+                            return;
+                        if (!buy(&r, m, arrived[i], shop, came, weather, now))
+                        {
+                            if (opinion != nullptr)
+                                turned_away(&*opinion);
+                            return;
+                        }
+                    }
+                    served(m, needed);
+                };
+                serve(guest, r.all_of<Member>(guest) ? Came::WithParty : Came::ByChoice);
                 for (const entt::entity m : followers)
-                    if (const f32 needed = need(m); place_free(m) && buy(&r, m, arrived[i], shop, Came::WithParty, weather, now))
-                        served(m, needed);
-                    else if (opinion != nullptr)
-                        turned_away(&*opinion);
+                    serve(m, Came::WithParty);
             }
             else if (r.any_of<ParkGate, GuestSpawn>(arrived[i]))
             {

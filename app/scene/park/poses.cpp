@@ -154,10 +154,11 @@ namespace rct3::scene::park
             return kChatMotions[turn % kChatMotions.size()];
         }
 
-        /// How long a guest at a stall's counter has been there, by what is left of their turn.
-        f32 served_for(const simulation::Errand* errand)
+        /// How long a guest at a counter has been paying, or counting what a cash machine gave them: the last of their
+        /// turn. Below 0 while they still wait.
+        f32 paying_for(const simulation::Errand* errand)
         {
-            return simulation::kTuning.facilities.served.value - static_cast<f32>(errand->rest) * simulation::kTickSeconds;
+            return simulation::kTuning.facilities.paying.value - static_cast<f32>(errand->rest) * simulation::kTickSeconds;
         }
 
         /// What vendors do: serve a guest at their counter within kServeReach, then take their money; take the
@@ -191,9 +192,9 @@ namespace rct3::scene::park
         for (const auto [g, errand, pose] : scene->sim.registry.view<const simulation::Errand, const simulation::Pose>().each())
             if (errand.kind == simulation::ErrandKind::Buying)
             {
-                const f32 served = served_for(&errand);
-                const f32 half = simulation::kTuning.facilities.served.value / 2;
-                scene->serving_spots.push_back(served < half ? ServingSpot { pose.position, kServeMotion, served } : ServingSpot { pose.position, kTakeMoneyMotion, served - half });
+                const f32 paying = paying_for(&errand);
+                const f32 served = errand.turn.value - static_cast<f32>(errand.rest) * simulation::kTickSeconds;
+                scene->serving_spots.push_back(paying < 0 ? ServingSpot { pose.position, kServeMotion, served } : ServingSpot { pose.position, kTakeMoneyMotion, paying });
             }
         for (const auto [g, walk, pose] : scene->sim.registry.view<const simulation::RideWalk, const simulation::Pose>().each())
             if (!walk.off && walk.next == 1 && walk.pause.value > 0)
@@ -692,7 +693,7 @@ namespace rct3::scene::park
                 pose.motion = kTicketMotion;
                 pose.time = into_ticket_motion(ride_walk);
             }
-            // At a stall's counter: waiting while served, then paying. At a cash machine counting the money out. A
+            // At a stall's counter: waiting while served, then paying, or at a cash machine counting the money out. A
             // toilet or first aid they step into, out of sight while there, and step out of for the last of it.
             if (kind == simulation::ErrandKind::Buying && !walking)
             {
@@ -714,14 +715,9 @@ namespace rct3::scene::park
                     pose.motion = rct3::park::person::motion::kWalk;
                     pose.time = shown.paces[0] > 0 ? kIndoors * part / shown.paces[0] : 0.0f;
                 }
-                else if (product == simulation::Product::CashMachine)
+                else if (const f32 paying = paying_for(&errand); paying >= 0)
                 {
-                    pose.motion = kCountCashMotion;
-                    pose.time = into;
-                }
-                else if (const f32 paying = served_for(&errand) - simulation::kTuning.facilities.served.value / 2; paying >= 0)
-                {
-                    pose.motion = kTicketMotion;
+                    pose.motion = product == simulation::Product::CashMachine ? kCountCashMotion : kTicketMotion;
                     pose.time = paying;
                 }
             }

@@ -209,13 +209,12 @@ namespace rct3::ui::screens::management
                     out.details.push_back(spaced({ strings->get("VIPCondition_Arrives"), ascii(std::format("{}", d.day)), month_name(strings, d.month) }));
                 }
                 // 2. What they want to see, then what they put up with, each in a fixed order.
-                // How many of a kind of ride they want to visit, its own wording for one to three, and how exciting each.
-                const auto visits = [&](i32 n, std::array<std::string_view, 4> keys, f32 excitement) {
+                // How many of a kind of ride they want to visit, its own wording for one to three.
+                const auto visits = [&](i32 n, std::array<std::string_view, 4> keys) {
                     std::u16string visit(strings->get(n >= 1 && n <= 3 ? keys[static_cast<usize>(n - 1)] : keys[3]));
                     if (const auto at = visit.find(u"%d"); at != std::u16string::npos)
                         visit.replace(at, 2, ascii(std::format("{}", n)));
                     out.details.push_back(std::move(visit));
-                    out.details.push_back(spaced({ strings->get("VIPCondition_WithExcitementRatingOf"), ascii(std::format("{:.2f}", excitement)) }));
                 };
                 if (wants(T::kPool))
                     out.details.emplace_back(strings->get("VIPCondition_WantsToVisitPool"));
@@ -224,7 +223,10 @@ namespace rct3::ui::screens::management
                 if (wants(T::kThemedArea))
                     out.details.push_back(spaced({ strings->get("VIPCondition_WantsToVisitThemedArea"), names->theme ? names->theme(vip.theme) : std::u16string { } }));
                 if (wants(T::kCoasters))
-                    visits(vip.coasters_needed, { "VIPCondition_WantsToVisit1Rollercoaster", "VIPCondition_WantsToVisit2Rollercoasters", "VIPCondition_WantsToVisit3Rollercoasters", "VIPCondition_WantsToVisitXRollercoasters" }, vip.min_excitement);
+                {
+                    visits(vip.coasters_needed, { "VIPCondition_WantsToVisit1Rollercoaster", "VIPCondition_WantsToVisit2Rollercoasters", "VIPCondition_WantsToVisit3Rollercoasters", "VIPCondition_WantsToVisitXRollercoasters" });
+                    out.details.push_back(spaced({ strings->get("VIPCondition_WithExcitementRatingOf"), ascii(std::format("{:.2f}", vip.min_excitement)) }));
+                }
                 if (wants(T::kLitter))
                     out.details.push_back(labelled(strings->get("VIP_LitterTolerance"), band(strings, vip.litter_tolerance, { 15, 25, 40 })));
                 if (wants(T::kBreakdowns))
@@ -237,7 +239,8 @@ namespace rct3::ui::screens::management
                     out.details.push_back(labelled(strings->get("VIP_DungTolerance"), band(strings, vip.dung_tolerance, { 15, 25, 40 })));
                 if (wants(T::kAnimals))
                 {
-                    // The species, then how many of it the park has now.
+                    // How many of which species, then how many of it the park has now. The species' plural name has
+                    // the key of its name with NamePlural in place of Name.
                     std::u16string in_park;
                     if (names->animals_in_park)
                     {
@@ -246,10 +249,18 @@ namespace rct3::ui::screens::management
                         if (const auto at = in_park.find(kCount); at != std::u16string::npos)
                             in_park.replace(at, kCount.size(), ascii(std::format("{}", names->animals_in_park(vip.species))));
                     }
-                    out.details.push_back(spaced({ labelled(strings->get("VIP_SeeAnimals"), names->species ? strings->get_ignoring_case(names->species(vip.species)) : std::u16string_view { }), in_park }));
+                    const std::string_view key = names->species ? names->species(vip.species) : std::string_view { };
+                    std::u16string wanted(strings->get_ignoring_case(key));
+                    if (vip.animals_needed >= 2 && key.starts_with("Name_"))
+                        if (const std::u16string_view plural = strings->get_ignoring_case(std::format("NamePlural_{}", key.substr(5))); !plural.empty())
+                            wanted = plural;
+                    if (vip.animals_needed > 0 && !wanted.empty())
+                        wanted = ascii(std::format("{} ", vip.animals_needed)) + wanted;
+                    out.details.push_back(spaced({ labelled(strings->get("VIP_SeeAnimals"), wanted), in_park }));
                 }
+                // The game words no excitement for galleries.
                 if (wants(T::kGalleries))
-                    visits(vip.galleries_needed, { "VIPCondition_WantsToVisit1ViewingGallery", "VIPCondition_WantsToVisit2ViewingGalleries", "VIPCondition_WantsToVisit3ViewingGalleries", "VIPCondition_WantsToVisitXViewingGalleries" }, vip.min_gallery_excitement);
+                    visits(vip.galleries_needed, { "VIPCondition_WantsToVisit1ViewingGallery", "VIPCondition_WantsToVisit2ViewingGalleries", "VIPCondition_WantsToVisit3ViewingGalleries", "VIPCondition_WantsToVisitXViewingGalleries" });
                 return out;
             }
             case ConditionKind::AnimalsOfSpecies:

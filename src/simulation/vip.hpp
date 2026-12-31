@@ -66,7 +66,7 @@ namespace rct3::simulation
         units::Seconds snagged { };              ///< How long it has since they last said so
         bool nagged = false;                     ///< Said so again already
         std::vector<entt::entity> galleries { }; ///< Different viewing galleries they watched at
-        bool animals = false;                    ///< Saw the species they came for
+        std::vector<entt::entity> animals { };   ///< Different animals of the species they came for they saw
     };
 
     /// One of a VIP's bodyguards, who walk with them in their party.

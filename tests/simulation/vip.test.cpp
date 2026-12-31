@@ -372,10 +372,10 @@ TEST_CASE("what a VIP has done goes with their goal, and a visit kept that way g
     }
 }
 
-TEST_CASE("dung about a zoo's VIP wears their patience, and they tick off the species seen and galleries watched")
+TEST_CASE("dung about a zoo's VIP wears their patience, and they tick off the animals seen and galleries watched")
 {
     Sandbox park = gated();
-    auto set = one_goal({ .wishes = T::kDung | T::kAnimals | T::kGalleries, .next_visit = 0, .months_to_stay = 4, .galleries_needed = 1, .dung_tolerance = 4, .species = "Beast" });
+    auto set = one_goal({ .wishes = T::kDung | T::kAnimals | T::kGalleries, .next_visit = 0, .months_to_stay = 4, .galleries_needed = 1, .dung_tolerance = 4, .species = "Beast", .animals_needed = 2 });
     ParkMessages messages;
     const VipSurroundings vip_surroundings;
     advance_vips(&park.world(), &set, 0, 1, &messages, &vip_surroundings);
@@ -389,21 +389,27 @@ TEST_CASE("dung about a zoo's VIP wears their patience, and they tick off the sp
         const entt::entity a = r.create();
         r.emplace<Animal>(a, Animal { .species = std::move(species), .job = AnimalJob::Idle });
         r.emplace<Pose>(a, Pose { .position = where });
+        return a;
     };
     animal("Other", at);
-    animal("beast", at + glm::vec3 { 100, 0, 0 });
+    const entt::entity far = animal("beast", at + glm::vec3 { 100, 0, 0 });
     const entt::entity dung = r.create();
     r.emplace<Dung>(dung);
     r.emplace<Pose>(dung, Pose { .position = at });
     advance_vips(&park.world(), &set, 0.1f, kTuning.vips.look.value, &messages, &vip_surroundings);
     const Vip& v = r.get<Vip>(*vip);
     CHECK(v.patience.value < 1);
-    CHECK_FALSE(v.animals);
+    CHECK(v.animals.empty());
+    // One of theirs in sight counts once however long it stays; they want to see two.
     animal("beast", r.get<Pose>(*vip).position);
     advance_vips(&park.world(), &set, 0.2f, kTuning.vips.look.value, &messages, &vip_surroundings);
-    CHECK(r.get<Vip>(*vip).animals);
-    CHECK(set.conditions[0].vip->seen_animals); // Kept with the goal
-    CHECK(vip_opinion(&r.get<Vip>(*vip), &(*set.conditions[0].vip), 0) == doctest::Approx(0.5f));
+    advance_vips(&park.world(), &set, 0.25f, kTuning.vips.look.value, &messages, &vip_surroundings);
+    CHECK(r.get<Vip>(*vip).animals.size() == 1);
+    CHECK(set.conditions[0].vip->animals_seen == 1); // Kept with the goal
+    CHECK(vip_opinion(&r.get<Vip>(*vip), &(*set.conditions[0].vip), 0) == doctest::Approx(1.0f / 3));
+    r.get<Pose>(far).position = r.get<Pose>(*vip).position;
+    advance_vips(&park.world(), &set, 0.27f, kTuning.vips.look.value, &messages, &vip_surroundings);
+    CHECK(vip_opinion(&r.get<Vip>(*vip), &(*set.conditions[0].vip), 0) == doctest::Approx(2.0f / 3));
     // Watching at a gallery ticks it off.
     const entt::entity gallery = r.create();
     r.emplace<Gallery>(gallery);

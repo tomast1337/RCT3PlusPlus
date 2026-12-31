@@ -5,9 +5,11 @@
 #include "core/types.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <doctest/doctest.h>
 #include <filesystem>
+#include <fstream>
 #include <vector>
 
 using namespace rct3::audio::wma;
@@ -81,4 +83,18 @@ TEST_CASE("files that are not WMA are refused")
     const rct3::test::SineWmaFile file("rct3pp_not_wma.wma", 100);
     const fs::path& path = file.path;
     CHECK_FALSE(WmaStream::open(&path));
+}
+
+TEST_CASE("a WMA file with a sample rate below any WMA stream's is refused")
+{
+    // The sine's format (WMA 2, two channels, 22050 Hz) with the rate made 1 Hz and the bit rate as high as it goes.
+    auto bytes = rct3::test::kSineWma;
+    const std::array<u8, 8> format { 0x61, 0x01, 0x02, 0x00, 0x22, 0x56, 0x00, 0x00 };
+    const auto at = std::ranges::search(bytes, format).begin();
+    REQUIRE(at != bytes.end());
+    std::ranges::copy(std::array<u8, 8> { 0x01, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0x7F }, at + 4);
+    const auto path = fs::temp_directory_path() / "rct3pp_wma_low_rate.wma";
+    std::ofstream(path, std::ios::binary).write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    CHECK_FALSE(WmaStream::open(&path));
+    fs::remove(path);
 }

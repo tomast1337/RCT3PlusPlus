@@ -152,6 +152,9 @@ namespace rct3::audio::wma
         const AsfAudioFormat& f = s->header.audio;
         if (f.codec != kWma1 && f.codec != kWma2)
             return fail(std::format("not Windows Media Audio 1 or 2 (codec {:#x})", f.codec));
+        // WMA's rates run from 8000 Hz; a lower one with a high bit rate gives the decoder more bits a sample than it counts.
+        if (f.sample_rate < 8000)
+            return fail(std::format("a sample rate of {} Hz is below any WMA stream's", f.sample_rate));
         const Format format {
             .version = f.codec == kWma1 ? 1 : 2,
             .sample_rate = f.sample_rate,

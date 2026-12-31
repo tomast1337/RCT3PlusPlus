@@ -50,6 +50,7 @@ namespace rct3::config
             { UserFile::PoolSlides, UserFolder::Config, "pool_slides.json" },
             { UserFile::Palette, UserFolder::Config, "palette.json" },
             { UserFile::Balloons, UserFolder::Config, "balloons.json" },
+            { UserFile::GuestMoods, UserFolder::Config, "guest_moods.json" },
             { UserFile::Layout, UserFolder::Config, "layout" },
         } };
 

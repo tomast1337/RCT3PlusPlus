@@ -35,15 +35,8 @@ namespace rct3::simulation::tuning
         units::PerSecond hunger = units::PerSecond::over({ 2130 });  ///< Fitted to saves, as thirst
         units::PerSecond bladder = units::PerSecond::over({ 4080 }); ///< Fitted to saves, as thirst
         units::PerSecond tiring = units::PerSecond::over({ 3600 });  ///< Energy lost while walking about
-        /// Fitted to saves: the median happiness lost by guests whose largest need stayed pressing between two saves
-        /// ten minutes apart, by park over eleven career parks, 0.21 to 0.57 in 1000 s; this is the middle one.
-        units::PerSecond gloom = units::PerSecond::over({ 2350 });
-        /// Fitted to saves: between thoughts a guest's happiness drifts back towards neutral, from above as from
-        /// below, about 0.25 in 1000 s; in saves a tenth of all guests sit right on it.
-        units::PerSecond settling = units::PerSecond::over({ 4000 });
-        units::Share neutral { 0.5f };
-        units::Share pressing { 0.7f }; ///< A need this high spoils the guest's mood
-        units::Share want { 0.55f };    ///< A need this high has a guest buy where their party goes; heat, sunburn or nausea this high sends them to a shop
+        units::Share neutral { 0.5f };                               ///< Happiness guests settle back towards (simulation/guest_moods.hpp)
+        units::Share want { 0.55f };                                 ///< A need this high has a guest buy where their party goes; heat, sunburn or nausea this high sends them to a shop
         /// Measured from saves whose guests were each given needs at random: hunger or thirst this high in one of a
         /// party sends them all to a stall, and has the guest say so. Over four career parks, 0.69 to 0.74.
         units::Share seek { 0.7f };
@@ -259,18 +252,16 @@ namespace rct3::simulation::tuning
     /// Rain, heat and cold on guests.
     struct Weather
     {
-        units::PerSecond wetting = units::PerSecond::over({ 120 });     ///< Out in the rain with nothing over them; twice that in a storm
-        units::PerSecond drying = units::PerSecond::over({ 300 });      ///< Out of it
-        units::PerSecond wet_gloom = units::PerSecond::over({ 400 });   ///< Happiness lost while wet; twice that in the cold
-        units::Share covered { 0.5f };                                  ///< Of a ride under cover, enough to keep its riders dry
-        units::Frequency rain_leave = units::Frequency::every({ 90 });  ///< Guests leaving an open-air ride's queue; three times that in a storm
-        units::Degrees hot { 25 };                                      ///< From which guests get thirsty faster
-        units::Degrees cold { 10 };                                     ///< Under which guests want hot food and drink
-        units::Share heat_per_degree { 0.1f };                          ///< Extra sweat per degree past `hot`
-        units::PerSecond sweat = units::PerSecond::over({ 900 });       ///< Heat gained out in the sun on a hot day, more for each degree past `hot`
-        units::PerSecond cooling = units::PerSecond::over({ 90 });      ///< Heat lost in the shade, on a cooler day, or while wet
-        units::PerSecond heat_gloom = units::PerSecond::over({ 1200 }); ///< Happiness lost while too hot
-        units::Share splash { 1.0f };                                   ///< Wetness a splashing ride leaves its riders with: soaked through
+        units::PerSecond wetting = units::PerSecond::over({ 120 });    ///< Out in the rain with nothing over them; twice that in a storm
+        units::PerSecond drying = units::PerSecond::over({ 300 });     ///< Out of it
+        units::Share covered { 0.5f };                                 ///< Of a ride under cover, enough to keep its riders dry
+        units::Frequency rain_leave = units::Frequency::every({ 90 }); ///< Guests leaving an open-air ride's queue; three times that in a storm
+        units::Degrees hot { 25 };                                     ///< From which guests get thirsty faster
+        units::Degrees cold { 10 };                                    ///< Under which guests want hot food and drink
+        units::Share heat_per_degree { 0.1f };                         ///< Extra sweat per degree past `hot`
+        units::PerSecond sweat = units::PerSecond::over({ 900 });      ///< Heat gained out in the sun on a hot day, more for each degree past `hot`
+        units::PerSecond cooling = units::PerSecond::over({ 90 });     ///< Heat lost in the shade, on a cooler day, or while wet
+        units::Share splash { 1.0f };                                  ///< Wetness a splashing ride leaves its riders with: soaked through
         // Sunburn. Saved parks show guests come in with some already, evenly spread from none to a share of the
         // day's temperature (up to 0.11 at 17 degrees, 0.15 at 22, 0.2 at 27), and burning the faster the
         // further the day is past 20 degrees: about 0.00018 a second at 22, 0.0006 at 27 (time in the park
@@ -365,21 +356,11 @@ namespace rct3::simulation::tuning
         units::Share taste_spread { 0.1f };
     };
 
-    /// Guests going home. Tuned so busy saved parks keep their guest counts.
+    /// Guests going home; how often for a long stay, a bad mood or tiredness is data (simulation/guest_moods.hpp).
     struct Leaving
     {
-        // How often a guest heads home, for each reason.
-        units::Frequency night = units::Frequency::every({ 60 });  ///< A family, in the dark
-        units::Frequency storm = units::Frequency::every({ 120 }); ///< Any guest, in a storm
-        units::Share fed_up { 0.25f };                             ///< Happiness under which a guest has had enough
-        units::Frequency fed_up_leave = units::Frequency::every({ 60 });
-        units::Share worn_out { 0.2f }; ///< Energy under which a guest not enjoying themselves tires of it
-        units::Share enjoying { 0.5f }; ///< Happiness from which a worn out guest stays on
-        units::Frequency worn_out_leave = units::Frequency::every({ 90 });
-        f32 long_stay_hours = 4;                                       ///< Game hours in the park after which guests start to drift home
-        units::Frequency long_stay = units::Frequency::every({ 400 }); ///< After that; twice as often after twice as long
-        units::Frequency broke = units::Frequency::every({ 1 });       ///< A guest who cannot pay for anything and has no cash machine: at once
-        units::Seconds forgotten { 60 };                               ///< Chosen by eye: kept after going home, for windows and counts still showing them
+        units::Frequency broke = units::Frequency::every({ 1 }); ///< A guest who cannot pay for anything and has no cash machine: at once
+        units::Seconds forgotten { 60 };                         ///< Chosen by eye: kept after going home, for windows and counts still showing them
     };
 
     struct Thoughts

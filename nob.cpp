@@ -1184,7 +1184,7 @@ namespace
     };
 
     // The packages players download, in build/dist: rct3pp-VERSION-PLATFORM holds the viewer, README, LICENSE,
-    // CHANGELOG and the icons (the viewer is one file: GLFW and the C++ runtime are built in, and the Vulkan
+    // CHANGELOG, the icons and the sample layout files (docs/layouts) (the viewer is one file: GLFW and the C++ runtime are built in, and the Vulkan
     // loader, which must match the graphics driver, is the system's); rct3pp-tools-VERSION-PLATFORM the command
     // line tools and LICENSE. Linux gets .tar.gz, Windows .zip.
     bool run_package(const Config& cfg)
@@ -1218,6 +1218,7 @@ namespace
             for (const char* doc : { "README.md", "LICENSE", "CHANGELOG.md" })
                 fs::copy_file(doc, game / doc);
             fs::copy("assets/icon", game / "icons");
+            fs::copy("docs/layouts", game / "layouts");
             // Every binary has the built-in font (assets/fonts), whose licence must go with it.
             fs::copy_file("assets/fonts/OFL.txt", game / "NotoSans-OFL.txt");
             for (const auto& main_cpp : find_sources("tools", ".cpp"))

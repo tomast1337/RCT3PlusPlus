@@ -494,6 +494,7 @@ namespace rct3::render::software
         constexpr f32 kCausticDim = 0.25f;
         constexpr f32 kShaftReach = 12.0f;
         constexpr f32 kShaftGain = 0.5f;
+        constexpr f32 kShaftStrideBlur = 0.3f;
         constexpr f32 kCrestLow = 0.015f;
         constexpr f32 kCrestHigh = 0.050f;
         constexpr f32 kPoolSpeed = 3.0f;
@@ -780,7 +781,7 @@ namespace rct3::render::software
                 if (depth <= 0.0f)
                     continue;
                 const vec2 entry = vec2(q.x, q.z) + vec2(down.x, down.z) / std::min(down.y, -0.2f) * depth;
-                const f32 light = caustics(d, entry * kCausticScale, time, blur + spread * t + depth * 0.02f);
+                const f32 light = caustics(d, entry * kCausticScale, time, blur + spread * t + depth * 0.02f + stride * kShaftStrideBlur);
                 sum += light * glm::exp(-absorb * (depth / std::max(-down.y, 0.2f) + t));
             }
             return sun * sum * stride * kShaftGain * smooth(0.0f, 0.3f, to_sun.y);
@@ -948,7 +949,7 @@ namespace rct3::render::software
             if (has(d, kFoam))
             {
                 const vec2 xz { world.x, world.z };
-                const f32 shallows = (1.0f - smooth(0.0f, kFoamDepth, depth)) * smooth(0.0f, 0.04f, depth);
+                const f32 shallows = (1.0f - smooth(0.0f, kFoamDepth, water_depth)) * smooth(0.0f, 0.04f, water_depth);
                 const f32 grain = read(d, &texture(d), xz * 0.31f + vec2(0.020f, -0.013f) * time).r;
                 const f32 grain2 = read(d, &texture(d), xz * 0.77f - vec2(0.011f, 0.017f) * time).r;
                 const f32 broken = smooth(0.55f, 0.9f, 0.6f * grain + 0.4f * grain2 + 0.3f * shallows);
@@ -956,7 +957,7 @@ namespace rct3::render::software
                 shown = glm::mix(shown, body_light * 0.95f, foam);
                 alpha = glm::mix(alpha, 1.0f, foam);
             }
-            alpha *= smooth(0.0f, kShoreSoftness, depth) * (1.0f - smooth(0.6f, 0.95f, dist / u.c.w));
+            alpha *= smooth(0.0f, kShoreSoftness, water_depth) * (1.0f - smooth(0.6f, 0.95f, dist / u.c.w));
             *out = vec4(shown, alpha);
             return true;
         }

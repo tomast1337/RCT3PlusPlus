@@ -97,6 +97,7 @@ static const float kCausticGain = 2.2;                        // Light a full li
 static const float kCausticDim = 0.25;                        // Light the bottom loses between the lines, where the net drew it
 static const float kShaftReach = 12.0;                        // The most water a line of sight is read through
 static const float kShaftGain = 0.5;                          // Light a full line scatters to the eye, per world unit of water
+static const float kShaftStrideBlur = 0.3;                    // Chosen by eye: cells of blur per world unit between two reads
 static const float3 kFlowColour = float3(0.16, 0.42, 0.46);   // Chosen by eye: the green blue of a flume's water, lit
 static const float kFlowDepth = 0.25;                         // Chosen by eye: world units of water over the track
 static const float kFlowLayer = 0.12;                         // Chosen by eye: how far under the surface the second read lies, in picture widths
@@ -405,7 +406,8 @@ float3 water_shafts(float3 from, float3 dir, float span, float level, float3 abs
             continue;
         // As caustic_factor: the surface point the sunlight reaching `q` passed through.
         const float2 entry = q.xz + down.xz / min(down.y, -0.2) * depth;
-        const float light = caustics(entry * kCausticScale, time, blur + spread * t + depth * 0.02);
+        // Blurred over the stride too: reads farther apart than the net's lines would show each pixel's start.
+        const float light = caustics(entry * kCausticScale, time, blur + spread * t + depth * 0.02 + stride * kShaftStrideBlur);
         sum += light * exp(-absorb * (depth / max(-down.y, 0.2) + t));
     }
     return sun * sum * stride * kShaftGain * smoothstep(0.0, 0.3, to_sun.y);
@@ -633,7 +635,8 @@ float4 fragment_main(Varyings v) : SV_Target
     colour *= 1.0 + kPoolLight * clamp(pool.z, -0.5, 0.5);
     if (has(kFoam))
     {
-        const float shallows = (1.0 - smoothstep(0.0, kFoamDepth, depth)) * smoothstep(0.0, 0.04, depth);
+        // By the water's own depth, not the depth to what is seen in it, or a swimmer under the surface foams.
+        const float shallows = (1.0 - smoothstep(0.0, kFoamDepth, v.depth)) * smoothstep(0.0, 0.04, v.depth);
         const float grain = u_waves.Sample(u_sampler, v.world.xz * 0.31 + float2(0.020, -0.013) * time).r;
         const float grain2 = u_waves.Sample(u_sampler, v.world.xz * 0.77 - float2(0.011, 0.017) * time).r;
         const float broken = smoothstep(0.55, 0.9, 0.6 * grain + 0.4 * grain2 + 0.3 * shallows);
@@ -645,6 +648,8 @@ float4 fragment_main(Varyings v) : SV_Target
 
     // The edge fades in over the first bit of depth, so the shore has no hard line; far off, water fades into the
     // horizon drawn behind it before the far plane cuts it, as the land beyond the park does.
-    alpha *= smoothstep(0.0, kShoreSoftness, depth) * (1.0 - smoothstep(0.6, 0.95, dist / u_draw.sun_far.w));
+    // By the water's own depth too: a swimmer just under the surface would show through unbent beside their bent
+    // picture.
+    alpha *= smoothstep(0.0, kShoreSoftness, v.depth) * (1.0 - smoothstep(0.6, 0.95, dist / u_draw.sun_far.w));
     return float4(colour, alpha);
 }

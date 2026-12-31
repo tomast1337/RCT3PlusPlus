@@ -255,8 +255,16 @@ TEST_CASE("riders walking on to a train one by one stop coming once its longest 
     CHECK(r.get<Trains>(ride).riders[0].size() < 20);
 }
 
-TEST_CASE("riders keep walking on to a train that waits for any load while others queue, past its least wait, till it is full")
+TEST_CASE("riders keep walking on to a train that waits for part of a load while others queue, past its least wait, till it is full")
 {
+    LoadWait load = LoadWait::Any;
+    SUBCASE("any load")
+    {
+    }
+    SUBCASE("three quarters")
+    {
+        load = LoadWait::ThreeQuarters;
+    }
     Sandbox park;
     park.path({ 0, 0 }, { 4, 0 });
     const auto ride = park.flat_ride("Coaster", { 4, 0 }, 100, { .capacity = 4, .cycle_seconds = 1000 });
@@ -266,7 +274,7 @@ TEST_CASE("riders keep walking on to a train that waits for any load while other
     for (i32 seat = 0; seat < 4; ++seat)
         walks.on.push_back({ entrance + glm::vec3(8, 0, static_cast<f32>(seat)) });
     r.emplace<RideWalks>(ride, std::move(walks));
-    r.emplace<Departure>(ride, Departure { .wait_for = LoadWait::Any, .min_wait = rct3::units::Seconds { 1 }, .max_wait = rct3::units::Seconds { 60 } });
+    r.emplace<Departure>(ride, Departure { .wait_for = load, .min_wait = rct3::units::Seconds { 1 }, .max_wait = rct3::units::Seconds { 60 } });
     Coaster train;
     train.distance = { 0, 40 };
     train.height = { 0, 40 };

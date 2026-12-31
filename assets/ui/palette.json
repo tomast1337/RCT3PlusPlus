@@ -27,6 +27,7 @@
     "button_rim": { "value": "#c8c1c1", "about": "Round buttons" },
     "tick_line": { "value": "#6b696b", "about": "Round tick boxes" },
     "message_stripe": { "value": "#e5e5e5", "about": "Behind the older messages but every second one" },
+    "level_band": { "value": "#e5e5e5", "about": "Behind a scenario level's name in the objectives window" },
     "table_stripe": { "value": "#00000010", "about": "Over every other row of a table" },
     "box_rule": { "value": "#d6d6d6", "about": "The info panel's page box, two lines on its margin's side" },
     "divider": { "value": "#a3a3a3", "about": "Between the parts of a page of tools" },

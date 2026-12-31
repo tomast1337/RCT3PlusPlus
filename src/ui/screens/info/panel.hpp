@@ -227,6 +227,8 @@ namespace rct3::ui::screens::info
         std::string icon = { };            ///< Skin before the label, such as a thought's face
         std::string value_icon = { };      ///< Skin in the value column, such as a mood's face
         bool plain = false;                ///< With no value: a line of text across the page, not a heading
+        bool large = false;                ///< In the large font, as a page's title; with an icon, on a band over the lines below it
+        std::optional<bool> ticked { };    ///< A tick box at the line's end, ticked or not, as a goal met has
     };
 
     struct InfoSeries

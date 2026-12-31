@@ -27,6 +27,7 @@
 #include "ui/widgets/label.hpp"
 #include "ui/widgets/line_plot.hpp"
 #include "ui/widgets/rows.hpp"
+#include "ui/widgets/scroll_area.hpp"
 #include "ui/widgets/slider.hpp"
 #include "ui/widgets/spinner.hpp"
 #include "ui/widgets/tickbox.hpp"
@@ -72,8 +73,14 @@ namespace rct3::ui::screens::management
         widgets::SpinnerStyle spinner; ///< Of a page's numbers, shown in words with only the arrows
         /// Of a page's bars set by pressing along them, as the info panel's.
         widgets::SliderStyle bar { .rail = { }, .thumb = { }, .thumb_width = 0, .bar = true };
-        f32 bar_width = 130; ///< Of a line's bar and a control's
-        Color bar_back { };  ///< Of a line's bar, behind its filled part
+        f32 bar_width = 130;                ///< Of a line's bar and a control's
+        Color bar_back { };                 ///< Of a line's bar, behind its filled part
+        f32 large_height = 30;              ///< Of a line in the large font
+        Color band { };                     ///< Behind a large line with an icon
+        f32 line_icon = 24;                 ///< Of the icons on a large line and at a line's end
+        f32 band_indent = 46;               ///< Of the lines under a band, past its icon
+        widgets::ScrollBarStyle scroll { }; ///< Of the box a page's lines scroll in when they ask to
+        std::string list_border;            ///< Round that box
     };
 
     /// A tab: the skin of its picture and its name, shown as its help and beside the tabs while it is open.
@@ -119,7 +126,8 @@ namespace rct3::ui::screens::management
         std::optional<usize> sort; ///< The column the rows are sorted by until the player picks one
         bool sort_descending = false;
         std::vector<ManagementButton> buttons;
-        std::u16string note; ///< Under everything, across the page
+        std::u16string note;  ///< Under everything, across the page
+        bool scrolls = false; ///< The lines lie in a box of their own that scrolls when they run past it
     };
 
     inline constexpr std::string_view kManagementWindowPart = "management.window";
@@ -232,7 +240,8 @@ namespace rct3::ui::screens::management
         std::vector<std::u16string> names_;
         widgets::Label* caption_ = nullptr;
         Widget* page_ = nullptr;
-        Widget* lines_ = nullptr; ///< The page's lines, graph, buttons and note, made again with each page
+        Widget* lines_ = nullptr;             ///< The page's lines, graph, buttons and note, made again with each page
+        widgets::ScrollArea* list_ = nullptr; ///< Holds the lines of a page that scrolls them, kept so the place in it stays
         widgets::ColumnTable* table_ = nullptr;
         widgets::LinePlot* plot_ = nullptr;
         std::vector<info::InfoSeries> graph_;         ///< The page's graph's series, as plot_ draws them when ticked

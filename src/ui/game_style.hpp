@@ -556,6 +556,9 @@ namespace rct3::ui::game_skins
         s.tick_box = kTickbox;
         s.tick = kTick;
         s.spinner = spinner_style(p);
+        s.band = p->level_band;
+        s.scroll = scroll_bar_style(p, widgets::Orientation::Vertical);
+        s.list_border = kStandardBorder;
         return s;
     }
 

@@ -78,7 +78,8 @@ namespace rct3::ui::screens::management
             { "Obj_Rides_Animals", "TT_AttractionListDialogIconAnimals" },
             { "AttractionListDialogIconAllAttractions", "TT_AttractionListDialogIconAllAttractions" }, // Ours: every kind at once
         } };
-        constexpr std::array<TabSpec, 3> kObjectiveTabs = { {
+        /// The scenario's levels, each with its hat, as the objectives window bands them.
+        constexpr std::array<TabSpec, 3> kLevels = { {
             { "Difficulty_Hat_Apprentice", "Difficulty_Apprentice" },
             { "Difficulty_Hat_Entrepreneur", "Difficulty_Entrepreneur" },
             { "Difficulty_Hat_Tycoon", "Difficulty_Tycoon" },
@@ -118,6 +119,8 @@ namespace rct3::ui::screens::management
         constexpr std::string_view kGoalMet = "Rct3pp_GoalMetNow";
         constexpr std::string_view kGoalNotMet = "Rct3pp_GoalNotMet";
         constexpr std::string_view kGoalHeld = "Rct3pp_GoalHeldSoFar";
+        constexpr std::string_view kLockIcon = "GUI2Padlock";          ///< On a level not reached yet
+        constexpr std::string_view kVipIcon = "Staff_PatrolAreaLarge"; ///< By a VIP's visit, the footsteps of their route
         constexpr std::string_view kFamiliesNote = "Rct3pp_ManagementFamiliesNote";
         constexpr std::string_view kLeader = "Rct3pp_ManagementLeader";
         constexpr std::string_view kMembers = "Rct3pp_ManagementMembers";
@@ -959,15 +962,29 @@ namespace rct3::ui::screens::management
             // A goal the simulation cannot judge yet says so, rather than looking merely unmet.
             const usize place = static_cast<usize>(c - f->park->objectives.conditions.data());
             const std::optional<simulation::GoalReading> reading = place < f->goals.size() ? std::optional(f->goals[place]) : std::nullopt;
-            std::u16string met(kDash);
-            if (c->completed)
-                met = text(strings, "Objectives_Completed");
-            else if (!simulation::judged(c->kind))
-                met = text(strings, kNotSimulated);
-            else if (reading)
-                met = text(strings, reading->met ? kGoalMet : kGoalNotMet);
             const std::string key(simulation::condition_name(c->kind));
-            page->lines.push_back({ .label = goal.asked, .value = std::move(met), .name = key });
+            if (c->challenge)
+            {
+                std::u16string met(kDash);
+                if (c->completed)
+                    met = text(strings, "Objectives_Completed");
+                else if (!simulation::judged(c->kind))
+                    met = text(strings, kNotSimulated);
+                else if (reading)
+                    met = text(strings, reading->met ? kGoalMet : kGoalNotMet);
+                page->lines.push_back({ .label = goal.asked, .value = std::move(met), .name = key });
+            }
+            else
+            {
+                // A scenario's goal reads as a heading with a tick box, ticked once it is met; a VIP's visit has
+                // their route's footsteps by it.
+                std::string icon;
+                if (c->kind == save::model::ConditionKind::Vip)
+                    icon = kVipIcon;
+                page->lines.push_back({ .label = goal.asked, .name = key, .value_icon = std::move(icon), .ticked = c->completed });
+                if (!c->completed && !simulation::judged(c->kind))
+                    page->lines.push_back({ .label = text(strings, kNotSimulated), .name = std::string(kNotSimulated), .plain = true });
+            }
             // Where the park stands on it now: the game's own line for the goals it has one for, put before when
             // the goal is checked as the game does; ours after for the rest.
             std::u16string current;
@@ -1037,29 +1054,38 @@ namespace rct3::ui::screens::management
                 page->lines.push_back({ text(strings, kGoalHeld), ascii(std::format("{:.1f}", simulation::months_held(&*c, f->state->time))) });
         }
 
-        void objectives(ManagementPage* page, usize difficulty, const ManagementFacts* f, const StringTable* strings, const info::InfoUnits* units)
+        void objectives(ManagementPage* page, const ManagementFacts* f, const StringTable* strings, const info::InfoUnits* units)
         {
-            if (f->park == nullptr)
+            if (f->park == nullptr || f->park->objectives.conditions.empty())
             {
                 page->note = text(strings, kNotRead);
                 return;
             }
+            // One page, as the game has it: the scenario's name and description, then each level under a band with
+            // its hat. A level not reached yet shows a padlock and keeps its goals hidden; the others list theirs.
+            page->scrolls = true;
+            const save::model::Park& park = f->park->park;
+            page->lines.push_back({ .label = park_name(&park, strings), .name = "ScenarioName", .large = true });
+            std::u16string description = text(strings, park.scenario_description);
+            if (description.empty())
+                description = strings::to_utf16(park.scenario_description);
+            if (!description.empty())
+                page->lines.push_back({ .label = std::move(description), .name = "ScenarioDescription", .plain = true });
             const save::model::ObjectiveSet& set = f->park->objectives;
-            const auto level = static_cast<i32>(difficulty);
-            const auto objective = std::ranges::find_if(set.objectives, [&](const save::model::Objective& o) { return o.difficulty == level && o.objective_id == 0; });
-            std::u16string state(kDash);
-            if (objective != set.objectives.end() && objective->success)
-                state = text(strings, "Objectives_Completed");
-            page->lines.push_back({ text(strings, "AttractionListDialogParameterStatus"), state, false, "AttractionListDialogParameterStatus" });
-            const bool prize = objective != set.objectives.end() && objective->prize_id > 0 && objective->prize_id < simulation::kApprenticePrize;
-            page->lines.push_back({ text(strings, "Objectives_Prize"), prize ? text(strings, simulation::prize_name(objective->prize_id)) : std::u16string(kDash), false, "Objectives_Prize" });
-            const std::vector<const save::model::Condition*> conditions = set.conditions_for(level, 0);
-            if (conditions.empty())
-                page->note = text(strings, kNotRead);
-            for (const save::model::Condition* c : conditions)
-                goal_lines(page, c, f, strings, units);
-            if (const std::u16string goal = text(strings, f->park->park.objective_text); !goal.empty() && page->note.empty())
-                page->note = goal;
+            const i32 playing = simulation::level_playing(&set);
+            for (usize level = 0; level < kLevels.size(); ++level)
+            {
+                const auto at = static_cast<i32>(level);
+                const bool locked = at > playing;
+                page->lines.push_back({ .label = text(strings, kLevels[level].name), .name = std::string(kLevels[level].name), .icon = std::string(kLevels[level].icon), .value_icon = locked ? std::string(kLockIcon) : std::string { }, .large = true });
+                if (locked)
+                    continue;
+                const auto objective = std::ranges::find_if(set.objectives, [&](const save::model::Objective& o) { return o.difficulty == at && o.objective_id == 0; });
+                if (objective != set.objectives.end() && objective->prize_id > 0 && objective->prize_id < simulation::kApprenticePrize)
+                    page->lines.push_back({ text(strings, "Objectives_Prize"), text(strings, simulation::prize_name(objective->prize_id)), false, "Objectives_Prize" });
+                for (const save::model::Condition* c : set.conditions_for(at, 0))
+                    goal_lines(page, c, f, strings, units);
+            }
         }
 
         // ----- research -----
@@ -1287,7 +1313,7 @@ namespace rct3::ui::screens::management
                 // Chosen by eye: room for the rides' seven figures beside a long ride name.
                 return { "Man_Rides", "AttractionListDialog_Title", 960, 420 };
             case ManagementTopic::Objectives:
-                return { "Man_Objectives", "Objectives_DialogTitle", 480, 420 };
+                return { "Man_Objectives", "Objectives_DialogTitle", 480, 460 };
             case ManagementTopic::Research:
                 return { "Man_Research", "Research_Title", 420, 380 };
             case ManagementTopic::Challenges:
@@ -1316,8 +1342,8 @@ namespace rct3::ui::screens::management
                 return tabs(&kGuestTabs, strings);
             case ManagementTopic::Attractions:
                 return tabs(&kAttractionTabs, strings);
-            case ManagementTopic::Objectives:
-                return tabs(&kObjectiveTabs, strings);
+            case ManagementTopic::Objectives: // One page
+                return { };
             case ManagementTopic::Research:
                 return tabs(&kResearchTabs, strings);
             case ManagementTopic::Staff: // A window of its own (staff_roster.hpp)
@@ -1439,7 +1465,7 @@ namespace rct3::ui::screens::management
                 attraction_list(&page, static_cast<AttractionListTab>(std::min<usize>(tab, kAttractionTabs.size() - 1)), facts, strings, units);
                 break;
             case ManagementTopic::Objectives:
-                objectives(&page, std::min<usize>(tab, 2), facts, strings, units);
+                objectives(&page, facts, strings, units);
                 break;
             case ManagementTopic::Research:
                 research(&page, tab, facts, strings, units);

@@ -82,10 +82,13 @@ TEST_CASE("each management menu item opens its own window, and only those")
     CHECK(management_topic(ToolItem::ParkOperations) == ManagementTopic::ParkOperations);
     CHECK(management_topic(ToolItem::Challenges) == ManagementTopic::Challenges);
     CHECK_FALSE(management_topic(ToolItem::People));
-    // The staff window keeps one list of its own (staff_roster.hpp), without tabs.
+    // The staff window keeps one list of its own (staff_roster.hpp), and the objectives one page, without tabs.
     const StringTable strings = test_strings();
     for (usize t = 0; t < kManagementTopicCount; ++t)
-        CHECK(management_tabs(static_cast<ManagementTopic>(t), &strings, &kUnits).empty() == (static_cast<ManagementTopic>(t) == ManagementTopic::Staff));
+    {
+        const auto topic = static_cast<ManagementTopic>(t);
+        CHECK(management_tabs(topic, &strings, &kUnits).empty() == (topic == ManagementTopic::Staff || topic == ManagementTopic::Objectives));
+    }
 }
 
 TEST_CASE("a row's id gives back what it is about")
@@ -518,11 +521,54 @@ TEST_CASE("an objective's condition says how long it must hold")
     c.months_to_hold = 5;
     c.value = 800;
     park.objectives.conditions = { c };
+    park.objectives.objectives = { { .difficulty = 0, .success = true } };
     const ManagementFacts management_facts { .park = &park };
-    const ManagementPage page = management_page(ManagementTopic::Objectives, 1, &management_facts, &s, &kUnits);
-    CHECK(value_of(&page, u"Guests in park: 800") == u"-");
+    const ManagementPage page = management_page(ManagementTopic::Objectives, 0, &management_facts, &s, &kUnits);
+    const auto goal = std::ranges::find(page.lines, u"Guests in park: 800", &InfoLine::label);
+    REQUIRE(goal != page.lines.end());
+    CHECK(goal->ticked == false);
     CHECK(std::ranges::find(page.lines, u"Held for 5 months.", &InfoLine::label)->plain);
-    CHECK(management_page(ManagementTopic::Objectives, 0, &management_facts, &s, &kUnits).lines.size() == 2);
+}
+
+TEST_CASE("the objectives page bands every level, hides the goals of one not reached yet, and ticks the goals met")
+{
+    StringTable s = test_strings();
+    s.add("Difficulty_Apprentice", u"Apprentice");
+    s.add("Difficulty_Entrepreneur", u"Entrepreneur");
+    s.add("Difficulty_Tycoon", u"Tycoon");
+    s.add("ObjectiveCondition_VIP", u"VIP");
+    save::model::ParkModel park;
+    park.park.scenario_name = "Made-up Lake";
+    park.park.scenario_description = "A lake made up for the test";
+    park.objectives.conditions = {
+        { .kind = save::model::ConditionKind::ParkGuests, .difficulty = 0, .completed = true, .value = 100 },
+        { .kind = save::model::ConditionKind::Vip, .difficulty = 0 },
+        { .kind = save::model::ConditionKind::ParkGuests, .difficulty = 1, .value = 300 },
+    };
+    const ManagementFacts management_facts { .park = &park };
+    const ManagementPage page = management_page(ManagementTopic::Objectives, 0, &management_facts, &s, &kUnits);
+    CHECK(page.scrolls);
+    CHECK(management_tabs(ManagementTopic::Objectives, &s, &kUnits).empty());
+    REQUIRE(page.lines.size() >= 2);
+    CHECK(page.lines[0].label == u"Made-up Lake");
+    CHECK(page.lines[0].large);
+    CHECK(page.lines[1].label == u"A lake made up for the test");
+    const auto line = [&](std::u16string_view label) { return std::ranges::find(page.lines, label, &InfoLine::label); };
+    REQUIRE(line(u"Apprentice") != page.lines.end());
+    CHECK(line(u"Apprentice")->icon == "Difficulty_Hat_Apprentice");
+    CHECK(line(u"Apprentice")->value_icon.empty());
+    CHECK(line(u"Entrepreneur")->value_icon == "GUI2Padlock"); // Not reached while the apprentice level is not won
+    CHECK(line(u"Tycoon")->value_icon == "GUI2Padlock");
+    CHECK(line(u"Guests in park: 100")->ticked == true);
+    CHECK(line(u"Guests in park: 300") == page.lines.end());
+    const auto vip = std::ranges::find_if(page.lines, [](const InfoLine& l) { return !l.large && !l.value_icon.empty(); }); // The VIP's footsteps
+    REQUIRE(vip != page.lines.end());
+    CHECK(vip->ticked == false);
+
+    park.objectives.objectives = { { .difficulty = 0, .success = true } };
+    const ManagementPage won = management_page(ManagementTopic::Objectives, 0, &management_facts, &s, &kUnits);
+    CHECK(std::ranges::find(won.lines, u"Entrepreneur", &InfoLine::label)->value_icon.empty());
+    CHECK(std::ranges::find(won.lines, u"Guests in park: 300", &InfoLine::label) != won.lines.end());
 }
 
 TEST_CASE("an objective's condition shows where the park stands on it and how long it has held")
@@ -541,7 +587,7 @@ TEST_CASE("an objective's condition shows where the park stands on it and how lo
     const std::array goals { simulation::GoalReading { .now = 900, .met = true } };
     const ManagementFacts management_facts { .park = &park, .state = &state, .goals = goals };
     const ManagementPage page = management_page(ManagementTopic::Objectives, 0, &management_facts, &s, &kUnits);
-    CHECK(value_of(&page, u"Guests in park: 800") == u"Met now");
+    CHECK(std::ranges::find(page.lines, u"Guests in park: 800", &InfoLine::label)->ticked == false); // Not held long enough yet
     CHECK(value_of(&page, u"Now") == u"900");
     CHECK(value_of(&page, u"Held so far") == u"1.5");
 }
@@ -595,7 +641,7 @@ TEST_CASE("an objective's condition the simulation cannot judge says so")
     park.objectives.conditions = { { .kind = save::model::ConditionKind::Other } };
     const ManagementFacts management_facts { .park = &park };
     const ManagementPage page = management_page(ManagementTopic::Objectives, 0, &management_facts, &s, &kUnits);
-    CHECK(value_of(&page, u"-") == u"Not simulated yet");
+    CHECK(std::ranges::find(page.lines, u"Not simulated yet", &InfoLine::label)->plain);
 }
 
 TEST_CASE("the research window sets the budget and a priority an area")

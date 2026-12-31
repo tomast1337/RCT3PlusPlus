@@ -12,8 +12,8 @@
 // career loaded. New adds nothing by itself: the owner makes the career and adds it with add_career(), which
 // picks it, as the game does. A confirmed delete takes the row out at once and leaves nothing picked.
 //
-// The line, the list's room, the hovered button's name and the buttons are the layout part "career.picker"
-// (build_career_dialog); the rows are made here.
+// The line, the list's room, the hovered button's name, the buttons and the rows' parts are the layout part
+// "career.picker" (build_career_dialog); a row's hats, picture and frame are drawn here.
 #pragma once
 
 #include "career/career.hpp"
@@ -26,6 +26,7 @@
 #include "ui/widgets/edit_box.hpp"
 #include "ui/widgets/label.hpp"
 #include "ui/widgets/question_box.hpp"
+#include "ui/widgets/rows.hpp"
 #include "ui/widgets/scroll_area.hpp"
 #include "ui/widgets/window.hpp"
 
@@ -57,11 +58,8 @@ namespace rct3::ui::screens::career
         Color hover_colour { };
         std::array<Color, 2> row_colours { };
 
-        f32 row_width = 362;
-        f32 row_height = 60;
-        f32 cell = 20;                        ///< Hats and counts are cells this size, three down the row's left
+        f32 cell = 20;                        ///< Hats are cells this size, three down the row's left
         Rect picture { 43, 1, 117, 59 };      ///< In a row
-        f32 text_x = 120;                     ///< Name and progress, from here to the row's right
         usize name_length = 40;               ///< Ours; the game sets none
         units::Seconds double_click { 0.4f }; ///< Between the clicks of a double click (ours)
     };
@@ -75,10 +73,13 @@ namespace rct3::ui::screens::career
     };
 
     inline constexpr std::string_view kCareerPickerPart = "career.picker";
+    /// The list the rows of the list's scroll bind, a row a career: tycoon, entrepreneur and completed (the counts
+    /// beside the hats) and progress.
+    inline constexpr std::string_view kCareerRows = "career.careers";
 
     /// What the window holds, built from the layout's "career.picker" part: a group as large as the window's
     /// inside. An error when the part cannot be built, has no size, or lacks the labels subtitle and hover, the
-    /// buttons new, load, cancel and delete, or the scroll list.
+    /// buttons new, load, cancel and delete, or the scroll list with rows, each with a text_input named name.
     [[nodiscard]] std::expected<std::unique_ptr<Widget>, std::string> build_career_dialog(const InterfaceLayout* layout, const StringTable* strings);
 
     class CareerDialog : public widgets::Window
@@ -147,7 +148,7 @@ namespace rct3::ui::screens::career
 
         [[nodiscard]] std::u16string text(std::string_view key) const;
         Row& make_row(usize index, CareerRow career);
-        void place_rows();
+        void number_rows();
         void load();
         void check_rename(usize index);
 
@@ -156,6 +157,7 @@ namespace rct3::ui::screens::career
         std::vector<Row*> rows_;
         std::optional<usize> selected_;
         widgets::ScrollArea* list_ = nullptr;
+        widgets::Rows* row_list_ = nullptr; ///< The list's content
         widgets::Label* hover_ = nullptr;
         widgets::Button* new_ = nullptr;
         widgets::Button* load_ = nullptr;

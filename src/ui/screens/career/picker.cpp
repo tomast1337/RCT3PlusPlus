@@ -42,7 +42,8 @@ namespace rct3::ui::screens::career
         return strings::to_utf16(text.data());
     }
 
-    /// One career: the hats and their counts, the picture, the name and the progress.
+    /// One career: the hats, the picture and the frame, and from the layout's row the counts beside the hats, the
+    /// name and the progress.
     class CareerDialog::Row : public Widget
     {
     public:
@@ -50,34 +51,11 @@ namespace rct3::ui::screens::career
             : Widget(std::move(name))
             , style_(*style)
         {
-            const f32 c = style->cell;
-            for (usize i = 0; i < counts.size(); ++i)
-            {
-                widgets::Label& l = add<widgets::Label>(std::format("count{}", i), std::u16string { }, style->font);
-                l.style.colour = style->text_colour;
-                l.style.vertical = Align::Centre;
-                l.placement = top_left(c, c * static_cast<f32>(i), c, c);
-                counts[i] = &l;
-            }
-            const f32 text_width = style->row_width - style->text_x;
-            box = &add<widgets::EditBox>("name");
-            box->skin = { };
-            box->focused_skin = style->name_box_focused;
-            box->font = style->font;
-            box->max_length = style->name_length;
-            box->padding.y0 = 0;
-            box->padding.y1 = 0;
-            box->placement = top_left(style->text_x, 0, text_width, c);
-            progress = &add<widgets::Label>("progress", std::u16string { }, style->font);
-            progress->style.colour = style->text_colour;
-            progress->style.vertical = Align::Centre;
-            progress->placement = top_left(style->text_x + box->padding.x0, 2 * c, text_width, c);
         }
 
-        std::array<widgets::Label*, 3> counts { };
         widgets::EditBox* box = nullptr;
-        widgets::Label* progress = nullptr;
-        std::u16string known_name; // As the owner last gave it
+        ValueTable* values = nullptr; ///< The row's: the counts, then the progress
+        std::u16string known_name;    // As the owner last gave it
         TextureId picture = 0;
         usize position = 0;
         bool selected = false;
@@ -87,10 +65,10 @@ namespace rct3::ui::screens::career
             known_name = career.name;
             box->text = std::move(career.name);
             picture = career.picture;
-            counts[0]->text = number(career.score.tycoon);
-            counts[1]->text = number(career.score.entrepreneur);
-            counts[2]->text = number(career.score.completed);
-            progress->text = career_percent(career.score.percent);
+            values->texts[0] = number(career.score.tycoon);
+            values->texts[1] = number(career.score.entrepreneur);
+            values->texts[2] = number(career.score.completed);
+            values->texts[3] = career_percent(career.score.percent);
         }
 
         [[nodiscard]] bool take_click()
@@ -133,7 +111,9 @@ namespace rct3::ui::screens::career
 
     std::expected<std::unique_ptr<Widget>, std::string> build_career_dialog(const InterfaceLayout* layout, const StringTable* strings)
     {
-        const BuildContext context { .strings = strings };
+        ValueTable values;
+        values.add_list(std::string(kCareerRows), { "tycoon", "entrepreneur", "completed", "progress" });
+        const BuildContext context { .values = &values, .strings = strings };
         auto held = build_part(layout, kCareerPickerPart, &context);
         if (!held)
             return held;
@@ -154,6 +134,13 @@ namespace rct3::ui::screens::career
             list = dynamic_cast<widgets::ScrollArea*>(&*found);
         if (list == nullptr || !list->vertical() || list->horizontal())
             return std::unexpected(std::format("{} needs a scroll named list, with a bar down", kCareerPickerPart));
+        auto* rows = dynamic_cast<widgets::Rows*>(&list->content());
+        if (rows == nullptr)
+            return std::unexpected(std::format("{}/list needs rows bound to {}", kCareerPickerPart, kCareerRows));
+        const bool named = dynamic_cast<const widgets::EditBox*>(core::as_pointer(rows->add_row("row").find("name"))) != nullptr;
+        rows->clear_rows();
+        if (!named)
+            return std::unexpected(std::format("{}/list: each row needs a text_input named name", kCareerPickerPart));
         return held;
     }
 
@@ -172,6 +159,8 @@ namespace rct3::ui::screens::career
         subtitle.text = text(kSubtitle);
         subtitle.style.colour = style->text_colour;
         list_ = core::as_pointer(body.find_as<widgets::ScrollArea>("list"));
+        row_list_ = static_cast<widgets::Rows*>(&list_->content());
+        row_list_->make = [this](std::string row) { return std::make_unique<Row>(std::move(row), &style_); };
         hover_ = core::as_pointer(body.find_as<widgets::Label>("hover"));
         hover_->style.colour = style->hover_colour;
         new_ = core::as_pointer(body.find_as<widgets::Button>("new"));
@@ -188,29 +177,37 @@ namespace rct3::ui::screens::career
 
     CareerDialog::Row& CareerDialog::make_row(usize index, CareerRow career)
     {
-        Row& row = list_->content().add<Row>(std::format("row{}", made_++), &style_);
+        auto& row = static_cast<Row&>(row_list_->add_row(std::format("row{}", made_++)));
+        row.values = &row_list_->values(row_list_->row_count() - 1);
+        row.box = core::as_pointer(row.find_as<widgets::EditBox>("name"));
+        row.box->skin = { };
+        row.box->focused_skin = style_.name_box_focused;
+        row.box->font = style_.font;
+        row.box->max_length = style_.name_length;
+        row.box->padding.y0 = 0;
+        row.box->padding.y1 = 0;
+        for (const auto& child : row.children())
+        {
+            if (auto* label = dynamic_cast<widgets::Label*>(child.get()))
+                label->style.colour = style_.text_colour;
+        }
         row.position = index;
         row.set(std::move(career));
         return row;
     }
 
-    void CareerDialog::place_rows()
+    void CareerDialog::number_rows()
     {
         for (usize i = 0; i < rows_.size(); ++i)
-        {
             rows_[i]->position = i;
-            rows_[i]->placement = top_left(0, static_cast<f32>(i) * style_.row_height, style_.row_width, style_.row_height);
-        }
     }
 
     void CareerDialog::set_careers(std::vector<CareerRow> careers)
     {
-        for (const Row* row : rows_)
-            list_->content().remove(row);
+        row_list_->clear_rows();
         rows_.clear();
         for (usize i = 0; i < careers.size(); ++i)
             rows_.push_back(&make_row(i, std::move(careers[i])));
-        place_rows();
         last_clicked_.reset();
         select(rows_.empty() ? std::nullopt : std::optional<usize>(0));
     }
@@ -224,7 +221,6 @@ namespace rct3::ui::screens::career
     void CareerDialog::add_career(CareerRow career)
     {
         rows_.push_back(&make_row(rows_.size(), std::move(career)));
-        place_rows();
         select(rows_.size() - 1);
     }
 
@@ -244,8 +240,8 @@ namespace rct3::ui::screens::career
 
     std::array<std::u16string, 4> CareerDialog::row_text(usize index) const
     {
-        const Row& row = *rows_.at(index);
-        return { row.counts[0]->text, row.counts[1]->text, row.counts[2]->text, row.progress->text };
+        const std::vector<std::u16string>& texts = rows_.at(index)->values->texts;
+        return { texts[0], texts[1], texts[2], texts[3] };
     }
 
     void CareerDialog::click_row(usize index)
@@ -309,9 +305,9 @@ namespace rct3::ui::screens::career
                 if (*given == 0 && deleting_ && *deleting_ < rows_.size())
                 {
                     const usize index = *deleting_;
-                    list_->content().remove(rows_[index]);
+                    row_list_->remove_row(index);
                     rows_.erase(rows_.begin() + static_cast<std::ptrdiff_t>(index));
-                    place_rows();
+                    number_rows();
                     select(std::nullopt);
                     last_clicked_.reset();
                     delete_out_ = index;

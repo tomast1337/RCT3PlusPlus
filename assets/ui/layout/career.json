@@ -1,12 +1,26 @@
 {
   "about": "The career windows.",
+  "templates": {
+    "career_row": {
+      "about": "A row of the career picker, a career; needs text_input name; binds tycoon, entrepreneur, completed, progress.",
+      "kind": "group",
+      "size": [362, 60],
+      "children": [
+        { "kind": "label", "name": "count0", "text": { "bind": "tycoon" }, "place": { "anchor": "top_left", "offset": [20, 0], "size": 20 } },
+        { "kind": "label", "name": "count1", "text": { "bind": "entrepreneur" }, "place": { "anchor": "top_left", "offset": [20, 20], "size": 20 } },
+        { "kind": "label", "name": "count2", "text": { "bind": "completed" }, "place": { "anchor": "top_left", "offset": [20, 40], "size": 20 } },
+        { "kind": "text_input", "name": "name", "place": { "anchor": "top_left", "offset": [120, 0], "size": [242, 20] } },
+        { "kind": "label", "name": "progress", "text": { "bind": "progress" }, "place": { "anchor": "top_left", "offset": [123, 40], "size": [242, 20] } }
+      ]
+    }
+  },
   "career.picker": {
-    "about": "Career picker window; needs label subtitle, scroll list, label hover, buttons new, load, cancel, delete.",
+    "about": "Career picker window; needs label subtitle, scroll list with rows, label hover, buttons new, load, cancel, delete.",
     "kind": "group",
     "size": [380, 321],
     "children": [
       { "kind": "label", "name": "subtitle", "place": { "anchor": "top_left", "offset": [59, 0], "size": [321, 21] } },
-      { "kind": "scroll", "name": "list", "place": { "anchor": "top_left", "offset": [0, 21], "size": [380, 270] } },
+      { "kind": "scroll", "name": "list", "rows": { "use": "career_row", "bind": "career.careers" }, "place": { "anchor": "top_left", "offset": [0, 21], "size": [380, 270] } },
       { "kind": "label", "name": "hover", "place": { "anchor": "top_left", "offset": [0, 291], "size": [236, 30] } },
       { "kind": "button", "name": "new", "skin": "GUI2Button", "icon": "GUI2_StartNewScenario", "icon_scale": 0.6, "place": { "anchor": "top_left", "offset": [236, 291], "size": 30 } },
       { "kind": "button", "name": "load", "skin": "GUI2Button", "icon": "GUI2_Load", "icon_scale": 0.6, "place": { "anchor": "top_left", "offset": [274, 291], "size": 30 } },

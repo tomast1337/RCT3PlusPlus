@@ -8,6 +8,7 @@
 
 #include <array>
 #include <doctest/doctest.h>
+#include <format>
 #include <span>
 
 using namespace rct3;
@@ -41,6 +42,7 @@ namespace
             strings.add("ShortMonth1", u"Sec");
             strings.add("Year", u"Season");
             strings.add("ManyGuests", u"# visitors");
+            strings.add("FD_TT_FileName", u"Rename");
             const auto dialog_style = game_skins::file_dialog_style(&builtin_palette());
             dialog = &desktop.root().add<FileDialog>("files", &dialog_style, *build_file_dialog(&rct3::ui::builtin_layout(), mode, &strings), &strings, mode, true);
             desktop.layout({ 0, 0, 1024, 768 });
@@ -329,6 +331,27 @@ TEST_CASE("the layout file's file windows put their buttons, lines, list and sav
     }
 }
 
+TEST_CASE("the layout file's rows put each file's name and lines where the window had them")
+{
+    Fixture f;
+    f.dialog->set_files({ u"First.dat", u"Second.dat" });
+    f.desktop.layout({ 0, 0, 1280, 720 });
+    const Rect list = f.dialog->content().find("list/view/content")->rect();
+    struct Want
+    {
+        std::string_view name;
+        Rect rect; ///< From the top-left corner of the list
+    };
+    for (const Want& want : { Want { "row0", { 0, 0, 385, 78 } }, Want { "row1", { 0, 78, 385, 156 } }, Want { "row1/name", { 91, 87, 371, 101 } }, Want { "row1/line0", { 96, 101, 296, 115 } }, Want { "row1/line2", { 96, 129, 296, 143 } } })
+    {
+        CAPTURE(want.name);
+        const auto found = f.dialog->content().find(std::format("list/view/content/{}", want.name));
+        REQUIRE(found);
+        CHECK(found->rect() == Rect { list.x0 + want.rect.x0, list.y0 + want.rect.y0, list.x0 + want.rect.x1, list.y0 + want.rect.y1 });
+    }
+    CHECK(f.dialog->content().find("list/view/content/row1/name")->tooltip == u"Rename");
+}
+
 TEST_CASE("a file window part without its list is an error")
 {
     const auto without = rct3::ui::parse_layout(R"({ "dialogs.load_file": { "kind": "group", "size": [300, 200], "children": [ { "kind": "button", "name": "open" }, { "kind": "button", "name": "cancel" }, { "kind": "button", "name": "delete" }, { "kind": "label", "name": "hover" }, { "kind": "label", "name": "status" } ] } })", rct3::ui::builtin_layout());
@@ -336,4 +359,10 @@ TEST_CASE("a file window part without its list is an error")
     const auto held = build_file_dialog(&*without, FileDialogMode::Load, nullptr);
     REQUIRE(!held);
     CHECK(held.error() == "dialogs.load_file needs a scroll named list, with a bar down");
+
+    const auto nameless = rct3::ui::parse_layout(R"({ "templates": { "file_row": { "kind": "group", "size": [385, 78] } } })", rct3::ui::builtin_layout());
+    REQUIRE(nameless);
+    const auto built = build_file_dialog(&*nameless, FileDialogMode::Load, nullptr);
+    REQUIRE(!built);
+    CHECK(built.error() == "dialogs.load_file/list: each row needs a text_input named name");
 }

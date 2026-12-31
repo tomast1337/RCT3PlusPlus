@@ -34,6 +34,7 @@
 #include "ui/widgets/edit_box.hpp"
 #include "ui/widgets/label.hpp"
 #include "ui/widgets/question_box.hpp"
+#include "ui/widgets/rows.hpp"
 #include "ui/widgets/scroll_area.hpp"
 #include "ui/widgets/window.hpp"
 
@@ -72,15 +73,8 @@ namespace rct3::ui::screens::dialogs
         Color selected_colour { };
         Color faded_colour { }; ///< What the end of the reading fades to
 
-        f32 line_height = 18;
-        f32 row_width = 385;
-        f32 row_height = 78;
         Rect picture { 8, 7, 88, 71 }; ///< In a row, with its border
         f32 picture_inset = 3;
-        Rect name_box_rect { 91, 9, 371, 23 }; ///< In a row
-        f32 lines_x = 96;
-        f32 lines_width = 200;
-        f32 lines_top = 23;                   ///< In a row, each line `line_height - 4` below the last
         usize name_length = 39;               ///< In the save box
         usize rename_length = 80;             ///< In a row's box
         units::Seconds double_click { 0.4f }; ///< Between the clicks of a double click (ours)
@@ -89,10 +83,12 @@ namespace rct3::ui::screens::dialogs
 
     inline constexpr std::string_view kLoadFilePart = "dialogs.load_file";
     inline constexpr std::string_view kSaveFilePart = "dialogs.save_file";
+    /// The list the rows of the list's scroll bind, a row a file: its three lines, line0 to line2.
+    inline constexpr std::string_view kFileRows = "dialogs.files";
 
     /// What the layout says a file window of `mode` holds, as widgets, for FileDialog; an error when the part
-    /// cannot be built, has no size or lacks a widget the window finds by name. Without `strings` nothing has
-    /// a tooltip.
+    /// cannot be built, has no size or lacks a widget the window finds by name, its list's rows included (each a
+    /// text_input named name). Without `strings` nothing has a tooltip.
     [[nodiscard]] std::expected<std::unique_ptr<Widget>, std::string> build_file_dialog(const InterfaceLayout* layout, FileDialogMode mode, const StringTable* strings);
 
     class FileDialog : public widgets::Window
@@ -178,7 +174,7 @@ namespace rct3::ui::screens::dialogs
             return core::maybe(name_box_);
         }
         [[nodiscard]] widgets::EditBox& row_name_box(usize index) const;
-        [[nodiscard]] const std::array<std::u16string, 3>& row_lines(usize index) const;
+        [[nodiscard]] std::array<std::u16string, 3> row_lines(usize index) const;
         [[nodiscard]] const widgets::Label& status() const
         {
             return *status_;
@@ -233,6 +229,7 @@ namespace rct3::ui::screens::dialogs
         std::string note_key_;
         std::optional<usize> selected_;
         widgets::ScrollArea* list_ = nullptr;
+        widgets::Rows* row_list_ = nullptr; ///< The list's content
         widgets::Label* status_ = nullptr;
         widgets::Label* hover_ = nullptr;
         widgets::Button* open_ = nullptr;

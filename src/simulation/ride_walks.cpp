@@ -19,7 +19,8 @@ namespace rct3::simulation
     {
         const auto* walk = r->try_get<RideWalk>(rider);
         const auto* errand = r->try_get<Errand>(rider);
-        return walk != nullptr && !walk->off && walk->next > 0 && walk->pause.value <= 0 && errand != nullptr && r->valid(errand->target) && !r->all_of<WalkThrough>(errand->target) && !r->all_of<Golfer>(rider);
+        // Staff have no mood to run on, and walk.
+        return walk != nullptr && r->all_of<Mood>(rider) && !walk->off && walk->next > 0 && walk->pause.value <= 0 && errand != nullptr && r->valid(errand->target) && !r->all_of<WalkThrough>(errand->target) && !r->all_of<Golfer>(rider);
     }
 
     void step_ride_walks(SimWorld* world, std::optional<profiling::Scope>* phase)
@@ -42,9 +43,11 @@ namespace rct3::simulation
                     pose.heading.value = walks->ticket_heading.value;
                 continue;
             }
-            const auto* mood = r.try_get<Mood>(g);
             const units::Pace walks_at = r.get<Stride>(g).speed;
-            f32 stride = (mood != nullptr && running_to_seat(&r, g) ? gait_pace(walks_at, mood->energy, Gait::Run) : walks_at).value * dt;
+            units::Pace pace = walks_at;
+            if (running_to_seat(&r, g))
+                pace = gait_pace(walks_at, r.get<Mood>(g).energy, Gait::Run);
+            f32 stride = pace.value * dt;
             while (stride > 0 && walk.next < walk.points.size())
             {
                 const glm::vec3 to = walk.points[walk.next] - pose.position;

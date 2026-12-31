@@ -1829,7 +1829,15 @@ namespace rct3::scene
                     constexpr std::array<std::string_view, 5> kGaits { "walk", "run", "weary", "queasy", "bursting" };
                     constexpr std::array<std::string_view, 5> kReactions { "waiting", "calm", "hands up", "covering eyes", "strained" };
                     if (const auto* stride = r.try_get<simulation::Stride>(p.guest))
-                        person["gait"] = kGaits[std::to_underlying(stride->gait)];
+                    {
+                        // On their feet on a ride they walk, as drawn, but for the run from the ticket to their seat.
+                        simulation::Gait gait = stride->gait;
+                        if (r.all_of<simulation::RideWalk>(p.guest))
+                            gait = simulation::Gait::Walk;
+                        if (simulation::running_to_seat(&r, p.guest))
+                            gait = simulation::Gait::Run;
+                        person["gait"] = kGaits[std::to_underlying(gait)];
+                    }
                     const bool riding = state == "riding";
                     if (const auto* thrill = r.try_get<simulation::Thrill>(p.guest); thrill != nullptr && riding && !r.all_of<simulation::RideWalk>(p.guest))
                     {

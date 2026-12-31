@@ -136,7 +136,7 @@ jobs:
           persist-credentials: false
 
       - name: Install Clang
-        run: .github/install_clang.sh
+        run: .github/install_clang.sh symbolizer
 
       # As in build-and-test, with a cache of its own: the fuzz build has its own flags.
       - name: Install ccache

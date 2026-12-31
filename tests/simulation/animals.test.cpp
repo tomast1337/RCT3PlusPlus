@@ -452,7 +452,7 @@ TEST_CASE("animals: with empty troughs and no keeper to fill them, a starving an
     CHECK(r.get<Animal>(e).health.value < 0.75f);
 }
 
-TEST_CASE("animals: an animal alone grows lonely; one with its own kind about does not")
+TEST_CASE("animals: an animal alone is lonely; one with its own kind about less so")
 {
     SimWorld world;
     const AnimalGround ground = two_pens();
@@ -462,9 +462,10 @@ TEST_CASE("animals: an animal alone grows lonely; one with its own kind about do
     const entt::entity b = add_animal(&world, &yak, { 12, 0, 1 });
     run(&world, &ground, 120);
     auto& r = world.registry;
-    CHECK(r.get<Animal>(alone).loneliness.value > 0.2f);
-    CHECK(r.get<Animal>(a).loneliness.value == 0);
-    CHECK(r.get<Animal>(b).loneliness.value == 0);
+    // Of middling sociability: half content alone, three quarters with one other.
+    CHECK(r.get<Animal>(alone).loneliness.value == doctest::Approx(0.5f));
+    CHECK(r.get<Animal>(a).loneliness.value == doctest::Approx(0.25f));
+    CHECK(r.get<Animal>(b).loneliness.value == doctest::Approx(0.25f));
 }
 
 TEST_CASE("animals: an animal let out of its crate outside every enclosure escapes, and the park says so")

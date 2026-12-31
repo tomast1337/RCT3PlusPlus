@@ -23,7 +23,7 @@ namespace rct3::simulation
             return { };
         const auto tiles = static_cast<f32>(site.tiles);
         const f32 size = std::min(1.0f, tiles / k.roomy);
-        const f32 planted = std::min(1.0f, static_cast<f32>(site.plants) / (tiles * kAnimalCareRates.plants_per_tile));
+        const f32 planted = std::min(1.0f, static_cast<f32>(site.plants) / (tiles * k.plants_per_tile));
         const f32 water = std::min(1.0f, static_cast<f32>(site.water) / (tiles * k.watery));
         const f32 level = std::min(1.0f, static_cast<f32>(site.level) / tiles);
         const f32 room = look->room_wanted > 0 ? std::min(1.0f, tiles / look->room_wanted) : 1.0f;

@@ -39,7 +39,7 @@
 // by a father who has no other is named after him, with the next generation's suffix; the others get names of
 // their own. A young animal keeps near its mother while she lives in its enclosure, and grows up about two years
 // after it came to the park, or its parents' age at growing up give or take a tenth for one born here; its model
-// changes to the adult's. All the rates are our own.
+// changes to the adult's. The rates are chosen by eye unless they say otherwise.
 
 #include "core/types.hpp"
 #include "save/model/people.hpp"
@@ -277,16 +277,18 @@ namespace rct3::simulation
         units::Seconds delivery { 6 };    ///< The helicopter lowering a bought animal's crate
         units::Share rescued { 0.3f };    ///< The health a rescued animal comes in with
         units::Pace animal_pace { 1.4f }; ///< An animal walks at
-        units::Pace keeper_pace { 1.8f }; ///< And a keeper
-        units::Seconds idle { 6 };        ///< Longest anybody stands about between strolls
-        units::Seconds hungry { 400 };    ///< From fed to starving
-        units::Seconds thirsty { 300 };   ///< From watered to parched
-        units::Seconds sleepy { 400 };    ///< From rested to worn out
-        units::Seconds lonely { 300 };    ///< From content to lonely, with no others of its kind about
+        /// And a keeper, by training 0 to staff::kMostTraining, as measured from the original's saves (#384)
+        std::array<units::Pace, 4> keeper_pace { units::Pace { 0.77f }, units::Pace { 0.85f }, units::Pace { 0.92f }, units::Pace { 1.0f } };
+        units::Seconds idle { 6 }; ///< Longest anybody stands about between strolls
+        // shortcut: hunger and thirst grow at one pace; the original slows both below half full, add that once its pace is measured.
+        units::Seconds hungry { 1200 };   ///< From fed to starving, whatever its appetite, as measured from the original's saves (#384)
+        units::Seconds thirsty { 1200 };  ///< From watered to parched, likewise
+        units::Seconds sleepy { 720 };    ///< From rested to worn out, likewise
+        units::Share asleep { 0.1f };     ///< Of the waking pace, how fast hunger and thirst grow while it sleeps, likewise
         units::Share wants { 0.5f };      ///< A need this high sends it to the troughs or to sleep
         units::Seconds eating { 6 };      ///< At the troughs
         units::Seconds sleeping { 20 };   ///< Beside them
-        units::Share meal { 0.1f };       ///< Of a trough an animal empties as it eats or drinks
+        units::Share meal { 1.0f / 6 };   ///< Of a trough an animal empties as it eats or drinks: six meals to a filling, as measured from the original's saves (#384)
         units::Seconds dung { 120 };      ///< Between one dung and the next
         i32 dung_limit = 3;               ///< Dung in an enclosure for each animal in it, beyond which it wears their health down
         units::Seconds sickening { 300 }; ///< From well to dead, starving, parched or among too much dung
@@ -295,7 +297,7 @@ namespace rct3::simulation
         std::array<units::Seconds, 3> feeding { units::Seconds { 600 }, units::Seconds { 300 }, units::Seconds { 150 } };
         units::Share refill { 0.3f };                          ///< Either trough this low calls the keeper at once
         units::Seconds filling { 5 };                          ///< The keeper at the troughs
-        units::Money food { 2500 };                            ///< Chosen by eye: charged on Animal food for each filling of the troughs
+        units::Money food { 5000 };                            ///< Charged on Animal food for each filling of the troughs, as measured from the original's saves (#384)
         units::Seconds clearing { 3 };                         ///< The keeper at a dung
         i32 stroll_tries = 8;                                  ///< Spots picked for a stroll before giving up till later
         units::Distance roam { 4 };                            ///< Farthest an escaped animal wanders at a time
@@ -323,7 +325,7 @@ namespace rct3::simulation
         units::Share play_chance { 0.3f };                     ///< Of a standing animal's choices, that it seeks another to play with
         units::Distance play_reach { 35 };                     ///< Farthest across, either way, an animal it plays with stands
         units::Distance play_height { 1 };                     ///< And farthest up or down
-        units::Distance play_apart { 2 };                      ///< The pair stand this far apart as they play
+        units::Distance play_apart { 2 };                      ///< The pair stand at least this far apart as they play, and farther for big ones
         units::Seconds playing { 4 };                          ///< Together, once both stand
         units::Seconds dozing { 3 };                           ///< A darted animal falling asleep before its crate comes
         units::Seconds crate_fade { 1 };                       ///< The crate coming round a darted animal fades in over

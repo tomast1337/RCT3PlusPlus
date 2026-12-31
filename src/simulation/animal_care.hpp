@@ -6,10 +6,11 @@
 // Each species eats only at its own kind of animal house. An animal with no house of its kind in its enclosure,
 // one that finds every trough of its house taken, and one that cannot climb the ground on the way to it go hungry,
 // and the park's inspector tells of each. The enclosure is the animal's habitat: its room against the room each
-// animal in it wants by its species, and the plants on its ground; water counts as room only as far as an animal
-// makes use of it, and hard ground such as concrete or bare rock makes a poorer habitat. An animal wants others of its kind about it, the
-// more the more sociable it is, and grows lonely with fewer; one that wants at most one of them is annoyed by a crowd
-// of other animals. Poor habitat, loneliness and annoyance each keep its health from mending all the way. Animals of
+// animal in it wants by its species; water counts as room only as far as an animal makes use of it, and hard ground
+// such as concrete or bare rock makes a poorer habitat. An animal is content with a herd of its kind about it, the
+// larger the more sociable it is, and with a few animals of other kinds; fewer of its kind leave it lonely, and more
+// of either crowd it, the others annoying it. Its own young about it, or a young one's parents, cheer it. Poor
+// habitat, discontent and annoyance each keep its health from mending all the way. Animals of
 // a species differ a little in appetite and sociability. An animal left in very poor health for a while brings a
 // warning that it will be confiscated, and if it stays so a helicopter comes and lifts it away in a crate.
 //
@@ -45,9 +46,9 @@ namespace rct3::simulation
         i32 water_use = 10;                       ///< 0 to 20: tiles of its enclosure under water that count as room for it
         bool nature_kept = false;                 ///< Appetite, sociability and appeal came with it from its park, not drawn
         f32 rarity = 0;                           ///< Of its kind, from 0, common, to 1, endangered
-        units::Share habitat { 1 };               ///< Its enclosure, for it: the room, the plants and the land
+        units::Share habitat { 1 };               ///< Its enclosure, for it: the room and the land
         units::Share most_health { 1 };           ///< As far as its habitat and company let its health mend
-        bool annoyed = false;                     ///< By a crowd of other animals
+        bool annoyed = false;                     ///< By more animals of other kinds than it welcomes
         bool cramped = false;                     ///< Its enclosure is smaller than one animal of its species wants
         bool crowded = false;                     ///< Its enclosure is smaller than its animals want between them
         units::Seconds neglected { };             ///< So far in very poor health
@@ -85,7 +86,7 @@ namespace rct3::simulation
         f32 ground = 0;
     };
 
-    /// Values for animal care. Chosen by eye: each one picked to read well in play, none from a source.
+    /// Values for animal care. Chosen by eye unless a value says otherwise: picked to read well in play.
     struct AnimalCareRates
     {
         i32 places = 4;                        ///< Animals a house feeds at once
@@ -94,17 +95,13 @@ namespace rct3::simulation
         f32 steepest = 1.5f;                   ///< Rise over run an animal climbs on the way to its house
         units::Distance stride { 0.5f };       ///< Between the heights looked at on that way
         units::Share more_room { 0.25f };      ///< Of its species' space each animal beyond the first of it wants
-        f32 plants_per_tile = 0.2f;            ///< Plants for each tile of an enclosure fully planted
-        units::Share planting { 0.2f };        ///< Of a habitat that its plants make up; its room the rest
         units::Share habitat_weight { 0.35f }; ///< Of health that a habitat of nothing keeps an animal from
         units::Share lonely_weight { 0.3f };   ///< Likewise being fully lonely
         units::Share annoyed_weight { 0.25f }; ///< Likewise being annoyed
-        i32 per_companion = 6;                 ///< Sociability for each other of its kind an animal wants about it, so 3 at most
-        i32 crowd = 3;                         ///< Other animals one wanting at most one companion puts up with
         units::Share lonely_told { 0.8f };     ///< Loneliness the inspector tells of
-        units::Share neglect { 0.15f };        ///< Health below which an animal is neglected
+        units::Share neglect { 0.1f };         ///< Health below which an animal is neglected, as measured from the original's saves (#384)
         units::Seconds warning { 300 };        ///< Neglected this long, the park is warned
-        units::Seconds confiscation { 600 };   ///< And this long, the animal is taken away
+        units::Seconds confiscation { 720 };   ///< And this long, the animal is taken away, as measured from the original's saves (#384)
         i32 spread = 3;                        ///< Farthest an animal's appetite or sociability lies from its species'
         units::Seconds swapping { 3 };         ///< At the hut, changing tools
         f32 untrained = 1.6f;                  ///< How much longer an untrained keeper takes at a job than a fully trained one
@@ -124,11 +121,20 @@ namespace rct3::simulation
     /// house whose kind is not known.
     [[nodiscard]] bool eats_at(const entt::registry* r, entt::entity animal, entt::entity house);
 
-    /// Others of its kind the animal `animal` of `r` wants about it.
-    [[nodiscard]] i32 wanted_company(const entt::registry* r, entt::entity animal);
+    /// Who shares an animal's enclosure, for its company.
+    struct Company
+    {
+        i32 own = 0;        ///< Others of its kind
+        i32 others = 0;     ///< Animals of other kinds
+        i32 family = 0;     ///< Its own young about it; for a young animal, its parents
+        bool young = false; ///< It is young itself
+    };
 
-    /// From fed to starving, for the animal `animal` of `r`, by its appetite.
-    [[nodiscard]] units::Seconds hungry_after(const entt::registry* r, entt::entity animal);
+    /// How content an animal of `sociability` (0 to 20) is with `company`, from 0, lonely or crowded, to 1, as
+    /// measured from the original's saves (#384). Whether more animals of other kinds are about than it welcomes goes
+    /// in `annoyed` when given.
+    // shortcut: it does not hold in an enclosure with a predator, which the saves weigh otherwise; measure that next.
+    [[nodiscard]] units::Share contentment(i32 sociability, Company company, bool* annoyed = nullptr);
 
     /// As far as the animal `animal` of `r` mends.
     [[nodiscard]] units::Share most_health(const entt::registry* r, entt::entity animal);

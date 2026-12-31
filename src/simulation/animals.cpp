@@ -779,18 +779,25 @@ namespace rct3::simulation
                     park::post(messages, { .text_key = std::string(kAnimalEscaped), .subject_name = animal.name });
                 animal.escaped = !standing;
                 animal.enclosure = standing;
-                rise(&animal.hunger, dt, hungry_after(&r, e));
-                rise(&animal.thirst, dt, kRates.thirsty);
+                const bool asleep = animal.job == AnimalJob::Sleeping && glm::distance(pose.position, animal.goal) < kAnimalCareRates.at_troughs.value; // Beside the troughs, not on the way
+                const units::Seconds needs { asleep ? dt.value * kRates.asleep.value : dt.value };
+                rise(&animal.hunger, needs, kRates.hungry);
+                rise(&animal.thirst, needs, kRates.thirsty);
                 if (animal.job != AnimalJob::Sleeping)
                     rise(&animal.tiredness, dt, kRates.sleepy);
-                const auto company = std::ranges::count_if(animals, [&](entt::entity o) {
+                // How content it is with whoever shares its enclosure, out of their crates, follows them at once.
+                Company company { .young = !animal.adult };
+                for (const entt::entity o : animals)
+                {
                     const Animal& other = animals.get<Animal>(o);
-                    return o != e && other.enclosure == animal.enclosure && other.species == animal.species && other.job != AnimalJob::Crated;
-                });
-                if (company >= wanted_company(&r, e))
-                    animal.loneliness.value = std::max(0.0f, animal.loneliness.value - dt.value / kRates.lonely.value);
-                else
-                    rise(&animal.loneliness, dt, kRates.lonely);
+                    if (o == e || other.enclosure != animal.enclosure || other.job == AnimalJob::Crated)
+                        continue;
+                    ++(other.species == animal.species ? company.own : company.others);
+                    const bool kin = animal.adult ? !other.adult && (other.mother == e || other.father == e) : o == animal.mother || o == animal.father;
+                    company.family += kin ? 1 : 0;
+                }
+                auto& care = r.get_or_emplace<AnimalCare>(e);
+                animal.loneliness = { 1 - contentment(care.sociability, company, &care.annoyed).value };
                 animal.dung_in.value -= dt.value;
                 if (animal.dung_in.value <= 0 && !animal.escaped)
                 {
@@ -938,8 +945,10 @@ namespace rct3::simulation
                             const glm::vec3 there = r.get<const Pose>(other).position;
                             const glm::vec3 apart = pose.position - there;
                             const f32 far = glm::length(glm::vec2(apart.x, apart.z));
-                            // Beside it on this side, or where it stands when that is past the fence.
-                            const glm::vec3 beside = far > 0 ? there + apart * (kRates.play_apart.value / far) : pose.position;
+                            // Beside it on this side, clear of it by both their builds, or where it stands when that is past the fence.
+                            const auto half = [&](entt::entity a) { return r.all_of<AnimalBuild>(a) ? r.get<const AnimalBuild>(a).half_width.value : 0.0f; };
+                            const f32 gap = std::max(kRates.play_apart.value, half(e) + half(other));
+                            const glm::vec3 beside = far > 0 ? there + apart * (gap / far) : pose.position;
                             animal.goal = !ground->enclosure || ground->enclosure({ beside.x, beside.z }) == animal.enclosure ? beside : pose.position;
                             animal.job = them.job = AnimalJob::Playing;
                             animal.busy = them.busy = kRates.playing;
@@ -1243,6 +1252,7 @@ namespace rct3::simulation
             if (house == nullptr)
                 continue;
             Staff* staff = r.try_get<Staff>(e);
+            const units::Pace pace = kRates.keeper_pace.at(static_cast<usize>(std::clamp(staff != nullptr ? staff->training : staff::kMostTraining, 0, staff::kMostTraining)));
             switch (duty.job)
             {
                 case KeeperJob::Idle:
@@ -1289,14 +1299,14 @@ namespace rct3::simulation
                     break;
                 }
                 case KeeperJob::Strolling:
-                    if (walk_towards(&r, &pose, duty.goal, kRates.keeper_pace, dt, ground))
+                    if (walk_towards(&r, &pose, duty.goal, pace, dt, ground))
                     {
                         duty.job = KeeperJob::Idle;
                         duty.busy.value = idle_seconds(&dice.state);
                     }
                     break;
                 case KeeperJob::Swapping:
-                    if (!walk_towards(&r, &pose, duty.goal, kRates.keeper_pace, dt, ground))
+                    if (!walk_towards(&r, &pose, duty.goal, pace, dt, ground))
                         break;
                     duty.busy.value -= dt.value;
                     if (duty.busy.value <= 0)
@@ -1313,7 +1323,7 @@ namespace rct3::simulation
                         duty.target = entt::null;
                         break;
                     }
-                    if (!walk_towards(&r, &pose, duty.goal, kRates.keeper_pace, dt, ground))
+                    if (!walk_towards(&r, &pose, duty.goal, pace, dt, ground))
                         break;
                     duty.busy.value -= dt.value;
                     if (duty.busy.value > 0)

@@ -6,8 +6,10 @@
 #include "parkfile/binary.hpp"
 #include "parkfile/link_kinds.hpp"
 #include "simulation/component_tags.hpp"
+#include "units/units.hpp"
 
 #include <array>
+#include <cmath>
 #include <format>
 #include <span>
 #include <string>
@@ -125,7 +127,8 @@ namespace rct3::parkfile
             check_value(member, c);
         }
 
-        /// Finds in `value` an enumeration that is none of its values, or a path tile the park does not have.
+        /// Finds in `value` an enumeration that is none of its values, a path tile the park does not have, or a place far
+        /// off any park.
         template<typename T> void check_value(const T* value, Checked* c)
         {
             if (!c->fault.empty())
@@ -145,7 +148,28 @@ namespace rct3::parkfile
                 if (c->nodes > 0 && value->value >= c->nodes)
                     c->fault = std::format("names path tile {} of {}", value->value, c->nodes);
             }
-            else if constexpr (Scalar<T> || std::same_as<T, std::string> || IsGlm<T>::value || IsBitset<T>::value || IsQuat<T>::value || IsId<T>::value || std::same_as<T, std::monostate>)
+            else if constexpr (std::is_floating_point_v<T>)
+            {
+                if (std::isnan(*value))
+                    c->fault = "holds a value that is not a number";
+            }
+            else if constexpr (std::same_as<T, units::Share>)
+            {
+                // Some way past 0 to 1, for a share the park let drift a little: far past it, a guest's way along a path
+                // would put them far off it.
+                if (!(value->value >= -1 && value->value <= 2))
+                    c->fault = std::format("holds a share of {}", value->value);
+            }
+            else if constexpr (IsGlm<T>::value)
+            {
+                // A place or a way in the park: the park turns them to tiles and cells, which a far one overflows.
+                constexpr f32 kFar = 1e6f;
+                if constexpr (std::is_floating_point_v<typename T::value_type>)
+                    for (glm::length_t i = 0; i < T::length(); ++i)
+                        if (!(std::abs((*value)[i]) <= kFar))
+                            c->fault = std::format("holds {}, which is no place in a park", (*value)[i]);
+            }
+            else if constexpr (Scalar<T> || std::same_as<T, std::string> || IsBitset<T>::value || IsQuat<T>::value || IsId<T>::value || std::same_as<T, std::monostate>)
                 return;
             else if constexpr (IsVector<T>::value || IsArray<T>::value)
             {

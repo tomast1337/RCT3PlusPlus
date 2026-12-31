@@ -162,6 +162,20 @@ namespace rct3::simulation
             const glm::vec2 at = world->paths.origin + (glm::vec2(tile.col, tile.row) + 0.5f) * world->paths.tile_size;
             return glm::vec3(at.x, ground->height(at), at.y);
         };
+        // An animal of an enclosure with a gap in its fence, standing about or strolling, now and then walks out through it.
+        for (auto [a, animal] : r.view<Animal>().each())
+        {
+            const std::optional<save::model::Tile> gap = animal.enclosure && static_cast<usize>(*animal.enclosure) < gaps.size() ? gaps[static_cast<usize>(*animal.enclosure)] : std::nullopt;
+            if (!gap || (animal.job != AnimalJob::Idle && animal.job != AnimalJob::Strolling) || !random::chance(&upkeep.dice, passed.value / kRates.breakout.value))
+                continue;
+            for (const glm::ivec2 side : { glm::ivec2 { 1, 0 }, glm::ivec2 { -1, 0 }, glm::ivec2 { 0, 1 }, glm::ivec2 { 0, -1 } })
+                if (const save::model::Tile out { gap->col + side.x, gap->row + side.y }; out.col >= 0 && out.row >= 0 && out.col < map->cols && out.row < map->rows && !map->at(out.col, out.row))
+                {
+                    animal.job = AnimalJob::Strolling;
+                    animal.goal = place(out);
+                    break;
+                }
+        }
         upkeep.since_told.value += passed.value;
         std::vector<bool> gapped(gaps.size());
         for (usize e = 0; e < gaps.size(); ++e)

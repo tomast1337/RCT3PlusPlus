@@ -245,6 +245,22 @@ TEST_CASE("fence wear: a knock costs a fence reliability, and one that breaks it
     CHECK(care->since_breakdown->value < 600);
 }
 
+TEST_CASE("fence wear: an animal walks out through a gap in its fence, and not through a whole one")
+{
+    SimWorld world;
+    save::model::EnclosureMap map = pen("Electric");
+    let_in(&world, "Goat", 1);
+    run(&world, &map, 600);
+    const Animal& goat = world.registry.get<Animal>(*world.registry.view<Animal>().begin());
+    CHECK(goat.job == AnimalJob::Idle);
+    map.wear = std::vector<FenceWear>(36);
+    map.wear[2 + 6] = FenceWear::Broken; // The top side, outside which lies row 0
+    run(&world, &map, 600);
+    REQUIRE(goat.job == AnimalJob::Strolling);
+    CHECK(goat.goal.x == doctest::Approx(2.5f * 4));
+    CHECK(goat.goal.z == doctest::Approx(0.5f * 4));
+}
+
 TEST_CASE("fence wear: a fence's condition counts its straight panels, a dented one as half")
 {
     save::model::EnclosureMap map = pen("Wood");

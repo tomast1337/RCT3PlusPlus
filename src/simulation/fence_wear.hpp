@@ -3,8 +3,8 @@
 // Enclosure fences wearing out. The fence of an enclosure with animals in it takes a knock now and then, from age,
 // and far more often from animals of a species that needs a stronger fence than it is: the stronger they are
 // against it, and the more of them, the harder they push. A knock damages the panels of one of its tiles, or
-// breaks panels already damaged, leaving a gap. Only straight panels wear (park::panelled). Free mechanics mend
-// them, broken ones first, from a path near the fence. The player is told when an enclosure's fence breaks, reminded
+// breaks panels already damaged, leaving a gap, which the animals in it now and then walk out through. Only
+// straight panels wear (park::panelled). Free mechanics mend them, broken ones first, from a path near the fence. The player is told when an enclosure's fence breaks, reminded
 // while it stays broken, and told once it is mended.
 //
 // Each enclosure's fence is also looked over as a ride is: at the interval the player picks, or at once when they call
@@ -44,6 +44,9 @@ namespace rct3::simulation
         units::Seconds reminder { 300 };     ///< Between reminders while a fence stays broken
         units::Seconds unreliable { 14400 }; ///< For a fence left unlooked at to lose all its reliability
         units::Share knock_toll { 0.1f };    ///< Of its reliability, lost to each knock
+        /// On average before an animal of an enclosure with a broken fence walks out through the gap: picked so most
+        /// are out within four minutes of it breaking, as measured from the original's saves (#384).
+        units::Seconds breakout { 120 };
     };
 
     inline constexpr FenceWearRates kFenceWearRates { };

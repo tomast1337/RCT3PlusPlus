@@ -20,6 +20,7 @@
 #include "units/units.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <limits>
 #include <ranges>
@@ -187,7 +188,16 @@ namespace rct3::simulation::guests
                         free_hand(&r, guest, old, r.get<Stride>(guest).to);
                     pocketed = r.all_of<Carried>(guest) ? old->pocketed : 0;
                 }
-                r.emplace_or_replace<Carried>(guest, Carried { .stall = at, .ware = static_cast<u8>(ware), .kind = u8 { shop->product == Product::Drink }, .food = shop->product == Product::Food, .bites = kTuning.eating.bites, .fill = { *need / kTuning.eating.bites }, .pocketed = pocketed });
+                // As much off their hunger or thirst as the item's figure says, however much they want it; all of it
+                // where that is not known.
+                const bool food = shop->product == Product::Food;
+                const std::array<f32, 2> effects = ware < shop->menu.size() ? shop->menu[ware].effects : std::array<f32, 2> { };
+                const f32 amount = effects[food ? 0 : 1] > 0 ? effects[food ? 0 : 1] : *need;
+                r.emplace_or_replace<Carried>(guest, Carried { .stall = at, .ware = static_cast<u8>(ware), .kind = u8 { shop->product == Product::Drink }, .food = food, .bites = kTuning.eating.bites, .fill = { amount / kTuning.eating.bites }, .pocketed = pocketed });
+                // What it does to the other need: a burger makes them thirsty.
+                // shortcut: all at once, as its extras do; upgrade when a bite can change both needs.
+                f32& other = food ? needs.thirst.value : needs.hunger.value;
+                other = clamp01(other - effects[food ? 1 : 0]);
                 if (ware < shop->menu.size())
                 {
                     // Its extras feed, quench or upset them the more (or, as salt does, leave them thirstier), and

@@ -133,7 +133,7 @@ namespace rct3::simulation
         u8 kind = 0;                     ///< As Litter::kind, once dropped
         bool food = true;                ///< Else drink
         u8 bites = 0;                    ///< Left; none once it is an empty
-        units::Share fill { };           ///< Of their hunger or thirst each bite takes away
+        units::Share fill { };           ///< Hunger or thirst each bite takes away
         units::Seconds since { };        ///< Since the last bite, or since it was finished
         bool held = true;                ///< In hand; else only empties in their pockets are left
         u8 pocketed = 0;                 ///< Empties in their pockets, up to kPockets

@@ -136,7 +136,7 @@ TEST_CASE("a stall's ware takes the extras ticked on it or left to the guest, as
     simulation::SimWorld world;
     world.paths.add({ 0, 0, 0 });
     const park::CarriedKinds kinds {
-        .items = { { .symbol = "Burger:cid", .extras = { "Ketchup:ced", "Cheese:ced", "Onion:ced" }, .cost = 50, .worth = { 200, 240, 170 } } },
+        .items = { { .symbol = "Burger:cid", .extras = { "Ketchup:ced", "Cheese:ced", "Onion:ced" }, .effects = { 0.3f, -0.2f, 0 }, .cost = 50, .worth = { 200, 240, 170 } } },
         .extras = { { .symbol = "Ketchup:ced", .effects = { 0.1f, 0, 0 } }, { .symbol = "Cheese:ced", .effects = { 0.2f, -0.1f, 0 }, .cost = 4 }, { .symbol = "Onion:ced", .effects = { 0.4f, 0, 0 } } },
     };
     save::model::RideModel rides;
@@ -149,6 +149,8 @@ TEST_CASE("a stall's ware takes the extras ticked on it or left to the guest, as
     REQUIRE(menu.size() == 1);
     const simulation::Ware& w = menu.front();
     const auto& amount = simulation::kTuning.eating.extra_amounts;
+    CHECK(w.effects[0] == 0.3f); // Its own, apart from its extras'
+    CHECK(w.effects[1] == -0.2f);
     CHECK(w.extras == 3);
     CHECK(w.topped == 2); // Ketchup ticked but not offered; onion as the guest likes though not ticked
     CHECK(w.topping[0] == doctest::Approx(0.2f * amount[4] + 0.4f * amount[5]));

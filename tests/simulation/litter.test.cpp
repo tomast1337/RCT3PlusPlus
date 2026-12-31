@@ -45,6 +45,36 @@ TEST_CASE("a guest drinks up a bite at a time, then holds their cup a while befo
     CHECK(litter(&park) == 0);
 }
 
+TEST_CASE("food takes its own figure off a guest's hunger, however hungry they are, and what makes thirsty adds to their thirst")
+{
+    for (const f32 hunger : { 0.75f, 0.95f })
+    {
+        Sandbox park;
+        park.path({ 0, 0 }, { 0, 0 });
+        const auto stall = park.shop("Burgers", Product::Food, { 0, 0 }, 100);
+        auto& r = park.world().registry;
+        r.get<Shop>(stall).menu = { { .product = Product::Food, .price = { 100 }, .effects = { 0.25f, -0.2f } } };
+        const auto g = park.guest({ 0, 0 }, { .thirst = 0.1f, .hunger = hunger });
+        CHECK(park.run_until([&] { return r.all_of<Carried>(g) && r.get<Carried>(g).bites == 0; }, 60));
+        CHECK(r.get<Attraction>(stall).customers == 1);
+        CHECK(r.get<Needs>(g).hunger.value == doctest::Approx(hunger - 0.25f).epsilon(0.05));
+        CHECK(r.get<Needs>(g).thirst.value == doctest::Approx(0.3f).epsilon(0.05));
+    }
+}
+
+TEST_CASE("a drink takes away no more thirst than there is")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 0, 0 });
+    const auto stall = park.shop("Drinks", Product::Drink, { 0, 0 }, 100);
+    auto& r = park.world().registry;
+    r.get<Shop>(stall).menu = { { .product = Product::Drink, .price = { 100 }, .effects = { 0, 0.8f } } };
+    const auto g = park.guest({ 0, 0 }, { .thirst = 0.75f });
+    CHECK(park.run_until([&] { return r.all_of<Carried>(g) && r.get<Carried>(g).bites == 0; }, 60));
+    CHECK(r.get<Needs>(g).thirst.value >= 0);
+    CHECK(r.get<Needs>(g).thirst.value < 0.05f);
+}
+
 TEST_CASE("an empty in hand goes in a pocket when buying more, and on the path once both are full")
 {
     for (const u8 pocketed : { u8 { 0 }, Carried::kPockets })

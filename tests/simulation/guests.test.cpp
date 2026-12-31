@@ -313,6 +313,26 @@ TEST_CASE("a party with a map sets out for a stall or toilet however far")
         }
 }
 
+TEST_CASE("a guest with a map passes over far stalls while one is within reach")
+{
+    const i32 end = static_cast<i32>(kTuning.needs.reach.value) + 20;
+    Sandbox park;
+    park.path({ 0, 0 }, { end, 0 });
+    const auto near = park.shop("Near", Product::Drink, { 10, 0 }, 0);
+    for (i32 i = 0; i < 6; ++i)
+        park.shop("Far", Product::Drink, { end - i, 0 }, 0);
+    auto& r = park.world().registry;
+    std::vector<entt::entity> guests;
+    for (i32 i = 0; i < 20; ++i)
+    {
+        guests.push_back(park.guest({ 0, 0 }, { .thirst = 0.9f }));
+        r.emplace<ParkMap>(guests.back());
+    }
+    park.run_seconds(6);
+    for (const entt::entity g : guests)
+        CHECK(r.get<Errand>(g).target == near);
+}
+
 TEST_CASE("a stall near as the crow flies but a long walk away is within reach")
 {
     Sandbox park;

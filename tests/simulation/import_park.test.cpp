@@ -149,8 +149,9 @@ TEST_CASE("a stall's ware takes the extras ticked on it or left to the guest, as
     REQUIRE(menu.size() == 1);
     const simulation::Ware& w = menu.front();
     const auto& amount = simulation::kTuning.eating.extra_amounts;
-    CHECK(w.effects[0] == 0.3f); // Its own, apart from its extras'
-    CHECK(w.effects[1] == -0.2f);
+    REQUIRE(w.effects.has_value());
+    CHECK((*w.effects)[0] == 0.3f); // Its own, apart from its extras'
+    CHECK((*w.effects)[1] == -0.2f);
     CHECK(w.extras == 3);
     CHECK(w.topped == 2); // Ketchup ticked but not offered; onion as the guest likes though not ticked
     CHECK(w.topping[0] == doctest::Approx(0.2f * amount[4] + 0.4f * amount[5]));

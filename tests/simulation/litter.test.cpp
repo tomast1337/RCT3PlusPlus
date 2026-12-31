@@ -9,6 +9,7 @@
 #include "simulation/tuning.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <doctest/doctest.h>
 #include <vector>
@@ -53,7 +54,7 @@ TEST_CASE("food takes its own figure off a guest's hunger, however hungry they a
         park.path({ 0, 0 }, { 0, 0 });
         const auto stall = park.shop("Burgers", Product::Food, { 0, 0 }, 100);
         auto& r = park.world().registry;
-        r.get<Shop>(stall).menu = { { .product = Product::Food, .price = { 100 }, .effects = { 0.25f, -0.2f } } };
+        r.get<Shop>(stall).menu = { { .product = Product::Food, .price = { 100 }, .effects = std::array { 0.25f, -0.2f } } };
         const auto g = park.guest({ 0, 0 }, { .thirst = 0.1f, .hunger = hunger });
         CHECK(park.run_until([&] { return r.all_of<Carried>(g) && r.get<Carried>(g).bites == 0; }, 60));
         CHECK(r.get<Attraction>(stall).customers == 1);
@@ -68,11 +69,30 @@ TEST_CASE("a drink takes away no more thirst than there is")
     park.path({ 0, 0 }, { 0, 0 });
     const auto stall = park.shop("Drinks", Product::Drink, { 0, 0 }, 100);
     auto& r = park.world().registry;
-    r.get<Shop>(stall).menu = { { .product = Product::Drink, .price = { 100 }, .effects = { 0, 0.8f } } };
+    r.get<Shop>(stall).menu = { { .product = Product::Drink, .price = { 100 }, .effects = std::array { 0.0f, 0.8f } } };
     const auto g = park.guest({ 0, 0 }, { .thirst = 0.75f });
     CHECK(park.run_until([&] { return r.all_of<Carried>(g) && r.get<Carried>(g).bites == 0; }, 60));
     CHECK(r.get<Needs>(g).thirst.value >= 0);
     CHECK(r.get<Needs>(g).thirst.value < 0.05f);
+}
+
+TEST_CASE("a drink whose own figure is nothing leaves a guest as thirsty, one whose figure is not known takes it all")
+{
+    for (const bool known : { true, false })
+    {
+        CAPTURE(known);
+        Sandbox park;
+        park.path({ 0, 0 }, { 0, 0 });
+        const auto stall = park.shop("Drinks", Product::Drink, { 0, 0 }, 100);
+        auto& r = park.world().registry;
+        Ware ware { .product = Product::Drink, .price = { 100 } };
+        if (known)
+            ware.effects = std::array { 0.0f, 0.0f };
+        r.get<Shop>(stall).menu = { ware };
+        const auto g = park.guest({ 0, 0 }, { .thirst = 0.75f });
+        CHECK(park.run_until([&] { return r.all_of<Carried>(g) && r.get<Carried>(g).bites == 0; }, 60));
+        CHECK((r.get<Needs>(g).thirst.value >= 0.75f) == known);
+    }
 }
 
 TEST_CASE("an empty in hand goes in a pocket when buying more, and on the path once both are full")

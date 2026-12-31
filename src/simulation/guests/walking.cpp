@@ -131,46 +131,56 @@ namespace rct3::simulation::guests
             return glm::distance(paths->centre(at), paths->centre(offer->entrance)) / paths->tile_size;
         }
 
-        /// Any offer within reach (Needs::reach; with a map, any in the park) that the guest can pay for, has a way to, and
-        /// `pick` picks, the likelier the nearer it is (chosen by eye: the odds fall off in a straight line to the edge of
-        /// reach, and are the same past it), with the walk there.
+        /// Any offer within reach (Needs::reach) that the guest can pay for, has a way to, and `pick` picks, the likelier
+        /// the nearer it is (chosen by eye: the odds fall off in a straight line to the edge of reach), with the walk there.
+        /// Where there is none, those with a map go to any past it.
         template<typename Pick> std::optional<Destination> offer_in_reach(const PathNetwork* paths, NodeId at, const std::vector<Offer>* offers, const Wallet* wallet, Dice* dice, bool with_map, const Pick& pick)
         {
+            using Weighed = std::vector<std::pair<const Offer*, f32>>;
             // Per thread and kept, like nearest_offer's lists.
-            thread_local std::vector<std::pair<const Offer*, f32>> weighed;
-            weighed.clear();
-            f32 total = 0;
+            thread_local Weighed in_reach;
+            thread_local Weighed farther;
+            in_reach.clear();
+            farther.clear();
             for (const Offer& o : *offers)
             {
                 if (o.price > wallet->cash || !pick(o))
                     continue;
                 const f32 tiles = tiles_off(paths, at, &o);
-                if (tiles > kTuning.needs.reach.value && !with_map)
-                    continue;
-                weighed.emplace_back(&o, std::max(kTuning.needs.reach.value - tiles, 0.0f) + 1);
-                total += weighed.back().second;
+                if (tiles <= kTuning.needs.reach.value)
+                    in_reach.emplace_back(&o, kTuning.needs.reach.value + 1 - tiles);
+                else if (with_map)
+                    farther.emplace_back(&o, 1.0f); // shortcut: all as likely; weigh them by distance once saves show how it counts out there.
             }
             // One with no way there (over water, on paths not joined to theirs) is dropped and another picked.
-            while (!weighed.empty())
-            {
-                f32 roll = static_cast<f32>(random::unit(&dice->state)) * total;
-                auto chosen = weighed.end() - 1;
-                for (auto it = weighed.begin(); it != weighed.end(); ++it)
+            const auto draw = [&](Weighed* weighed) -> std::optional<Destination> {
+                f32 total = 0;
+                for (const auto& [offer, weight] : *weighed)
+                    total += weight;
+                while (!weighed->empty())
                 {
-                    if ((roll -= it->second) <= 0)
+                    f32 roll = static_cast<f32>(random::unit(&dice->state)) * total;
+                    auto chosen = weighed->end() - 1;
+                    for (auto it = weighed->begin(); it != weighed->end(); ++it)
                     {
-                        chosen = it;
-                        break;
+                        if ((roll -= it->second) <= 0)
+                        {
+                            chosen = it;
+                            break;
+                        }
                     }
+                    const Offer* offer = chosen->first;
+                    // On the way only with what they would still have left for it.
+                    if (auto found = paths->route_nearest(at, std::span(&offer->entrance, 1), Walker::Guest, (wallet->cash - offer->price).value))
+                        return Destination { .target = offer->entity, .walk = std::move(found->walk) };
+                    total -= chosen->second;
+                    weighed->erase(chosen);
                 }
-                const Offer* offer = chosen->first;
-                // On the way only with what they would still have left for it.
-                if (auto found = paths->route_nearest(at, std::span(&offer->entrance, 1), Walker::Guest, (wallet->cash - offer->price).value))
-                    return Destination { .target = offer->entity, .walk = std::move(found->walk) };
-                total -= chosen->second;
-                weighed.erase(chosen);
-            }
-            return std::nullopt;
+                return std::nullopt;
+            };
+            if (auto found = draw(&in_reach))
+                return found;
+            return draw(&farther);
         }
 
         /// Where the guest goes next: a shop or facility for the most pressing need there is one for, else now

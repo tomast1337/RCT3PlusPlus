@@ -137,7 +137,7 @@ namespace rct3::simulation
                 // An extra goes on when the stall offers it and it is ticked on the item, or the guest picks.
                 if (kind)
                 {
-                    ware.effects = { kind->effects[0], kind->effects[1] };
+                    ware.effects = std::array { kind->effects[0], kind->effects[1] };
                     ware.extras = static_cast<u8>(std::min<usize>(kind->extras.size(), 32));
                     for (usize i = 0; i < ware.extras; ++i)
                     {

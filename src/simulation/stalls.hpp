@@ -50,8 +50,8 @@ namespace rct3::simulation
         units::Money price { };
         std::string symbol { }; ///< Of the item a guest carries away, as `Burger:cid`; empty when not known
         /// How much hunger and thirst it takes away, without its extras; below 0 it adds to one, as a burger does to
-        /// thirst. Both 0 when not known.
-        std::array<f32, 2> effects { };
+        /// thirst. None when not known.
+        std::optional<std::array<f32, 2>> effects { };
         u8 extras = 0; ///< How many extras (toppings, sauces, ice) its item can take
         u8 topped = 0; ///< How many of those go on it
         /// What those add to how much it feeds, quenches and sickens, each by how much of it goes on.

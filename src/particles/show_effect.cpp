@@ -8,9 +8,13 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
+#include <expected>
 #include <numbers>
+#include <optional>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace rct3::particles
 {
@@ -22,7 +26,12 @@ namespace rct3::particles
         constexpr std::array<std::string_view, 2> kJetClasses { "WaterJetDesc", "WaterJetBaseDesc" };
         constexpr std::array<std::string_view, 2> kLaserClasses { "LaserDesc", "LaserBaseDesc" };
         constexpr std::array<std::string_view, 1> kDrawingClasses { "LaserWritingLetter" };
-        constexpr i64 kMostBeams = 256; ///< Beams of one laser, at most: the shipped ones have up to 50
+        constexpr i64 kMostBeams = 256;       ///< Beams of one laser, at most: the shipped ones have up to 50
+        constexpr usize kTimelineSlots = 20;  ///< A timeline's slots for points, in every shipped file
+        constexpr usize kDrawingSlots = 1022; ///< A drawing's slots for points, in every shipped file
+        constexpr u32 kPreviewSide = 16;      ///< A drawing's preview picture is this many pixels each way
+        /// The header the shipped laser and water jet files carry.
+        constexpr save::Header kEffectFileHeader { .words = { 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0xFFFFFFFFu, 0xFFFFFFFFu, 0, 0 } };
 
         f32 number(const save::Value* parent, std::string_view name)
         {
@@ -156,6 +165,191 @@ namespace rct3::particles
                 return std::unexpected(ShowEffectError::NoEffect);
             const u64 id = root->id;
             return Root { .file = std::move(*file), .id = id };
+        }
+
+        // Writing: the classes as the shipped files lay them out, each field's name and type, in name order.
+
+        using save::Attribute;
+        using save::Value;
+        using save::ValueKind;
+
+        Attribute scalar(std::string_view name, std::string_view type, u32 size)
+        {
+            return { .name = name, .type = type, .size = size };
+        }
+
+        Attribute pointer(std::string_view name)
+        {
+            return scalar(name, "managedobjectptr", 8);
+        }
+
+        save::Class layout(std::string_view name)
+        {
+            if (name == "Blender")
+                return { .name = name, .attributes = { scalar("DurationTransform", "bool", 1), { .name = "FixedPts", .type = "array", .children = { pointer("BlenderElement"), scalar("PointTime", "float32", 4) } }, scalar("MaxTime", "float32", 4), scalar("NumPts", "int32", 4) } };
+            if (name == "FloatBlenderElement")
+                return { .name = name, .attributes = { scalar("Float", "float32", 4) } };
+            if (name == "ColourBlenderElement")
+                return { .name = name, .attributes = { scalar("Colour", "int32", 4) } };
+            if (name == "WaterJetBaseDesc")
+                return { .name = name, .attributes = { pointer("ColourBlender"), pointer("DiameterDeltaBlender"), scalar("Duration", "float32", 4), pointer("ElevationBlender"), { .name = "Name", .type = "string" }, pointer("PressureBlender"), scalar("Type", "int32", 4) } };
+            if (name == "LaserDesc")
+                return { .name = name, .attributes = { pointer("ColourBlender"), scalar("Duration", "float32", 4), pointer("ElevationBlender"), scalar("ImageSpread", "float32", 4), pointer("LaserWord"), { .name = "Name", .type = "string" }, scalar("NumBeams", "int32", 4), scalar("Power", "float32", 4), scalar("RenderType", "int32", 4), pointer("RotVelBlender"), pointer("SpreadBlender"), scalar("TrailDuration", "float32", 4) } };
+            if (name == "LaserWritingWord")
+                return { .name = name, .attributes = { { .name = "LetterNames", .type = "array", .children = { { .name = "Fn", .type = "string" } } }, { .name = "Letters", .type = "array", .children = { pointer("Ltr") } } } };
+            // LaserWritingLetter
+            return { .name = name, .attributes = { { .name = "DragPoints", .type = "array", .children = { scalar("X", "float32", 4), scalar("Y", "float32", 4) } }, scalar("Duration", "float32", 4), scalar("NumPts", "int32", 4), { .name = "Preview", .type = "managedImage" }, scalar("SimplificationConst", "int32", 4), { .name = "SolidConnection", .type = "array", .children = { scalar("S", "bool", 1) } } } };
+        }
+
+        /// The objects of a file being written, the first its root, with the classes they use.
+        struct FileWriter
+        {
+            std::vector<save::Class> classes { };
+            std::vector<std::pair<u32, u64>> heads { }; ///< Each object's class and id
+            std::vector<Value> bodies { };
+            std::vector<std::vector<std::byte>> keep { }; ///< Bytes raw values point into
+            u64 next_id = 1;
+
+            /// Adds an object of class `name`, its fields in the class's order; returns its id.
+            u64 add(std::string_view name, std::vector<Value> fields)
+            {
+                auto known = std::ranges::find(classes, name, &save::Class::name);
+                if (known == classes.end())
+                {
+                    classes.push_back(layout(name));
+                    known = classes.end() - 1;
+                }
+                std::vector<std::string_view> names;
+                for (const Attribute& a : known->attributes)
+                    names.push_back(a.name);
+                heads.emplace_back(static_cast<u32>(known - classes.begin()), next_id);
+                bodies.push_back(Value::make_struct(std::move(names), std::move(fields)));
+                return next_id++;
+            }
+
+            /// The file, the object added last, which points at the others, first: the game reads the first object as
+            /// the file's.
+            std::expected<std::vector<std::byte>, ShowEffectError> finish()
+            {
+                std::vector<usize> order;
+                if (!heads.empty())
+                    order.push_back(heads.size() - 1);
+                for (usize i = 0; i + 1 < heads.size(); ++i)
+                    order.push_back(i);
+                std::vector<std::vector<std::byte>> payloads;
+                payloads.reserve(heads.size());
+                std::vector<save::ObjectRecord> records;
+                for (const usize i : order)
+                {
+                    auto payload = save::encode_object(&classes[heads[i].first], &bodies[i]);
+                    if (!payload)
+                        return std::unexpected(ShowEffectError::BadObject);
+                    payloads.push_back(std::move(*payload));
+                    records.push_back({ .class_index = heads[i].first, .id = heads[i].second, .payload = payloads.back() });
+                }
+                auto file = save::write_save(kEffectFileHeader, classes, records);
+                if (!file)
+                    return std::unexpected(ShowEffectError::BadObject);
+                return std::move(*file);
+            }
+        };
+
+        /// A timeline of `points` value objects at `times` (0 to 1) over `seconds`, in the slots the shipped files
+        /// have; returns its id.
+        u64 add_timeline(FileWriter* w, f32 seconds, std::span<const f32> times, std::span<const u64> points)
+        {
+            std::vector<Value> slots;
+            const usize count = std::max(points.size(), kTimelineSlots);
+            for (usize i = 0; i < count; ++i)
+            {
+                // Past the points the shipped files repeat a reference with a filler time; nothing reads them.
+                const u64 element = i < points.size() ? points[i] : (points.empty() ? 0 : points.back());
+                std::vector<Value> slot;
+                slot.push_back(Value::make_reference(element));
+                slot.push_back(Value::make_float(i < times.size() ? times[i] * seconds : 0.0f));
+                slots.push_back(Value::make_struct({ "BlenderElement", "PointTime" }, std::move(slot)));
+            }
+            std::vector<Value> fields;
+            fields.push_back(Value::make_bool(true)); // The points move with the duration when the player changes it
+            fields.push_back(Value::make_list(std::move(slots)));
+            fields.push_back(Value::make_float(seconds));
+            fields.push_back(Value::make_integer(static_cast<i64>(points.size())));
+            return w->add("Blender", std::move(fields));
+        }
+
+        u64 add_numbers(FileWriter* w, f32 seconds, const Curve* c)
+        {
+            std::vector<u64> points;
+            for (const f32 v : c->values)
+            {
+                std::vector<Value> f;
+                f.push_back(Value::make_float(v));
+                points.push_back(w->add("FloatBlenderElement", std::move(f)));
+            }
+            return add_timeline(w, seconds, std::span(c->times).first(std::min(c->times.size(), points.size())), points);
+        }
+
+        /// A colour timeline with a point at each time any of the four channels has one.
+        u64 add_colours(FileWriter* w, f32 seconds, const std::array<Curve, 4>* rgba)
+        {
+            std::vector<f32> times;
+            for (const Curve& c : *rgba)
+                times.insert(times.end(), c.times.begin(), c.times.end());
+            std::ranges::sort(times);
+            const auto [first, last] = std::ranges::unique(times);
+            times.erase(first, last);
+            std::vector<u64> points;
+            for (const f32 t : times)
+            {
+                u32 argb = 0;
+                for (const auto [channel, shift] : { std::pair { 0, 16 }, { 1, 8 }, { 2, 0 }, { 3, 24 } })
+                {
+                    const f32 v = (*rgba)[channel].values.empty() ? 1.0f : (*rgba)[channel].at(t);
+                    argb |= static_cast<u32>(std::lround(std::clamp(v, 0.0f, 1.0f) * 255.0f)) << shift;
+                }
+                std::vector<Value> f;
+                f.push_back(Value::make_integer(static_cast<i32>(argb)));
+                points.push_back(w->add("ColourBlenderElement", std::move(f)));
+            }
+            return add_timeline(w, seconds, times, points);
+        }
+
+        /// A drawing as a LaserWritingLetter, in the slots the shipped files have.
+        u64 add_drawing(FileWriter* w, const LaserDrawing* d)
+        {
+            const usize count = std::max(d->points.size(), kDrawingSlots);
+            std::vector<Value> at;
+            std::vector<Value> lit;
+            for (usize i = 0; i < count; ++i)
+            {
+                const LaserPoint p = i < d->points.size() ? d->points[i] : LaserPoint { };
+                std::vector<Value> xy;
+                xy.push_back(Value::make_float(p.at.x));
+                xy.push_back(Value::make_float(p.at.y));
+                at.push_back(Value::make_struct({ "X", "Y" }, std::move(xy)));
+                lit.push_back(Value::make_bool(p.lit));
+            }
+            // shortcut: the preview is left white, so the game's list shows a blank picture; draw the points into it
+            // when the drawing pad comes.
+            std::vector<std::byte> preview;
+            const auto put = [&](u32 v) {
+                for (u32 i = 0; i < 4; ++i)
+                    preview.push_back(static_cast<std::byte>(v >> (8 * i)));
+            };
+            put(0xFFFFFFFFu);
+            put(5); // The picture's kind, 5 in every shipped drawing
+            put(1);
+            put(kPreviewSide * kPreviewSide * 4);
+            preview.resize(preview.size() + kPreviewSide * kPreviewSide * 4, std::byte { 0xFF });
+            std::vector<Value> fields;
+            fields.push_back(Value::make_list(std::move(at)));
+            fields.push_back(Value::make_float(d->seconds));
+            fields.push_back(Value::make_integer(static_cast<i64>(d->points.size())));
+            fields.push_back(Value::make_raw(preview));
+            fields.push_back(Value::make_integer(1)); // A setting of the drawing pad, 1 in every shipped drawing
+            fields.push_back(Value::make_list(std::move(lit)));
+            w->keep.push_back(std::move(preview)); // The raw value points into these bytes
+            return w->add("LaserWritingLetter", std::move(fields));
         }
 
     } // namespace
@@ -351,6 +545,67 @@ namespace rct3::particles
         if (!letter)
             return std::unexpected(ShowEffectError::BadObject);
         return drawing_of(&letter->fields);
+    }
+
+    std::expected<std::vector<std::byte>, ShowEffectError> write_water_jet(const JetPattern* jet)
+    {
+        FileWriter w;
+        const u64 colour = add_colours(&w, jet->seconds, &jet->colour);
+        const u64 widening = add_numbers(&w, jet->seconds, &jet->widening);
+        const u64 elevation = add_numbers(&w, jet->seconds, &jet->elevation);
+        const u64 pressure = add_numbers(&w, jet->seconds, &jet->pressure);
+        std::vector<Value> f;
+        f.push_back(Value::make_reference(colour));
+        f.push_back(Value::make_reference(widening));
+        f.push_back(Value::make_float(jet->seconds));
+        f.push_back(Value::make_reference(elevation));
+        f.push_back(Value::make_string(jet->name));
+        f.push_back(Value::make_reference(pressure));
+        f.push_back(Value::make_integer(1)); // 1 in every shipped jet
+        (void)w.add("WaterJetBaseDesc", std::move(f));
+        return w.finish();
+    }
+
+    std::expected<std::vector<std::byte>, ShowEffectError> write_laser(const Laser* laser)
+    {
+        FileWriter w;
+        std::vector<Value> letters;
+        std::vector<Value> names;
+        for (const LaserDrawing& d : laser->drawings)
+        {
+            letters.push_back(Value::make_reference(add_drawing(&w, &d)));
+            names.push_back(Value::make_string({ }));
+        }
+        std::vector<Value> word;
+        word.push_back(Value::make_list(std::move(names)));
+        word.push_back(Value::make_list(std::move(letters)));
+        const u64 word_id = w.add("LaserWritingWord", std::move(word));
+        const u64 colour = add_colours(&w, laser->seconds, &laser->colour);
+        const u64 elevation = add_numbers(&w, laser->seconds, &laser->elevation);
+        const u64 spin = add_numbers(&w, laser->seconds, &laser->spin);
+        const u64 width = add_numbers(&w, laser->seconds, &laser->width);
+        std::vector<Value> f;
+        f.push_back(Value::make_reference(colour));
+        f.push_back(Value::make_float(laser->seconds));
+        f.push_back(Value::make_reference(elevation));
+        f.push_back(Value::make_float(laser->drawing_scale));
+        f.push_back(Value::make_reference(word_id));
+        f.push_back(Value::make_string(laser->name));
+        f.push_back(Value::make_integer(laser->beams));
+        f.push_back(Value::make_float(laser->power));
+        f.push_back(Value::make_integer(static_cast<i64>(laser->look)));
+        f.push_back(Value::make_reference(spin));
+        f.push_back(Value::make_reference(width));
+        f.push_back(Value::make_float(laser->trail_seconds));
+        (void)w.add("LaserDesc", std::move(f));
+        return w.finish();
+    }
+
+    std::expected<std::vector<std::byte>, ShowEffectError> write_laser_drawing(const LaserDrawing* drawing)
+    {
+        FileWriter w;
+        (void)add_drawing(&w, drawing);
+        return w.finish();
     }
 
 } // namespace rct3::particles

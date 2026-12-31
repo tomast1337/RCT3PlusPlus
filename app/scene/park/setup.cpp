@@ -77,6 +77,7 @@
 #include "simulation/import_zoo.hpp"
 #include "simulation/item_setup.hpp"
 #include "simulation/park/campaigns.hpp"
+#include "simulation/ride_events.hpp"
 #include "simulation/ride_walks.hpp"
 #include "simulation/rides.hpp"
 #include "simulation/slide_tuning.hpp"
@@ -1391,7 +1392,14 @@ namespace rct3::scene::park
                     });
                     simulation::import_item_setups(&scene->sim, world->item_setups);
                     if (auto raw = save::model::read_raw_parts(file, index); !raw.objects.empty())
+                    {
+                        simulation::import_ride_events(&scene->sim, &raw, [&](u64 id) -> std::optional<units::Seconds> {
+                            const auto o = std::ranges::find(scene->objects, id, &save::model::PlacedObject::id);
+                            const auto model = o == scene->objects.end() ? scene->models.end() : scene->models.find(rct3::park::object::model_ref(&*o));
+                            return model == scene->models.end() || model->second.animation_seconds.empty() ? std::nullopt : std::optional(units::Seconds { model->second.animation_seconds.front() });
+                        });
                         scene->sim.registry.ctx().insert_or_assign(std::move(raw));
+                    }
                     simulation::import_scenery(&scene->sim, scene->objects, [&](const save::model::PlacedObject& o) {
                         const auto model = scene->models.find(rct3::park::object::model_ref(&o));
                         return model == scene->models.end() ? 0.0f : simulation::scenery_weight(model->second.category, model->second.feature);

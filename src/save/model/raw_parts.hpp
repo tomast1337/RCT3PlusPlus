@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Parts of an original park that rct3++ has no behaviour for yet, kept as the file holds them so that our own save
-// carries them on: riders' and walkers' sessions on attractions and the ways animals walk, ride events set off
-// from track, jumping fountains, the structure clipboard and rides' scenery selections, animals' toys, cars' water
-// tanks and particle effects, fake queues, camera flights, placed items' own texture maps, photo spots' views,
-// viewing galleries' animal slots, and the colours of placed items' lights where they are not the items' own.
+// Parts of an original park that rct3++ has little behaviour for yet, kept as the file holds them so that our own save
+// carries them on: riders' and walkers' sessions on attractions and the ways animals walk, ride events and the track
+// that sets them off (simulation/ride_events.hpp acts on those), jumping fountains, the structure clipboard and rides'
+// scenery selections, animals' toys, cars' water tanks and particle effects, fake queues, camera flights, placed items'
+// own texture maps, photo spots' views, viewing galleries' animal slots, and the colours of placed items' lights where
+// they are not the items' own.
 //
 // Each object is kept field by field. Nested lists and structs are flattened into paths ("Route[1].Position"), a
 // list also giving its length under its own path; references are the ids the file gives, which name objects of
@@ -12,7 +13,7 @@
 // some classes only a few fields are kept, and only from objects where one of them holds something (or differs from
 // the field it most often equals).
 //
-// What most of these fields mean is still to be checked in game; nothing acts on them yet.
+// What most of the other fields mean is still to be checked in game; nothing acts on them yet.
 #pragma once
 
 #include "core/types.hpp"
@@ -53,9 +54,10 @@ namespace rct3::save::model
         bool operator==(const RawObject&) const = default;
     };
 
-    // shortcut: kept, never acted on: riders saved mid-session start their visit to the attraction again, and
-    // fountains, ride events, clipboard structures, toys, water tanks, car particles, fake queues, camera flights,
-    // texture maps, photo spot views, gallery slots and light colours of an original park do nothing in rct3++, and a light's colours do not follow its item being repainted or
+    // shortcut: all but ride events kept, never acted on: riders saved mid-session start their visit to the attraction
+    // again, and fountains, clipboard structures, toys, water tanks, car particles, fake queues, camera flights, texture
+    // maps, photo spot views, gallery slots and light colours of an original park do nothing in rct3++, and a light's
+    // colours do not follow its item being repainted or
     // removed; give each its own model when its feature comes (#356).
     /// A park-wide value of the simulation, so a snapshot of the park writes it.
     struct RawParts

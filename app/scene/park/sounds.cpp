@@ -6,6 +6,7 @@
 #include "logging/log.hpp"
 #include "ovl/overlay.hpp"
 #include "park/camera.hpp"
+#include "park/item_category.hpp"
 #include "park/object/mesh.hpp"
 #include "park/waterfall_mesh.hpp"
 #include "scene/menu_audio.hpp"
@@ -15,6 +16,7 @@
 #include "simulation/guests.hpp"
 #include "simulation/item_setup.hpp"
 #include "simulation/name_cheats.hpp"
+#include "simulation/ride_events.hpp"
 #include "simulation/rides.hpp"
 #include "simulation/swimming.hpp"
 
@@ -810,7 +812,15 @@ namespace rct3::scene::park
             const glm::vec3 at(boned.placed[3]);
             const bool scenery = boned.ride == entt::null;
             // Scenery's loop is timed here, as it is drawn: its bones are not moved while it is out of view, but it is heard.
-            const rct3::park::MotionAt playing = scenery ? rct3::park::flat_ride_motion(flat_rides[i].model->animation_seconds, 0, 0, false, scene->park_clock + scene->objects[boned.object.value].motion_time.value) : boned.playing;
+            rct3::park::MotionAt playing = boned.playing;
+            if (scenery)
+                playing = rct3::park::flat_ride_motion(flat_rides[i].model->animation_seconds, 0, 0, false, scene->park_clock + scene->objects[boned.object.value].motion_time.value);
+            if (scenery && flat_rides[i].model->category == std::to_underlying(rct3::park::ItemCategory::RideEvent))
+            {
+                // Silent at rest: past the last of its motions, so its script begins as a train sets it off.
+                const auto into = simulation::event_motion(&r, scene->objects[boned.object.value].id);
+                playing = into ? rct3::park::MotionAt { 0, into->value } : rct3::park::MotionAt { std::numeric_limits<usize>::max(), 0 };
+            }
             const std::pair key { boned.ride, scenery ? usize { boned.object.value } : usize { } };
             // A second part of a ride already heard in this update is heard afresh and then forgotten: only the first is kept.
             const auto [slot, added] = sounds->flat_rides.try_emplace(key);

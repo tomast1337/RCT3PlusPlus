@@ -7,6 +7,7 @@
 #include "logging/log.hpp"
 #include "math/portable.hpp"
 #include "park/chain_lifts.hpp"
+#include "park/item_category.hpp"
 #include "park/object/models.hpp"
 #include "park/object/pick.hpp"
 #include "park/person/motions.hpp"
@@ -32,6 +33,7 @@
 #include "simulation/guests.hpp"
 #include "simulation/import_park.hpp"
 #include "simulation/race.hpp"
+#include "simulation/ride_events.hpp"
 #include "simulation/ride_walks.hpp"
 #include "simulation/rides.hpp"
 #include "simulation/swimming.hpp"
@@ -445,6 +447,12 @@ namespace rct3::scene::park
                     const usize motion = (*boned.gate)[boned.step];
                     const bool held = enclosure_gate && (boned.step == rct3::park::kGateShut || boned.step == rct3::park::kGateOpen);
                     playing = { motion, held && motion < seconds.size() ? seconds[motion] : scene->park_clock - boned.since };
+                }
+                else if (model->second.category == std::to_underlying(rct3::park::ItemCategory::RideEvent))
+                {
+                    // Still until a train sets it off.
+                    const auto into = simulation::event_motion(&scene->sim.registry, scene->objects[boned.object.value].id);
+                    playing = { 0, into && !seconds.empty() ? std::min(into->value + scene->sim_time, seconds.front()) : 0.0f };
                 }
                 else
                 {

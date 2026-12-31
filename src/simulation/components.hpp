@@ -159,7 +159,10 @@ namespace rct3::simulation
         RideNotSafe = 45,
         MoreRides = 105, ///< Wishing the park had more rides
         Soaked = 191,
-        Disaster = 62, ///< Saw a ride crash
+        Disaster = 62,  ///< Saw a ride crash
+        RideEvent = 80, ///< On board when the train set off scenery beside the track
+        SharkEvent = 81,
+        TruckEvent = 82,
         PickedUpHappy = 71,
         PickedUpNeutral = 72,
         PickedUpSad = 73,

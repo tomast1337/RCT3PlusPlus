@@ -27,6 +27,7 @@
 #include "simulation/opinion.hpp"
 #include "simulation/parties.hpp"
 #include "simulation/race.hpp"
+#include "simulation/ride_events.hpp"
 #include "simulation/ride_walks.hpp"
 #include "simulation/rides.hpp"
 #include "simulation/show_off.hpp"
@@ -163,6 +164,7 @@ namespace rct3::simulation
         Tagged<ItemSetup> { &("ISET") },
         Tagged<Race> { &("RACE") },
         Tagged<LastVisit> { &("LVIS") },
+        Tagged<RideEvent> { &("REVT") },
     };
 
     /// The park-wide values (the registry's context), in the order a snapshot writes them.

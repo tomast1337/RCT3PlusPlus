@@ -44,6 +44,7 @@
 #include "simulation/holding.hpp"
 #include "simulation/import_park.hpp"
 #include "simulation/parties.hpp"
+#include "simulation/ride_events.hpp"
 #include "simulation/rides.hpp"
 #include "simulation/staff/patrol.hpp"
 #include "simulation/stalls.hpp"
@@ -352,9 +353,15 @@ namespace rct3::scene::park::frame
                     const auto newest = std::ranges::max(slots, { }, &save::model::Thought::time).time;
                     const auto* about = scene->sim.registry.valid(t.about) ? scene->sim.registry.try_get<simulation::Attraction>(t.about) : nullptr;
                     std::shift_right(slots.begin(), slots.end(), 1);
-                    // A thought about a path item is about the placed object it stands as.
+                    // A thought about a path item or a ride event is about the placed object it stands as.
                     const auto* item = about == nullptr && scene->sim.registry.valid(t.about) ? scene->sim.registry.try_get<simulation::PathItem>(t.about) : nullptr;
-                    slots[0] = { .about = { about != nullptr ? about->saved : item != nullptr ? item->object : 0 }, .id = std::to_underlying(t.kind), .time = std::optional { newest ? *newest + 1 : 0.0f }, .variant = static_cast<i32>(t.variant) };
+                    const auto* event = scene->sim.registry.valid(t.about) ? scene->sim.registry.try_get<simulation::RideEvent>(t.about) : nullptr;
+                    u64 object = item != nullptr ? item->object : 0;
+                    if (about != nullptr)
+                        object = about->saved;
+                    else if (event != nullptr)
+                        object = event->object;
+                    slots[0] = { .about = { object }, .id = std::to_underlying(t.kind), .time = std::optional { newest ? *newest + 1 : 0.0f }, .variant = static_cast<i32>(t.variant) };
                     // A guest's thought about a ride or stall joins that attraction's own list, which its window
                     // shows: the newest kept, as many as a saved park keeps. Thoughts about one's party (rct3++'s
                     // own kinds, numbered past the game's) say nothing of the ride.

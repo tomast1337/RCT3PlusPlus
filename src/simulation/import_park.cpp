@@ -1151,6 +1151,9 @@ namespace rct3::simulation
         c.drop_offs = course->drop_offs;
         c.wades = course->wades;
         c.piece_starts = course->piece_starts;
+        if (ride->track)
+            for (usize k = course->first_piece; k < ride->track->pieces.size() && c.piece_ids.size() < c.piece_starts.size(); ++k)
+                c.piece_ids.push_back(ride->track->pieces[k].id);
         c.water = course->water;
         c.level = course->level;
         for (const auto& spin : course->spins)

@@ -21,6 +21,7 @@
 #include "simulation/park/finance.hpp"
 #include "simulation/park/state.hpp"
 #include "simulation/parties.hpp"
+#include "simulation/ride_events.hpp"
 #include "simulation/ride_walks.hpp"
 #include "simulation/rides.hpp"
 #include "simulation/staff/work.hpp"
@@ -690,6 +691,9 @@ namespace rct3::simulation
 
         // Queues, riders and trains of the rides (simulation/rides.cpp).
         step_rides(world, weather, night, &phase);
+
+        // Scenery the trains set off, and what their riders say of it (simulation/ride_events.cpp).
+        step_ride_events(world, &phase);
 
         // Parties wait for and gather their members (simulation/parties.cpp).
         step_parties(world, &phase);

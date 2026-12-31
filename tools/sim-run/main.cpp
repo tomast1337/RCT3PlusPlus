@@ -70,6 +70,7 @@
 #include "simulation/park/state.hpp"
 #include "simulation/parties.hpp"
 #include "simulation/ratings.hpp"
+#include "simulation/ride_events.hpp"
 #include "simulation/rides.hpp"
 #include "simulation/staff/patrol.hpp"
 #include "simulation/stalls.hpp"
@@ -671,6 +672,12 @@ int main(int argc, char** argv)
         return found != sights.end() ? std::optional(found->second) : std::nullopt;
     });
     simulation::import_item_setups(&world, world_model->item_setups);
+    const save::model::RawParts raw_parts = save::model::read_raw_parts(&*file, &index);
+    simulation::import_ride_events(&world, &raw_parts, [&](u64 id) -> std::optional<units::Seconds> {
+        const auto o = std::ranges::find(world_model->objects, id, &save::model::PlacedObject::id);
+        const auto model = o == world_model->objects.end() ? piece_models.end() : piece_models.find(park::object::model_ref(&*o));
+        return model == piece_models.end() || model->second.animation_seconds.empty() ? std::nullopt : std::optional(units::Seconds { model->second.animation_seconds.front() });
+    });
     simulation::import_scenery(&world, world_model->objects, [&](const save::model::PlacedObject& o) {
         const auto found = scenery.find(o.id);
         return found != scenery.end() ? found->second : 0.0f;

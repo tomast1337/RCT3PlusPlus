@@ -14,6 +14,7 @@
 #include "simulation/components.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/item_setup.hpp"
+#include "simulation/name_cheats.hpp"
 #include "simulation/rides.hpp"
 #include "simulation/swimming.hpp"
 
@@ -261,6 +262,7 @@ namespace rct3::scene::park
         const glm::vec3 up = rct3::park::eye_up(scene->seat);
         engine->set_listener(eye, forward, up);
         engine->set_muffled(scene->water.eye_in.has_value());
+        (void)engine->set_pitch_shift(scene->sim.cheats.high_pitch ? simulation::kHighPitch : 1.0f);
 
         // A firework display's music from its start, silent while the park is paused, and stopped with the display.
         // shortcut: the music runs on while paused, so a long pause leaves it ahead of the shots; hold the stream
@@ -932,6 +934,7 @@ namespace rct3::scene::park
 
     void stop_park_sounds(audio::AudioEngine* engine, ParkSounds* sounds)
     {
+        (void)engine->set_pitch_shift(1.0f);
         if (sounds->show_music)
             sounds->show_music->stop(engine);
         sounds->show_music.reset();

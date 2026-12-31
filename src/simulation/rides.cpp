@@ -724,7 +724,10 @@ namespace rct3::simulation
                     const bool was_moving = train.speed != 0;
                     // Opened up, it stands where it is till they are shut again, one held short in its station too.
                     // In a race, as its driver drives it.
+                    // A friction cheat holds every train back less than its ride's own setting, for this step only.
+                    const f32 own_friction = std::exchange(train.friction, std::min(train.friction, world->cheats.friction));
                     const bool round = race != nullptr ? race_on(race, fleet->trains, t, dt, &r.get<Dice>(e).state) : drive(&train, dt, train.doors == Doors::Shut ? room_ahead(fleet->trains, t) : 0.0f, fleet->carriages);
+                    train.friction = own_friction;
 
                     // 4. A stall while the ride is tested is told, once for each place in a test.
                     if (!attraction.testing)

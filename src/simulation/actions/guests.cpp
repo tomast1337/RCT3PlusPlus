@@ -3,6 +3,7 @@
 
 #include "park/object/mesh.hpp"
 #include "simulation/actions/ids.hpp"
+#include "simulation/actions/staff.hpp"
 #include "simulation/balloons.hpp"
 #include "simulation/import_park.hpp"
 #include "simulation/park/finance.hpp"
@@ -66,6 +67,17 @@ namespace rct3::simulation::actions
         if (action.cheat == Money || action.cheat == GuestCamera || action.cheat == Racer)
             return;
         (void)set_off(&world->sim, action.cheat);
+        // Every worker is trained up now, the walking one and the saved one alike; those hired later as they come.
+        if (action.cheat == TrainedStaff)
+            for (usize page = 0; page < world->people.staff.size(); ++page)
+            {
+                save::model::Staff& saved = world->people.staff[page];
+                const entt::entity walker = page < world->staff_walkers.size() && world->sim.registry.valid(world->staff_walkers[page]) ? world->staff_walkers[page] : entt::null;
+                Staff loose { .training = saved.training };
+                Staff* care = walker != entt::null ? &world->sim.registry.get<Staff>(walker) : &loose;
+                train_fully(world, care);
+                saved.training = care->training;
+            }
         // Those with nothing to see at once say they are on, and those not here yet say so.
         if (const std::string_view said = set_off_message(action.cheat); !said.empty())
             park::post(&world->park.messages, { .text_key = std::string(said) });

@@ -477,6 +477,8 @@ namespace rct3::simulation
             const f64 fill = guests < ideal ? std::max(1.0, ideal / (kTuning.arrivals.fill.value * kTuning.arrivals.rate.value)) : 1.0;
             arrivals *= fill * drawn(&*draw, guests, ideal, fair_entrance_fee(&*world)) * (1 + draw->advertised);
         }
+        if (world->cheats.ghost_town)
+            arrivals = 0;
         // 3. The open gates. The park draws its parties as a whole, however many gates it has; each heads for the
         // open gate nearest the spawn point it appears at.
         const auto gates = sorted(r.view<const ParkGate>());

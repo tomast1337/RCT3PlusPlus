@@ -86,6 +86,15 @@ namespace rct3::simulation::actions
 
     } // namespace
 
+    void train_fully(World* world, Staff* staff)
+    {
+        while (staff->training < staff::kMostTraining)
+        {
+            (void)park::book(&world->park, &world->model.finance, &world->ledger_month, staff::training_cost(staff), park::LedgerLine::StaffTraining, park::Charge::Always);
+            staff::train(staff);
+        }
+    }
+
     void copy_mood(const Staff* staff, save::model::Staff* saved)
     {
         saved->wage_level = staff->wage_level;
@@ -142,7 +151,9 @@ namespace rct3::simulation::actions
                 if (n == fewest)
                     homes.push_back(h);
             const entt::entity home = homes[random::below(&world->sim.gameplay, homes.size())];
-            (void)add_keeper(&world->sim, home, r.get<const AnimalHouse>(home).troughs);
+            const entt::entity keeper = add_keeper(&world->sim, home, r.get<const AnimalHouse>(home).troughs);
+            if (world->sim.cheats.trained_staff)
+                train_fully(world, &r.get<Staff>(keeper));
             return;
         }
         const u8 costume = next_costume(world, action.kind);
@@ -152,6 +163,8 @@ namespace rct3::simulation::actions
         const entt::entity e = add_staff(&world->sim, staff::staff_role(action.kind), ways[random::below(&world->sim.gameplay, ways.size())]);
         Staff& worker = r.get<Staff>(e);
         worker.training = staff::hired_training(world->park.cash.has_value());
+        if (world->sim.cheats.trained_staff)
+            train_fully(world, &worker);
         i32 number = 0;
         for (const save::model::Staff& s : world->people.staff)
             if (s.kind == action.kind)

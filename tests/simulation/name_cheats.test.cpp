@@ -241,8 +241,8 @@ TEST_CASE("name cheats: guests on foot stand staring at the player for a while, 
 
 TEST_CASE("name cheats: the table has each of the game's cheat names once, and every kind of cheat is in it")
 {
-    // The game's nineteen, and one whose name the game keeps in no language file, under a key of rct3++'s.
-    CHECK(kNameCheatKeys.size() == 20);
+    // The game's nineteen, and eight whose names the game keeps in no language file, under keys of rct3++'s.
+    CHECK(kNameCheatKeys.size() == 27);
     for (const auto& a : kNameCheatKeys)
     {
         CHECK((a.key.starts_with("CheatPeepName_") || a.key.starts_with("Rct3pp_CheatPeepName_")));
@@ -276,7 +276,8 @@ TEST_CASE("name cheats: a name the game knows but rct3++ has no system for says 
         const auto g = park.guest({ 0, 0 });
         CHECK(set_off(&park.world(), cheat) == 0);
         const NameCheats& on = park.world().cheats;
-        CHECK_FALSE((on.unbreakable || on.ride_all_flat || on.ride_all_tracked || on.big_blasts || on.any_height || on.constant_breeding || on.dinosaur_darts));
+        CHECK_FALSE((on.unbreakable || on.ride_all_flat || on.ride_all_tracked || on.big_blasts || on.any_height || on.constant_breeding || on.dinosaur_darts || on.ghost_town || on.frame_rate || on.any_speed || on.trained_staff || on.high_pitch));
+        CHECK(on.friction == 1);
         CHECK(on.hurry.value == 0);
         CHECK(on.staring.value == 0);
         CHECK(on.nervous.value == 0);
@@ -298,4 +299,67 @@ TEST_CASE("name cheats: a cheat's name sets it off whatever its case, and with c
         CHECK(named_cheat(name_of(k.key), Cheats::Allowed, name_of)->cheat == k.cheat);
         CHECK_FALSE(named_cheat(name_of(k.key), Cheats::Off, name_of));
     }
+}
+
+TEST_CASE("name cheats: in a ghost town no more guests come to the park")
+{
+    for (const bool ghost : { false, true })
+    {
+        Sandbox park;
+        park.path({ 0, 0 }, { 6, 0 });
+        auto& r = park.world().registry;
+        r.emplace<ParkGate>(r.create(), ParkGate { park.world().paths.find({ 0, 0, 0 }).value() });
+        r.ctx().emplace<Draw>(Draw { });
+        if (ghost)
+            set_off(&park.world(), NameCheat::GhostTown);
+        CHECK(park.run_until([&] { return !r.view<Visitor>().empty(); }, 20000) == !ghost);
+    }
+}
+
+TEST_CASE("name cheats: with less friction a coasting train keeps more of its speed, and more again with none")
+{
+    const auto coasted = [](std::optional<NameCheat> cheat) {
+        Sandbox park;
+        park.path({ 0, 0 }, { 8, 0 });
+        const auto ride = park.flat_ride("Looper", { 8, 0 }, 100, { .capacity = 2, .cycle_seconds = 1000 });
+        auto& r = park.world().registry;
+        const glm::vec3 from = park.world().paths.centre(*r.get<Attraction>(ride).entrance);
+        Coaster train;
+        train.distance = { 0, 400 };
+        train.height = { 0, 0 };
+        train.points = { from, from + glm::vec3(400, 0, 0) };
+        train.kinds = { Stretch::Plain, Stretch::Plain };
+        train.train_length = 4;
+        train.cars = 2;
+        train.closed = false;
+        train.start = train.at = 4;
+        train.running = true;
+        train.speed = 20;
+        r.emplace<Trains>(ride, Trains { { train }, { { } } });
+        r.get<Attraction>(ride).testing = true;
+        if (cheat)
+            set_off(&park.world(), *cheat);
+        park.run_seconds(5);
+        const Coaster& ran = r.get<Trains>(ride).trains[0];
+        CHECK(ran.friction == 1); // The ride's own setting is kept
+        return ran.speed;
+    };
+    const f32 plain = coasted(std::nullopt);
+    const f32 low = coasted(NameCheat::LowFriction);
+    const f32 none = coasted(NameCheat::NoFriction);
+    CHECK(plain > 0);
+    CHECK(low > plain);
+    CHECK(none > low);
+}
+
+TEST_CASE("name cheats: the frame rate, speed, staff and pitch cheats stay on in the park, the friction ones never raise it")
+{
+    Sandbox park;
+    for (const auto cheat : { NameCheat::FrameRate, NameCheat::AnySpeed, NameCheat::TrainedStaff, NameCheat::HighPitch, NameCheat::NoFriction, NameCheat::LowFriction })
+        CHECK(set_off(&park.world(), cheat) == 0);
+    const NameCheats& on = park.world().cheats;
+    CHECK((on.frame_rate && on.any_speed && on.trained_staff && on.high_pitch));
+    CHECK(on.friction == 0);                              // Low friction after none leaves none
+    CHECK(set_off_message(NameCheat::FrameRate).empty()); // The frame rate shows at once
+    CHECK(set_off_message(NameCheat::HighPitch) == "Rct3pp_Cheat_HighPitch");
 }

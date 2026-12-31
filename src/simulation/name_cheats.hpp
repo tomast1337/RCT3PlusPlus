@@ -4,7 +4,8 @@
 // kNameCheatKeys sets that cheat off, whatever the case of its letters. Some act once on the spot (money, the
 // whole park cheering); others stay on in the park from then on, until it is loaded again, as they are not
 // saved; a few last a short while. The guest camera, the racer and the money are the scene's to do (they need the
-// view, the player's keys and the ledger); the rest act on the simulated park here. While the player has cheats
+// view, the player's keys and the ledger), as are showing the frame rate and playing the sounds high; the rest act
+// on the simulated park here. While the player has cheats
 // off, a cheat's name is only a name.
 #pragma once
 
@@ -42,6 +43,13 @@ namespace rct3::simulation
         Racer,          ///< A little car drops in for the player to drive about the park
         Breeding,       ///< Animals breed whenever a pair can, however content, rested or crowded
         DinosaurDarts,  ///< Tranquiliser darts fly as a dinosaur
+        GhostTown,      ///< No more guests come to the park; those in it may still leave
+        FrameRate,      ///< The frame rate shows in a corner of the screen
+        LowFriction,    ///< Every train feels as little friction as on a ride with Low friction ticked
+        NoFriction,     ///< And no friction at all
+        AnySpeed,       ///< A ride's lift and launch speeds go past their usual range
+        TrainedStaff,   ///< Every worker, and every one hired after, is fully trained, paid for as the staff window pays
+        HighPitch,      ///< The park's sounds and guests' chatter play high
         Nothing,        ///< A name the game knows that changes nothing there either
         NotYet,         ///< A cheat whose system rct3++ does not have yet: the player is told so
     };
@@ -72,7 +80,15 @@ namespace rct3::simulation
         NameCheatKey { "CheatPeepName_Moss", NameCheat::Racer },    ///< A little car the player drives
         NameCheatKey { "CheatPeepName_Lean", NameCheat::NotYet },   ///< Opens the flying camera editor
         NameCheatKey { "CheatPeepName_FunnyDarts", NameCheat::DinosaurDarts },
-        NameCheatKey { "Rct3pp_CheatPeepName_Breeding", NameCheat::Breeding }, ///< The game keeps this name in no language file
+        // Names the game keeps in no language file, under keys of rct3++'s, spelled as players type them.
+        NameCheatKey { "Rct3pp_CheatPeepName_Breeding", NameCheat::Breeding },
+        NameCheatKey { "Rct3pp_CheatPeepName_GhostTown", NameCheat::GhostTown },
+        NameCheatKey { "Rct3pp_CheatPeepName_FrameRate", NameCheat::FrameRate },
+        NameCheatKey { "Rct3pp_CheatPeepName_LowFriction", NameCheat::LowFriction },
+        NameCheatKey { "Rct3pp_CheatPeepName_NoFriction", NameCheat::NoFriction },
+        NameCheatKey { "Rct3pp_CheatPeepName_AnySpeed", NameCheat::AnySpeed },
+        NameCheatKey { "Rct3pp_CheatPeepName_TrainedStaff", NameCheat::TrainedStaff },
+        NameCheatKey { "Rct3pp_CheatPeepName_HighPitch", NameCheat::HighPitch },
     };
 
     /// Whether the player may use cheats, as their options say.
@@ -93,6 +109,7 @@ namespace rct3::simulation
     inline constexpr units::Seconds kSpell { 20 };   ///< As the game: how long guests stay nervous, keep taking photos, or stare
     inline constexpr units::Seconds kSpellGap { 5 }; ///< As the game: a guest's average wait between looks round or photos
     inline constexpr units::Seconds kFidget { 15 };  ///< As the game: a staring guest's average wait before they fidget
+    inline constexpr f32 kHighPitch = 1.5f;          ///< Chosen by ear: a fifth up, plainly high and still clear
 
     /// The cheats on in the park, kept with the simulated park and lost with it (not saved).
     struct NameCheats
@@ -104,6 +121,12 @@ namespace rct3::simulation
         bool any_height = false;
         bool constant_breeding = false;
         bool dinosaur_darts = false;
+        bool ghost_town = false;
+        bool frame_rate = false;
+        bool any_speed = false;
+        bool trained_staff = false;
+        bool high_pitch = false;
+        f32 friction = 1;           ///< The most of their rolling and resting friction trains feel
         units::Seconds hurry { };   ///< Left of guests' hurry
         units::Seconds nervous { }; ///< Left of guests looking round behind them
         units::Seconds photos { };  ///< Left of guests taking photos

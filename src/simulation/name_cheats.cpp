@@ -2,6 +2,7 @@
 #include "simulation/name_cheats.hpp"
 
 #include "core/types.hpp"
+#include "save/model/rides.hpp"
 #include "simulation/components.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/sim_world.hpp"
@@ -61,6 +62,27 @@ namespace rct3::simulation
             case NameCheat::DinosaurDarts:
                 on.dinosaur_darts = true;
                 return 0;
+            case NameCheat::GhostTown:
+                on.ghost_town = true;
+                return 0;
+            case NameCheat::FrameRate:
+                on.frame_rate = true;
+                return 0;
+            case NameCheat::LowFriction:
+                on.friction = std::min(on.friction, save::model::kLowFriction);
+                return 0;
+            case NameCheat::NoFriction:
+                on.friction = 0;
+                return 0;
+            case NameCheat::AnySpeed:
+                on.any_speed = true;
+                return 0;
+            case NameCheat::TrainedStaff:
+                on.trained_staff = true;
+                return 0;
+            case NameCheat::HighPitch:
+                on.high_pitch = true;
+                return 0;
             case NameCheat::Hurry:
                 on.hurry = kHurry;
                 return 0;
@@ -104,6 +126,18 @@ namespace rct3::simulation
                 return "Rct3pp_Cheat_Breeding";
             case NameCheat::DinosaurDarts:
                 return "Rct3pp_Cheat_DinosaurDarts";
+            case NameCheat::GhostTown:
+                return "Rct3pp_Cheat_GhostTown";
+            case NameCheat::LowFriction:
+                return "Rct3pp_Cheat_LowFriction";
+            case NameCheat::NoFriction:
+                return "Rct3pp_Cheat_NoFriction";
+            case NameCheat::AnySpeed:
+                return "Rct3pp_Cheat_AnySpeed";
+            case NameCheat::TrainedStaff:
+                return "Rct3pp_Cheat_TrainedStaff";
+            case NameCheat::HighPitch:
+                return "Rct3pp_Cheat_HighPitch";
             case NameCheat::NotYet:
                 return "Rct3pp_Cheat_NotYet";
             case NameCheat::Money:
@@ -116,6 +150,7 @@ namespace rct3::simulation
             case NameCheat::Nervous:
             case NameCheat::Photos:
             case NameCheat::Stare:
+            case NameCheat::FrameRate:
             case NameCheat::Nothing:
                 return { };
         }

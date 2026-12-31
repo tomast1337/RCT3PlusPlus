@@ -4,6 +4,7 @@
 #include "simulation/components.hpp"
 #include "simulation/staff/care.hpp"
 #include "simulation/staff/patrol.hpp"
+#include "simulation/tuning.hpp"
 
 #include <doctest/doctest.h>
 
@@ -297,4 +298,28 @@ TEST_CASE("a stroke's step paints a worker's patrol area, and a copy gives it to
     CHECK(simulation::actions::apply(&p.world, &paint_off_map).error() == Refusal::Missing);
     const Action copy_missing { CopyPatrol { .worker = 12345 } };
     CHECK(simulation::actions::apply(&p.world, &copy_missing).error() == Refusal::Missing);
+}
+
+TEST_CASE("the trained staff cheat trains every worker fully, those hired after too, and charges for it")
+{
+    Park p;
+    p.state.cash = units::Money { 1'000'000 };
+    p.hire(save::model::StaffKind::Handyman);
+    p.hire(save::model::StaffKind::Handyman);
+    p.staff_walkers[1] = entt::null; // Saved only, with no walker
+    const Action cheat { UseNameCheat { .cheat = simulation::NameCheat::TrainedStaff } };
+    REQUIRE(simulation::actions::apply(&p.world, &cheat));
+    CHECK(p.sim.registry.get<simulation::Staff>(p.staff_walkers[0]).training == simulation::staff::kMostTraining);
+    CHECK(p.people.staff[0].training == simulation::staff::kMostTraining);
+    CHECK(p.people.staff[1].training == simulation::staff::kMostTraining);
+    const units::Money paid = units::Money { 1'000'000 } - *p.state.cash;
+    units::Money full { };
+    for (const units::Money level : simulation::kTuning.staff.training_cost)
+        full += level;
+    CHECK(paid == units::Money { 2 * full.value });
+    // A hire comes trained, and paid for, even past the park's money.
+    p.state.cash = units::Money { 0 };
+    p.hire(save::model::StaffKind::Handyman);
+    CHECK(p.people.staff[2].training == simulation::staff::kMostTraining);
+    CHECK(*p.state.cash < units::Money { 0 });
 }

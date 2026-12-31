@@ -99,6 +99,7 @@ namespace rct3::ui::screens::info
         /// Our own ranges for the speeds the operating page sets, in metres a second.
         constexpr std::pair<f32, f32> kLaunchSpeeds { 4, 50 };
         constexpr std::pair<f32, f32> kLiftSpeeds { 1.5f, 5.5f };
+        constexpr f32 kCheatSpeed = 150; ///< Chosen by eye: past what any train needs, with a speed cheat on
         constexpr i32 kMostTrackCircuits = 20;
         constexpr f32 kMaintenancePageWidth = 440;
         constexpr f32 kModePageWidth = 680;
@@ -657,7 +658,12 @@ namespace rct3::ui::screens::info
             {
                 // In hundredths of the player's unit, over a range of our own.
                 const f32 scale = speed_scale(units->distance) * 100;
-                const auto [low, high, step] = launched ? std::tuple { kLaunchSpeeds.first, kLaunchSpeeds.second, 1.0f } : std::tuple { kLiftSpeeds.first, kLiftSpeeds.second, 0.1f };
+                auto [low, high, step] = launched ? std::tuple { kLaunchSpeeds.first, kLaunchSpeeds.second, 1.0f } : std::tuple { kLiftSpeeds.first, kLiftSpeeds.second, 0.1f };
+                if (f->any_speed)
+                {
+                    low = step;
+                    high = kCheatSpeed;
+                }
                 const std::string_view key = launched ? "RideOpModeDialog_LaunchSpeed" : "RideOpModeDialog_LiftChainSpeed";
                 InfoControl c;
                 c.id = control_id(launched ? AttractionControl::LaunchSpeed : AttractionControl::LiftSpeed);

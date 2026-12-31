@@ -2,7 +2,8 @@
 //
 // Guests renamed with the game's cheat names, each name read from the language files by its key: the park gets
 // its money, the guests on the paths jump for joy, laugh or retch, then for a while look round nervously or
-// take photos, then stand staring at the player, and the rules' cheats say they are on;
+// take photos, then stand staring at the player, and the rules' cheats say they are on (no guests come to a ghost
+// town); the frame rate shows;
 // a name the game knows that changes nothing leaves the groups be.
 //
 //   ./nob script scripts/tests/name_cheats.ts -- --no-audio
@@ -97,6 +98,12 @@ for (const [key, said] of [
     ["CheatPeepName_CoasterHeights", "Rct3pp_Cheat_AnyHeight"],
     ["Rct3pp_CheatPeepName_Breeding", "Rct3pp_Cheat_Breeding"],
     ["CheatPeepName_FunnyDarts", "Rct3pp_Cheat_DinosaurDarts"],
+    ["Rct3pp_CheatPeepName_GhostTown", "Rct3pp_Cheat_GhostTown"],
+    ["Rct3pp_CheatPeepName_LowFriction", "Rct3pp_Cheat_LowFriction"],
+    ["Rct3pp_CheatPeepName_NoFriction", "Rct3pp_Cheat_NoFriction"],
+    ["Rct3pp_CheatPeepName_AnySpeed", "Rct3pp_Cheat_AnySpeed"],
+    ["Rct3pp_CheatPeepName_TrainedStaff", "Rct3pp_Cheat_TrainedStaff"],
+    ["Rct3pp_CheatPeepName_HighPitch", "Rct3pp_Cheat_HighPitch"],
 ] as const) {
     people.rename(guest(), name(key));
     await frames(3);
@@ -105,6 +112,18 @@ for (const [key, said] of [
         `the message ${said}`,
     );
 }
+
+// In a ghost town no more guests come.
+const known = new Set(people.list().map((p) => p.index));
+await park.advance(120);
+const newcomers = people.list().filter((p) => !p.staff && !known.has(p.index)).length;
+log("guests come to a ghost town in two minutes", newcomers);
+expect(newcomers === 0, "no new guests in a ghost town");
+
+// The frame rate shows in the corner.
+people.rename(guest(), name("Rct3pp_CheatPeepName_FrameRate"));
+await frames(10);
+await screenshot("frame_rate");
 
 // A cheat's name the game knows but that changes nothing leaves the groups as they were.
 const grouped = (): number => people.list().filter((p) => p.state !== undefined && p.party !== undefined).length;

@@ -64,4 +64,7 @@ namespace rct3::simulation::actions
     /// What the saved worker's window shows of `staff`'s pay, training, mood and work done.
     void copy_mood(const Staff* staff, save::model::Staff* saved);
 
+    /// Trains `staff` up to full, each level booked as the staff window books it, though the cash go below nought.
+    void train_fully(World* world, Staff* staff);
+
 } // namespace rct3::simulation::actions

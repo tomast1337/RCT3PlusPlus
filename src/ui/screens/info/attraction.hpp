@@ -211,6 +211,8 @@ namespace rct3::ui::screens::info
         bool other_cars = false;
         /// Of a tracked ride, whether its track is greased.
         bool low_friction = false;
+        /// Of a tracked ride, whether a cheat lets its lift and launch speeds go past their usual range.
+        bool any_speed = false;
         /// Of a tracked ride, the operating modes its kind lets the player pick, as park::track::TrackRules::modes.
         u32 modes = 0;
         /// Which of the graph's series show, a bit each: speed, altitude, vertical and lateral forces.

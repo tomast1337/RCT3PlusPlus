@@ -377,6 +377,14 @@ TEST_CASE("vehicles, operating mode and graphs are written from the ride")
     CHECK(speed->text == u" mph");
     CHECK(speed->decimals == 2);
     CHECK(static_cast<f32>(speed->value) / 100 / speed_scale(DistanceUnits::Imperial) == doctest::Approx(10).epsilon(0.001));
+    // With the speed cheat on, it goes far past its usual range either way.
+    AttractionFacts cheat = f;
+    cheat.any_speed = true;
+    const InfoPage any_speed = attraction_page(AttractionTab::Mode, &cheat, &s, &imperial);
+    const auto cheat_speed = std::ranges::find(any_speed.controls, control_id(AttractionControl::LaunchSpeed), &InfoControl::id);
+    REQUIRE(cheat_speed != any_speed.controls.end());
+    CHECK(cheat_speed->maximum > 2 * speed->maximum);
+    CHECK(cheat_speed->minimum < speed->minimum);
 
     CHECK(attraction_page(AttractionTab::Graphs, &f, &s, &info_units).graph.empty());
     ride.graphs.speed = { 1, 2, 3 };

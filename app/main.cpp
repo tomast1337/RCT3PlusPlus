@@ -1691,6 +1691,9 @@ int main(int argc, char** argv)
                             draw_widget_outline(&view);
                         }
                     }
+                    // The frame rate name cheat shows it in the game's top left corner.
+                    if (phase == Phase::Running && park && park->sim.cheats.frame_rate)
+                        ImGui::GetForegroundDrawList()->AddText({ 8, 8 }, IM_COL32(255, 255, 255, 255), std::format("{:.0f} FPS", ImGui::GetIO().Framerate).c_str());
                     if (phase == Phase::Running && park && front)
                     {
                         const auto p = game_pointer();

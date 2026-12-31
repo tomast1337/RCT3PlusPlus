@@ -227,7 +227,14 @@
             "RodeTogether": "I'm glad we rode %NAME% together"
         },
         "CheatPeepName": {
-            "Breeding": "Rabbit"
+            "Breeding": "Rabbit",
+            "GhostTown": "Ghost Town",
+            "FrameRate": "FPS",
+            "LowFriction": "Andrew Thomas",
+            "NoFriction": "Andrew Gillett",
+            "AnySpeed": "David Braben",
+            "TrainedStaff": "Isambard Kingdom Brunel",
+            "HighPitch": "Alistair Lindsay"
         },
         "Cheat": {
             "Unbreakable": "Cheat on: rides no longer break down",
@@ -237,6 +244,12 @@
             "AnyHeight": "Cheat on: track may be built at any height",
             "Breeding": "Cheat on: animals breed whenever a pair can",
             "DinosaurDarts": "Cheat on: tranquiliser darts fly as a dinosaur",
+            "GhostTown": "Cheat on: no more guests come to the park",
+            "LowFriction": "Cheat on: trains run with little friction",
+            "NoFriction": "Cheat on: trains run with no friction at all",
+            "AnySpeed": "Cheat on: lift and launch speeds go past their usual range",
+            "TrainedStaff": "Cheat on: every worker is fully trained, and paid for",
+            "HighPitch": "Cheat on: the park's sounds play high",
             "NotYet": "This cheat is not in rct3++ yet"
         },
         "Racer": {

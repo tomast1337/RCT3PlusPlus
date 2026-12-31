@@ -9,6 +9,7 @@
 //   - Dizzymouse: its tubs spin in the turns, and square up, slowly, once their train stands in the station, before
 //     its doors open;
 //   - King Rapids: its whirlpool spins its rafts round;
+//   - Stomach Turn: its seats spin on its swinging arms, and square up at the station;
 //   - Splash Down and Water Python: dinghies and bobsleighs sit upright at the station and swing in the turns;
 //   - Toxic Toboggan: the ends of the links between its sleds meet the sleds where they couple on.
 //
@@ -286,6 +287,42 @@ async function shoot(car: MapPoint, name: string, rise = 2): Promise<void> {
         "s",
     );
     expect(spinning > 0.5, `King Rapids rafts spun round in the whirlpool, only ${spinning.toFixed(2)} s fast`);
+}
+
+// Spinning on a swinging part: Stomach Turn's seats spin on the arms that swing out under its track in the turns, and
+// stand squared to one of their ways round at the station once it closes.
+{
+    const ride = await lay("Stomach Turn");
+    let swung = 0;
+    let spun = 0;
+    let shot = false;
+    await watchTest(ride, 120, async (cars, trains) => {
+        const riding = cars.filter((c) => !(c as { lift?: boolean }).lift);
+        for (const [t, train] of trains.entries()) {
+            if (train.station !== null) continue;
+            swung = Math.max(swung, ...train.swings.map(Math.abs));
+            spun = Math.max(spun, ...train.spins.map(Math.abs));
+            const car = riding[t * Math.max(train.spins.length, 1)];
+            if (!shot && train.speed > 3 && spun > 1 && Math.abs(train.swings[0] ?? 0) > 0.3 && car !== undefined) {
+                shot = true;
+                await shoot(car, "car_parts_seats_spun_on_arms", 3);
+            }
+        }
+    });
+    log("Stomach Turn: arms swung up to", swung.toFixed(3), "rad, seats spun up to", spun.toFixed(3));
+    expect(swung > 0.3, `Stomach Turn arms swung, only ${swung.toFixed(3)} rad`);
+    expect(spun > 0.5, `Stomach Turn seats spun, only ${spun.toFixed(3)} rad`);
+    // Closed, its trains come in; those standing in the station have their seats squared. The others wait behind.
+    rides.setState(ride, "closed");
+    await park.advance(120);
+    const trains = tracked(rides.list()[ride], "the ride").trainsAt ?? [];
+    log("Stomach Turn closed:", JSON.stringify(trains.map((t) => [t.station, t.held, t.speed, t.spins])));
+    const standing = trains.filter((t) => t.station !== null && t.speed === 0).flatMap((t) => t.spins);
+    expect(standing.length > 0, "a Stomach Turn train standing in the station");
+    // A seat has four ways round to stop at, a quarter turn apart.
+    const quarter = Math.PI / 2;
+    const off = Math.max(...standing.map((s) => Math.abs(s - Math.round(s / quarter) * quarter)));
+    expect(off < 0.02, `Stomach Turn seats squared at the station, not ${off.toFixed(3)} rad off`);
 }
 
 // Swinging in the car's own frame, whichever way its pivot bones are turned: upright at the station, swung in the turns,

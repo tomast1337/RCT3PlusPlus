@@ -297,6 +297,9 @@ namespace rct3::park::object
         /// Of a car whose moving part swings about one line, or is held level about it (its furthest turn 0), or spins
         /// about its up: that part, drawn apart.
         std::optional<CarPart> car_part;
+        /// Of a car with a second part spinning on `car_part`, as a sky rider's seat on its arm: that part, drawn apart
+        /// after it.
+        std::optional<CarPart> second_car_part;
         /// Of a car with a part spinning on it (then drawn apart as `car_part`), or that spins whole (no `car_part`):
         /// how it spins.
         std::optional<CarSpin> car_spin;
@@ -364,7 +367,7 @@ namespace rct3::park::object
     };
 
     /// How many pieces of `model` are drawn apart from it, each moved on its own: its arm's joints, or its car's
-    /// moving part.
+    /// moving parts.
     [[nodiscard]] usize pieces_apart(const ObjectModel* model);
 
     /// The colour slots any picture of `model` recolours, at any level (bit k: slot k).

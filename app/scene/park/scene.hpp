@@ -845,6 +845,7 @@ namespace rct3::scene::park
             usize car = 0;
             std::vector<glm::mat4> joints;
             std::optional<rct3::park::object::CarPart> part { };
+            std::optional<rct3::park::object::CarPart> spun_on_part { }; ///< ObjectModel::second_car_part
             glm::mat4 seats { 1.0f };
         };
         std::vector<ArmCar> arm_cars;

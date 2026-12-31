@@ -131,9 +131,10 @@ namespace rct3::simulation::guests
             return glm::distance(paths->centre(at), paths->centre(offer->entrance)) / paths->tile_size;
         }
 
-        /// Any offer within reach (Needs::reach) that the guest can pay for, has a way to, and `pick` picks, the likelier
-        /// the nearer it is (chosen by eye: the odds fall off in a straight line to the edge of reach), with the walk there.
-        template<typename Pick> std::optional<Destination> offer_in_reach(const PathNetwork* paths, NodeId at, const std::vector<Offer>* offers, const Wallet* wallet, Dice* dice, const Pick& pick)
+        /// Any offer within reach (Needs::reach; with a map, any in the park) that the guest can pay for, has a way to, and
+        /// `pick` picks, the likelier the nearer it is (chosen by eye: the odds fall off in a straight line to the edge of
+        /// reach, and are the same past it), with the walk there.
+        template<typename Pick> std::optional<Destination> offer_in_reach(const PathNetwork* paths, NodeId at, const std::vector<Offer>* offers, const Wallet* wallet, Dice* dice, bool with_map, const Pick& pick)
         {
             // Per thread and kept, like nearest_offer's lists.
             thread_local std::vector<std::pair<const Offer*, f32>> weighed;
@@ -144,9 +145,9 @@ namespace rct3::simulation::guests
                 if (o.price > wallet->cash || !pick(o))
                     continue;
                 const f32 tiles = tiles_off(paths, at, &o);
-                if (tiles > kTuning.needs.reach.value)
+                if (tiles > kTuning.needs.reach.value && !with_map)
                     continue;
-                weighed.emplace_back(&o, kTuning.needs.reach.value + 1 - tiles);
+                weighed.emplace_back(&o, std::max(kTuning.needs.reach.value - tiles, 0.0f) + 1);
                 total += weighed.back().second;
             }
             // One with no way there (over water, on paths not joined to theirs) is dropped and another picked.
@@ -173,7 +174,7 @@ namespace rct3::simulation::guests
         }
 
         /// Where the guest goes next: a shop or facility for the most pressing need there is one for, else now
-        /// and then a ride. Food, drink and toilets only within reach, any there but the last place they were at. In the rain with no umbrella, a guest getting wet wants one first, and rides only
+        /// and then a ride. Food, drink and toilets only within reach unless they have a map, any there but the last place they were at. In the rain with no umbrella, a guest getting wet wants one first, and rides only
         /// under cover. On a hot day food and drink is best cold, on a cold day hot; a guest burning in the sun with no sun cream on wants some; a guest too hot wants
         /// something cold to eat or drink, or a ride that splashes them. A party with a map goes for rides more
         /// often; one without now and then goes to buy one, and one with cash to spare a souvenir (souvenirs.hpp). A child never picks a ride not for children, and a party
@@ -239,7 +240,7 @@ namespace rct3::simulation::guests
                 if (product != Product::Food && product != Product::Drink && product != Product::Toilet)
                     return nearest_offer(paths, at, offers, wallet, fits);
                 // shortcut: toilets skip the last one too, though saves cannot tell two toilets apart; measure it when they can.
-                return offer_in_reach(paths, at, offers, wallet, dice, [&](const Offer& o) { return fits(o) && !std::ranges::contains(guest->just_been, o.entity); });
+                return offer_in_reach(paths, at, offers, wallet, dice, guest->with_map, [&](const Offer& o) { return fits(o) && !std::ranges::contains(guest->just_been, o.entity); });
             };
             for (const Want& want : wants)
             {
@@ -256,7 +257,7 @@ namespace rct3::simulation::guests
                     continue;
                 if (want.cold)
                 {
-                    if (auto found = offer_in_reach(paths, at, offers, wallet, dice, [&](const Offer& o) { return o.kind == AttractionKind::Shop && o.product == want.product && o.serve == Serve::Cold && !std::ranges::contains(guest->just_been, o.entity); }))
+                    if (auto found = offer_in_reach(paths, at, offers, wallet, dice, guest->with_map, [&](const Offer& o) { return o.kind == AttractionKind::Shop && o.product == want.product && o.serve == Serve::Cold && !std::ranges::contains(guest->just_been, o.entity); }))
                         return found;
                     continue;
                 }

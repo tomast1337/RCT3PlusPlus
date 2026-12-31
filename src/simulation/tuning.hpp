@@ -41,8 +41,8 @@ namespace rct3::simulation::tuning
         /// party sends them all to a stall, and has the guest say so. Over four career parks, 0.69 to 0.74.
         units::Share seek { 0.7f };
         units::Share seek_toilet { 0.63f }; ///< Measured from saves, as `seek`: the same for a toilet, 0.63 to 0.64
-        /// Measured from saves: how far off, as the crow flies, a stall or toilet may be for a party to set out for it. Of
-        /// 2,900 walks of parties in need with none this near, 4 went to one.
+        /// Measured from saves: how far off, as the crow flies, a stall or toilet may be for a party with no park map to set
+        /// out for it. Of 3,000 walks of such parties in need with none this near, none went to one; with a map 68 of 117 did.
         units::Tiles reach { 20 };
         units::Chance ride_chance { 0.25 }; ///< Of a guest with no pressing need going for a ride
         units::Share max_nausea { 0.6f };   ///< Guests feeling sicker skip rides

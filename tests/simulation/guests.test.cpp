@@ -293,6 +293,26 @@ TEST_CASE("a guest in need sets out only for a stall or toilet within reach, as 
         }
 }
 
+TEST_CASE("a party with a map sets out for a stall or toilet however far")
+{
+    const i32 end = static_cast<i32>(kTuning.needs.reach.value) + 20;
+    for (const Product product : { Product::Food, Product::Drink, Product::Toilet })
+        for (const bool with_map : { true, false })
+        {
+            CAPTURE(std::to_underlying(product));
+            CAPTURE(with_map);
+            Sandbox park;
+            park.path({ 0, 0 }, { end, 0 });
+            const auto place = park.shop("Place", product, { end, 0 }, 0);
+            const auto guest = park.guest({ 0, 0 }, { .thirst = 0.9f, .hunger = 0.9f, .bladder = 0.9f });
+            auto& r = park.world().registry;
+            if (with_map)
+                r.emplace<ParkMap>(guest);
+            park.run_seconds(6);
+            CHECK((r.get<Errand>(guest).target == place) == with_map);
+        }
+}
+
 TEST_CASE("a stall near as the crow flies but a long walk away is within reach")
 {
     Sandbox park;

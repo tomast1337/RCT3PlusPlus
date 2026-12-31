@@ -1283,13 +1283,21 @@ namespace rct3::scene::park
                 const entt::entity ride = scene->simulate && spot.ride.value < scene->ride_entities.size() ? scene->ride_entities[spot.ride.value] : entt::null;
                 const auto* fleet = ride != entt::null ? scene->sim.registry.try_get<simulation::Trains>(ride) : nullptr;
                 units::Radians swung { };
+                units::Radians spun { };
                 if (fleet && !spot.lift && spot.train < fleet->trains.size())
                 {
                     const simulation::Coaster& train = fleet->trains[spot.train];
                     swung = arm.part->moves.motion == ovl::PartMotion::Spins ? part_turn(arm.car, train, train.spins) : part_turn(arm.car, train, train.swings);
+                    spun = part_turn(arm.car, train, train.spins);
                 }
                 arm.seats = rct3::park::part_move(&*arm.part, &scene->car_places[arm.car], swung);
                 *joint_place++ = scene->car_places[arm.car] * arm.seats;
+                // A part spinning on the swinging one is carried by it.
+                if (arm.spun_on_part)
+                {
+                    arm.seats = arm.seats * rct3::park::part_move(&*arm.spun_on_part, &scene->car_places[arm.car], spun);
+                    *joint_place++ = scene->car_places[arm.car] * arm.seats;
+                }
                 continue;
             }
             const rct3::park::ride::CarSpot spot = scene->car_spots[arm.car];

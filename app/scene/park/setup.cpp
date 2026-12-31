@@ -928,7 +928,8 @@ namespace rct3::scene::park
                 const usize ride = scene->car_spots[i].ride.value;
                 rct3::park::object::CarPart part = *model->second.car_part;
                 part.turned_by_track = ride < scene->track_rules.size() && scene->track_rules[ride].car_rotation;
-                scene->arm_cars.push_back({ .car = i, .joints = { part.pivot }, .part = part });
+                const auto& spun = model->second.second_car_part;
+                scene->arm_cars.push_back({ .car = i, .joints = spun ? std::vector { part.pivot, spun->pivot } : std::vector { part.pivot }, .part = part, .spun_on_part = spun });
             }
             else if (model != scene->models.end() && !model->second.arm_joints.empty())
                 scene->arm_cars.push_back({ .car = i, .joints = model->second.arm_joints });

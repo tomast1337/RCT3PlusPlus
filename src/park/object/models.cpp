@@ -974,7 +974,9 @@ namespace rct3::park::object
 
     usize pieces_apart(const ObjectModel* model)
     {
-        return model->car_part ? 1 : model->arm_joints.size();
+        if (model->car_part)
+            return model->second_car_part ? 2 : 1;
+        return model->arm_joints.size();
     }
 
     CarPartRest car_part_rest(std::optional<const ovl::PartMoves&> moves, const glm::mat4* car_pivot, glm::vec3 part_pivot)
@@ -1112,13 +1114,13 @@ namespace rct3::park::object
         std::optional<const ovl::PartMoves&> moves = car->moves[0];
         const bool spins = moves && moves->motion == ovl::PartMotion::Spins && !car->part.empty();
         // A car spinning by a part with no shape of its own spins whole, about its own pivot. A second part that
-        // spins with a shape of its own, as a sky rider's seat does on its arm, is not drawn apart, so it is left still.
-        // shortcut: such a second part is left still; upgrade by drawing it apart on the first.
+        // spins with a shape of its own, as a sky rider's seat does on its arm, spins on the first, about its own pivot.
         const auto spinning = std::ranges::find_if(car->moves, [](const auto& m) { return m && m->motion == ovl::PartMotion::Spins; });
-        if (spinning != car->moves.end() && (spinning == car->moves.begin() ? spins || car->part.empty() : car->second_part.empty()))
+        const bool second_spins = spinning != car->moves.end() && spinning != car->moves.begin() && !car->second_part.empty() && moves && !car->part.empty();
+        if (spinning != car->moves.end() && (spinning == car->moves.begin() ? spins || car->part.empty() : car->second_part.empty() || second_spins))
         {
-            const std::string_view shape = spins ? car->part : car->visual;
-            const glm::vec3 centre = spins ? part_pivot : pivot;
+            const std::string_view shape = spins ? car->part : second_spins ? car->second_part : car->visual;
+            const glm::vec3 centre = spins ? part_pivot : second_spins ? glm::vec3(bone_of(car->second_part, "pivot").value_or(rest)[3]) : pivot;
             const glm::vec3 weight = bone_of(shape, "cog").transform([](const glm::mat4& m) { return glm::vec3(m[3]); }).value_or(glm::vec3(0, 0, -0.5f));
             model.car_spin = CarSpin {
                 .moves = **spinning,
@@ -1153,6 +1155,29 @@ namespace rct3::park::object
                             model.levels[i].parts[k].bone = 0;
                 }
             }
+            // A second part spinning on the first, with the seats, drawn apart after it. It is made in the car's own
+            // space, as its bone named "carbottom" stands where the body's named "cartop" does: lined up by its pivot as
+            // the first part is, a sky rider's seat would stand round the track.
+            if (second_spins && model.car_part)
+            {
+                parts_before.clear();
+                for (const ModelLevel& level : model.levels)
+                    parts_before.push_back(level.parts.size());
+                if (const auto part = add(car->second_part, rest))
+                {
+                    model.seat_places.insert(model.seat_places.end(), part->seat_places.begin(), part->seat_places.end());
+                    model.seats = std::max(model.seats, part->seats);
+                    model.second_car_part = CarPart {
+                        .moves = **spinning,
+                        .pivot = glm::translate(rest, glm::vec3(bone_of(car->second_part, "pivot").value_or(rest)[3])),
+                        .axis = { 0, 1, 0 },
+                    };
+                    parts_before.resize(model.levels.size());
+                    for (usize i = 0; i < model.levels.size(); ++i)
+                        for (usize k = parts_before[i]; k < model.levels[i].parts.size(); ++k)
+                            model.levels[i].parts[k].bone = 1;
+                }
+            }
         }
 
         // 5. A car seating no one so far has its seats in a further piece, such as a sky swinger's seat hanging under
@@ -1160,7 +1185,7 @@ namespace rct3::park::object
         if (model.seats == 0)
             for (const ovl::ItemReference& ref : car->references)
             {
-                const auto known = [&](std::string_view name) { return name == car->visual || name == car->part || std::ranges::contains(car->wheels, name) || std::ranges::contains(car->axles, name); };
+                const auto known = [&](std::string_view name) { return name == car->visual || name == car->part || (model.second_car_part && name == car->second_part) || std::ranges::contains(car->wheels, name) || std::ranges::contains(car->axles, name); };
                 if (ref.tag != kVisualTag.substr(1) || known(ref.name))
                     continue;
                 const auto file = files_->holding(tagged(ref.name, kVisualTag), car_file->first);

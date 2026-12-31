@@ -83,6 +83,38 @@ TEST_CASE("a car on an arm has its joints' parts apart, after every car, and eac
     CHECK(joint.y == doctest::Approx(2)); // A joint stays where it is
 }
 
+TEST_CASE("a car's part spinning on its swinging part is drawn apart after it, spun about its own up and swung with it")
+{
+    object::ObjectModels models;
+    object::ObjectModel model;
+    object::ModelPart arm = triangle("paint");
+    arm.bone = 0;
+    object::ModelPart seat = triangle("paint");
+    seat.bone = 1;
+    model.levels = { { 100, { triangle("paint"), arm, seat }, { } } };
+    // An arm hung from three metres up, swinging about the car's forward; a seat spinning about its up at a metre.
+    model.car_part = object::CarPart { .moves = { .motion = ovl::PartMotion::SwingsSideways }, .pivot = glm::translate(glm::mat4(1.0f), { 0, 3, 0 }), .axis = { 0, 0, 1 } };
+    model.second_car_part = object::CarPart { .moves = { .motion = ovl::PartMotion::Spins }, .pivot = glm::translate(glm::mat4(1.0f), { 0, 1, 0 }), .axis = { 0, 1, 0 } };
+    models.emplace("Rides/Rides|Car", model);
+    const std::vector objects { car(1) };
+    const save::model::TerrainGrid terrain_grid;
+    const MovingMeshes m = moving_meshes(objects, &models, &terrain_grid);
+    CHECK(object::pieces_apart(&model) == 2);
+    CHECK(m.ends == std::vector<u32> { 3, 6, 9 }); // The body, then the arm, then the seat
+
+    // Spun a quarter, a point a metre out in front of the seat's pivot goes to its side; swung, it goes with the arm.
+    const glm::mat4 level(1.0f);
+    const glm::mat4 spun = part_move(&*model.second_car_part, &level, units::Radians { glm::half_pi<f32>() });
+    const glm::vec3 side = spun * glm::vec4(0, 1, 1, 1);
+    CHECK(side.x == doctest::Approx(1));
+    CHECK(side.y == doctest::Approx(1));
+    CHECK(side.z == doctest::Approx(0).epsilon(1e-5));
+    const glm::mat4 swung = part_move(&*model.car_part, &level, units::Radians { glm::half_pi<f32>() });
+    const glm::vec3 carried = swung * spun * glm::vec4(0, 1, 0, 1); // The seat's pivot, two metres under the arm's
+    CHECK(carried.x == doctest::Approx(2));
+    CHECK(carried.y == doctest::Approx(3));
+}
+
 TEST_CASE("a model moved by bones keeps its triangles whole, each corner following its own bones by weight")
 {
     object::ObjectModel model;

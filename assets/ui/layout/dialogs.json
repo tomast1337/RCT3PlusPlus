@@ -1,5 +1,19 @@
 {
   "about": "The windows the Files menu opens.",
+  "templates": {
+    "file_row": {
+      "about": "A row of the load and save windows' list, a file; needs text_input name; binds line0 to line2.",
+      "kind": "group",
+      "size": [385, 78],
+      "help": "FD_TT_FileList",
+      "children": [
+        { "kind": "text_input", "name": "name", "help": "FD_TT_FileName", "place": { "anchor": "top_left", "offset": [91, 9], "size": [280, 14] } },
+        { "kind": "label", "name": "line0", "text": { "bind": "line0" }, "place": { "anchor": "top_left", "offset": [96, 23], "size": [200, 14] } },
+        { "kind": "label", "name": "line1", "text": { "bind": "line1" }, "place": { "anchor": "top_left", "offset": [96, 37], "size": [200, 14] } },
+        { "kind": "label", "name": "line2", "text": { "bind": "line2" }, "place": { "anchor": "top_left", "offset": [96, 51], "size": [200, 14] } }
+      ]
+    }
+  },
   "dialogs.about": {
     "about": "About window; needs label caption, tabs File_AboutRCT and File_Credits_Stars, and its pages by name.",
     "kind": "group",
@@ -13,7 +27,7 @@
     ]
   },
   "dialogs.load_file": {
-    "about": "Load window; needs buttons open, cancel, delete, labels hover and status, scroll list.",
+    "about": "Load window; needs buttons open, cancel, delete, labels hover and status, scroll list with rows.",
     "kind": "group",
     "size": [410, 296],
     "children": [
@@ -23,7 +37,7 @@
       { "kind": "label", "name": "hover", "place": { "anchor": "top_left", "offset": [8, 271], "size": [292, 18] } },
       { "kind": "label", "name": "status", "place": { "anchor": "top_left", "offset": [8, 243], "size": [400, 18] } },
       { "kind": "panel", "name": "list_border", "image": "GUI2StandardBorder", "place": { "anchor": "top_left", "offset": [6, 3], "size": [402, 236] } },
-      { "kind": "scroll", "name": "list", "place": { "anchor": "top_left", "offset": [7, 4], "size": [400, 234] } }
+      { "kind": "scroll", "name": "list", "rows": { "use": "file_row", "bind": "dialogs.files" }, "place": { "anchor": "top_left", "offset": [7, 4], "size": [400, 234] } }
     ]
   },
   "dialogs.save_file": {
@@ -38,7 +52,7 @@
       { "kind": "label", "name": "status", "place": { "anchor": "top_left", "offset": [8, 243], "size": [400, 18] } },
       { "kind": "text_input", "name": "file_name", "help": "FD_TT_FileName", "place": { "anchor": "top_left", "offset": [6, 221], "size": [402, 18] } },
       { "kind": "panel", "name": "list_border", "image": "GUI2StandardBorder", "place": { "anchor": "top_left", "offset": [6, 3], "size": [402, 214] } },
-      { "kind": "scroll", "name": "list", "place": { "anchor": "top_left", "offset": [7, 4], "size": [400, 212] } }
+      { "kind": "scroll", "name": "list", "rows": { "use": "file_row", "bind": "dialogs.files" }, "place": { "anchor": "top_left", "offset": [7, 4], "size": [400, 212] } }
     ]
   }
 }

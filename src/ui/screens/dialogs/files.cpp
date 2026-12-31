@@ -24,8 +24,6 @@ namespace rct3::ui::screens::dialogs
         constexpr std::string_view kSaveLabel = "FD_Label_Save";
         constexpr std::string_view kCancelLabel = "FD_Label_Cancel";
         constexpr std::string_view kDeleteLabel = "FD_Label_Delete";
-        constexpr std::string_view kNameTip = "FD_TT_FileName";
-        constexpr std::string_view kListTip = "FD_TT_FileList";
         constexpr std::string_view kScanning = "FD_Scanning"; ///< Two "%d": the file being read and how many
         constexpr std::string_view kScanComplete = "FD_ScanComplete";
         constexpr std::string_view kNoFiles = "FD_NoFiles";
@@ -112,46 +110,19 @@ namespace rct3::ui::screens::dialogs
         return shown_file_name(name) + std::u16string(extension.empty() ? kExtension : extension);
     }
 
-    /// One file: its picture, its name to rename it by, and three lines about it.
+    /// One file: its picture, and from the layout's row its name to rename it by and three lines about it.
     class FileDialog::Row : public Widget
     {
     public:
-        Row(std::string name, const FileDialogStyle* style, std::u16string shown)
+        Row(std::string name, const FileDialogStyle* style)
             : Widget(std::move(name))
             , style_(*style)
         {
-            box = &add<widgets::EditBox>("name", std::move(shown));
-            box->skin = { };
-            box->focused_skin = style->name_box_focused;
-            box->font = style->font;
-            box->max_length = style->rename_length;
-            box->padding.y0 = 0; // The box is only as tall as the text
-            box->padding.y1 = 0;
-            box->allowed = name_characters();
-            box->placement = top_left(style->name_box_rect.x0, style->name_box_rect.y0, style->name_box_rect.width(), style->name_box_rect.height());
-            for (usize i = 0; i < lines.size(); ++i)
-            {
-                widgets::Label& l = add<widgets::Label>(std::format("line{}", i), std::u16string { }, style->font);
-                l.style.colour = style->line_colour;
-                l.style.vertical = Align::Centre;
-                l.placement = top_left(style->lines_x, style->lines_top + static_cast<f32>(i) * (style->line_height - 4), style->lines_width, style->line_height - 4);
-                labels[i] = &l;
-            }
-            set_lines({ std::u16string(kUnread), { }, { } });
         }
 
         widgets::EditBox* box = nullptr;
-        std::array<widgets::Label*, 3> labels { };
-        std::array<std::u16string, 3> lines;
         TextureId picture = 0;
         bool selected = false;
-
-        void set_lines(std::array<std::u16string, 3> text)
-        {
-            lines = std::move(text);
-            for (usize i = 0; i < lines.size(); ++i)
-                labels[i]->text = lines[i];
-        }
 
         [[nodiscard]] bool take_click()
         {
@@ -198,7 +169,9 @@ namespace rct3::ui::screens::dialogs
         std::string_view part = kLoadFilePart;
         if (mode == FileDialogMode::Save)
             part = kSaveFilePart;
-        const BuildContext context { .strings = strings };
+        ValueTable values;
+        values.add_list(std::string(kFileRows), { "line0", "line1", "line2" });
+        const BuildContext context { .values = &values, .strings = strings };
         auto held = build_part(layout, part, &context);
         if (!held)
             return held;
@@ -219,6 +192,13 @@ namespace rct3::ui::screens::dialogs
             list = dynamic_cast<widgets::ScrollArea*>(&*found);
         if (list == nullptr || !list->vertical() || list->horizontal())
             return std::unexpected(std::format("{} needs a scroll named list, with a bar down", part));
+        auto* rows = dynamic_cast<widgets::Rows*>(&list->content());
+        if (rows == nullptr)
+            return std::unexpected(std::format("{}/list needs rows bound to {}", part, kFileRows));
+        const bool named = dynamic_cast<const widgets::EditBox*>(core::as_pointer(rows->add_row("row").find("name"))) != nullptr;
+        rows->clear_rows();
+        if (!named)
+            return std::unexpected(std::format("{}/list: each row needs a text_input named name", part));
         if (mode == FileDialogMode::Save && (!(*held)->find("file_name") || dynamic_cast<const widgets::EditBox*>(&*(*held)->find("file_name")) == nullptr))
             return std::unexpected(std::format("{} needs a text_input named file_name", part));
         return held;
@@ -260,6 +240,8 @@ namespace rct3::ui::screens::dialogs
             name_box_->allowed = name_characters();
         }
         list_ = core::as_pointer(body.find_as<widgets::ScrollArea>("list"));
+        row_list_ = static_cast<widgets::Rows*>(&list_->content());
+        row_list_->make = [this](std::string row) { return std::make_unique<Row>(std::move(row), &style_); };
     }
 
     std::u16string FileDialog::text(std::string_view key) const
@@ -269,8 +251,7 @@ namespace rct3::ui::screens::dialogs
 
     void FileDialog::set_files(std::vector<std::u16string> files, std::vector<bool> kept)
     {
-        for (const Row* row : rows_)
-            list_->content().remove(row);
+        row_list_->clear_rows();
         rows_.clear();
         files_ = std::move(files);
         read_.assign(files_.size(), false);
@@ -281,11 +262,23 @@ namespace rct3::ui::screens::dialogs
         renaming_.reset();
         for (usize i = 0; i < files_.size(); ++i)
         {
-            Row& row = list_->content().add<Row>(std::format("row{}", i), &style_, shown_file_name(files_[i]));
-            row.placement = top_left(0, static_cast<f32>(i) * style_.row_height, style_.row_width, style_.row_height);
-            row.tooltip = text(kListTip);
-            row.box->tooltip = text(kNameTip);
+            auto& row = static_cast<Row&>(row_list_->add_row(std::format("row{}", i)));
+            row.box = core::as_pointer(row.find_as<widgets::EditBox>("name"));
+            row.box->text = shown_file_name(files_[i]);
+            row.box->skin = { };
+            row.box->focused_skin = style_.name_box_focused;
+            row.box->font = style_.font;
+            row.box->max_length = style_.rename_length;
+            row.box->padding.y0 = 0; // The box is only as tall as the text
+            row.box->padding.y1 = 0;
+            row.box->allowed = name_characters();
             row.box->enabled = !kept_[i];
+            for (const auto& child : row.children())
+            {
+                if (auto* line = dynamic_cast<widgets::Label*>(child.get()))
+                    line->style.colour = style_.line_colour;
+            }
+            row_list_->values(i).texts[0] = kUnread;
             rows_.push_back(&row);
         }
         since_complete_ = files_.empty() ? std::optional { units::Seconds { } } : std::nullopt;
@@ -309,9 +302,10 @@ namespace rct3::ui::screens::dialogs
     {
         if (index >= rows_.size())
             return;
-        Row& row = *rows_[index];
-        row.picture = picture;
-        row.set_lines(summary ? save_lines(&strings_, &*summary, twelve_hour_) : std::array<std::u16string, 3> { });
+        rows_[index]->picture = picture;
+        std::array<std::u16string, 3> lines = summary ? save_lines(&strings_, &*summary, twelve_hour_) : std::array<std::u16string, 3> { };
+        for (usize i = 0; i < lines.size(); ++i)
+            row_list_->values(index).texts[i] = std::move(lines[i]);
         read_[index] = true;
         if (std::ranges::all_of(read_, [](bool r) { return r; }))
             since_complete_ = units::Seconds { };
@@ -362,9 +356,10 @@ namespace rct3::ui::screens::dialogs
         return *rows_.at(index)->box;
     }
 
-    const std::array<std::u16string, 3>& FileDialog::row_lines(usize index) const
+    std::array<std::u16string, 3> FileDialog::row_lines(usize index) const
     {
-        return rows_.at(index)->lines;
+        const std::vector<std::u16string>& texts = row_list_->values(index).texts;
+        return { texts[0], texts[1], texts[2] };
     }
 
     void FileDialog::click_row(usize index)

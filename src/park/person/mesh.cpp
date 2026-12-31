@@ -212,6 +212,9 @@ namespace rct3::park::person
                 if ((person->look.optionals[section] >> k & 1u) == 0 || !pieces.optional[k])
                     continue;
                 const PieceModel& model = library->piece(*pieces.optional[k]);
+                // Their own float shows only in the float motions; the rest leave it folded up at them.
+                if (model.texture.contains("inflatable") && (person->motion < motion::kFloatFirst || person->motion > motion::kFloatLast))
+                    continue;
                 add_piece(runs, &model, person, person->look.colours[model.channel < 3 ? model.channel : 0]);
             }
             const auto& head = person->look.swimwear ? set->swim_head : set->head;

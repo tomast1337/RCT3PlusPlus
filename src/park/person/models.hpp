@@ -52,7 +52,7 @@ namespace rct3::park::person
     [[nodiscard]] KeyBlend blend_keys(std::span<const f32> times, f32 time, bool repeats);
 
     /// For each motion number, which of a model's motions plays it. Numbers a model has no motion for play its
-    /// first one.
+    /// standing idle, or its first motion when it has none: a swimsuit's first is swimming, lying flat.
     class MotionIndex
     {
     public:
@@ -64,6 +64,7 @@ namespace rct3::park::person
 
     private:
         std::vector<u16> by_number_;
+        u16 missing_ = 0; ///< What numbers with no motion of their own play
     };
 
     /// One mesh of a person's section.

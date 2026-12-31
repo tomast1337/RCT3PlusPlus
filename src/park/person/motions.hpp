@@ -25,6 +25,9 @@ namespace rct3::park::person
     {
         inline constexpr i32 kWalk = 0;
         inline constexpr i32 kIdle = 35;
+        /// The motions on, carrying or getting on and off their own float, in a row from here to the last.
+        inline constexpr i32 kFloatFirst = 319;
+        inline constexpr i32 kFloatLast = 324;
     } // namespace motion
 
     /// The number of the motion named `name`, whatever its case. Nothing for a name not in the table.

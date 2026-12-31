@@ -19,6 +19,7 @@
 #include "core/maybe.hpp"
 #include "ui/widgets/scroll_bar.hpp"
 
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -35,6 +36,8 @@ namespace rct3::ui::widgets
         {
             return *content_;
         }
+        /// Puts `content` in place of the content, named as the content is.
+        void set_content(std::unique_ptr<Widget> content);
         /// Nothing when the area does not scroll that way.
         [[nodiscard]] std::optional<ScrollBar&> vertical()
         {

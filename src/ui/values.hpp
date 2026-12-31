@@ -2,7 +2,8 @@
 //
 // Values the code writes and widgets built from the layout file show: the file says "bind": "loading.progress",
 // and the code that knows the progress declares a slot under that name before the widgets are built. The name is
-// looked up once, at build; after that the code writes the slot and the widget reads it, by its place.
+// looked up once, at build; after that the code writes the slot and the widget reads it, by its place. A list is
+// declared by its name and the names of its fields; rows built for it (widgets/rows.hpp) have a slot for each field.
 #pragma once
 
 #include "core/types.hpp"
@@ -21,6 +22,12 @@ namespace rct3::ui
         std::vector<std::string> names;
         std::vector<f32> numbers;          ///< One for each name
         std::vector<std::u16string> texts; ///< And one text
+        struct List
+        {
+            std::string name;
+            std::vector<std::string> fields;
+        };
+        std::vector<List> lists;
 
         /// Declares a slot, and returns its place.
         usize add(std::string name)
@@ -36,6 +43,19 @@ namespace rct3::ui
             {
                 if (names[i] == name)
                     return i;
+            }
+            return std::nullopt;
+        }
+        void add_list(std::string name, std::vector<std::string> fields)
+        {
+            lists.push_back({ std::move(name), std::move(fields) });
+        }
+        [[nodiscard]] std::optional<const List&> find_list(std::string_view name) const
+        {
+            for (const List& list : lists)
+            {
+                if (list.name == name)
+                    return list;
             }
             return std::nullopt;
         }

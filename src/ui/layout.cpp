@@ -40,6 +40,7 @@
 #include "ui/widgets/edit_box.hpp"
 #include "ui/widgets/label.hpp"
 #include "ui/widgets/panel.hpp"
+#include "ui/widgets/rows.hpp"
 #include "ui/widgets/scroll_area.hpp"
 #include "ui/widgets/stack.hpp"
 #include "ui/widgets/tickbox.hpp"
@@ -91,7 +92,7 @@ namespace rct3::ui
         };
         constexpr std::array kKinds {
             KindName { "stack", Kind::Stack, "direction gap margin children" },
-            KindName { "group", Kind::Group, "children" },
+            KindName { "group", Kind::Group, "children rows" },
             KindName { "button", Kind::Button, "icon icon_scale icon_fit skin toggle colour on" },
             KindName { "image_button", Kind::ImageButton, "icon skin on menu" },
             KindName { "panel", Kind::Panel, "image" },
@@ -100,7 +101,7 @@ namespace rct3::ui
             KindName { "label", Kind::Label, "text font align colour" },
             KindName { "progress_bar", Kind::ProgressBar, "value" },
             KindName { "stage_list", Kind::StageList, "font marker" },
-            KindName { "scroll", Kind::Scroll, "bars style children" },
+            KindName { "scroll", Kind::Scroll, "bars style children rows" },
             KindName { "text_input", Kind::TextInput, "font max_length style" },
             KindName { "checkbox", Kind::Checkbox, "style" },
             KindName { "slider", Kind::Slider, "minimum maximum step value style" },
@@ -256,16 +257,28 @@ namespace rct3::ui
             wrong(std::format("no {} named \"{}\"", name, chosen));
             return without;
         };
-        // The slot of the value the node binds at `name`, as in "value": { "bind": "loading.progress" }.
-        const auto bound = [&](const char* name) -> std::optional<usize> {
+        // The slot of the value the node binds at `name`, as in "value": { "bind": "loading.progress" }: in a row, a
+        // field of the row's item first.
+        struct BoundSlot
+        {
+            const ValueTable* table = nullptr;
+            usize slot = 0;
+        };
+        const auto bound = [&](const char* name) -> std::optional<BoundSlot> {
             const auto found = node.find(name);
             if (found == node.end())
                 return std::nullopt;
             const std::string value = found->is_object() ? text(&*found, "bind") : std::string { };
-            const auto slot = context->values ? context->values->find(value) : std::nullopt;
-            if (!slot)
+            for (const ValueTable* table : { context->row_values, context->values })
+            {
+                if (const auto slot = table ? table->find(value) : std::nullopt)
+                    return BoundSlot { .table = table, .slot = *slot };
+            }
+            if (context->values && context->values->find_list(value))
+                wrong(std::format("{}: \"{}\" is a list, which only rows bind", name, value));
+            else
                 wrong(std::format("{}: no value named \"{}\" to bind", name, value));
-            return slot;
+            return std::nullopt;
         };
 
         const Palette* palette = context->palette;
@@ -337,6 +350,96 @@ namespace rct3::ui
         const ScrollStyle* bars = &kNoBars;
         if (!styles->scroll.empty())
             bars = &styles->scroll.front().second;
+        // A group or a scroll's content that holds a row for each item of a list the code keeps, built from a template
+        // as the code adds them. What a row needs from here is kept with them: the row's tree, the templates and the
+        // looks; the tables and strings outlive the widgets, as BuildContext asks.
+        const auto rows_of = [&](std::string called) -> std::unique_ptr<widgets::Rows> {
+            const config::Json& rows = node["rows"];
+            if (!rows.is_object())
+            {
+                wrong("rows is not a group of settings");
+                return nullptr;
+            }
+            for (const auto& [setting, _] : rows.items())
+            {
+                if (setting != "use" && setting != "bind" && setting != "direction" && setting != "gap" && setting != "group" && setting != "align" && setting != "about")
+                    wrong(std::format("rows has no setting named {}", setting));
+            }
+            const std::string use = text(&rows, "use");
+            const config::Json* row = nullptr;
+            if (context->templates)
+            {
+                if (const auto held = context->templates->find(use); held != context->templates->end() && held->is_object())
+                    row = &*held;
+            }
+            const std::string list_name = text(&rows, "bind");
+            const auto list = context->values ? context->values->find_list(list_name) : std::nullopt;
+            if (row == nullptr)
+                wrong(std::format("rows: no template named \"{}\"", use));
+            else if (!list && context->values && context->values->find(list_name))
+                wrong(std::format("rows: \"{}\" is a value, not a list", list_name));
+            else if (!list)
+                wrong(std::format("rows: no list named \"{}\" to bind", list_name));
+            if (!problem.empty())
+                return nullptr;
+
+            std::string rows_path = std::format("{}/rows", path);
+            // A row binds only its item's fields: the table that declares the list may not outlive the widgets.
+            BuildContext in_row { .templates = nullptr, .actions = context->actions, .values = nullptr, .palette = palette, .strings = context->strings, .styles = nullptr };
+            // Built once now, so a template that cannot be built is told while the layout is checked, not when a
+            // row is first added.
+            {
+                ValueTable item;
+                for (const std::string& field : list->fields)
+                    (void)item.add(field);
+                in_row.templates = context->templates;
+                in_row.styles = styles;
+                in_row.row_values = &item;
+                if (const auto tried = build_widget(row, &in_row, rows_path); !tried)
+                {
+                    problem = tried.error();
+                    return nullptr;
+                }
+            }
+            widgets::Rows::BuildRow build = [tree = *row, templates = *context->templates, looks = *styles, in_row, rows_path](std::string row_name, const ValueTable* item) -> std::unique_ptr<Widget> {
+                BuildContext with = in_row;
+                with.templates = &templates;
+                with.styles = &looks;
+                with.row_values = item;
+                // The row is called what the code names it, so widget paths find it.
+                config::Json named = tree;
+                named["name"] = row_name;
+                auto built = build_widget(&named, &with, std::format("{}/{}", rows_path, row_name));
+                if (!built)
+                {
+                    logging::logger("ui").error("{}", built.error());
+                    return nullptr;
+                }
+                return std::move(*built);
+            };
+            auto made_rows = std::make_unique<widgets::Rows>(std::move(called), std::move(build), list->fields);
+            const std::string direction = text(&rows, "direction");
+            if (direction == "row")
+                made_rows->direction = widgets::StackDirection::Row;
+            else if (!direction.empty() && direction != "column")
+                wrong("rows: direction is not \"row\" or \"column\"");
+            made_rows->gap = number(&rows, "gap", 0);
+            const std::string align = text(&rows, "align");
+            if (align == "end")
+                made_rows->along = Align::End;
+            else if (!align.empty() && align != "start")
+                wrong("rows: align is not \"start\" or \"end\"");
+            if (const auto group = rows.find("group"); group != rows.end())
+            {
+                const std::string field = group->is_object() ? text(&*group, "bind") : std::string { };
+                made_rows->group = made_rows->field(field);
+                made_rows->group_gap = group->is_object() ? number(&*group, "gap", 0) : 0;
+                if (!made_rows->group)
+                    wrong(std::format("rows: group binds no field of {} named \"{}\"", list_name, field));
+            }
+            return made_rows;
+        };
+
         switch (kind->kind)
         {
             case Kind::Stack:
@@ -354,7 +457,10 @@ namespace rct3::ui
                 break;
             }
             case Kind::Group:
-                made = std::make_unique<Widget>(name);
+                if (node.contains("rows"))
+                    made = rows_of(name);
+                if (!made)
+                    made = std::make_unique<Widget>(name);
                 group = made.get();
                 break;
             case Kind::Button:
@@ -428,6 +534,11 @@ namespace rct3::ui
                 if (ways == "across" || ways == "both")
                     across = look.across;
                 auto widget = std::make_unique<widgets::ScrollArea>(name, std::move(down), std::move(across));
+                if (node.contains("rows"))
+                {
+                    if (auto content = rows_of(std::string(widget->content().name())))
+                        widget->set_content(std::move(content));
+                }
                 group = &widget->content();
                 made = std::move(widget);
                 break;
@@ -663,16 +774,16 @@ namespace rct3::ui
                 label->text = strings::to_utf16(own->get_ref<const std::string&>());
             else if (const auto slot = bound("text"))
             {
-                label->values = context->values;
-                label->slot = *slot;
+                label->values = slot->table;
+                label->slot = slot->slot;
             }
         }
         if (bar)
         {
             if (const auto slot = bound("value"))
             {
-                bar->values = context->values;
-                bar->slot = *slot;
+                bar->values = slot->table;
+                bar->slot = slot->slot;
             }
         }
         if (!problem.empty())
@@ -904,6 +1015,8 @@ namespace rct3::ui
             kind = "group";
         else if (dynamic_cast<const widgets::Stack*>(root) != nullptr)
             kind = "stack";
+        else if (dynamic_cast<const widgets::Rows*>(root) != nullptr)
+            kind = "rows";
         else if (dynamic_cast<const widgets::Button*>(root) != nullptr)
             kind = "button";
         else if (dynamic_cast<const widgets::Panel*>(root) != nullptr)

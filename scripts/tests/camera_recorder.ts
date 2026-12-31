@@ -26,10 +26,10 @@ const content = "camera_recorder/content";
 const list = `${content}/flights`;
 const button = (key: string) => `${content}/${key}`;
 const rows = (): string[] => must(ui.find(list)?.items, "the flights' list");
-// A row of the list, 18 units high, the list 146 units high.
+// A row of the list, 18 units high, the list 230 units high.
 const row = (index: number) => {
     const l = must(ui.find(list), list);
-    return [l.left + (l.right - l.left) * 0.2, l.top + ((index + 0.5) * 18 * (l.bottom - l.top)) / 146] as [
+    return [l.left + (l.right - l.left) * 0.2, l.top + ((index + 0.5) * 18 * (l.bottom - l.top)) / 230] as [
         number,
         number,
     ];

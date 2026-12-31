@@ -44,7 +44,6 @@ namespace rct3::ui::screens::park_view
             if (buttons_[i]->icon.empty())
                 buttons_[i]->text = std::move(texts[i]);
         }
-        buttons_[static_cast<usize>(RecorderCommand::Record)]->toggle = true;
         flights_ = core::as_pointer(body.find_as<widgets::ListBox>(kRecorderFlights));
         name_box_ = core::as_pointer(body.find_as<widgets::EditBox>(kRecorderName));
         smoothing_ = core::as_pointer(body.find_as<widgets::Button>(kRecorderSmoothing));
@@ -80,7 +79,7 @@ namespace rct3::ui::screens::park_view
 
     void CameraRecorderWindow::show(RecorderState state)
     {
-        buttons_[static_cast<usize>(RecorderCommand::Record)]->on = state.recording;
+        buttons_[static_cast<usize>(RecorderCommand::Record)]->kept_down = state.recording;
         buttons_[static_cast<usize>(RecorderCommand::Play)]->kept_down = state.playing && !state.paused;
         buttons_[static_cast<usize>(RecorderCommand::Pause)]->kept_down = state.paused;
     }

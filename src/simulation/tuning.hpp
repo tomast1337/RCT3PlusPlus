@@ -728,12 +728,15 @@ namespace rct3::simulation::tuning
         units::Seconds showering { 6.33f };      ///< Under a shower: once through the shower's own animation
         // Splashing: a swimmer treading water turns to someone else in the water near them and splashes them, who
         // stops a moment to shield their face, about as often as the game's swimmers do.
-        units::Chance splash { 1.0 / 90 };                        ///< Of splashing someone next, of those in the water picking what to do
-        units::Distance splash_reach { 2.0f };                    ///< The farthest the one splashed may be
-        units::Seconds splashing { 1.67f };                       ///< As long as the splash motion lasts
-        units::Seconds splashed { 2.17f };                        ///< The one splashed: stopping to tread water, then shielding their face, as those motions last
-        units::Seconds patience { 20 };                           ///< Chosen by eye: waiting for a place at an extra before going elsewhere
-        f32 spa_water = 0.0f;                                     ///< A spa pool's water over the paving round it, in height units
+        units::Chance splash { 1.0 / 90 };     ///< Of splashing someone next, of those in the water picking what to do
+        units::Distance splash_reach { 2.0f }; ///< The farthest the one splashed may be
+        units::Seconds splashing { 1.67f };    ///< As long as the splash motion lasts
+        units::Seconds splashed { 2.17f };     ///< The one splashed: stopping to tread water, then shielding their face, as those motions last
+        units::Seconds patience { 20 };        ///< Chosen by eye: waiting for a place at an extra before going elsewhere
+        // A spa pool's seats, as the game saves the guests sitting in one: eight round the middle, a world unit out,
+        // a third of a quarter turn either side of the square's sides, a unit under the paving round it.
+        f32 spa_seat = -1.0f;                                     ///< Sitters' feet over the paving round a spa pool, in height units
+        units::Distance spa_ring { 1.0f };                        ///< From a spa pool's middle out to its seats
         units::Tiles long_ramp { 0.75f };                         ///< A ramp climbing two or more: from its side to its foot, as its model runs
         units::Tiles short_ramp { 0.25f };                        ///< One climbing one
         units::Distance dip { 16.0f };                            ///< Chosen by eye: a way into or out of the water counts as this much longer (four squares), so walkers keep to the paving

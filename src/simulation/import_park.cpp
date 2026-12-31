@@ -807,7 +807,7 @@ namespace rct3::simulation
                         }
                     }
                     else if (s.kind == rct3::park::pools::PoolKind::Jacuzzi)
-                        complex.spa.push_back(middle(s.col, s.row, static_cast<f32>(s.surface) + kTuning.pools.spa_water));
+                        complex.spa.push_back(middle(s.col, s.row, static_cast<f32>(s.surface) + kTuning.pools.spa_seat));
                     else if (s.kind == rct3::park::pools::PoolKind::Tile || s.kind == rct3::park::pools::PoolKind::Path) // Not a diving board's, a slope or stairs
                         complex.paved.push_back(middle(s.col, s.row, static_cast<f32>(s.surface)) + glm::vec3 { 0, kTuning.pools.deck.value, 0 });
                     else if (s.kind == rct3::park::pools::PoolKind::PathStairs) // At their top, where a station beside them joins them

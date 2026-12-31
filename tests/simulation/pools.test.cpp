@@ -10,7 +10,9 @@
 #include "simulation/systems.hpp"
 #include "simulation/tuning.hpp"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <doctest/doctest.h>
 #include <limits>
@@ -331,14 +333,24 @@ TEST_CASE("swimmers sit in the spa pools and stand at the extras now and then")
     std::vector<entt::entity> guests;
     for (i32 i = 0; i < 8; ++i)
         guests.push_back(park.guest({ 0, 0 }, { .swim = 0.9f, .cash = { 1000 } }));
-    bool in_spa = false, at_extra = false;
+    // Those in the spa pool sit on its seats round the middle, one on each, facing the middle.
+    bool in_spa = false, at_extra = false, shared = false;
     park.run_until(
         [&] {
+            std::vector<glm::vec3> seated;
             for (const entt::entity g : guests)
                 if (const auto* swimmer = r.try_get<Swimmer>(g))
                 {
-                    const glm::vec3 at = r.get<Pose>(g).position;
-                    in_spa = in_spa || (swimmer->in_water && glm::distance(at, pool.spa.front()) < 0.01f);
+                    const Pose& pose = r.get<Pose>(g);
+                    const glm::vec3 at = pose.position;
+                    const glm::vec3 in = pool.spa.front() - at;
+                    if (swimmer->in_water && std::abs(glm::length(in) - kTuning.pools.spa_ring.value) < 0.01f && std::abs(in.y) < 0.01f)
+                    {
+                        in_spa = true;
+                        CHECK(glm::dot(glm::vec2 { std::sin(pose.heading.value), std::cos(pose.heading.value) }, glm::normalize(glm::vec2 { in.x, in.z })) > 0.99f);
+                        shared = shared || std::ranges::any_of(seated, [&](const glm::vec3& w) { return glm::distance(w, at) < 0.01f; });
+                        seated.push_back(at);
+                    }
                     at_extra = at_extra || (!swimmer->in_water && glm::distance(at, pool.extras.front().at) < 0.01f);
                 }
             return in_spa && at_extra;
@@ -346,6 +358,7 @@ TEST_CASE("swimmers sit in the spa pools and stand at the extras now and then")
         kTuning.pools.stay.value);
     CHECK(in_spa);
     CHECK(at_extra);
+    CHECK_FALSE(shared);
 }
 
 TEST_CASE("swimmers lie on loungers and stand under showers, as many as they take, the rest waiting their turn")

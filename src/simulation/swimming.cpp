@@ -499,6 +499,11 @@ namespace rct3::simulation
                 places.resize(std::max(places.size(), static_cast<usize>(*swimmer.spot) + 1));
                 places[static_cast<usize>(*swimmer.spot)] |= 1u << *swimmer.place;
             }
+        // The spa pools' seats taken: where their sitters sit, those a park saved sitting too.
+        std::vector<glm::vec3> spa_seats_taken;
+        for (const auto [g, swimmer] : r.view<const Swimmer>().each())
+            if (swimmer.to_spa && swimmer.in_water)
+                spa_seats_taken.push_back(swimmer.goal);
         // The diving boards in use, by pool, one swimmer on each at a time.
         std::set<std::pair<entt::entity, i32>> boards_taken;
         for (const auto [g, swimmer, errand] : r.view<const Swimmer, const Errand>().each())
@@ -992,7 +997,37 @@ namespace rct3::simulation
                 }
                 continue;
             }
-            // 16. At a lounger or shower: on it in a free place, one lounger of a set each, round a shower's pole
+            // 16. In a spa pool's middle: on a free one of its seats, facing the middle; with none free, on to
+            // something else.
+            if (swimmer.to_spa && swimmer.in_water)
+                if (const auto spa = std::ranges::find_if(pool->spa, [&](const glm::vec3& w) { return glm::distance(glm::vec2 { w.x, w.z }, glm::vec2 { swimmer.goal.x, swimmer.goal.z }) < 0.01f; }); spa != pool->spa.end())
+                {
+                    constexpr u32 kSeats = 8;
+                    const auto first = static_cast<u32>(random::below(&dice, kSeats));
+                    std::optional<glm::vec3> seat;
+                    for (u32 k = 0; k < kSeats && !seat; ++k)
+                    {
+                        // Two seats in each quarter, a twelfth of a turn either side of its diagonal.
+                        const u32 at = (first + k) % kSeats;
+                        const f32 turn = glm::radians(30.0f + 90.0f * static_cast<f32>(at / 2) + 30.0f * static_cast<f32>(at % 2));
+                        const glm::vec3 place = *spa + glm::vec3 { math::cos(turn), 0, math::sin(turn) } * kTuning.pools.spa_ring.value;
+                        if (std::ranges::none_of(spa_seats_taken, [&](const glm::vec3& w) { return glm::distance(w, place) < kTuning.pools.spa_ring.value / 2; }))
+                            seat = place;
+                    }
+                    if (seat)
+                    {
+                        swimmer.goal = *seat;
+                        pose.position = *seat;
+                        pose.heading.value = math::atan2(spa->x - seat->x, spa->z - seat->z);
+                        spa_seats_taken.push_back(*seat);
+                    }
+                    else
+                    {
+                        swimmer.to_spa = false;
+                        swimmer.idle = { };
+                    }
+                }
+            // 17. At a lounger or shower: on it in a free place, one lounger of a set each, round a shower's pole
             // facing it; else wait their turn.
             if (swimmer.spot && static_cast<usize>(*swimmer.spot) < pool->extras.size() && !swimmer.place && pool->extras[static_cast<usize>(*swimmer.spot)].use != PoolUse::Stand)
             {
@@ -1028,7 +1063,7 @@ namespace rct3::simulation
                     continue;
                 swimmer.idle = { };
             }
-            // 17. Rested, they pick what to do next.
+            // 18. Rested, they pick what to do next.
             if ((swimmer.idle.value -= dt) > 0)
                 continue;
             swimmer.spot.reset();
@@ -1083,7 +1118,7 @@ namespace rct3::simulation
                     continue;
                 }
             }
-            // 18. Now and then over to one of the complex's open slides, those ending in its water or running back up
+            // 19. Now and then over to one of the complex's open slides, those ending in its water or running back up
             // through it to their station, where the rider gets on: along its station, at the end nearest the paving
             // or steps beside the platform, so they step from there straight on to it.
             // shortcut: the platform's deck is taken to be level with that paving, as slides' platforms are laid;
@@ -1158,7 +1193,7 @@ namespace rct3::simulation
                     continue;
                 }
             }
-            // 19. Now and then off one of its diving boards.
+            // 20. Now and then off one of its diving boards.
             {
                 std::vector<i32> boards;
                 for (usize i = 0; i < pool->boards.size(); ++i)
@@ -1173,7 +1208,7 @@ namespace rct3::simulation
                     continue;
                 }
             }
-            // 20. Out on the paving they mostly walk on along it, standing little, before going back in.
+            // 21. Out on the paving they mostly walk on along it, standing little, before going back in.
             const bool out = !pool->paved.empty() && random::chance(&dice, (swimmer.in_water ? kTuning.pools.poolside : kTuning.pools.stay_out).value);
             if (out)
                 swimmer.idle.value = static_cast<f32>(random::between(&dice, 0.0, f64 { kTuning.pools.deck_rest.value }));
@@ -1186,7 +1221,7 @@ namespace rct3::simulation
                     swimmer.to_spa = false;
                     continue;
                 }
-            // 21. A spot to go to: in the water, on the paving or at an extra.
+            // 22. A spot to go to: in the water, on the paving or at an extra.
             const bool extra = out && pool->spa.size() + pool->extras.size() > 0 && random::chance(&dice, kTuning.pools.extra.value);
             const auto spot_at = [&](usize i) { return extra ? (i < pool->spa.size() ? pool->spa[i] : pool->extras[i - pool->spa.size()].at) : out ? pool->paved[i] : pool->water[i]; };
             std::vector<usize> spots;

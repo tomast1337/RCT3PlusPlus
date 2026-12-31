@@ -88,7 +88,7 @@ namespace rct3::simulation
         /// kOpenSteps marks, row by row from its corner of least column and row.
         std::vector<std::bitset<kOpenSteps * kOpenSteps>> open { };
         std::vector<glm::vec3> paved { };
-        std::vector<glm::vec3> spa { };   ///< Where swimmers sit in the spa pools, at the spa's water
+        std::vector<glm::vec3> spa { };   ///< The spa pools' middles, at their sitters' height
         std::vector<PoolSpot> extras { }; ///< The paved squares with an extra on them, loungers and showers
         std::vector<glm::vec3> steps { }; ///< Its pool path stairs, at their top, which a pool ride's station may join as it may its paving
         std::vector<PoolBoard> boards { };

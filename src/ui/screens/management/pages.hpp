@@ -82,14 +82,16 @@ namespace rct3::ui::screens::management
         i64 customers = 0;
     };
 
-    /// A changing room as the attractions window's pools tab lists it: the way into its pool complex, and the
-    /// window that runs the complex.
+    /// A pool complex as the attractions window's pools tab lists it, by the first of its changing rooms: the way
+    /// into the window that runs the complex.
     struct ListedPool
     {
-        std::u16string name; ///< Its complex's; empty for the default, which the list numbers
+        std::u16string name; ///< Empty for the default, which shows `number`
+        i32 number = 1;
         bool open = false;
-        AttractionTakings takings { };
-        usize room = 0; ///< Its place among the park's changing rooms
+        i64 people = 0;                ///< In the complex now
+        AttractionTakings takings { }; ///< Of all its rooms
+        usize room = 0;                ///< Its first room's place among the park's changing rooms
     };
 
     /// A zoo animal as the attractions window's animals tab lists it.
@@ -253,7 +255,7 @@ namespace rct3::ui::screens::management
             Staff,
             Ride,
             Stall,
-            Pool,   ///< A changing room, by ListedPool::room
+            Pool,   ///< A pool complex, by ListedPool::room
             Animal, ///< A zoo animal, by ListedAnimal::entity
             None,   ///< A row about nothing that has an info panel
         };

@@ -1079,7 +1079,7 @@ TEST_CASE("a save keeps the pools, their extras and changing rooms")
     parkfile::SavedPark park = small_park();
     park.pools = park::pools::PoolMap { { { .col = 3, .row = 4, .kind = park::pools::PoolKind::Jacuzzi, .surface = 6, .depth = 3 } },
                                         { { .symbol = "Lamp", .overlay = "Pools/Own", .col = 3, .row = 4, .side = rct3::park::Side { 2 }, .refund = units::Money { -5 }, .fit = { .side = true, .step = 1 } } },
-                                        { { .symbol = "Hut", .overlay = "Style/Own", .col = 2, .row = 4, .side = rct3::park::Side { 1 }, .ticket = 250, .open = true, .saved = { .id = 77, .guests = 40, .takings = { 8000 }, .broken = true, .inspect_every = 0, .since_inspection = units::Seconds { 75 }, .fluid_left = { 0.25f }, .build_time = units::Seconds { 1234.5f }, .popularity = 61, .satisfaction = 48, .intervals = { { .guests = 7, .income = { 700 } } } } } } };
+                                        { { .symbol = "Hut", .overlay = "Style/Own", .col = 2, .row = 4, .side = rct3::park::Side { 1 }, .ticket = 250, .open = true, .complex_number = 4, .saved = { .id = 77, .guests = 40, .takings = { 8000 }, .broken = true, .inspect_every = 0, .since_inspection = units::Seconds { 75 }, .fluid_left = { 0.25f }, .build_time = units::Seconds { 1234.5f }, .popularity = 61, .satisfaction = 48, .intervals = { { .guests = 7, .income = { 700 } } } } } } };
     const auto read = parkfile::read_saved_park(parkfile::write_saved_park(&park));
     REQUIRE_MESSAGE(read, (read ? "" : read.error()));
     REQUIRE(read->pools);
@@ -1091,7 +1091,7 @@ TEST_CASE("a save keeps the pools, their extras and changing rooms")
     CHECK((e.symbol == "Lamp" && e.overlay == "Pools/Own" && e.side == park::Side { 2 } && e.refund.value == -5 && e.fit.side && e.fit.step == 1 && !e.fit.wall));
     REQUIRE(read->pools->rooms.size() == 1);
     const park::pools::PoolRoom& r = read->pools->rooms[0];
-    CHECK((r.symbol == "Hut" && r.overlay == "Style/Own" && r.col == 2 && r.row == 4 && r.side == park::Side { 1 } && r.ticket == 250 && r.open));
+    CHECK((r.symbol == "Hut" && r.overlay == "Style/Own" && r.col == 2 && r.row == 4 && r.side == park::Side { 1 } && r.ticket == 250 && r.open && r.complex_number == 4));
     // How the room has run, so a park taken from the game keeps it past its first save.
     CHECK(r.saved.guests == 40);
     CHECK(r.saved.takings.value == 8000);

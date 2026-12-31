@@ -151,14 +151,30 @@ namespace rct3::scene::park::frame
                 },
             .pools =
                 [scene]() {
+                    // One row a complex, by its first room, with the takings of all its rooms and the swimmers in it.
+                    // shortcut: a complex with no changing room is left out, as only rooms keep a complex's name and
+                    // number; list it once complexes are kept apart from their rooms.
+                    const auto& r = scene->sim.registry;
                     std::vector<ui::screens::management::ListedPool> pools;
                     for (usize i = 0; i < scene->pools.rooms.size(); ++i)
                     {
+                        std::vector<usize> rooms = rct3::park::pools::pool_complex_rooms(&scene->pools, i);
+                        if (rooms.empty())
+                            rooms = { i };
+                        if (rooms.front() != i)
+                            continue;
                         const rct3::park::pools::PoolRoom& room = scene->pools.rooms[i];
-                        ui::screens::management::ListedPool& p = pools.emplace_back(ui::screens::management::ListedPool { .name = strings::to_utf16(room.complex_name), .open = room.open, .room = i });
+                        ui::screens::management::ListedPool& p = pools.emplace_back(ui::screens::management::ListedPool { .name = strings::to_utf16(room.complex_name), .number = room.complex_number, .open = room.open, .room = i });
+                        for (const usize k : rooms)
+                        {
+                            const entt::entity e = room_entity(scene, k);
+                            if (const auto* a = e != entt::null ? r.try_get<simulation::Attraction>(e) : nullptr)
+                                p.takings = { .income = p.takings.income + a->income, .customers = p.takings.customers + a->customers };
+                        }
                         const entt::entity e = room_entity(scene, i);
-                        if (const auto* a = e != entt::null ? scene->sim.registry.try_get<simulation::Attraction>(e) : nullptr)
-                            p.takings = { .income = a->income, .customers = a->customers };
+                        const auto* door = e != entt::null ? r.try_get<simulation::PoolDoor>(e) : nullptr;
+                        for (const auto [g, swimmer, errand] : r.view<const simulation::Swimmer, const simulation::Errand>().each())
+                            p.people += door != nullptr && r.valid(errand.target) && r.all_of<simulation::PoolDoor>(errand.target) && r.get<simulation::PoolDoor>(errand.target).pool == door->pool;
                     }
                     return pools;
                 },

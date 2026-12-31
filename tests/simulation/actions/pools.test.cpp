@@ -261,3 +261,26 @@ TEST_CASE("an extra is paid for where it fits; a changing room goes beside the p
         CHECK(check(&p.world, SellPoolComplex { .room = { 1, 0 } }).error() == Refusal::Missing);
     }
 }
+
+TEST_CASE("a changing room takes on its complex's settings; one on a new complex numbers it anew")
+{
+    Park p;
+    for (const Action& lay : { Action { Park::paving(1, 2) }, Action { Park::paving(4, 4) } })
+        REQUIRE(simulation::actions::apply(&p.world, &lay));
+    const auto put_room = [&](i32 col) {
+        const Action put { PutPoolExtra { .symbol = "Room", .overlay = "Rooms", .at = { col, 0 }, .side = rct3::park::Side::kNextRow } };
+        REQUIRE(simulation::actions::apply(&p.world, &put));
+    };
+    put_room(1);
+    CHECK(p.pools.rooms[0].complex_number == 1);
+    for (const Action& change : { Action { ChangePoolComplex { .room = { 1, 0 }, .edit = PoolEdit::Ticket, .value = 250 } }, Action { ChangePoolComplex { .room = { 1, 0 }, .edit = PoolEdit::Name, .text = "Lido" } } })
+        REQUIRE(simulation::actions::apply(&p.world, &change));
+    put_room(2); // On the same paving
+    CHECK(p.pools.rooms[1].ticket == 250);
+    CHECK(p.pools.rooms[1].complex_name == "Lido");
+    CHECK(p.pools.rooms[1].complex_number == 1);
+    put_room(4); // On paving of its own
+    CHECK(p.pools.rooms[2].ticket == rct3::park::pools::kPoolTicket);
+    CHECK(p.pools.rooms[2].complex_name.empty());
+    CHECK(p.pools.rooms[2].complex_number == 2); // The park's second complex
+}

@@ -14,6 +14,7 @@
 #include "ui/widgets/question_box.hpp"
 
 #include <chrono>
+#include <format>
 #include <future>
 #include <span>
 #include <string>
@@ -81,7 +82,7 @@ namespace rct3::scene::park
         const std::string& named = scene->pools.rooms.at(room).complex_name;
         std::u16string text(strings->get(kSellPoolText));
         if (const auto at = text.find(kSellPoolMark); at != std::u16string::npos)
-            text.replace(at, kSellPoolMark.size(), named.empty() ? std::u16string(strings->get(kPoolDefaultName)) : strings::to_utf16(named));
+            text.replace(at, kSellPoolMark.size(), named.empty() ? std::u16string(strings->get(kPoolDefaultName)) + strings::to_utf16(std::format(" {}", scene->pools.rooms.at(room).complex_number)) : strings::to_utf16(named));
         // It names the room asked from as well.
         if (const auto at = text.find(u"%NAME%"); at != std::u16string::npos)
         {

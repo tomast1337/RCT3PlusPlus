@@ -860,9 +860,13 @@ namespace rct3::ui::screens::management
                 return;
             }
             const bool rides = tab == AttractionListTab::Rides;
+            // Chosen by eye: wide enough for a pool complex's status, which says how many are in it.
+            units::Pixels status_width { 100 };
+            if (tab == AttractionListTab::Pools || tab == AttractionListTab::All)
+                status_width = { 240 };
             page->columns = {
                 { text(strings, "AttractionListDialogName"), 0, Align::Start, true },
-                { text(strings, "AttractionListDialogParameterStatus"), 100, Align::Start, true },
+                { text(strings, "AttractionListDialogParameterStatus"), status_width, Align::Start, true },
                 { text(strings, "AttractionListDialogParameterPopularity"), 88, Align::End, true },
                 { text(strings, "AttractionListDialogParameterSatisfaction"), 100, Align::End, true },
             };
@@ -929,10 +933,17 @@ namespace rct3::ui::screens::management
             if ((tab == AttractionListTab::Pools || tab == AttractionListTab::All) && f->pools)
             {
                 for (const ListedPool& p : f->pools())
-                    page->rows.push_back(
-                        { { p.name.empty() ? text(strings, "PoolComplexDefaultName") + ascii(std::format(" {}", p.room + 1)) : p.name, text(strings, p.open ? "AttractionStatusOpen" : "AttractionStatusClosed"), std::u16string(kDash), std::u16string(kDash), whole(p.takings.customers), money(units, p.takings.income) },
-                          { std::nullopt, std::nullopt, std::nullopt, std::nullopt, static_cast<f64>(p.takings.customers), static_cast<f64>(p.takings.income.value) },
-                          management_row_id({ ManagementRow::Kind::Pool, p.room }) });
+                {
+                    // Open with people in it, the status says how many, worded for one to four and for more.
+                    std::u16string status = text(strings, p.open ? "AttractionStatusOpen" : "AttractionStatusClosed");
+                    if (p.open && p.people > 0)
+                    {
+                        status = text(strings, p.people <= 4 ? std::format("PeopleInPoolComplex{}", p.people) : std::string("PeopleInPoolComplexX"));
+                        if (const auto mark = status.find(u'#'); mark != std::u16string::npos)
+                            status.replace(mark, 1, ascii(std::to_string(p.people)));
+                    }
+                    page->rows.push_back({ { p.name.empty() ? text(strings, "PoolComplexDefaultName") + ascii(std::format(" {}", p.number)) : p.name, status, std::u16string(kDash), std::u16string(kDash), whole(p.takings.customers), money(units, p.takings.income) }, { std::nullopt, std::nullopt, std::nullopt, std::nullopt, static_cast<f64>(p.takings.customers), static_cast<f64>(p.takings.income.value) }, management_row_id({ ManagementRow::Kind::Pool, p.room }) });
+                }
             }
             if (tab != AttractionListTab::Stalls && tab != AttractionListTab::All)
                 return;

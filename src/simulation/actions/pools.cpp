@@ -166,7 +166,32 @@ namespace rct3::simulation::actions
         const auto [col, row] = action->at;
         if (item.kind == rct3::park::BuildKind::PoolRoom)
         {
-            world->pools.rooms.push_back({ .symbol = item.symbol, .overlay = item.overlay, .col = col, .row = row, .side = action->side, .saved = { .build_time = units::Seconds { world->park.time } } });
+            rct3::park::pools::PoolMap* pools = &world->pools;
+            pools->rooms.push_back({ .symbol = item.symbol, .overlay = item.overlay, .col = col, .row = row, .side = action->side, .saved = { .build_time = units::Seconds { world->park.time } } });
+            // A room on a complex that has one already takes on its settings; on one without, the complex is new and
+            // takes the number of complexes the park has with it, so two may come to share one, as in the game's parks.
+            // shortcut: the number is guessed from parks where it matched the count when each complex was built, and
+            // only complexes with a room are counted; check in game how a new complex is numbered.
+            rct3::park::pools::PoolRoom* room = &pools->rooms.back();
+            const std::vector<usize> others = rct3::park::pools::pool_complex_rooms(pools, pools->rooms.size() - 1);
+            if (others.size() > 1)
+            {
+                const rct3::park::pools::PoolRoom* first = &pools->rooms[others.front()];
+                room->ticket = first->ticket;
+                room->open = first->open;
+                room->complex_name = first->complex_name;
+                room->complex_number = first->complex_number;
+                room->fluid = first->fluid;
+                room->waves = first->waves;
+                room->dirt = first->dirt;
+            }
+            else
+            {
+                room->complex_number = 0;
+                for (usize i = 0; i < pools->rooms.size(); ++i)
+                    if (const std::vector<usize> rooms = rct3::park::pools::pool_complex_rooms(pools, i); !rooms.empty() && rooms.front() == i)
+                        ++room->complex_number;
+            }
             world->changed.pools.push_back({ .by = PoolsChanged::By::Room, .from = action->at, .to = action->at });
             return;
         }

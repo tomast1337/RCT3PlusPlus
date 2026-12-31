@@ -500,6 +500,7 @@ namespace rct3::scene::park
                 people += door != nullptr && r.valid(errand.target) && r.all_of<simulation::PoolDoor>(errand.target) && r.get<simulation::PoolDoor>(errand.target).pool == door->pool;
             const rct3::park::pools::PoolRoom& at = scene->pools.rooms[*room];
             f.pool = ui::screens::info::PoolComplexFacts { .name = strings::to_utf16(at.complex_name),
+                                                           .complex_number = at.complex_number,
                                                            .number = static_cast<usize>(std::ranges::count(scene->pools.rooms.begin(), scene->pools.rooms.begin() + static_cast<std::ptrdiff_t>(*room) + 1, at.symbol, &rct3::park::pools::PoolRoom::symbol)),
                                                            .ticket = units::Money { at.ticket },
                                                            .free = scene->park_model.has_finance && scene->park_model.finance.free_rides(),

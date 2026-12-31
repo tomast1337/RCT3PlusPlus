@@ -879,8 +879,12 @@ namespace rct3::park::pools
             if (!side)
                 continue;
             const auto complex = std::ranges::find(world->pool_complexes, segment->complex, &save::model::PoolComplexState::index);
-            const bool named = complex != world->pool_complexes.end() && !complex->name.starts_with("%ME%");
-            map.rooms.push_back({ .symbol = object->symbol, .overlay = object->overlay, .col = object->col, .row = object->row, .side = *side, .ticket = complex != world->pool_complexes.end() ? complex->ticket.value : kPoolTicket, .open = room.open, .complex_name = named ? complex->name : std::string(), .fluid = static_cast<u8>(std::clamp(room.fluid, 0, 2)), .saved = room });
+            constexpr std::string_view kNumbered = "%ME% "; ///< Before the number of the default name
+            const bool named = complex != world->pool_complexes.end() && !complex->name.starts_with(kNumbered.substr(0, 4));
+            i32 number = 1;
+            if (complex != world->pool_complexes.end() && complex->name.starts_with(kNumbered))
+                (void)std::from_chars(complex->name.data() + kNumbered.size(), complex->name.data() + complex->name.size(), number);
+            map.rooms.push_back({ .symbol = object->symbol, .overlay = object->overlay, .col = object->col, .row = object->row, .side = *side, .ticket = complex != world->pool_complexes.end() ? complex->ticket.value : kPoolTicket, .open = room.open, .complex_name = named ? complex->name : std::string(), .complex_number = number, .fluid = static_cast<u8>(std::clamp(room.fluid, 0, 2)), .saved = room });
             if (complex != world->pool_complexes.end())
             {
                 map.rooms.back().waves = { .height = complex->wave_height, .frequency = complex->wave_frequency, .on = complex->wave_on, .every = complex->wave_every };

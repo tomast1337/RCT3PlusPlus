@@ -264,7 +264,7 @@ namespace rct3::ui::screens::info
         else if (facts->pool)
         {
             const PoolComplexFacts& pool = *facts->pool;
-            const std::u16string complex = pool.name.empty() ? std::u16string(strings->get(kPoolDefaultName)) : pool.name;
+            const std::u16string complex = pool.name.empty() ? std::u16string(strings->get(kPoolDefaultName)) + ascii(std::format(" {}", pool.complex_number)) : pool.name;
             page.title = complex;
             const auto text = [&](std::string_view key) { return std::u16string(strings->get(key)); };
             const auto money = [&](i64 amount) { return money_text(&pool.currency, units::Money { amount }); };

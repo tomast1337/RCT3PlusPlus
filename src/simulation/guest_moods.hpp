@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-// How guests' happiness moves while they walk about, and when a party goes home. Each need or feeling takes its
-// own amount at every step of happiness, set by its level, and the amounts add up.
+// How guests' happiness moves while they walk about, when a party goes home, and when they wish for more rides.
+// Each need or feeling takes its own amount at every step of happiness, set by its level, and the amounts add up.
 //
 // Every value here is data: assets/simulation/guest_moods.json, which a file of the same shape in the user's config
 // folder replaces value by value.
 
+#include "core/types.hpp"
 #include "units/units.hpp"
 
 #include <expected>
@@ -42,6 +43,9 @@ namespace rct3::simulation
         units::Frequency fed_up_leave { };   ///< Of each such member taking their party home
         units::Share worn_out { };           ///< Energy under which a guest is worn out
         units::Frequency worn_out_leave { }; ///< Of each such member taking their party home
+        units::Chance wish { };              ///< Of each member of a party walking on wishing for more rides, each pick
+        units::Tiles wish_reach { };         ///< As the crow flies, a ride they would take this near keeps them from it
+        usize wish_queue = 0;                ///< ... while fewer than this stand in its line
     };
 
     /// `json`, a guest moods file, over `base`: each value it gives replaces that of `base`. An error naming the value

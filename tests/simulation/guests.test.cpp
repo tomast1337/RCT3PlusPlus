@@ -536,6 +536,21 @@ TEST_CASE("in a party that finds no ride it likes, the wish for more rides comes
     CHECK(wishing() < 4);
 }
 
+TEST_CASE("a ride near that a guest would take keeps them from wishing for more rides, a chairlift does not")
+{
+    for (const bool chairlift : { false, true })
+    {
+        CAPTURE(chairlift);
+        Sandbox park;
+        park.path({ 0, 0 }, { 4, 0 });
+        const auto ride = park.flat_ride("Spinner", { 4, 0 }, 0, { .capacity = 8, .cycle_seconds = 5 });
+        auto& r = park.world().registry;
+        r.get<CycleRide>(ride).chairlift = chairlift;
+        const auto guest = park.guest({ 0, 0 }, { .happiness = 0.5f, .cash = { 1000 } });
+        CHECK(park.run_until([&] { return wishes(&r, guest) > 0; }, 1500) == chairlift);
+    }
+}
+
 TEST_CASE("a flat ride takes its queue a load at a time and cheers its riders")
 {
     Sandbox park;

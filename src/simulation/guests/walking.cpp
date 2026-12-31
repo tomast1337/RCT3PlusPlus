@@ -52,6 +52,7 @@ namespace rct3::simulation::guests
             usize queued = 0;     ///< Guests in the queue at this entrance
             bool tracked = false; ///< A ride whose cars run on track
             bool no_children = false;
+            bool chairlift = false;
         };
 
         /// Fills `offered` with what is on offer.
@@ -76,10 +77,28 @@ namespace rct3::simulation::guests
                 else if (const auto* ride = r->try_get<CycleRide>(e))
                 {
                     // A ride with more than one station is on offer at each, guests going to the nearest.
-                    out.push_back({ .entity = e, .kind = AttractionKind::Ride, .product = Product::Drink, .entrance = *a.entrance, .price = ride_price(r, &a), .intensity = ride->intensity.value, .cover = ride->cover.value, .serve = Serve::Any, .splash = ride->splash, .excitement = ride->excitement.value, .nausea = ride->nausea.value, .worth = ride_worth(&*ride), .untested = ride->untested, .queued = ride->queue.size(), .tracked = r->all_of<Trains>(e), .no_children = ride->no_children });
+                    out.push_back(
+                        { .entity = e, .kind = AttractionKind::Ride, .product = Product::Drink, .entrance = *a.entrance, .price = ride_price(r, &a), .intensity = ride->intensity.value, .cover = ride->cover.value, .serve = Serve::Any, .splash = ride->splash, .excitement = ride->excitement.value, .nausea = ride->nausea.value, .worth = ride_worth(&*ride), .untested = ride->untested, .queued = ride->queue.size(), .tracked = r->all_of<Trains>(e), .no_children = ride->no_children, .chairlift = ride->chairlift });
                     for (const Stop& stop : ride->stops)
                         if (stop.entrance)
-                            out.push_back({ .entity = e, .kind = AttractionKind::Ride, .product = Product::Drink, .entrance = *stop.entrance, .price = ride_price(r, &a), .intensity = ride->intensity.value, .cover = ride->cover.value, .serve = Serve::Any, .splash = ride->splash, .excitement = ride->excitement.value, .nausea = ride->nausea.value, .worth = ride_worth(&*ride), .untested = ride->untested, .queued = stop.queue.size(), .tracked = r->all_of<Trains>(e), .no_children = ride->no_children });
+                            out.push_back(
+                                { .entity = e,
+                                  .kind = AttractionKind::Ride,
+                                  .product = Product::Drink,
+                                  .entrance = *stop.entrance,
+                                  .price = ride_price(r, &a),
+                                  .intensity = ride->intensity.value,
+                                  .cover = ride->cover.value,
+                                  .serve = Serve::Any,
+                                  .splash = ride->splash,
+                                  .excitement = ride->excitement.value,
+                                  .nausea = ride->nausea.value,
+                                  .worth = ride_worth(&*ride),
+                                  .untested = ride->untested,
+                                  .queued = stop.queue.size(),
+                                  .tracked = r->all_of<Trains>(e),
+                                  .no_children = ride->no_children,
+                                  .chairlift = ride->chairlift });
                 }
                 else if (const auto* door = r->try_get<PoolDoor>(e))
                 {
@@ -205,8 +224,7 @@ namespace rct3::simulation::guests
             std::span<const entt::entity> just_been { }; ///< Where each of their party was last
         };
 
-        /// `found_no_ride` is set when they went to look for a ride and none in reach was to their liking.
-        std::optional<Destination> choose(const PathNetwork* paths, NodeId at, const std::vector<Offer>* offers, Needs needs, const Mood* mood, const Wallet* wallet, Dice* dice, Taste taste, NameCheats cheats, const Chooser* guest, bool* found_no_ride)
+        std::optional<Destination> choose(const PathNetwork* paths, NodeId at, const std::vector<Offer>* offers, Needs needs, const Mood* mood, const Wallet* wallet, Dice* dice, Taste taste, NameCheats cheats, const Chooser* guest)
         {
             struct Want
             {
@@ -349,9 +367,7 @@ namespace rct3::simulation::guests
             if (hot >= kTuning.needs.want.value)
                 if (auto found = ride(Rides::Splashing))
                     return found;
-            auto found = ride(Rides::Any);
-            *found_no_ride = !found;
-            return found;
+            return ride(Rides::Any);
         }
 
         /// The lane of the `place`th of `of` standing together in a ring on a tile, the ring turned by `turn`: the
@@ -550,7 +566,7 @@ namespace rct3::simulation::guests
         // Of those off to a ride with a map: the guest, whose party's map holder then looks at it.
         std::vector<entt::entity>& map_readers = world->buffers.map_readers;
         map_readers.assign(movers.size(), entt::null);
-        // Of those who looked for a ride and found none they liked: the guest, whose party then wishes for more.
+        // Of those who walked on with no ride near they would take: the guest, whose party's members may wish for more.
         std::vector<entt::entity>& wishers = world->buffers.wishers;
         wishers.assign(movers.size(), entt::null);
         if (!paths.nodes().empty())
@@ -712,9 +728,14 @@ namespace rct3::simulation::guests
                                     .souvenir_keen = souvenir_keenness_of(&r, movers[i]),
                                     .just_been = just_been,
                                 };
-                                bool found_no_ride = false;
-                                goal = choose(&paths, at, &on_offer, want, &feel, &wallet, &dice, taste_of(&r, movers[i]), world->cheats, &chooser, &found_no_ride);
-                                if (found_no_ride)
+                                const Taste taste = taste_of(&r, movers[i]);
+                                goal = choose(&paths, at, &on_offer, want, &feel, &wallet, &dice, taste, world->cheats, &chooser);
+                                // Walking on, they may wish for more rides, unless one they would take is near
+                                // with a short enough line.
+                                const f32 wildest = std::min(feel.tolerance.value + kTuning.sickness.wildest.value, taste.most.value) + chooser.daring;
+                                const f32 wish_reach = world->moods.wish_reach.value * paths.tile_size;
+                                const auto keeps_quiet = [&](const Offer& o) { return o.kind == AttractionKind::Ride && !o.chairlift && o.queued < world->moods.wish_queue && (o.untested || (o.intensity <= wildest && o.intensity >= taste.least.value)) && glm::distance(paths.centre(at), paths.centre(o.entrance)) <= wish_reach; };
+                                if (!goal && !std::ranges::any_of(on_offer, keeps_quiet))
                                     wishers[i] = movers[i];
                             }
                             // Off to a ride: whoever holds the party's map looks at it, once every guest has
@@ -808,17 +829,19 @@ namespace rct3::simulation::guests
                     continue;
                 const auto* member = r.try_get<Member>(wisher);
                 for (const entt::entity m : member != nullptr && r.valid(member->party) ? std::span<const entt::entity>(r.get<Party>(member->party).members) : std::span<const entt::entity>(&wisher, 1))
-                    if (r.all_of<Mood, Dice>(m) && random::chance(&r.get<Dice>(m).state, kTuning.surroundings.wish.value))
-                    {
-                        // Glum for it only when it is a new thought, not one they had a moment ago.
-                        const u32 had = r.all_of<Thoughts>(m) ? r.get<Thoughts>(m).had : 0;
-                        think(&r, m, ThoughtKind::MoreRides, entt::null, now);
-                        if (r.get<Thoughts>(m).had != had)
-                        {
-                            auto& happiness = r.get<Mood>(m).happiness.value;
-                            happiness = clamp01(happiness - kTuning.surroundings.wish_gloom.value);
-                        }
-                    }
+                {
+                    // Not again while the wish is still among their thoughts.
+                    const auto* thoughts = r.try_get<Thoughts>(m);
+                    if (!r.all_of<Mood, Dice>(m) || (thoughts != nullptr && std::ranges::contains(thoughts->recent, ThoughtKind::MoreRides, &Thought::kind)) || !random::chance(&r.get<Dice>(m).state, world->moods.wish.value))
+                        continue;
+                    // Glum for it only when it is a new thought, not one they had a moment ago.
+                    const u32 had = thoughts != nullptr ? thoughts->had : 0;
+                    think(&r, m, ThoughtKind::MoreRides, entt::null, now);
+                    if (r.get<Thoughts>(m).had == had)
+                        continue;
+                    auto& happiness = r.get<Mood>(m).happiness.value;
+                    happiness = clamp01(happiness - kTuning.surroundings.wish_gloom.value);
+                }
             }
         }
         return Walked { .movers = std::move(movers), .arrived = std::move(arrived), .crossing = std::move(crossing) };

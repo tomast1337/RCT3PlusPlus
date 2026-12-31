@@ -1,5 +1,5 @@
 {
-  "about": "How guests' happiness moves while they walk about, and when a party goes home. Measured from the original's saves (see issues #513, #516, #623 and #624) unless a value says otherwise. Happiness changes in steps; each loss below is taken at every step a guest's need or feeling is that high, and the losses of different needs add up. Edit or override freely; a file of this shape named guest_moods.json in the config folder replaces these value by value.",
+  "about": "How guests' happiness moves while they walk about, and when a party goes home, and when they wish for more rides. Measured from the original's saves (see issues #513, #516, #623 and #624) unless a value says otherwise. Happiness changes in steps; each loss below is taken at every step a guest's need or feeling is that high, and the losses of different needs add up. Edit or override freely; a file of this shape named guest_moods.json in the config folder replaces these value by value.",
   "step": {
     "value": 16.3,
     "unit": "seconds",
@@ -119,5 +119,20 @@
     "value": 1800,
     "unit": "seconds",
     "about": "Each worn-out member takes their whole party home on average once in this long"
+  },
+  "wish": {
+    "value": 0.095,
+    "unit": "chance",
+    "about": "Each time a party picks where to go and only walks on, each member's chance of wishing the park had more rides, unless a ride is near as below (#513)"
+  },
+  "wish_reach": {
+    "value": 21,
+    "unit": "tiles",
+    "about": "An open ride in their range of intensity, not a chairlift, whose entrance is this near as the crow flies keeps them from that wish"
+  },
+  "wish_queue": {
+    "value": 30,
+    "unit": "guests",
+    "about": "... while fewer than this stand in its line"
   }
 }

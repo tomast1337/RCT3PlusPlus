@@ -22,6 +22,7 @@ TEST_CASE("rain soaks a guest with nothing over them, not one under an umbrella,
     park.path({ 0, 0 }, { 3, 0 });
     auto& r = park.world().registry;
     r.ctx().emplace<Weather>(Weather { .rain = true });
+    park.world().moods.wish = { }; // No wishes for rides on this park with none, which would take happiness at random
     const auto bare = park.guest({ 0, 0 }, { .happiness = 0.5f });
     const auto covered = park.guest({ 0, 0 }, { .happiness = 0.5f });
     r.emplace<Umbrella>(covered);

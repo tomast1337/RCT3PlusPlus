@@ -6,6 +6,7 @@
 #include "simulation/sandbox.hpp"
 #include "simulation/systems.hpp"
 
+#include <cmath>
 #include <cstdint>
 #include <doctest/doctest.h>
 
@@ -158,4 +159,17 @@ TEST_CASE("flat ride riders the ride suits throw their hands up and keep them up
     CHECK(react_flat(now, true, { 0.1f }, -1, kKeen, &dice, 0.25f) == RideReaction::HandsUp);
     for (i32 i = 0; i < 400; ++i)
         CHECK(react_flat(RideReaction::Calm, true, { 0.5f }, -0.8f, kKeen, &dice, 0.25f) == RideReaction::Calm);
+}
+
+TEST_CASE("a guest walking backwards at any pace stays on their step")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 4, 0 });
+    const entt::entity g = park.guest({ 2, 0 });
+    auto& r = park.world().registry;
+    r.get<Stride>(g).speed = units::Pace { -1e30f };
+    park.run(2);
+    const glm::vec3 at = r.get<Pose>(g).position;
+    CHECK(std::abs(at.x) < 100);
+    CHECK(std::abs(at.z) < 100);
 }

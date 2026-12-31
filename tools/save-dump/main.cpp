@@ -11,6 +11,9 @@
 //   save-dump --effect PATH...   (particle effects: emitters, particles, the pictures they use and the most alive at once)
 //   save-dump --display PATH...  (firework displays: launchers, shots and how long they run)
 //   save-dump --show-effect PATH... (laser, water jet and laser drawing files: their settings and timelines)
+//   save-dump --round-trip PATH...  (each file read and written again: guest groups (.txt) and flight files (.fcr)
+//                                    byte for byte; effect files (.frw .las .wjt .lwr) the same once written; a park's
+//                                    camera flights through a flight file and back)
 //   save-dump [--classes] [--objects] [--values CLASS] [--object ID] [--check] PATH
 //   save-dump [--classes] [--objects] [--values CLASS] [--object ID] [--check] [--rides] PATH
 //
@@ -22,6 +25,8 @@
 #include "core/types.hpp"
 #include "image/png_encoder.hpp"
 #include "logging/log.hpp"
+#include "park/camera_flight.hpp"
+#include "park/person/group_file.hpp"
 #include "particles/display.hpp"
 #include "particles/effect.hpp"
 #include "particles/show_effect.hpp"
@@ -405,6 +410,81 @@ int main(int argc, char** argv)
                 peak = std::max(peak, run.particles().count());
             }
             out.info("{}: life {:.2f}, {:d} roots, {:d} emitters, {:d} particles, peak {:d} live:{}", argv[i], static_cast<f64>(effect->lifetime), effect->roots.size(), effect->emitters.size(), effect->particles.size(), peak, skins);
+        }
+        return bad == 0 ? 0 : 1;
+    }
+
+    // `save-dump --round-trip FILE...`: each file read and written back, by its extension.
+    if (has_flag(argc, argv, "--round-trip"))
+    {
+        i32 bad = 0;
+        const auto report = [&](const std::string& path, std::string_view what, bool same) {
+            out.info("{}: {} {}", path, what, same ? "same" : "DIFFERENT");
+            bad += same ? 0 : 1;
+        };
+        // An effect is the same once written when writing what was read back gives the same bytes again.
+        const auto settles = [&]<class Read, class Write>(const std::string& path, std::span<const std::byte> bytes, Read read, Write write) {
+            const auto first = read(bytes);
+            if (!first)
+            {
+                out.info("{}: not read", path);
+                ++bad;
+                return;
+            }
+            const auto once = first ? write(&*first) : std::nullopt;
+            const auto again = once ? read(std::span(*once)) : decltype(first) { };
+            const auto twice = again ? write(&*again) : std::nullopt;
+            report(path, "written and read again", once && twice && *once == *twice);
+        };
+        const auto bytes_of = [](auto e) { return e ? std::optional(std::move(*e)) : std::nullopt; };
+        for (i32 i = 1; i < argc; ++i)
+        {
+            if (std::strncmp(argv[i], "--", 2) == 0)
+                continue;
+            const std::vector<char> chars = read_file(argv[i]);
+            const auto bytes = std::as_bytes(std::span(chars));
+            const std::string path = argv[i];
+            const std::string extension = path.substr(std::min(path.rfind('.'), path.size()));
+            if (extension == ".txt")
+            {
+                const auto group = rct3::park::person::read_group(bytes);
+                report(path, std::format("guest group of {:d}, byte for byte", group ? group->members.size() : 0), group && std::ranges::equal(rct3::park::person::write_group(&*group), bytes));
+            }
+            else if (extension == ".fcr")
+            {
+                const auto flight = rct3::park::read_flight(bytes);
+                const auto written = flight ? bytes_of(rct3::park::write_flight(&*flight)) : std::nullopt;
+                report(path, "flight file, byte for byte", written && std::ranges::equal(*written, bytes));
+            }
+            else if (extension == ".wjt")
+                settles(path, bytes, [&](std::span<const std::byte> b) { return bytes_of(rct3::particles::read_water_jet(b)); }, [&](const rct3::particles::JetPattern* j) { return bytes_of(rct3::particles::write_water_jet(j)); });
+            else if (extension == ".las")
+                settles(path, bytes, [&](std::span<const std::byte> b) { return bytes_of(rct3::particles::read_laser(b)); }, [&](const rct3::particles::Laser* l) { return bytes_of(rct3::particles::write_laser(l)); });
+            else if (extension == ".lwr")
+                settles(path, bytes, [&](std::span<const std::byte> b) { return bytes_of(rct3::particles::read_laser_drawing(b)); }, [&](const rct3::particles::LaserDrawing* d) { return bytes_of(rct3::particles::write_laser_drawing(d)); });
+            else if (extension == ".frw")
+                settles(path, bytes, [&](std::span<const std::byte> b) { return bytes_of(rct3::particles::read_effect(b)); }, [&](const rct3::particles::Effect* e) { return bytes_of(rct3::particles::write_effect(e)); });
+            else
+            {
+                const auto file = rct3::save::read_save(bytes, { .verify_checksum = false });
+                if (!file)
+                {
+                    out.info("{}: read error {}", path, rct3::save::to_string(file.error()));
+                    ++bad;
+                    continue;
+                }
+                for (const rct3::park::CameraFlight& flight : rct3::park::flights_in(&*file))
+                {
+                    const auto written = bytes_of(rct3::park::write_flight(&flight));
+                    auto back = written ? bytes_of(rct3::park::read_flight(*written)) : std::nullopt;
+                    if (back)
+                    {
+                        back->id = flight.id;
+                        back->flags = flight.flags.has_value() ? back->flags : std::nullopt;
+                    }
+                    report(path, std::format("flight \"{}\" of {:d} points, speed {:.3f}, through a flight file", flight.name, flight.points.size(), flight.speed), back && *back == flight);
+                }
+            }
         }
         return bad == 0 ? 0 : 1;
     }

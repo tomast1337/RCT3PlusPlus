@@ -209,6 +209,9 @@ namespace rct3::audio
         bool set_voice_volume(VoiceHandle voice, f32 volume);
         bool set_voice_pan(VoiceHandle voice, f32 pan);
         bool set_voice_pitch(VoiceHandle voice, f32 pitch);
+        /// Every voice but streamed ones (music) plays `shift` times its own pitch, those playing now too; 1 for none.
+        /// False, changing nothing, for an out-of-range shift.
+        bool set_pitch_shift(f32 shift);
         /// Takes a voice evenly from how loud its fade is now to `level` (0..1, on top of its volume) over `seconds`.
         bool fade_voice(VoiceHandle voice, f32 level, f32 seconds);
         /// Moves a voice started `at` a place, going at `velocity` (world units a second).

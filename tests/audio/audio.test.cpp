@@ -660,3 +660,20 @@ TEST_CASE("a stream plays what it is fed, is silent when dry and ends when told"
     CHECK(e.stream_space(*one_shot) == 0); // Not a stream
     CHECK_FALSE(e.end_stream(*one_shot));
 }
+
+TEST_CASE("a pitch shift plays every sound higher, so sooner done, those already playing too")
+{
+    AudioEngine e = make_engine();
+    const auto sound_buffer = constant_mono(16384, 1000);
+    const auto heard = [&](f32 shift) {
+        REQUIRE(e.play(&sound_buffer).has_value());
+        CHECK(e.set_pitch_shift(shift));
+        const usize frames = count_nonzero_frames(render_frames(&e, 1200));
+        e.stop_all();
+        return frames;
+    };
+    CHECK(heard(1.0f) == doctest::Approx(1000).epsilon(0.02));
+    CHECK(heard(2.0f) == doctest::Approx(500).epsilon(0.02));
+    CHECK_FALSE(e.set_pitch_shift(0.0f));
+    CHECK(heard(1.0f) == doctest::Approx(1000).epsilon(0.02));
+}

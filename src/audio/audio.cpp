@@ -339,6 +339,7 @@ namespace rct3::audio
             PcmSource source;
             StreamSource stream;
             bool streamed = false; // plays `stream`, not `source`
+            f32 pitch = 1.0f;      // as asked, before the engine's pitch shift
             ma_sound sound;
             u32 generation = 0; // bumped on every start, so stale handles never match
             bool in_use = false;
@@ -358,6 +359,7 @@ namespace rct3::audio
         ma_lpf_node muffle { }; // Placed voices play through it
         bool muffle_ready = false;
         bool muffled = false;
+        f32 pitch_shift = 1.0f;          // on every voice but streamed ones
         bool captured = false;           // render pulls the mix; the device is stopped
         std::unique_ptr<Voice[]> voices; // never moves: miniaudio keeps pointers into a started voice
         usize voice_count = 0;
@@ -442,7 +444,8 @@ namespace rct3::audio
             v->generation = v->generation == 0xFFFFFFFFu ? 1 : v->generation + 1;
             ma_sound_set_volume(&v->sound, params->volume);
             ma_sound_set_pan(&v->sound, params->pan);
-            ma_sound_set_pitch(&v->sound, params->pitch);
+            v->pitch = params->pitch;
+            ma_sound_set_pitch(&v->sound, v->streamed ? v->pitch : v->pitch * pitch_shift);
             ma_sound_set_looping(&v->sound, params->loop ? MA_TRUE : MA_FALSE);
             if (params->at)
             {
@@ -714,7 +717,22 @@ namespace rct3::audio
         Voice* v = impl_->find(voice);
         if (v == nullptr || !finite_in(pitch, 0.0f, kMaxPitch) || pitch <= 0.0f)
             return false;
-        ma_sound_set_pitch(&v->sound, pitch);
+        v->pitch = pitch;
+        ma_sound_set_pitch(&v->sound, v->streamed ? pitch : pitch * impl_->pitch_shift);
+        return true;
+    }
+
+    bool AudioEngine::set_pitch_shift(f32 shift)
+    {
+        Impl& m = *impl_;
+        if (!finite_in(shift, 0.0f, kMaxPitch) || shift <= 0.0f)
+            return false;
+        if (m.pitch_shift == shift)
+            return true;
+        m.pitch_shift = shift;
+        for (usize i = 0; i < m.voice_count; ++i)
+            if (Voice& v = m.voices[i]; v.in_use && !v.streamed)
+                ma_sound_set_pitch(&v.sound, v.pitch * shift);
         return true;
     }
 

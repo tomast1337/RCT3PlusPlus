@@ -64,14 +64,17 @@ TEST_CASE("a dry climate never rains and a wet one does")
     CHECK(jungle[5] > 0);
 }
 
-TEST_CASE("the jungle is hottest in early summer and mostly dry")
+TEST_CASE("the jungle is hottest in May and June and mostly dry")
 {
     const auto sunny = [](i32 month) { return weather_temperature(static_cast<i32>(Climate::Jungle), month, save::model::WeatherType::Sunny).value; };
     CHECK(sunny(0) == 26);
     CHECK(sunny(2) == 32);
+    CHECK(sunny(3) == 32);
     CHECK(sunny(7) == 22);
     for (i32 m = 0; m < 8; ++m)
     {
+        if (m != 2 && m != 3)
+            CHECK(sunny(m) < sunny(2));
         const auto odds = climate_month(static_cast<i32>(Climate::Jungle), m).odds;
         CHECK(odds[3] + odds[4] + odds[5] > 0);
         CHECK(odds[3] + odds[4] + odds[5] < 0.25);

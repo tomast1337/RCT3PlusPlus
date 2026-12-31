@@ -55,7 +55,8 @@ namespace rct3::simulation
         // every forecast of a climate and month. The odds are percentages of the kinds seen, from 19 to 458 forecasts a
         // month, so good to a few points; rounded, a month may not add up to 100. Mountain range is seen in one park.
         // Jungle is measured the same way in the three expansion parks that have it (Aqua Mountain, Insect World and Lost
-        // Land of the Dinosaurs), from 61 to 105 forecasts a month. No career park has winter or alpine forest.
+        // Land of the Dinosaurs), from 61 to 105 forecasts a month, so its odds are good to about ten points. No career
+        // park has winter or alpine forest.
         constexpr std::array<ClimateShape, static_cast<usize>(Climate::Count_)> kClimates { {
             // Temperate
             { .warmth = { 17, 19, 20, 22, 24, 26, 22, 19 },

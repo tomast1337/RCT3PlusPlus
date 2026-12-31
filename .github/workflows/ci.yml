@@ -17,8 +17,10 @@
 # RCT3PP_FINGERPRINTS set, writes its fingerprints along the run to that file; the Linux and Windows jobs upload
 # theirs (both from the same debug build), and the fingerprints job compares them.
 #
-# Follow-ups, deliberately not covered yet: the viewer build on Linux (Vulkan, windowing) and the libFuzzer
-# targets.
+# Every fuzz target in fuzz/ runs for a short time on Linux (the fuzz job). Its corpus is kept between runs like the
+# compiler cache, so each run starts where the last one stopped; crashing inputs are uploaded.
+#
+# Follow-up, deliberately not covered yet: the viewer build on Linux (Vulkan, windowing).
 name: ci
 
 on:
@@ -117,6 +119,68 @@ jobs:
         with:
           path: .ccache
           key: ccache-${{ matrix.cache }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+  # Each libFuzzer target in fuzz/ for 30 seconds (16 targets: 8 minutes), under ASan and UBSan. nob keeps the
+  # corpus in local/fuzz-corpus and writes crashing inputs to local/fuzz-crashes; a crash in one target fails the job
+  # but the others still run. Reproduce one with `./nob fuzz TARGET`, then build/fuzz/TARGET CRASH_FILE.
+  fuzz:
+    name: fuzz
+    needs: format
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      image: gcc:16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install Clang
+        run: .github/install_clang.sh
+
+      # As in build-and-test, with a cache of its own: the fuzz build has its own flags.
+      - name: Install ccache
+        run: |
+          apt-get install -y -qq --no-install-recommends ccache
+          mkdir -p /opt/ccache
+          ln -s /usr/bin/ccache /opt/ccache/clang++
+          ln -s /usr/bin/ccache /opt/ccache/clang
+          echo "/opt/ccache" >> "$GITHUB_PATH"
+          echo "CCACHE_DIR=$PWD/.ccache" >> "$GITHUB_ENV"
+          echo "CCACHE_MAXSIZE=1G" >> "$GITHUB_ENV"
+
+      - name: Restore the compiler cache and the corpus
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .ccache
+            local/fuzz-corpus
+          key: fuzz-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: fuzz-
+
+      - name: Bootstrap nob
+        run: clang++ -std=c++26 -o nob nob.cpp
+
+      - name: Fuzz
+        run: ./nob fuzz --seconds 30
+
+      - name: Upload the crashing inputs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-crashes
+          path: local/fuzz-crashes
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Save the compiler cache and the corpus
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .ccache
+            local/fuzz-corpus
+          key: fuzz-${{ github.run_id }}-${{ github.run_attempt }}
 
   # ccache as on Linux: copies of ccache.exe named clang++.exe and clang.exe come first on the path (a copy, as
   # MSYS2 symlinks are not real ones for Windows programs). CCACHE_PATH names the folder of the real Clang: left to

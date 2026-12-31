@@ -1371,14 +1371,15 @@ int main(int argc, char** argv)
         std::vector<fs::path> targets;
         if (!build_fuzz(cfg, targets))
             return 1;
+        // Every target runs even after one crashes, so a single run (as in CI) finds the crashes of all of them.
+        bool ok = true;
         for (const auto& t : targets)
         {
             if (!fuzz_target.empty() && t.filename() != fuzz_target)
                 continue;
-            if (!run_fuzz(t, fuzz_seconds))
-                return 1;
+            ok = run_fuzz(t, fuzz_seconds) && ok;
         }
-        return 0;
+        return ok ? 0 : 1;
     }
 
     if (command == "package")

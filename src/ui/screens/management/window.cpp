@@ -37,7 +37,9 @@ namespace rct3::ui::screens::management
 
     std::expected<std::unique_ptr<Widget>, std::string> build_management_window(const InterfaceLayout* layout, const Palette* palette)
     {
-        const BuildContext context { .palette = palette };
+        ValueTable values;
+        values.add_list(std::string(kManagementTabRows), { });
+        const BuildContext context { .values = &values, .palette = palette };
         auto held = build_part(layout, kManagementWindowPart, &context);
         if (!held)
             return held;
@@ -50,6 +52,13 @@ namespace rct3::ui::screens::management
         }
         if (!(*held)->find("page/table") || dynamic_cast<const widgets::ColumnTable*>(&*(*held)->find("page/table")) == nullptr)
             return std::unexpected(std::format("{} needs a table named table in its page", kManagementWindowPart));
+        auto* tabs = dynamic_cast<widgets::Rows*>(core::as_pointer((*held)->find("tabs")));
+        if (tabs == nullptr)
+            return std::unexpected(std::format("{} needs a group named tabs with rows bound to {}", kManagementWindowPart, kManagementTabRows));
+        const bool button = dynamic_cast<const widgets::Button*>(&tabs->add_row("tab")) != nullptr;
+        tabs->clear_rows();
+        if (!button)
+            return std::unexpected(std::format("{}/tabs: each row is a button", kManagementWindowPart));
         return held;
     }
 
@@ -61,18 +70,19 @@ namespace rct3::ui::screens::management
         while (!held->children().empty())
             body.adopt(held->remove(held->children().front().get()));
         caption_ = core::as_pointer(body.find_as<widgets::Label>("caption"));
-        const f32 tabs_width = tabs.empty() ? 0 : style->tab_step * static_cast<f32>(tabs.size() - 1) + style->tab_size;
-        caption_->placement.offsets.x1 = -tabs_width - style->gap;
+        tab_list_ = core::as_pointer(body.find_as<widgets::Rows>("tabs"));
         for (usize i = 0; i < tabs.size(); ++i)
         {
-            auto& tab = body.add<widgets::Button>(tabs[i].icon, tabs[i].icon);
-            tab.toggle = true;
+            auto& tab = static_cast<widgets::Button&>(tab_list_->add_row(tabs[i].icon));
+            tab.skin = tabs[i].icon;
             tab.tooltip = tabs[i].name;
-            const f32 right = tabs_width - style->tab_step * static_cast<f32>(i) - style->tab_size;
-            tab.placement = top_right(right, 0, style->tab_size, style->tab_size);
             tabs_.push_back(&tab);
             names_.push_back(std::move(tabs[i].name));
         }
+        // The caption ends where the tabs begin.
+        caption_->placement.offsets.x1 = -style->gap;
+        if (!tabs_.empty())
+            caption_->placement.offsets.x1 += tabs_.front()->placement.offsets.x0;
         // With one tab there is nothing to pick.
         if (tabs_.size() == 1)
             tabs_.front()->visible = false;

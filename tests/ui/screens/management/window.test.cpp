@@ -220,11 +220,17 @@ TEST_CASE("the layout file's management window puts the caption, the tabs and th
     CHECK_FALSE(f.window->table()->visible);
 }
 
-TEST_CASE("a management window part without its table is an error")
+TEST_CASE("a management window part without its table, or whose tabs are not buttons, is an error")
 {
     const auto without = rct3::ui::parse_layout(R"({ "management.window": { "kind": "group", "children": [ { "kind": "label", "name": "caption" }, { "kind": "group", "name": "page", "children": [ { "kind": "group", "name": "lines" }, { "kind": "group", "name": "controls" } ] } ] } })", rct3::ui::builtin_layout());
     REQUIRE(without);
     const auto held = build_management_window(&*without, &builtin_palette());
     REQUIRE(!held);
     CHECK(held.error() == "management.window needs a table named table in its page");
+
+    const auto labelled = rct3::ui::parse_layout(R"({ "templates": { "management_tab": { "kind": "label" } } })", rct3::ui::builtin_layout());
+    REQUIRE(labelled);
+    const auto built = build_management_window(&*labelled, &builtin_palette());
+    REQUIRE(!built);
+    CHECK(built.error() == "management.window/tabs: each row is a button");
 }

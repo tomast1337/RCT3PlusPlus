@@ -95,13 +95,11 @@ namespace rct3::scene::park
         constexpr f32 kBiteSeconds = 1.5f; ///< Chosen by eye: how long a bite or a sip shows
         /// How a guest hands over their ticket at a ride's entrance, as the game's motions name it.
         const i32 kTicketMotion = rct3::park::person::motion_number("handticket").value_or(rct3::park::person::motion::kIdle);
-        constexpr units::Seconds kTicketMotionTime { 2.5f }; ///< Chosen by eye: of the motion, and the vendor's taking the money, shown at a ride's entrance
-        /// How far into the motion handing over their ticket a rider at the ticket spot is: all of it goes by in the
-        /// time they stand there.
+        /// How far into the motion handing over their ticket, and the vendor's taking it, a rider at the ticket spot
+        /// is: the motions go at their own pace, and what is left when the rider moves on is not shown.
         f32 into_ticket_motion(const simulation::RideWalk* walk)
         {
-            const f32 stands = simulation::kTuning.queues.ticket.value;
-            return (stands - walk->pause.value) / stands * kTicketMotionTime.value;
+            return simulation::kTuning.queues.ticket.value - walk->pause.value;
         }
         /// How a crazy golf player strikes the ball, as the game's motions name it.
         const i32 kGolfMotion = rct3::park::person::motion_number("golf").value_or(rct3::park::person::motion::kIdle);
@@ -675,7 +673,12 @@ namespace rct3::scene::park
             // Out on the paths they go in their gait, running or dragging their feet; on the way on to a ride
             // or in its queue they walk, but for the run from the ticket spot to their seat.
             const bool own_gait = kind == simulation::ErrandKind::Wandering || kind == simulation::ErrandKind::Heading || kind == simulation::ErrandKind::Waiting || kind == simulation::ErrandKind::Following;
-            const auto gait = std::to_underlying(own_gait && ride_walk == nullptr ? stride.gait : simulation::running_to_seat(&r, shown.guest) ? simulation::Gait::Run : simulation::Gait::Walk);
+            simulation::Gait shown_gait = simulation::Gait::Walk;
+            if (own_gait && ride_walk == nullptr)
+                shown_gait = stride.gait;
+            else if (simulation::running_to_seat(&r, shown.guest))
+                shown_gait = simulation::Gait::Run;
+            const auto gait = std::to_underlying(shown_gait);
             const usize way = shown.paces[gait] > 0 ? gait : 0;
             // The walk goes as far into its motion as the ground covered allows, so the feet stay put
             // however fast the guest goes.

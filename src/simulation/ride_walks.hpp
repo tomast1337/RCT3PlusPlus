@@ -46,7 +46,9 @@ namespace rct3::simulation
     };
 
     /// Whether `rider` is past the ticket spot on the way to their seat, which they run to. Those walking through
-    /// a ride or playing a golf course walk.
+    /// a ride or playing a golf course walk, and so do staff.
+    /// shortcut: every guest runs, where on trains only about half do in saved parks; pick who runs when a rider's
+    /// choice is measured.
     [[nodiscard]] bool running_to_seat(const entt::registry* r, entt::entity rider);
 
     /// One tick of the riders on their feet: they go on along their points, standing a moment at the ticket

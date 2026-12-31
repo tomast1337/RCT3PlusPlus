@@ -15,27 +15,35 @@
 #include "ovl/scenery_item.hpp"
 #include "ovl/terrain_type.hpp"
 // --- end scenery and placement item types ---
+#include "ovl/animal/items.hpp"
 #include "ovl/animal/model.hpp"
 #include "ovl/animal/motions.hpp"
+#include "ovl/animal/species.hpp"
 #include "ovl/animated_ride.hpp"
 #include "ovl/bitmap_table.hpp"
 #include "ovl/bone_anim.hpp"
 #include "ovl/bone_shape.hpp"
+#include "ovl/costume.hpp"
+#include "ovl/enclosure_fence.hpp"
 #include "ovl/flexi_texture.hpp"
 #include "ovl/flic.hpp"
 #include "ovl/float_value.hpp"
 #include "ovl/font.hpp"
+#include "ovl/frame_mesh.hpp"
 #include "ovl/gui_skin.hpp"
 #include "ovl/integer_value.hpp"
 #include "ovl/manifold_mesh.hpp"
 #include "ovl/mesh.hpp"
 #include "ovl/model_anim.hpp"
 #include "ovl/overlay.hpp"
+#include "ovl/particle_skin.hpp"
+#include "ovl/person_parts.hpp"
 #include "ovl/ride_car.hpp"
 #include "ovl/ride_train.hpp"
 #include "ovl/scenery_visual.hpp"
 #include "ovl/simple_anim.hpp"
 #include "ovl/simple_skin.hpp"
+#include "ovl/skeleton.hpp"
 #include "ovl/sound.hpp"
 #include "ovl/special_attraction.hpp"
 #include "ovl/spline.hpp"
@@ -294,6 +302,66 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
             sink += entry.gallery->unknown_04 + entry.gallery->unknown_24;
     }
     // --- end scenery and placement item types ---
+    // --- animal, people and effect items ---
+    for (const auto& entry : rct3::ovl::animal::read_animal_species(&*overlay, &part))
+    {
+        if (entry.species)
+            sink += entry.species->prey.size() + static_cast<usize>(entry.species->variants[0].has_value());
+    }
+    for (const auto& entry : rct3::ovl::animal::read_shelters(&*overlay, &part))
+        sink += entry.scenery.size() + entry.hut.size();
+    for (const auto& entry : rct3::ovl::animal::read_animal_toys(&*overlay, &part))
+    {
+        if (entry.toy)
+            sink += entry.toy->shape.size() + static_cast<usize>(entry.toy->fit.strong);
+    }
+    for (const auto& entry : rct3::ovl::read_enclosure_fences(&*overlay, &part))
+    {
+        if (entry.fence)
+            sink += entry.fence->pieces[8].size();
+    }
+    for (const auto& entry : rct3::ovl::read_body_sections(&*overlay, &part))
+    {
+        if (!entry.section)
+            continue;
+        sink += entry.section->optional_chances.size() + entry.section->head.size();
+        for (const auto& level : entry.section->levels)
+            sink += level.fixed.size() + level.optional.size();
+    }
+    for (const auto& entry : rct3::ovl::read_body_pieces(&*overlay, &part))
+    {
+        if (entry.piece)
+            sink += entry.piece->mesh.size() + entry.piece->channel;
+    }
+    for (const auto& entry : rct3::ovl::read_head_rigs(&*overlay, &part))
+    {
+        if (entry.head)
+            sink += entry.head->skins.back().size();
+    }
+    for (const auto& entry : rct3::ovl::read_skeletons(&*overlay, &part))
+    {
+        if (entry.skeleton)
+            sink += entry.skeleton->bones.size() + entry.skeleton->parents.size() + entry.skeleton->animations.size();
+    }
+    for (const auto& entry : rct3::ovl::read_costumes(&*overlay, &part))
+    {
+        if (entry.costume)
+            sink += entry.costume->sections.size();
+    }
+    for (const auto& entry : rct3::ovl::read_particle_skins(&*overlay, &part))
+    {
+        if (entry.skin)
+            sink += entry.skin->frames.size();
+    }
+    for (const auto& entry : rct3::ovl::read_frame_meshes(&*overlay, &part))
+    {
+        if (!entry.mesh)
+            continue;
+        sink += entry.mesh->corners.size() + entry.mesh->animations.size();
+        for (const auto index : entry.mesh->indices)
+            sink += index;
+    }
+    // --- end animal, people and effect items ---
     // --- mesh conversion (feat/mesh-semantics) ---
     // Convert bounded numbers of shapes; sinks are sizes and indices only, never floats cast to integers.
     {

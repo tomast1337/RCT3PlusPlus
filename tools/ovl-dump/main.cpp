@@ -7,6 +7,7 @@
 // PATH names either file of the pair (X.common.ovl or X.unique.ovl) or the stem X.
 #include "core/types.hpp"
 #include "logging/log.hpp"
+#include "ovl/animal/items.hpp"
 #include "ovl/animal/model.hpp"
 #include "ovl/animal/motions.hpp"
 #include "ovl/animal/species.hpp"
@@ -16,6 +17,7 @@
 #include "ovl/bone_shape.hpp"
 #include "ovl/carried_item.hpp"
 #include "ovl/costume.hpp"
+#include "ovl/enclosure_fence.hpp"
 #include "ovl/flexi_texture.hpp"
 #include "ovl/flic.hpp"
 #include "ovl/float_value.hpp"
@@ -28,6 +30,7 @@
 #include "ovl/model_anim.hpp"
 #include "ovl/overlay.hpp"
 #include "ovl/particle_skin.hpp"
+#include "ovl/person_parts.hpp"
 #include "ovl/piece_set.hpp"
 #include "ovl/research_category.hpp"
 #include "ovl/ride_car.hpp"
@@ -37,6 +40,7 @@
 #include "ovl/scenery_visual.hpp"
 #include "ovl/simple_anim.hpp"
 #include "ovl/simple_skin.hpp"
+#include "ovl/skeleton.hpp"
 #include "ovl/sound.hpp"
 #include "ovl/special_attraction.hpp"
 #include "ovl/spline.hpp"
@@ -123,6 +127,14 @@ namespace
         bool vwg = false;
         bool ent = false;
         bool mms = false;
+        // Animal enclosure items, then the parts people are built from.
+        bool asd = false;
+        bool wai = false;
+        bool fence = false;
+        bool ppg = false;
+        bool prt = false;
+        bool phd = false;
+        bool sal = false;
     };
 
     struct ListingFlag
@@ -133,13 +145,14 @@ namespace
 
     // `&Options::text` names the field `text` of any Options, so one table turns on whichever field a flag names.
     constexpr std::array kListingFlags = {
-        ListingFlag { "--symbols", &Options::symbols }, ListingFlag { "--loaders", &Options::loaders }, ListingFlag { "--text", &Options::text }, ListingFlag { "--sound", &Options::sound },    ListingFlag { "--ftx", &Options::ftx }, ListingFlag { "--shs", &Options::shs }, ListingFlag { "--svd", &Options::svd },
-        ListingFlag { "--ban", &Options::ban },         ListingFlag { "--bsh", &Options::bsh },         ListingFlag { "--flic", &Options::flic }, ListingFlag { "--int", &Options::int_values }, ListingFlag { "--spl", &Options::spl }, ListingFlag { "--san", &Options::san }, ListingFlag { "--modelanim", &Options::modelanim },
-        ListingFlag { "--mdl", &Options::mdl },         ListingFlag { "--wad", &Options::wad },         ListingFlag { "--was", &Options::was },   ListingFlag { "--ssk", &Options::ssk },        ListingFlag { "--mam", &Options::mam }, ListingFlag { "--fct", &Options::fct }, ListingFlag { "--tex", &Options::tex },
-        ListingFlag { "--gsi", &Options::gsi },         ListingFlag { "--btbl", &Options::btbl },       ListingFlag { "--psi", &Options::psi },   ListingFlag { "--flt", &Options::flt },        ListingFlag { "--tks", &Options::tks }, ListingFlag { "--trr", &Options::trr }, ListingFlag { "--ric", &Options::ric },
-        ListingFlag { "--rit", &Options::rit },         ListingFlag { "--anr", &Options::anr },         ListingFlag { "--sta", &Options::sta },   ListingFlag { "--sat", &Options::sat },        ListingFlag { "--sid", &Options::sid }, ListingFlag { "--cid", &Options::cid }, ListingFlag { "--ced", &Options::ced },
-        ListingFlag { "--rcg", &Options::rcg },         ListingFlag { "--ter", &Options::ter },         ListingFlag { "--ptd", &Options::ptd },   ListingFlag { "--qtd", &Options::qtd },        ListingFlag { "--pty", &Options::pty }, ListingFlag { "--enc", &Options::enc }, ListingFlag { "--chg", &Options::chg },
-        ListingFlag { "--vwg", &Options::vwg },         ListingFlag { "--ent", &Options::ent },         ListingFlag { "--mms", &Options::mms },
+        ListingFlag { "--symbols", &Options::symbols }, ListingFlag { "--loaders", &Options::loaders }, ListingFlag { "--text", &Options::text }, ListingFlag { "--sound", &Options::sound },    ListingFlag { "--ftx", &Options::ftx }, ListingFlag { "--shs", &Options::shs },     ListingFlag { "--svd", &Options::svd },
+        ListingFlag { "--ban", &Options::ban },         ListingFlag { "--bsh", &Options::bsh },         ListingFlag { "--flic", &Options::flic }, ListingFlag { "--int", &Options::int_values }, ListingFlag { "--spl", &Options::spl }, ListingFlag { "--san", &Options::san },     ListingFlag { "--modelanim", &Options::modelanim },
+        ListingFlag { "--mdl", &Options::mdl },         ListingFlag { "--wad", &Options::wad },         ListingFlag { "--was", &Options::was },   ListingFlag { "--ssk", &Options::ssk },        ListingFlag { "--mam", &Options::mam }, ListingFlag { "--fct", &Options::fct },     ListingFlag { "--tex", &Options::tex },
+        ListingFlag { "--gsi", &Options::gsi },         ListingFlag { "--btbl", &Options::btbl },       ListingFlag { "--psi", &Options::psi },   ListingFlag { "--flt", &Options::flt },        ListingFlag { "--tks", &Options::tks }, ListingFlag { "--trr", &Options::trr },     ListingFlag { "--ric", &Options::ric },
+        ListingFlag { "--rit", &Options::rit },         ListingFlag { "--anr", &Options::anr },         ListingFlag { "--sta", &Options::sta },   ListingFlag { "--sat", &Options::sat },        ListingFlag { "--sid", &Options::sid }, ListingFlag { "--cid", &Options::cid },     ListingFlag { "--ced", &Options::ced },
+        ListingFlag { "--rcg", &Options::rcg },         ListingFlag { "--ter", &Options::ter },         ListingFlag { "--ptd", &Options::ptd },   ListingFlag { "--qtd", &Options::qtd },        ListingFlag { "--pty", &Options::pty }, ListingFlag { "--enc", &Options::enc },     ListingFlag { "--chg", &Options::chg },
+        ListingFlag { "--vwg", &Options::vwg },         ListingFlag { "--ent", &Options::ent },         ListingFlag { "--mms", &Options::mms },   ListingFlag { "--asd", &Options::asd },        ListingFlag { "--wai", &Options::wai }, ListingFlag { "--fence", &Options::fence }, ListingFlag { "--ppg", &Options::ppg },
+        ListingFlag { "--prt", &Options::prt },         ListingFlag { "--phd", &Options::phd },         ListingFlag { "--sal", &Options::sal },
     };
 
     void print_part(const char* title, const rct3::ovl::Overlay* overlay, const Part* part, const Options* opt)
@@ -1032,7 +1045,117 @@ namespace
                 out.info("  {:<20} text {}", entry.name, entry.gallery->name_text);
             }
         }
-        // 6. Scenery items.
+        // 6. Animal enclosure items: shelters, toys and fences.
+        if (opt->asd)
+        {
+            // Shelters whose record does not fit are left out by the reader, so compare with the tagged symbols.
+            const auto shelters = rct3::ovl::animal::read_shelters(overlay, part);
+            const auto tagged = std::ranges::count_if(part->symbols, [](const auto& sym) { return sym.is_pointer && rct3::ovl::split_symbol_name(sym.name).tag == "asd"; });
+            out.info("shelters ({}) {:d} ({:d} unreadable)", title, shelters.size(), static_cast<usize>(tagged) - shelters.size());
+            for (const auto& entry : shelters)
+                out.info("  {:<28} item {} hut {}", entry.name, entry.scenery, entry.hut.empty() ? "<none>" : entry.hut);
+        }
+        if (opt->wai)
+        {
+            const auto toys = rct3::ovl::animal::read_animal_toys(overlay, part);
+            const auto bad = std::ranges::count_if(toys, [](const auto& entry) { return !entry.toy; });
+            out.info("animal toys ({}) {:d} ({:d} unreadable)", title, toys.size(), bad);
+            for (const auto& entry : toys)
+            {
+                if (!entry.toy)
+                {
+                    out.info("  {} <unreadable>", entry.name);
+                    continue;
+                }
+                const auto& t = *entry.toy;
+                out.info("  {:<28} shape {} price {} wear {:g} for{}{}{} text {}", entry.name, t.shape, t.price, t.wear, t.fit.plant_eaters ? " plant" : "", t.fit.meat_eaters ? " meat" : "", t.fit.strong ? " strong" : "", t.name_text);
+            }
+        }
+        if (opt->fence)
+        {
+            const auto fences = rct3::ovl::read_enclosure_fences(overlay, part);
+            const auto bad = std::ranges::count_if(fences, [](const auto& entry) { return !entry.fence; });
+            out.info("enclosure fences ({}) {:d} ({:d} unreadable)", title, fences.size(), bad);
+            for (const auto& entry : fences)
+            {
+                if (!entry.fence)
+                {
+                    out.info("  {} <unreadable>", entry.name);
+                    continue;
+                }
+                const auto& f = *entry.fence;
+                out.info("  {:<20} strength {:g} fence {} / {} gate {} / {} panel {} text {}", entry.name, f.strength, f.fence_cost, f.fence_refund, f.gate_cost, f.gate_refund, f.pieces[0], f.name_text);
+            }
+        }
+        // 7. People: body sections, their pieces, head rigs, and the skeletons of simple animations.
+        if (opt->ppg)
+        {
+            const auto sections = rct3::ovl::read_body_sections(overlay, part);
+            const auto bad = std::ranges::count_if(sections, [](const auto& entry) { return !entry.section; });
+            out.info("body sections ({}) {:d} ({:d} unreadable)", title, sections.size(), bad);
+            for (const auto& entry : sections)
+            {
+                if (!entry.section)
+                {
+                    out.info("  {} <unreadable>", entry.name);
+                    continue;
+                }
+                const auto& s = *entry.section;
+                std::string levels;
+                for (const auto& level : s.levels)
+                    levels += std::format(" {}+{}", level.fixed.size(), level.optional.size());
+                out.info("  {:<28} age {:d} sex {:d} kind {:d} pieces (fixed+optional){} head {}", entry.name, s.age_group, s.sex, s.kind, levels, s.head.empty() ? "<none>" : s.head);
+            }
+        }
+        if (opt->prt)
+        {
+            const auto pieces = rct3::ovl::read_body_pieces(overlay, part);
+            const auto bad = std::ranges::count_if(pieces, [](const auto& entry) { return !entry.piece; });
+            out.info("body pieces ({}) {:d} ({:d} unreadable)", title, pieces.size(), bad);
+            for (const auto& entry : pieces)
+            {
+                if (!entry.piece)
+                {
+                    out.info("  {} <unreadable>", entry.name);
+                    continue;
+                }
+                out.info("  {:<28} mesh {} texture {} channel {:d}", entry.name, entry.piece->mesh, entry.piece->texture.empty() ? "<none>" : entry.piece->texture, entry.piece->channel);
+            }
+        }
+        if (opt->phd)
+        {
+            const auto heads = rct3::ovl::read_head_rigs(overlay, part);
+            const auto bad = std::ranges::count_if(heads, [](const auto& entry) { return !entry.head; });
+            out.info("head rigs ({}) {:d} ({:d} unreadable)", title, heads.size(), bad);
+            for (const auto& entry : heads)
+            {
+                if (!entry.head)
+                {
+                    out.info("  {} <unreadable>", entry.name);
+                    continue;
+                }
+                out.info("  {:<28} bones {} texture {} first skin {}", entry.name, entry.head->bones, entry.head->texture, entry.head->skins[0]);
+            }
+        }
+        if (opt->sal)
+        {
+            const auto skeletons = rct3::ovl::read_skeletons(overlay, part);
+            const auto bad = std::ranges::count_if(skeletons, [](const auto& entry) { return !entry.skeleton; });
+            out.info("skeletons ({}) {:d} ({:d} unreadable)", title, skeletons.size(), bad);
+            for (const auto& entry : skeletons)
+            {
+                if (!entry.skeleton)
+                {
+                    out.info("  {} <unreadable>", entry.name);
+                    continue;
+                }
+                std::string animations;
+                for (const std::string_view a : entry.skeleton->animation_names)
+                    animations += std::format(" {}", a);
+                out.info("  {:<28} bones {:d} animations{}", entry.name, entry.skeleton->bones.size(), animations);
+            }
+        }
+        // 8. Scenery items.
         if (opt->sid)
         {
             const auto items = rct3::ovl::read_scenery_items(overlay, part);
@@ -1261,8 +1384,8 @@ int main(int argc, char** argv)
     }
     if (!path || several_paths)
     {
-        out.error("usage: {} [--symbols] [--loaders] [--text] [--sound] [--ftx] [--shs] [--svd] [--ban] [--bsh] [--flt] [--btbl] [--gsi] [--psi] [--tex] [--fct] [--flic] [--int] [--spl] [--san] [--modelanim] [--mdl] [--wad] [--ssk] [--mam] [--tks] [--trr] [--ric] [--rit] [--anr] [--sta] [--sat] [--tex-export DIR|-] [--obj DIR] PATH", argv[0]);
-        out.error("scenery types: [--sid] [--cid] [--ced] [--rcg] [--ter] [--ptd] [--qtd] [--pty] [--enc] [--chg] [--vwg] [--ent] [--mms]");
+        out.error("usage: {} [--symbols] [--loaders] [--text] [--sound] [--ftx] [--shs] [--svd] [--ban] [--bsh] [--flt] [--btbl] [--gsi] [--psi] [--tex] [--fct] [--flic] [--int] [--spl] [--san] [--modelanim] [--mdl] [--wad] [--was] [--ssk] [--mam] [--tks] [--trr] [--ric] [--rit] [--anr] [--sta] [--sat] [--tex-export DIR|-] [--obj DIR] PATH", argv[0]);
+        out.error("scenery types: [--sid] [--cid] [--ced] [--rcg] [--ter] [--ptd] [--qtd] [--pty] [--enc] [--chg] [--vwg] [--ent] [--mms] [--asd] [--wai] [--fence] [--ppg] [--prt] [--phd] [--sal]");
         return 2;
     }
 

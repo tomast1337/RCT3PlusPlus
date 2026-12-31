@@ -293,6 +293,8 @@ namespace rct3::simulation::guests
                 // aid the longer the more they needed it. The rest of a party waits nearby (step_parties).
                 const auto need = [&](entt::entity m) { return r.all_of<Staff>(m) ? 0.0f : shop->product == Product::Toilet ? r.get<Needs>(m).bladder.value : shop->product == Product::FirstAid ? r.get<Mood>(m).nausea.value : 0.0f; };
                 const auto served = [&](entt::entity m, f32 needed) {
+                    if (!r.all_of<Staff>(m))
+                        r.emplace_or_replace<LastVisit>(m, LastVisit { arrived[i] });
                     const units::Seconds turn { std::max(kTuning.facilities.served.value, needed * kTuning.facilities.relief.value) };
                     r.get<Errand>(m) = { .kind = ErrandKind::Buying, .target = arrived[i], .rest = ticks(turn.value), .turn = turn };
                     auto& stride = r.get<Stride>(m);

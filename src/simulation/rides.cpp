@@ -425,6 +425,7 @@ namespace rct3::simulation
                     Ridden& been = r.get_or_emplace<Ridden>(guest);
                     auto& ridden = been.rides;
                     been.last = e;
+                    r.emplace_or_replace<LastVisit>(guest, LastVisit { e });
                     const bool new_to_them = !std::ranges::contains(ridden, e);
                     if (new_to_them)
                         ridden.push_back(e);

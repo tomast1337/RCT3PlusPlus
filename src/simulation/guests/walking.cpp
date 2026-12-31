@@ -124,8 +124,47 @@ namespace rct3::simulation::guests
             return Destination { .target = wanted[found->target], .walk = std::move(found->walk) };
         }
 
+        /// How far off an offer is, in tiles, as the crow flies.
+        f32 tiles_off(const PathNetwork* paths, NodeId at, const Offer* offer)
+        {
+            return glm::distance(paths->centre(at), paths->centre(offer->entrance)) / paths->tile_size;
+        }
+
+        /// Any offer within reach (Needs::reach) that the guest can pay for and `pick` picks, the likelier the nearer it is,
+        /// with the walk there.
+        template<typename Pick> std::optional<Destination> offer_in_reach(const PathNetwork* paths, NodeId at, const std::vector<Offer>* offers, const Wallet* wallet, Dice* dice, const Pick& pick)
+        {
+            // Per thread and kept, like nearest_offer's lists.
+            thread_local std::vector<std::pair<const Offer*, f32>> weighed;
+            weighed.clear();
+            f32 total = 0;
+            for (const Offer& o : *offers)
+            {
+                const f32 tiles = tiles_off(paths, at, &o);
+                if (o.price > wallet->cash || tiles > kTuning.needs.reach.value || !pick(o))
+                    continue;
+                weighed.emplace_back(&o, kTuning.needs.reach.value + 1 - tiles);
+                total += weighed.back().second;
+            }
+            if (weighed.empty())
+                return std::nullopt;
+            f32 roll = static_cast<f32>(random::unit(&dice->state)) * total;
+            const Offer* chosen = weighed.back().first;
+            for (const auto& [o, weight] : weighed)
+                if ((roll -= weight) <= 0)
+                {
+                    chosen = o;
+                    break;
+                }
+            // On the way only with what they would still have left for it.
+            auto found = paths->route_nearest(at, std::span(&chosen->entrance, 1), Walker::Guest, (wallet->cash - chosen->price).value);
+            if (!found)
+                return std::nullopt;
+            return Destination { .target = chosen->entity, .walk = std::move(found->walk) };
+        }
+
         /// Where the guest goes next: a shop or facility for the most pressing need there is one for, else now
-        /// and then a ride. In the rain with no umbrella, a guest getting wet wants one first, and rides only
+        /// and then a ride. Food, drink and toilets only within reach, any there but the last place they were at. In the rain with no umbrella, a guest getting wet wants one first, and rides only
         /// under cover. On a hot day food and drink is best cold, on a cold day hot; a guest burning in the sun with no sun cream on wants some; a guest too hot wants
         /// something cold to eat or drink, or a ride that splashes them. A party with a map goes for rides more
         /// often; one without now and then goes to buy one, and one with cash to spare a souvenir (souvenirs.hpp). A child never picks a ride not for children, and a party
@@ -143,6 +182,7 @@ namespace rct3::simulation::guests
             bool child = false;
             bool children = false; ///< A child among their party
             f32 souvenir_keen = 0;
+            std::span<const entt::entity> just_been { }; ///< Where each of their party was last
         };
 
         /// `found_no_ride` is set when they went to look for a ride and none in reach was to their liking.
@@ -179,7 +219,12 @@ namespace rct3::simulation::guests
                 Suits,
                 NotWrong,
             };
-            const auto shop = [&](Product product, Fit fit) { return nearest_offer(paths, at, offers, wallet, [&](const Offer& o) { return o.kind == AttractionKind::Shop && o.product == product && (fit == Fit::Suits ? o.serve == suits : o.serve != wrong || wrong == Serve::Any); }); };
+            const auto shop = [&](Product product, Fit fit) {
+                const auto fits = [&](const Offer& o) { return o.kind == AttractionKind::Shop && o.product == product && (fit == Fit::Suits ? o.serve == suits : o.serve != wrong || wrong == Serve::Any); };
+                if (product != Product::Food && product != Product::Drink && product != Product::Toilet)
+                    return nearest_offer(paths, at, offers, wallet, fits);
+                return offer_in_reach(paths, at, offers, wallet, dice, [&](const Offer& o) { return fits(o) && !std::ranges::contains(guest->just_been, o.entity); });
+            };
             for (const Want& want : wants)
             {
                 if (want.need < kTuning.needs.want.value)
@@ -190,7 +235,7 @@ namespace rct3::simulation::guests
                     continue;
                 if (want.cold)
                 {
-                    if (auto found = nearest_offer(paths, at, offers, wallet, [&](const Offer& o) { return o.kind == AttractionKind::Shop && o.product == want.product && o.serve == Serve::Cold; }))
+                    if (auto found = offer_in_reach(paths, at, offers, wallet, dice, [&](const Offer& o) { return o.kind == AttractionKind::Shop && o.product == want.product && o.serve == Serve::Cold && !std::ranges::contains(guest->just_been, o.entity); }))
                         return found;
                     continue;
                 }
@@ -200,7 +245,8 @@ namespace rct3::simulation::guests
                 if (auto found = shop(want.product, Fit::NotWrong))
                     return found;
                 // Only dearer ones than they can pay for: off for more cash first.
-                if (wallet->bank.value > 0 && std::ranges::any_of(*offers, [&](const Offer& o) { return o.kind == AttractionKind::Shop && o.product == want.product && o.price > wallet->cash; }))
+                const bool nearby = eats || want.product == Product::Toilet;
+                if (wallet->bank.value > 0 && std::ranges::any_of(*offers, [&](const Offer& o) { return o.kind == AttractionKind::Shop && o.product == want.product && o.price > wallet->cash && (!nearby || tiles_off(paths, at, &o) <= kTuning.needs.reach.value); }))
                     if (auto found = shop(Product::CashMachine, Fit::NotWrong))
                         return found;
             }
@@ -588,11 +634,20 @@ namespace rct3::simulation::guests
                             Mood feel = mood;
                             const bool child = age_of(&r, movers[i]) == AgeGroup::Child;
                             bool children = child;
+                            // Per thread and kept, as a guest choosing allocates nothing.
+                            thread_local std::vector<entt::entity> just_been;
+                            just_been.clear();
+                            const auto was_at = [&](entt::entity g) {
+                                if (const auto* last = r.try_get<LastVisit>(g))
+                                    just_been.push_back(last->at);
+                            };
+                            was_at(movers[i]);
                             if (const auto* member = r.try_get<Member>(movers[i]))
                             {
                                 for (const entt::entity m : r.get<Party>(member->party).members)
                                 {
                                     children = children || age_of(&r, m) == AgeGroup::Child;
+                                    was_at(m);
                                     const Needs& n = r.get<Needs>(m);
                                     want = { std::max(want.hunger.value, n.hunger.value), std::max(want.thirst.value, n.thirst.value), std::max(want.bladder.value, n.bladder.value), std::max(want.swim.value, n.swim.value) };
                                     feel.nausea.value = std::max(feel.nausea.value, r.get<Mood>(m).nausea.value);
@@ -621,6 +676,7 @@ namespace rct3::simulation::guests
                                     .child = child,
                                     .children = children,
                                     .souvenir_keen = souvenir_keenness_of(&r, movers[i]),
+                                    .just_been = just_been,
                                 };
                                 bool found_no_ride = false;
                                 goal = choose(&paths, at, &on_offer, want, &feel, &wallet, &dice, taste_of(&r, movers[i]), world->cheats, &chooser, &found_no_ride);

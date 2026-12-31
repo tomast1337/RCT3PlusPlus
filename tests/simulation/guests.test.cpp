@@ -111,6 +111,9 @@ TEST_CASE("a guest along at a food stall without being hungry says so")
     CHECK(park.run_until([&] { return r.get<Attraction>(stall).customers == 1; }, 60));
     park.run_seconds(1);
     CHECK(std::ranges::any_of(r.get<Thoughts>(child).recent, [](const Thought& t) { return t.kind == ThoughtKind::NotHungry; }));
+    // Only who was served was there last.
+    CHECK(r.all_of<LastVisit>(parent));
+    CHECK(!r.all_of<LastVisit>(child));
 }
 
 TEST_CASE("a guest goes for what they need most")
@@ -169,16 +172,72 @@ TEST_CASE("one of a party too little hungry to set out buys where the others go"
     CHECK(park.run_until([&] { return r.get<Attraction>(stall).customers == 2; }, 60));
 }
 
-TEST_CASE("a guest picks the nearer of two stands")
+TEST_CASE("guests go to any stand within reach, the nearer the likelier")
 {
     Sandbox park;
-    park.path({ 0, 0 }, { 10, 0 });
-    const auto far = park.shop("Far", Product::Drink, { 0, 0 }, 100);
-    const auto near = park.shop("Near", Product::Drink, { 10, 0 }, 100);
-    park.guest({ 7, 0 }, { .thirst = 0.9f });
+    park.path({ 0, 0 }, { 18, 0 });
+    const auto near = park.shop("Near", Product::Drink, { 0, 0 }, 100);
+    const auto far = park.shop("Far", Product::Drink, { 18, 0 }, 100);
+    for (i32 i = 0; i < 100; ++i)
+        park.guest({ 2, 0 }, { .thirst = 0.9f });
     auto& r = park.world().registry;
-    CHECK(park.run_until([&] { return r.get<Attraction>(near).customers == 1; }, 60));
-    CHECK(r.get<Attraction>(far).customers == 0);
+    park.run_seconds(120);
+    // By how near they are, 19 to 5.
+    CHECK(r.get<Attraction>(near).customers > 65);
+    CHECK(r.get<Attraction>(far).customers > 8);
+    CHECK(r.get<Attraction>(near).customers + r.get<Attraction>(far).customers == 100);
+}
+
+TEST_CASE("a guest in need sets out only for a stall or toilet within reach, as the crow flies")
+{
+    const i32 reach = static_cast<i32>(kTuning.needs.reach.value);
+    for (const Product product : { Product::Food, Product::Drink, Product::Toilet })
+        for (const bool within : { true, false })
+        {
+            CAPTURE(std::to_underlying(product));
+            CAPTURE(within);
+            Sandbox park;
+            // Too far for a guest strolling a few seconds to come within reach.
+            const i32 end = within ? reach : reach + 8;
+            park.path({ 0, 0 }, { end, 0 });
+            park.shop("Place", product, { end, 0 }, 0);
+            const auto guest = park.guest({ 0, 0 }, { .thirst = 0.9f, .hunger = 0.9f, .bladder = 0.9f });
+            park.run_seconds(6);
+            CHECK((park.world().registry.get<Errand>(guest).kind == ErrandKind::Heading) == within);
+        }
+}
+
+TEST_CASE("a guest does not go back to the stall they were at last until they have been somewhere else")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 6, 0 });
+    const auto stand = park.shop("Drinks", Product::Drink, { 6, 0 }, 100);
+    const auto toilet = park.shop("Toilet", Product::Toilet, { 0, 0 }, 0);
+    const auto guest = park.guest({ 3, 0 }, { .thirst = 0.9f });
+    auto& r = park.world().registry;
+    REQUIRE(park.run_until([&] { return r.get<Attraction>(stand).customers == 1; }, 60));
+    park.run_seconds(60); // Done drinking
+    r.get<Needs>(guest).thirst.value = 0.9f;
+    park.run_seconds(120);
+    CHECK(r.get<Attraction>(stand).customers == 1);
+    r.get<Needs>(guest).bladder.value = 0.95f;
+    CHECK(park.run_until([&] { return r.get<Attraction>(toilet).customers == 1; }, 60));
+    CHECK(park.run_until([&] { return r.get<Attraction>(stand).customers == 2; }, 60));
+}
+
+TEST_CASE("a party stays away from the stall one of them was at last")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 4, 0 });
+    const auto stand = park.shop("Drinks", Product::Drink, { 4, 0 }, 100);
+    const auto members = std::vector<entt::entity> { park.guest({ 0, 0 }, { .thirst = 0.9f }), park.guest({ 0, 0 }) };
+    park.party(&members);
+    auto& r = park.world().registry;
+    r.emplace<LastVisit>(members[1], LastVisit { stand });
+    park.run_seconds(60);
+    CHECK(r.get<Attraction>(stand).customers == 0);
+    r.remove<LastVisit>(members[1]);
+    CHECK(park.run_until([&] { return r.get<Attraction>(stand).customers > 0; }, 60));
 }
 
 TEST_CASE("a guest who cannot pay does not go, and stays on the paths")
@@ -1797,13 +1856,14 @@ TEST_CASE("on a ride whose first station has no way to the paths, riders get off
 
 TEST_CASE("a guest going far rides from one station of a ride to another when that is sooner, and walks on")
 {
+    // There and back round a bend: a long walk to a stand within reach.
     Sandbox park;
-    park.path({ 0, 0 }, { 40, 0 });
-    const auto stand = park.shop("Drinks", Product::Drink, { 40, 0 }, 100);
+    park.path({ 0, 0 }, { 20, 0 }).path({ 20, 1 }, { 20, 2 }).path({ 19, 2 }, { 0, 2 });
+    const auto stand = park.shop("Drinks", Product::Drink, { 0, 2 }, 100);
     const auto ride = park.flat_ride("Railway", { 1, 0 }, 100, { .capacity = 4, .cycle_seconds = 30, .exit = glm::ivec2 { 2, 0 } });
     auto& r = park.world().registry;
     const auto& paths = park.world().paths;
-    r.get<CycleRide>(ride).stops.push_back({ .entrance = *paths.find({ 38, 0, 0 }), .exit = *paths.find({ 39, 0, 0 }), .saved = std::optional<usize> { 1 } });
+    r.get<CycleRide>(ride).stops.push_back({ .entrance = *paths.find({ 2, 2, 0 }), .exit = *paths.find({ 1, 2, 0 }), .saved = std::optional<usize> { 1 } });
     Coaster track;
     track.distance = { 0, 100 };
     track.height = { 0, 0 };

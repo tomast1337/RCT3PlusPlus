@@ -162,6 +162,7 @@ namespace rct3::simulation
         Tagged<Souvenirs> { &("SOUV") },
         Tagged<ItemSetup> { &("ISET") },
         Tagged<Race> { &("RACE") },
+        Tagged<LastVisit> { &("LVIS") },
     };
 
     /// The park-wide values (the registry's context), in the order a snapshot writes them.

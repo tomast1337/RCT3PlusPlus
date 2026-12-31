@@ -139,6 +139,13 @@ namespace rct3::simulation
         u8 pocketed = 0;                 ///< Empties in their pockets, up to kPockets
     };
 
+    /// The stall, facility or ride a guest was at last; not a stall they left with nothing. Their party does not go back to a stall or
+    /// toilet for as long as it is the last place one of them was.
+    struct LastVisit
+    {
+        entt::entity at = entt::null;
+    };
+
     /// A look a guest gives something they walk on past, their head turned towards it a moment.
     struct Glance
     {

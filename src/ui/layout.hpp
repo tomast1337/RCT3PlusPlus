@@ -6,8 +6,13 @@
 // what it is called in widget paths ("name"), how large ("size") and where ("place") it is, what it holds
 // ("children"), which action a press runs ("on": the code names its actions, see ui/actions.hpp), and which
 // value the code keeps up to date it shows ("bind", see ui/values.hpp). "use" starts a node from a template of
-// the file's "templates"; the node's own settings win. Names are looked up when the widgets are built, never
-// while they are used.
+// the file's "templates"; the node's own settings win. "rows" on a group or a scroll repeats a template once
+// per item of a list the code keeps (ui/values.hpp), each row bound to its own item's fields:
+//   "rows": { "use": "file_row", "bind": "dialogs.files", "direction": "column", "gap": 0, "align": "start",
+//             "group": { "bind": "starts_group", "gap": 8 } }
+// ("group": more room before a row whose field is not 0; "align": "end" packs the rows against the far edge).
+// The code adds and removes rows as its list changes (widgets/rows.hpp). Names are looked up when the widgets
+// are built, never while they are used.
 //
 // shortcut: only the parts listed in layout.cpp are built from the files; a screen still laid out in code moves
 // here as told below, when its arrangement is wanted as data.
@@ -27,8 +32,10 @@
 //    takes the built tree, adopts its children and finds them once, in its constructor. check_layout calls the
 //    function, so a user's file that breaks the screen is set aside at start instead of failing later. Measures
 //    that moved to the file leave the screen's style struct.
-// 4. What stays in code. Rows made from data (a list's lines, a table's rows), what a widget shows from the game,
-//    and what a change does: the owner fills and reads its widgets (take_change and the like) as before. A press
+// 4. What stays in code. Which rows there are (a list's lines, a window's tabs: the file draws one with "rows",
+//    the code adds one per item and writes its fields), what a widget shows from the game, and what a change
+//    does: the owner fills and reads its widgets (take_change and the like) as before. Rows of different
+//    shapes (an options page, a table's columns) or a grid that reflows stay in code. A press
 //    that only starts something the game names is an action: "on": { "press": { "do": "park.leave" } }, added
 //    to the ActionTable by the code that owns it (ui/actions.hpp). A text or a bar the code only writes to
 //    is a bound value (ui/values.hpp). Strings the file names ("help", a window's "title", a table's
@@ -119,10 +126,11 @@ namespace rct3::ui
     {
         const config::Json* templates = nullptr;
         ActionTable* actions = nullptr;
-        const ValueTable* values = nullptr;   ///< Must outlive the widgets
-        const Palette* palette = nullptr;     ///< For colours named in the tree; the built-in one without
-        const StringTable* strings = nullptr; ///< For "help"; no tooltips without
-        const StyleTable* styles = nullptr;   ///< For "style"; the game's in `palette` without
+        const ValueTable* values = nullptr;     ///< Must outlive the widgets
+        const Palette* palette = nullptr;       ///< For colours named in the tree; the built-in one without
+        const StringTable* strings = nullptr;   ///< For "help"; no tooltips without
+        const StyleTable* styles = nullptr;     ///< For "style"; the game's in `palette` without
+        const ValueTable* row_values = nullptr; ///< In a row (see "rows"), its item's fields, bound before `values`
     };
 
     /// The widget `node` describes, with all it holds. `path` says where the node is, for errors: a kind, a
@@ -130,12 +138,12 @@ namespace rct3::ui
     /// wrong shape.
     ///
     /// Kinds: "stack" (direction "row" or "column", gap, margin, children, see widgets/stack.hpp), "group"
-    /// (children, each with a place in it), "button" (icon, icon_scale, icon_fit, skin, toggle, colour of its
+    /// (children, each with a place in it, or rows of a template, see the file's head), "button" (icon, icon_scale, icon_fit, skin, toggle, colour of its
     /// text), "image_button" (icon; the widget named `name` holds the button, named by its icon, so what the
     /// button opens can live beside it), "panel" (image), "spacer", "image" (image), "label" (text, font, align,
     /// colour), "progress_bar" (value) and "stage_list" (font, marker); and the widgets windows are made of, each
-    /// taking a "style" of the StyleTable: "scroll" (bars "down", "across" or "both"; children, in what it
-    /// scrolls), "text_input" (font, max_length), "checkbox", "slider" (minimum, maximum, step, value), "dropdown",
+    /// taking a "style" of the StyleTable: "scroll" (bars "down", "across" or "both"; children or rows,
+    /// in what it scrolls), "text_input" (font, max_length), "checkbox", "slider" (minimum, maximum, step, value), "dropdown",
     /// "spinner" (minimum, maximum, step, decimals, value), "table" (columns, each a heading's string, width, align
     /// and sortable), "tabs" (children, each a group that becomes a page, and tabs, the string of each one's tab),
     /// "list" and "window" (size, title's string, icon, children, in its content; centred unless placed). What

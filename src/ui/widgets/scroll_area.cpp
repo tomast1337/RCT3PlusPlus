@@ -123,6 +123,14 @@ namespace rct3::ui::widgets
         place_content();
     }
 
+    void ScrollArea::set_content(std::unique_ptr<Widget> content)
+    {
+        Widget* given = content.get();
+        (void)view_->replace(content_, std::move(content));
+        content_ = given;
+        place_content();
+    }
+
     void ScrollArea::place_content()
     {
         Placement& p = content_->placement;

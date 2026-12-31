@@ -11,6 +11,7 @@
 #include "ui/widgets/button.hpp"
 #include "ui/widgets/edit_box.hpp"
 #include "ui/widgets/label.hpp"
+#include "ui/widgets/rows.hpp"
 #include "ui/widgets/scroll_area.hpp"
 #include "ui/widgets/stack.hpp"
 #include "ui/widgets/tickbox.hpp"
@@ -232,6 +233,64 @@ TEST_CASE("a bound widget shows the value the code writes, found when the widget
     CHECK(static_cast<const widgets::Label&>(**build_widget(&plain, &with, "part")).shown() == u"Hello");
     CHECK(mentions(error_of(R"({ "kind": "label", "text": { "bind": "loading.mood" } })", &with), "part: text: no value named \"loading.mood\""));
     CHECK(mentions(error_of(R"({ "kind": "label", "text": { "bind": "loading.progress" } })"), "no value named"));
+}
+
+TEST_CASE("rows repeat their template once per item, each bound to its own item's fields")
+{
+    const rct3::config::Json templates = json(R"({ "line": { "kind": "group", "size": [100, 20], "children": [
+        { "kind": "label", "name": "text", "text": { "bind": "text" }, "place": { "anchors": [0, 0, 1, 1] } } ] } })");
+    ValueTable values;
+    values.add("plain");
+    values.add_list("test.lines", { "text", "new_group" });
+    const BuildContext with { .templates = &templates, .values = &values };
+    const rct3::config::Json node = json(R"({ "kind": "group", "name": "list", "size": [100, 200],
+        "rows": { "use": "line", "bind": "test.lines", "gap": 2, "group": { "bind": "new_group", "gap": 10 } } })");
+    auto built = build_widget(&node, &with, "part");
+    REQUIRE(built);
+    auto* rows = dynamic_cast<widgets::Rows*>(built->get());
+    REQUIRE(rows != nullptr);
+    CHECK(rows->row_count() == 0);
+    for (const char* name : { "first", "second", "third" })
+        (void)rows->add_row(name);
+    rows->values(0).texts[0] = u"One";
+    rows->values(1).texts[0] = u"Two";
+    rows->values(2).numbers[1] = 1;
+    rows->place();
+    Desktop desktop;
+    desktop.root().adopt(std::move(*built));
+    desktop.layout({ 0, 0, 300, 300 });
+    CHECK(static_cast<const widgets::Label&>(*rows->find("first/text")).shown() == u"One");
+    CHECK(static_cast<const widgets::Label&>(*rows->find("second/text")).shown() == u"Two");
+    CHECK(rows->find("first")->rect() == Rect { 0, 0, 100, 20 });
+    CHECK(rows->find("second")->rect() == Rect { 0, 22, 100, 42 });
+    CHECK(rows->find("third")->rect() == Rect { 0, 54, 100, 74 }); // It starts a group
+    rows->remove_row(0);
+    rows->place();
+    desktop.layout({ 0, 0, 300, 300 });
+    CHECK(rows->find("second")->rect().y0 == 0);
+    CHECK(dump_tree(&*desktop.root().find("list"), "list")["kind"] == "rows");
+
+    // Along a row against the end: in order, the last row at the right edge.
+    const rct3::config::Json across = json(R"({ "kind": "group", "name": "tabs", "place": { "anchors": [0, 0, 1, 0], "offsets": [0, 0, 0, 20] },
+        "rows": { "use": "line", "bind": "test.lines", "direction": "row", "gap": -10, "align": "end" } })");
+    auto tabs = build_widget(&across, &with, "part");
+    REQUIRE(tabs);
+    auto& tab_rows = static_cast<widgets::Rows&>(**tabs);
+    (void)tab_rows.add_row("a");
+    (void)tab_rows.add_row("b");
+    desktop.root().adopt(std::move(*tabs));
+    desktop.layout({ 0, 0, 300, 300 });
+    CHECK(tab_rows.find("a")->rect() == Rect { 110, 0, 210, 20 });
+    CHECK(tab_rows.find("b")->rect() == Rect { 200, 0, 300, 20 });
+
+    CHECK(mentions(error_of(R"({ "kind": "group", "rows": { "use": "none", "bind": "test.lines" } })", &with), "part: rows: no template named \"none\""));
+    CHECK(mentions(error_of(R"({ "kind": "group", "rows": { "use": "line", "bind": "plain" } })", &with), "\"plain\" is a value, not a list"));
+    CHECK(mentions(error_of(R"({ "kind": "group", "rows": { "use": "line", "bind": "test.other" } })", &with), "no list named \"test.other\""));
+    CHECK(mentions(error_of(R"({ "kind": "group", "rows": { "use": "line", "bind": "test.lines", "group": { "bind": "shown" } } })", &with), "group binds no field"));
+    CHECK(mentions(error_of(R"({ "kind": "label", "text": { "bind": "test.lines" } })", &with), "is a list, which only rows bind"));
+    const rct3::config::Json broken = json(R"({ "line": { "kind": "label", "text": { "bind": "count" } } })");
+    const BuildContext with_broken { .templates = &broken, .values = &values };
+    CHECK(mentions(error_of(R"({ "kind": "group", "rows": { "use": "line", "bind": "test.lines" } })", &with_broken), "no value named \"count\""));
 }
 
 TEST_CASE("a layout file replaces the parts it names whole, and adds its templates by name")

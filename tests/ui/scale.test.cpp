@@ -46,3 +46,12 @@ TEST_CASE("scaled sides round and keep at least a pixel")
     CHECK(scaled_pixels(1, 0.5f) == 1);
     CHECK(scaled_pixels(0, 0.75f) == 1);
 }
+
+TEST_CASE("an upscaling preset sets the 3D view's share over the render scale, off leaves the render scale")
+{
+    CHECK(render_scales(0, 2).screen == 2);
+    CHECK(render_scales(0, 0.5f).world == 0.5f);
+    CHECK(render_scales(1, 2).screen == 1);
+    CHECK(render_scales(1, 2).world == 1);
+    CHECK(render_scales(4, 2).world == 0.5f);
+}

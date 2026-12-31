@@ -125,6 +125,9 @@ namespace rct3::scene::park::frame
         scene->bloom = options->flag(config::game::GameOption::Bloom) && !software;
         scene->light_shafts = options->flag(config::game::GameOption::LightShafts) && !software;
         scene->ambient_occlusion = options->flag(config::game::GameOption::AmbientOcclusion) && !software;
+        scene->sharpen.reset();
+        if (options->choice(config::game::GameOption::Upscaling) > 0 && !software)
+            scene->sharpen = options->get(config::game::GameOption::Sharpness);
         scene->surface_detail = options->choice(config::game::GameOption::SurfaceDetail);
         scene->fireworks.occluded = options->flag(config::game::GameOption::LaserOcclusion);
         if (const auto detail = static_cast<rct3::park::WaterfallDetail>(options->choice(config::game::GameOption::WaterfallDetail)); detail != scene->waterfalls.detail)

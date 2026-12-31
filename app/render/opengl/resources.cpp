@@ -77,6 +77,9 @@ namespace
     constexpr const char* kLensDropsFrag =
 #include "lens_drops.frag.glsl.inc"
         ;
+    constexpr const char* kUpscaleFrag =
+#include "upscale.frag.glsl.inc"
+        ;
 
 } // namespace
 
@@ -132,6 +135,8 @@ namespace rct3::render::opengl
                     return { kShaftsVert, kShaftsFrag };
                 case Shader::LensDrops:
                     return { kTexturedVert, kLensDropsFrag };
+                case Shader::Upscale:
+                    return { kTexturedVert, kUpscaleFrag };
             }
             return { };
         }

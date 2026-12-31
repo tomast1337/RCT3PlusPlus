@@ -245,6 +245,10 @@ namespace rct3::render
         /// red is how much it shows, green 1 for a sheet of water, and blue and alpha its middle on the screen
         /// (0..1, y down). Alpha blended.
         LensDrops,
+        /// The park's 3D view brought up to the screen's pixels (the Upscaling option; app/shaders/upscale.slang).
+        /// Inputs as Textured. With colour alpha 1 it grows `DrawCommand::texture` to the size drawn, following its
+        /// edges; with alpha 0 it sharpens it at its own size, by colour red (0 to 1). Opaque.
+        Upscale,
     };
 
     /// Whether `shader` is one of the Lit family, which reads the light and the shadow.

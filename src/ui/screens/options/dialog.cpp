@@ -64,6 +64,10 @@ namespace rct3::ui::screens::options
         constexpr std::string_view kRenderScaleHelp = "Rct3pp_RenderScaleHelp";
         constexpr std::string_view kSmoothScaling = "Rct3pp_SmoothScaling";
         constexpr std::string_view kSmoothScalingHelp = "Rct3pp_SmoothScalingHelp";
+        constexpr std::string_view kUpscaling = "Rct3pp_Upscaling";
+        constexpr std::string_view kUpscalingHelp = "Rct3pp_UpscalingHelp";
+        constexpr std::string_view kSharpness = "Rct3pp_Sharpness";
+        constexpr std::string_view kSharpnessHelp = "Rct3pp_SharpnessHelp";
 
         constexpr std::string_view kAutoDetect = "AutoDetectLabel";
 
@@ -423,8 +427,14 @@ namespace rct3::ui::screens::options
         resolution_ = &top.list(str(strings, "GameOptionsDialog_ScreenResolution"), std::move(sizes), { }, "GameOptionsDialog_ScreenResolution");
         resolution_->select(choices_.screen_size);
         resolution_->enabled = !choices_.screen_sizes.empty();
+        // The render scale and its stretch stand only with upscaling off; its presets choose their own scale.
+        const OptionIs not_upscaled { O::Upscaling, 0 };
+        top.choice(O::Upscaling, str(strings, kUpscaling), items(strings, { "Rct3pp_UpscalingOff", "Rct3pp_UpscalingNative", "Rct3pp_UpscalingQuality", "Rct3pp_UpscalingBalanced", "Rct3pp_UpscalingPerformance" }), str(strings, kUpscalingHelp));
+        top.level(O::Sharpness, str(strings, kSharpness), str(strings, kSharpnessHelp));
         top.number(O::RenderScale, str(strings, kRenderScale), str(strings, kRenderScaleHelp));
+        top.enabled_when(not_upscaled);
         top.tick(O::SmoothScaling, str(strings, kSmoothScaling), str(strings, kSmoothScalingHelp));
+        top.enabled_when(not_upscaled);
         top.choice(O::GraphicsQuality, str(strings, "QualityVsPerformanceLabel"), items(strings, { "QualityVsPerformance_HighPerformance", "QualityVsPerformance_Performance", "QualityVsPerformance_Balanced", "QualityVsPerformance_Quality", "QualityVsPerformance_HighQuality", "QualityVsPerformance_Custom" }));
         graphics_top_ = &top;
 

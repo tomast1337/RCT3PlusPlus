@@ -62,6 +62,16 @@ namespace rct3::ui
             return std::unexpected(opaque.error());
         }
         renderer.opaque = *opaque;
+        render::PipelineDesc upscale_desc = opaque_desc;
+        upscale_desc.shader = render::Shader::Upscale;
+        upscale_desc.label = "ui upscale";
+        auto upscale = device->create_pipeline(upscale_desc);
+        if (!upscale)
+        {
+            destroy_ui_renderer(device, &renderer);
+            return std::unexpected(upscale.error());
+        }
+        renderer.upscale = *upscale;
 
         auto shapes = device->create_pipeline(
             {
@@ -134,6 +144,7 @@ namespace rct3::ui
         device->destroy_pipeline(renderer->pipeline);
         device->destroy_pipeline(renderer->shapes);
         device->destroy_pipeline(renderer->opaque);
+        device->destroy_pipeline(renderer->upscale);
         *renderer = { };
     }
 

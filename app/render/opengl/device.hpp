@@ -79,7 +79,7 @@ namespace rct3::render::opengl
         static constexpr u32 kFramesInFlight = 2;
         /// Texture units a draw binds: the texture, an unused one where Vulkan has the sampler, then the extras.
         static constexpr usize kUnits = 2 + kExtraTextures;
-        static constexpr usize kShaderCount = static_cast<usize>(Shader::LensDrops) + 1;
+        static constexpr usize kShaderCount = static_cast<usize>(Shader::Upscale) + 1;
 
         struct Buffer
         {

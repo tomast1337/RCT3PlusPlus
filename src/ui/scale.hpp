@@ -8,6 +8,7 @@
 #include "core/types.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <optional>
 
@@ -43,6 +44,19 @@ namespace rct3::ui
     [[nodiscard]] inline RenderScales split_render_scale(f32 chosen)
     {
         return { std::max(1.0f, chosen), std::min(1.0f, chosen) };
+    }
+
+    /// The 3D view's share of the screen's sides at each Upscaling preset after off: native, quality, balanced and
+    /// performance. The ratios AMD gives its FidelityFX Super Resolution 1 presets (1, 1.5, 1.7 and 2 times).
+    inline constexpr std::array<f32, 4> kUpscaleShares { 1.0f, 1 / 1.5f, 1 / 1.7f, 0.5f };
+
+    /// The scales for the Upscaling option's `preset` (0 off), else for the 3D render scale `chosen`: a preset draws
+    /// the screen at the window's pixels and the 3D view at its share of them.
+    [[nodiscard]] inline RenderScales render_scales(usize preset, f32 chosen)
+    {
+        if (preset > 0 && preset <= kUpscaleShares.size())
+            return { 1, kUpscaleShares[preset - 1] };
+        return split_render_scale(chosen);
     }
 
     /// `pixels` at `scale` of them, rounded, at least 1.

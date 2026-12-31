@@ -6,6 +6,7 @@
 #include "simulation/swimming.hpp"
 #include "simulation/tuning.hpp"
 
+#include <cmath>
 #include <doctest/doctest.h>
 #include <map>
 #include <set>
@@ -59,7 +60,7 @@ TEST_CASE("swimmers sit in a spa pool half a minute to a minute, and lie on a lo
         for (const entt::entity g : guests)
         {
             const auto* swimmer = r.try_get<Swimmer>(g);
-            const bool sitting = swimmer != nullptr && swimmer->in_water && glm::distance(r.get<Pose>(g).position, pool->spa.front()) < 0.01f;
+            const bool sitting = swimmer != nullptr && swimmer->in_water && std::abs(glm::distance(r.get<Pose>(g).position, pool->spa.front()) - kTuning.pools.spa_ring.value) < 0.01f;
             const bool lounging = swimmer != nullptr && swimmer->place >= 0 && swimmer->use == PoolUse::Lounge;
             for (auto [now, since, stays] : { std::tuple { sitting, &in_spa, &spa_stays }, std::tuple { lounging, &lying, &lounger_stays } })
                 if (now && !since->contains(g))

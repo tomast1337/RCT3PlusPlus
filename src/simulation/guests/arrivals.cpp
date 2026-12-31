@@ -292,7 +292,19 @@ namespace rct3::simulation::guests
                 // Those who bought stand at the counter a moment, facing the stall, and pay; at a toilet or first
                 // aid the longer the more they needed it. The rest of a party waits nearby (step_parties).
                 const auto need = [&](entt::entity m) { return r.all_of<Staff>(m) ? 0.0f : shop->product == Product::Toilet ? r.get<Needs>(m).bladder.value : shop->product == Product::FirstAid ? r.get<Mood>(m).nausea.value : 0.0f; };
+                // Its places taken by those being served; who finds none free goes without, whatever they need.
+                auto taken = std::ranges::count_if(r.view<const Errand>(), [&](entt::entity g) {
+                    const auto& theirs = r.get<Errand>(g);
+                    return theirs.kind == ErrandKind::Buying && theirs.target == arrived[i];
+                });
+                const auto place_free = [&](entt::entity m) {
+                    if (taken < kTuning.facilities.places)
+                        return true;
+                    think(&r, m, ThoughtKind::TooBusy, arrived[i], now);
+                    return false;
+                };
                 const auto served = [&](entt::entity m, f32 needed) {
+                    ++taken;
                     if (!r.all_of<Staff>(m))
                         r.emplace_or_replace<LastVisit>(m, LastVisit { arrived[i] });
                     const units::Seconds turn { std::max(kTuning.facilities.served.value, needed * kTuning.facilities.relief.value) };
@@ -312,12 +324,12 @@ namespace rct3::simulation::guests
                 // An inspector only stands at the counter a while; they judged its prices on the way.
                 // Each who goes away with nothing makes the stall less popular.
                 auto* opinion = r.try_get<Opinion>(arrived[i]);
-                if (const f32 needed = need(guest); r.all_of<Staff>(guest) || buy(&r, guest, arrived[i], shop, r.all_of<Member>(guest) ? Came::WithParty : Came::ByChoice, weather, now))
+                if (const f32 needed = need(guest); r.all_of<Staff>(guest) || (place_free(guest) && buy(&r, guest, arrived[i], shop, r.all_of<Member>(guest) ? Came::WithParty : Came::ByChoice, weather, now)))
                     served(guest, needed);
                 else if (opinion != nullptr)
                     turned_away(&*opinion);
                 for (const entt::entity m : followers)
-                    if (const f32 needed = need(m); buy(&r, m, arrived[i], shop, Came::WithParty, weather, now))
+                    if (const f32 needed = need(m); place_free(m) && buy(&r, m, arrived[i], shop, Came::WithParty, weather, now))
                         served(m, needed);
                     else if (opinion != nullptr)
                         turned_away(&*opinion);

@@ -169,6 +169,7 @@ namespace rct3::simulation
         PoolOvercleaned = 181, ///< Out of one cleaned with too harsh a fluid
         NoPools = 182,         ///< Wanting a swim in a park with no pool open
         TooColdForPools = 198,
+        TooBusy = 173, ///< At a stall or toilet with every place taken
         // A worker's (see staff_thought)
         StaffBored = 47,
         StaffTooBusy = 48,

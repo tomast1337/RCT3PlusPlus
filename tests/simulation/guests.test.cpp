@@ -116,6 +116,27 @@ TEST_CASE("a guest along at a food stall without being hungry says so")
     CHECK(!r.all_of<LastVisit>(child));
 }
 
+TEST_CASE("a stall serves four at once, and those who find it full go without and say so")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 4, 0 });
+    const auto stall = park.shop("Drinks", Product::Drink, { 4, 0 }, 100);
+    std::vector<entt::entity> members;
+    for (i32 i = 0; i < 6; ++i)
+        members.push_back(park.guest({ 0, 0 }, { .thirst = 0.9f }));
+    park.party(&members);
+    auto& r = park.world().registry;
+    const auto served = [&] { return std::ranges::count_if(members, [&](entt::entity m) { return r.get<Errand>(m).kind == ErrandKind::Buying; }); };
+    CHECK(park.run_until([&] { return served() > 0; }, 60));
+    CHECK(served() == kTuning.facilities.places);
+    CHECK(r.get<Attraction>(stall).customers == kTuning.facilities.places);
+    CHECK(std::ranges::count_if(members, [&](entt::entity m) { return std::ranges::any_of(r.get<Thoughts>(m).recent, [](const Thought& t) { return t.kind == ThoughtKind::TooBusy; }); }) == 6 - kTuning.facilities.places);
+    // Another who comes while they are served gets nothing either, and is served once a place is free.
+    const auto late = park.guest({ 4, 0 }, { .thirst = 0.9f });
+    CHECK(park.run_until([&] { return r.all_of<Thoughts>(late) && std::ranges::any_of(r.get<Thoughts>(late).recent, [](const Thought& t) { return t.kind == ThoughtKind::TooBusy; }); }, kTuning.facilities.served.value));
+    CHECK(park.run_until([&] { return r.get<Errand>(late).kind == ErrandKind::Buying; }, 60));
+}
+
 TEST_CASE("a guest goes for what they need most")
 {
     Sandbox park;
@@ -190,14 +211,22 @@ TEST_CASE("guests go to any stand within reach, the nearer the likelier")
     park.path({ 0, 0 }, { 18, 0 });
     const auto near = park.shop("Near", Product::Drink, { 0, 0 }, 100);
     const auto far = park.shop("Far", Product::Drink, { 18, 0 }, 100);
+    // Where each sets out for first: more than a stall serves at once.
+    std::vector<std::pair<entt::entity, entt::entity>> first;
     for (i32 i = 0; i < 100; ++i)
-        park.guest({ 2, 0 }, { .thirst = 0.9f });
+        first.emplace_back(park.guest({ 2, 0 }, { .thirst = 0.9f }), entt::null);
     auto& r = park.world().registry;
-    park.run_seconds(120);
+    CHECK(park.run_until(
+        [&] {
+            for (auto& [guest, target] : first)
+                if (const auto& errand = r.get<Errand>(guest); target == entt::null && errand.kind == ErrandKind::Heading)
+                    target = errand.target;
+            return std::ranges::none_of(first, [](const auto& f) { return f.second == entt::null; });
+        },
+        60));
     // By how near they are, 19 to 5.
-    CHECK(r.get<Attraction>(near).customers > 65);
-    CHECK(r.get<Attraction>(far).customers > 8);
-    CHECK(r.get<Attraction>(near).customers + r.get<Attraction>(far).customers == 100);
+    CHECK(std::ranges::count(first, near, &std::pair<entt::entity, entt::entity>::second) > 65);
+    CHECK(std::ranges::count(first, far, &std::pair<entt::entity, entt::entity>::second) > 8);
 }
 
 TEST_CASE("a guest in need sets out only for a stall or toilet within reach, as the crow flies")

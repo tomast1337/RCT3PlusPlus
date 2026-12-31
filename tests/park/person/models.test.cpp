@@ -36,14 +36,23 @@ TEST_CASE("a single key or a time before the start shows the first key")
     CHECK(park::person::blend_keys({ }, 1.0f, true) == KeyBlend { });
 }
 
-TEST_CASE("a model's motions are found by number, and missing ones play its first")
+TEST_CASE("a model's motions are found by number, and missing ones play its standing idle")
 {
     const std::array<std::string_view, 3> names { "Dance", "IdleStandard", "Walk" };
     const park::person::MotionIndex index(names);
     CHECK(index[park::person::motion::kWalk] == 2);
     CHECK(index[park::person::motion::kIdle] == 1);
-    CHECK(index[-1] == 0);
+    CHECK(index[-1] == 1);
     const auto unlisted = park::person::motion_number("applause");
     REQUIRE(unlisted);
-    CHECK(index[*unlisted] == 0);
+    CHECK(index[*unlisted] == 1);
+}
+
+TEST_CASE("a model with no standing idle plays its first motion for missing ones")
+{
+    const std::array<std::string_view, 2> names { "SwimLoop", "Walk" };
+    const park::person::MotionIndex index(names);
+    CHECK(index[park::person::motion::kWalk] == 1);
+    CHECK(index[park::person::motion::kIdle] == 0);
+    CHECK(index[-1] == 0);
 }

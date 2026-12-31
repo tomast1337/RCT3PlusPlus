@@ -65,6 +65,7 @@ namespace rct3::park::person
 
     MotionIndex::MotionIndex(std::span<const std::string_view> names)
     {
+        constexpr u16 kNone = 0xffff;
         for (usize i = 0; i < names.size(); ++i)
         {
             const auto number = motion_number(names[i]);
@@ -72,17 +73,20 @@ namespace rct3::park::person
                 continue;
             const auto at = static_cast<usize>(*number);
             if (by_number_.size() <= at)
-                by_number_.resize(at + 1, 0);
+                by_number_.resize(at + 1, kNone);
             // The first motion of a name wins, as several spellings can share a number.
-            if (by_number_[at] == 0)
+            if (by_number_[at] == kNone)
                 by_number_[at] = static_cast<u16>(i);
         }
+        if (static_cast<usize>(motion::kIdle) < by_number_.size() && by_number_[motion::kIdle] != kNone)
+            missing_ = by_number_[motion::kIdle];
+        std::ranges::replace(by_number_, kNone, missing_);
     }
 
     usize MotionIndex::operator[](i32 number) const noexcept
     {
         if (number < 0 || static_cast<usize>(number) >= by_number_.size())
-            return 0;
+            return missing_;
         return by_number_[static_cast<usize>(number)];
     }
 

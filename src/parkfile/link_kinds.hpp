@@ -43,6 +43,9 @@ namespace rct3::parkfile::detail
     template<typename T> inline constexpr AlsoHas<> kComesWith { };
 
     template<> inline constexpr AlsoHas<simulation::Attraction> kComesWith<simulation::CycleRide> { };
+    // A guest, and an inspector who swims, whom the park takes for a guest while they do.
+    template<> inline constexpr AlsoHas<simulation::Pose, simulation::Needs, simulation::Mood, simulation::Wallet> kComesWith<simulation::Visitor> { };
+    template<> inline constexpr AlsoHas<simulation::Pose, simulation::Mood, simulation::Wallet> kComesWith<simulation::Needs> { };
 
     /// Every entity member `M` names must have the component whose member `Back` names, in turn, the entity whose
     /// value holds `M`, so none is not one: a party's leader and members are each a member of that party.

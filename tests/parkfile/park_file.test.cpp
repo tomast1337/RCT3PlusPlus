@@ -20,6 +20,7 @@
 #include <array>
 #include <cstring>
 #include <doctest/doctest.h>
+#include <limits>
 #include <optional>
 #include <string_view>
 #include <vector>
@@ -45,7 +46,10 @@ namespace
         const auto b = r.create();
         r.destroy(gone); // A gap in the ids
         r.emplace<simulation::Visitor>(b, simulation::AgeGroup::Child, false, "", i64 { 0 });
+        r.emplace<simulation::Pose>(b);
         r.emplace<simulation::Needs>(b);
+        r.emplace<simulation::Mood>(b);
+        r.emplace<simulation::Wallet>(b);
         return world;
     }
 
@@ -98,7 +102,7 @@ TEST_CASE("a park read back from its file is the park that was written")
     CHECK(r.get<simulation::Wallet>(a).bank.value == 9000);
     CHECK(r.get<simulation::Wallet>(a).spent.value == 700);
     CHECK(r.all_of<simulation::Visitor, simulation::Needs>(b));
-    CHECK_FALSE(r.any_of<simulation::Pose, simulation::Mood, simulation::Wallet>(b));
+    CHECK(r.all_of<simulation::Pose, simulation::Mood, simulation::Wallet>(b));
 }
 
 TEST_CASE("a ride's departure settings are kept")
@@ -236,11 +240,11 @@ TEST_CASE("a park read back keeps each storage's order, the destroyed entities a
     std::vector<entt::entity> made;
     for (i32 i = 0; i < 6; ++i)
         made.push_back(r.create());
-    // Needs added out of entity order, one taken away to move the last into its place, and two entities destroyed,
+    // Poses added out of entity order, one taken away to move the last into its place, and two entities destroyed,
     // the later one to be handed out first.
     for (const usize i : { 4, 1, 5, 0, 3 })
-        r.emplace<simulation::Needs>(made[i], simulation::Needs { .hunger = { static_cast<f32>(i) } });
-    r.remove<simulation::Needs>(made[1]);
+        r.emplace<simulation::Pose>(made[i], simulation::Pose { .position = { static_cast<f32>(i), 0.0f, 0.0f } });
+    r.remove<simulation::Pose>(made[1]);
     r.destroy(made[2]);
     r.destroy(made[1]);
     r.ctx().emplace<simulation::Turnstile>().in[1] = 7;
@@ -250,8 +254,8 @@ TEST_CASE("a park read back keeps each storage's order, the destroyed entities a
     auto read = parkfile::read_park_file(parkfile::write_park_file(&world));
     REQUIRE_MESSAGE(read, read.error());
     const auto order = [](const entt::registry& reg) {
-        const entt::sparse_set& needs = *reg.storage<simulation::Needs>();
-        return std::vector<entt::entity>(needs.begin(), needs.end());
+        const entt::sparse_set& poses = *reg.storage<simulation::Pose>();
+        return std::vector<entt::entity>(poses.begin(), poses.end());
     };
     CHECK(order(read->registry) == order(r));
     CHECK(read->registry.ctx().get<simulation::Turnstile>().in[1] == 7);
@@ -503,6 +507,23 @@ TEST_CASE("a link to an entity of the wrong kind, an enumeration past its values
     SUBCASE("a guest walking from a tile the paths do not have")
     {
         r.get<simulation::Stride>(leader).from = simulation::NodeId { 9999 };
+        refused("STRD");
+    }
+    SUBCASE("a guest without a wallet")
+    {
+        r.remove<simulation::Wallet>(other);
+        refused("VSTR");
+    }
+    SUBCASE("a guest far off any park")
+    {
+        r.get<simulation::Pose>(other).position.x = 1e23f;
+        refused("POSE");
+    }
+    SUBCASE("a guest far along their path, or along it by no number")
+    {
+        r.get<simulation::Stride>(other).progress.value = 1e30f;
+        refused("STRD");
+        r.get<simulation::Stride>(other).progress.value = std::numeric_limits<f32>::quiet_NaN();
         refused("STRD");
     }
 }

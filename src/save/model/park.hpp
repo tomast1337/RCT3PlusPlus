@@ -413,7 +413,8 @@ namespace rct3::save::model
         std::vector<u64> galleries_done { }; ///< The park file's ids of the different galleries they watched at
         f32 dung_tolerance = 0;              ///< kDung: larger takes more dung about them
         std::string species { };             ///< kAnimals: the symbol of the species they want to see
-        bool seen_animals = false;           ///< kAnimals: they have seen it on this visit
+        i32 animals_needed = 0;              ///< kAnimals: how many different animals of it they want to see
+        i32 animals_seen = 0;                ///< kAnimals: how many of them they have seen on this visit
     };
 
     /// What an items-bought goal counts: sales of one item, anywhere or at one kind of stall, or every sale at that

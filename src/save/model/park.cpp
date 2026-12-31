@@ -726,9 +726,12 @@ namespace rct3::save::model
                 for (const auto& gallery : done->items())
                     if (const auto id = ref_of(gallery, index))
                         c.vip->galleries_done.push_back(*id);
-            // The animals they saw are kept as a list of them; any there means they have seen the species.
+            // The animals they want to see are a list of as many places as animals; each one seen fills a place.
             if (const auto seen = o->find(kVipAnimalsSeen); c.vip && seen && seen->kind() == ValueKind::List)
-                c.vip->seen_animals = std::ranges::any_of(seen->items(), [&](const auto& animal) { return ref_of(animal, index).has_value(); });
+            {
+                c.vip->animals_needed = static_cast<i32>(seen->items().size());
+                c.vip->animals_seen = static_cast<i32>(std::ranges::count_if(seen->items(), [&](const auto& animal) { return ref_of(animal, index).has_value(); }));
+            }
             if (c.kind == ConditionKind::ItemsBought)
             {
                 // The item and stall are named by their kinds' entries.

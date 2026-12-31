@@ -67,7 +67,7 @@ namespace rct3::simulation
         tick(T::kThemedArea, 1, vip->themed ? 1 : 0);
         tick(T::kPool, 1, vip->pool ? 1 : 0);
         tick(T::kGalleries, std::max(target->galleries_needed, 0), static_cast<i32>(vip->galleries.size()));
-        tick(T::kAnimals, 1, vip->animals ? 1 : 0);
+        tick(T::kAnimals, std::max(target->animals_needed, 1), static_cast<i32>(vip->animals.size()));
         return wanted > 0 ? static_cast<f32>(seen) / static_cast<f32>(wanted) : happiness;
     }
 
@@ -112,7 +112,8 @@ namespace rct3::simulation
                     goal.met = true;
                 else
                     goal.next_visit = time + static_cast<f32>(goal.retry_months) * kMonth;
-                goal.started = goal.seen_fireworks = goal.seen_scenery = goal.been_to_pool = goal.seen_animals = false;
+                goal.started = goal.seen_fireworks = goal.seen_scenery = goal.been_to_pool = false;
+                goal.animals_seen = 0;
                 goal.coasters_done.clear();
                 goal.galleries_done.clear();
                 goal.average_happiness = goal.happiness_known = 0;
@@ -206,6 +207,9 @@ namespace rct3::simulation
                 // keep it once the VIP themselves are saved.
                 std::vector<entt::entity> ridden;
                 std::vector<entt::entity> watched;
+                // shortcut: animals seen before are kept only as a count, so one of them may count again; keep
+                // which ones once animals are saved with ids the goal can name.
+                std::vector<entt::entity> seen(goal.started ? static_cast<usize>(std::max(goal.animals_seen, 0)) : 0, entt::null);
                 if (goal.started)
                     for (const auto [ride, attraction] : r.view<const Attraction>().each())
                     {
@@ -215,7 +219,7 @@ namespace rct3::simulation
                             watched.push_back(ride);
                     }
                 const u32 looks = goal.started ? static_cast<u32>(std::max(goal.happiness_known, 0.0f)) : 0;
-                r.emplace<Vip>(guest, Vip { .goal = c.id, .who = goal.who, .coasters = std::move(ridden), .fireworks = goal.started && goal.seen_fireworks, .themed = goal.started && goal.seen_scenery, .came = time, .look = tune.look, .happiness_sum = goal.average_happiness * static_cast<f32>(looks), .looks = looks, .pool = goal.started && goal.been_to_pool, .stops = std::move(stops), .galleries = std::move(watched), .animals = goal.started && goal.seen_animals });
+                r.emplace<Vip>(guest, Vip { .goal = c.id, .who = goal.who, .coasters = std::move(ridden), .fireworks = goal.started && goal.seen_fireworks, .themed = goal.started && goal.seen_scenery, .came = time, .look = tune.look, .happiness_sum = goal.average_happiness * static_cast<f32>(looks), .looks = looks, .pool = goal.started && goal.been_to_pool, .stops = std::move(stops), .galleries = std::move(watched), .animals = std::move(seen) });
                 goal.started = goal.ever_visited = true;
                 goal.warned_week = goal.warned_month = false;
                 tell("VIP_ArrivedInPark", goal.who);
@@ -245,8 +249,8 @@ namespace rct3::simulation
                     if (near > 0)
                         lose(goal.litter_tolerance, near >= tune.heap ? 1.0f : tune.few.value);
                 }
-            // Dung about them wears a VIP who minds it as litter does, and they see the species they came for once
-            // one is out in sight.
+            // Dung about them wears a VIP who minds it as litter does, and each different animal of the species they
+            // came for counts once it is out in sight, up to as many as they want to see.
             if (const auto* pose = r.try_get<Pose>(guest))
             {
                 const auto within = [&](glm::vec3 at, units::Distance reach) { return glm::distance(at, pose->position) <= reach.value; };
@@ -256,11 +260,10 @@ namespace rct3::simulation
                     if (near > 0)
                         lose(goal.dung_tolerance, near >= tune.heap ? 1.0f : tune.few.value);
                 }
-                if ((goal.wishes & T::kAnimals) != 0 && !vip.animals)
-                    vip.animals = std::ranges::any_of(r.view<const Animal, const Pose>(entt::exclude<Held>).each(), [&](const auto& a) {
-                        const Animal& animal = std::get<1>(a);
-                        return animal.job != AnimalJob::Crated && strings::equals_ignoring_case(animal.species, goal.species) && within(std::get<2>(a).position, tune.sight);
-                    });
+                if ((goal.wishes & T::kAnimals) != 0)
+                    for (const auto [e, animal, at] : r.view<const Animal, const Pose>(entt::exclude<Held>).each())
+                        if (std::cmp_less(vip.animals.size(), std::max(goal.animals_needed, 1)) && animal.job != AnimalJob::Crated && strings::equals_ignoring_case(animal.species, goal.species) && within(at.position, tune.sight) && !std::ranges::contains(vip.animals, e))
+                            vip.animals.push_back(e);
             }
             Errand& errand = r.get<Errand>(guest);
             if (errand.kind == ErrandKind::Riding && r.valid(errand.target))
@@ -354,7 +357,7 @@ namespace rct3::simulation
             goal.seen_fireworks = vip.fireworks;
             goal.seen_scenery = vip.themed;
             goal.been_to_pool = vip.pool;
-            goal.seen_animals = vip.animals;
+            goal.animals_seen = static_cast<i32>(vip.animals.size());
             goal.coasters_done.clear();
             for (const entt::entity ride : vip.coasters)
                 if (const auto* attraction = r.try_get<Attraction>(ride); attraction != nullptr && attraction->saved != 0)

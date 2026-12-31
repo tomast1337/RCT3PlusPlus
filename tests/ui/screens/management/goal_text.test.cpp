@@ -55,7 +55,8 @@ namespace
         s.add("VIP_DungTolerance", u"Dung");
         s.add("VIP_SeeAnimals", u"Beasts");
         s.add("VIP_SeeAnimalsCurrent", u"(here: %LEVELCURRENT%)");
-        s.add("Beast_Name", u"Made-up beast");
+        s.add("Name_Beast", u"Made-up beast");
+        s.add("NamePlural_Beast", u"Made-up beasts");
         s.add("RideRating0", u"Low");
         s.add("RideRating1", u"Medium");
         s.add("RideRating2", u"High");
@@ -152,14 +153,19 @@ TEST_CASE("a VIP goal names who comes, when, what they want and what they put up
         CHECK(goal_text(&c, &s, &kUnits, &names).details == std::vector<std::u16string> { u"Litter: High", u"Breakdowns: High" });
     }
 
-    SUBCASE("a zoo's VIP: dung, a species and galleries")
+    SUBCASE("a zoo's VIP: dung, how many of a species, and galleries with no excitement line")
     {
-        c.vip = VipTarget { .wishes = VipTarget::kDung | VipTarget::kAnimals | VipTarget::kGalleries, .who = 2, .met = true, .galleries_needed = 1, .min_gallery_excitement = 2, .dung_tolerance = 15, .species = "beast" };
-        const GoalNames zoo { .species = [](std::string_view species) { return species == "beast" ? std::string_view("Beast_Name") : std::string_view { }; } };
-        CHECK(goal_text(&c, &s, &kUnits, &zoo).details == std::vector<std::u16string> { u"Dung: Medium", u"Beasts: Made-up beast", u"One gallery,", u"thrilling to 2.00" });
+        c.vip = VipTarget { .wishes = VipTarget::kDung | VipTarget::kAnimals | VipTarget::kGalleries, .who = 2, .met = true, .galleries_needed = 1, .min_gallery_excitement = 2, .dung_tolerance = 15, .species = "beast", .animals_needed = 5 };
+        const GoalNames zoo { .species = [](std::string_view species) { return species == "beast" ? std::string_view("Name_Beast") : std::string_view { }; } };
+        CHECK(goal_text(&c, &s, &kUnits, &zoo).details == std::vector<std::u16string> { u"Dung: Medium", u"Beasts: 5 Made-up beasts", u"One gallery," });
         // With the park's animals known, how many of the species it has.
         const GoalNames counted { .species = zoo.species, .animals_in_park = [](std::string_view species) { return species == "beast" ? i64 { 3 } : i64 { 0 }; } };
-        CHECK(goal_text(&c, &s, &kUnits, &counted).details.at(1) == u"Beasts: Made-up beast (here: 3)");
+        CHECK(goal_text(&c, &s, &kUnits, &counted).details.at(1) == u"Beasts: 5 Made-up beasts (here: 3)");
+        // One reads in the singular; no count known names the species alone.
+        c.vip->animals_needed = 1;
+        CHECK(goal_text(&c, &s, &kUnits, &zoo).details.at(1) == u"Beasts: 1 Made-up beast");
+        c.vip->animals_needed = 0;
+        CHECK(goal_text(&c, &s, &kUnits, &zoo).details.at(1) == u"Beasts: Made-up beast");
     }
 }
 

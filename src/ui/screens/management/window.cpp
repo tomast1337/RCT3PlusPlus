@@ -96,6 +96,13 @@ namespace rct3::ui::screens::management
         controls_box_ = core::as_pointer(page_->find("controls"));
         table_ = core::as_pointer(page_->find_as<widgets::ColumnTable>("table"));
         table_->visible = false;
+        // The box a page's lines scroll in when it asks, in its frame over the whole page.
+        auto& border = page_->add<widgets::Panel>("list_border", style_.list_border);
+        border.placement = { { 0, 0, 1, 1 }, { } };
+        list_ = &page_->add<widgets::ScrollArea>("list", style_.scroll);
+        list_->placement = { { 0, 0, 1, 1 }, { 2, 2, -2, -2 } };
+        list_->visible = false;
+        border.visible = false;
         open_tab(std::min(picked, tabs_.empty() ? 0 : tabs_.size() - 1));
     }
 
@@ -122,20 +129,29 @@ namespace rct3::ui::screens::management
         close_choices();
         while (!lines_->children().empty())
             (void)lines_->remove(&(*lines_->children().back()));
+        Widget& listed = list_->content();
+        while (!listed.children().empty())
+            (void)listed.remove(&(*listed.children().back()));
+        list_->visible = shown->scrolls;
+        page_->find("list_border")->visible = shown->scrolls;
         buttons_.clear();
         button_choices_.clear();
         marks_.clear();
         ranges_.clear();
 
-        // 2. The lines, a row each, or two half lines side by side.
+        // 2. The lines, a row each, or two half lines side by side; in the scrolling box when the page asks.
         f32 y = 0; // Down the page, past what is placed so far
         {
-            const auto label = [&](std::string name, const std::u16string& text, Placement placement, Color colour, Align align = Align::Start) {
-                widgets::Label& l = lines_->add<widgets::Label>(std::move(name), text, font::FontRole::Small);
+            Widget& into = shown->scrolls ? listed : *lines_;
+            const auto label = [&](std::string name, const std::u16string& text, Placement placement, Color colour, Align align = Align::Start) -> widgets::Label& {
+                widgets::Label& l = into.add<widgets::Label>(std::move(name), text, font::FontRole::Small);
                 l.placement = placement;
                 l.style.colour = colour;
                 l.style.horizontal = align;
+                return l;
             };
+            const auto picture = [&](std::string name, const std::string& skin, Placement placement) { into.add<widgets::Panel>(std::move(name), skin).placement = placement; };
+            f32 indent = 0;     // Of the lines under a band
             bool right = false; // Whether the row has a half line on its left, waiting for one on its right
             for (usize i = 0; i < shown->lines.size(); ++i)
             {
@@ -155,25 +171,67 @@ namespace rct3::ui::screens::management
                     y += style_.line_height;
                     right = false;
                 }
+                if (l.large)
+                {
+                    // The page's title, or with an icon a band over the lines below it, which are set in past
+                    // the icon; any value icon at the band's end.
+                    const f32 middle = (style_.large_height - style_.line_icon) / 2;
+                    indent = 0;
+                    if (!l.icon.empty())
+                    {
+                        auto& band = into.add<widgets::Panel>(info::keyed_name(l.name, "band", i), std::string { });
+                        band.placement = { { 0, 0, 1, 0 }, { 0, y, 0, y + style_.large_height } };
+                        band.colour = style_.band;
+                        picture(info::keyed_name(l.name, "icon", i), l.icon, top_left(style_.gap, y + middle, style_.line_icon, style_.line_icon));
+                        indent = style_.band_indent;
+                    }
+                    if (!l.value_icon.empty())
+                        picture(info::keyed_name(l.name, "value_icon", i), l.value_icon, top_right(style_.gap, y + middle, style_.line_icon, style_.line_icon));
+                    widgets::Label& title = label(info::keyed_name(l.name, "label", i), l.label, { { 0, 0, 1, 0 }, { indent, y, 0, y + style_.large_height } }, style_.text_colour);
+                    title.font = font::FontRole::Large;
+                    title.style.vertical = Align::Centre;
+                    y += style_.large_height;
+                    continue;
+                }
+                // Room at the line's end for its tick box and its picture, right to left.
+                f32 end = 0;
+                if (l.ticked)
+                {
+                    const f32 top = y + (style_.line_height - style_.tick_size) / 2;
+                    picture(info::keyed_name(l.name, "box", i), style_.tick_box, top_right(style_.gap, top, style_.tick_size, style_.tick_size));
+                    if (*l.ticked)
+                        picture(info::keyed_name(l.name, "tick", i), style_.tick, top_right(style_.gap, top, style_.tick_size, style_.tick_size));
+                    end = style_.tick_size + style_.gap * 2;
+                }
+                if (!l.value_icon.empty())
+                {
+                    picture(info::keyed_name(l.name, "value_icon", i), l.value_icon, top_right(end + style_.gap, y, style_.line_icon, style_.line_icon));
+                    end += style_.line_icon + style_.gap * 2;
+                }
                 if (l.value.empty())
                 {
                     // A heading over the lines below it, with a little room above unless it starts the page.
                     if (y > 0 && !l.plain)
                         y += style_.gap / 2;
-                    label(info::keyed_name(l.name, "label", i), l.label, band(0, 1, y, style_.line_height), l.plain ? style_.text_colour : style_.heading_colour);
+                    Placement across = band(0, 1, y, style_.line_height);
+                    across.offsets.x0 = indent;
+                    across.offsets.x1 = -end;
+                    label(info::keyed_name(l.name, "label", i), l.label, across, l.plain ? style_.text_colour : style_.heading_colour);
                 }
                 else
                 {
-                    label(info::keyed_name(l.name, "label", i), l.label, band(0, style_.value_column, y, style_.line_height), style_.text_colour);
+                    Placement name = band(0, style_.value_column, y, style_.line_height);
+                    name.offsets.x0 = indent;
+                    label(info::keyed_name(l.name, "label", i), l.label, name, style_.text_colour);
                     Placement value = band(style_.value_column, 1, y, style_.line_height);
                     if (l.bar)
                     {
                         // The value after its bar.
                         const Placement bar = { { style_.value_column, 0, style_.value_column, 0 }, { 0, y + 1, style_.bar_width, y + style_.line_height - 1 } };
-                        auto& back = lines_->add<widgets::Panel>(info::keyed_name(l.name, "bar", i), std::string { });
+                        auto& back = into.add<widgets::Panel>(info::keyed_name(l.name, "bar", i), std::string { });
                         back.placement = bar;
                         back.colour = style_.bar_back;
-                        auto& filled = lines_->add<widgets::Panel>(info::keyed_name(l.name, "filled", i), std::string { });
+                        auto& filled = into.add<widgets::Panel>(info::keyed_name(l.name, "filled", i), std::string { });
                         filled.placement = bar;
                         filled.placement.offsets.x1 = std::round(style_.bar_width * std::clamp(*l.bar, 0.0f, 1.0f));
                         filled.colour = l.bar_colour;

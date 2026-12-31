@@ -49,6 +49,7 @@ namespace rct3::ui
         Color button_rim { };
         Color tick_line { };
         Color message_stripe { }; ///< Behind the older messages but every second one
+        Color level_band { };     ///< Behind a scenario level's name in the objectives window
         Color table_stripe { };   ///< Over every other row of a table
         Color box_rule { };       ///< The info panel's page box, two lines on its margin's side
         Color divider { };        ///< Between the parts of a page of tools
@@ -171,6 +172,7 @@ namespace rct3::ui
         visit("paper", "button_rim", &palette->button_rim);
         visit("paper", "tick_line", &palette->tick_line);
         visit("paper", "message_stripe", &palette->message_stripe);
+        visit("paper", "level_band", &palette->level_band);
         visit("paper", "table_stripe", &palette->table_stripe);
         visit("paper", "box_rule", &palette->box_rule);
         visit("paper", "divider", &palette->divider);

@@ -4,6 +4,7 @@
 #include "core/maybe.hpp"
 #include "core/types.hpp"
 #include "save/model/park.hpp"
+#include "simulation/day_clock.hpp"
 #include "strings/unicode.hpp"
 #include "ui/money_text.hpp"
 #include "ui/save_text.hpp"
@@ -337,9 +338,10 @@ namespace rct3::ui::screens::info
             return a->showing ? "PersonState_Entertaining" : "PersonState_Wandering";
         }
 
-        std::u16string time_in_park(i32 minutes)
+        /// A saved stay of `steps`, as hours and minutes of the park clock.
+        std::u16string time_in_park(i32 steps)
         {
-            const i32 m = std::max(minutes, 0);
+            const i32 m = static_cast<i32>(static_cast<f32>(std::max(steps, 0)) * save::model::kStayStepSeconds / simulation::kSecondsPerHour * kMinutesPerHour);
             return ascii(std::format("{}:{:02}", m / kMinutesPerHour, m % kMinutesPerHour));
         }
 
@@ -431,7 +433,7 @@ namespace rct3::ui::screens::info
             if (liking < kIntensityWords.size())
                 add(page, strings, "Guest_PreferredRideIntensity", text(strings, kIntensityWords[liking]));
             add(page, strings, "Guest_NauseaTolerance", text(strings, std::format("{}{}", kToleranceWord, static_cast<i32>(g->nausea_tolerance))));
-            add(page, strings, "Guest_TimeInPark", time_in_park(g->counters.minutes_in_park));
+            add(page, strings, "Guest_TimeInPark", time_in_park(g->counters.stay_steps));
         }
 
         void staff_stats(InfoPage* page, const PersonFacts* f, const StringTable* strings, const InfoUnits* units)

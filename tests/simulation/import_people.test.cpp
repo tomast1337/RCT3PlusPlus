@@ -95,7 +95,7 @@ TEST_CASE("guests saved on their way out still mean to leave, and their stay cou
 {
     save::model::PeopleModel people;
     save::model::Guest staying;
-    staying.counters.minutes_in_park = 90;
+    staying.counters.stay_steps = 90;
     save::model::Guest leaving;
     leaving.wants_leave_park = true;
     save::model::Guest closing;

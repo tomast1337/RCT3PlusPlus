@@ -962,7 +962,7 @@ namespace rct3::save::model
                 .souvenirs = read_i32(get(at::souvenirs_bought)),
                 .photos = read_i32(get(at::photos_taken)),
                 .times_lost = read_i32(get(at::man_lost)),
-                .minutes_in_park = read_i32(get(at::time_in_park_int)),
+                .stay_steps = read_i32(get(at::time_in_park_int)),
             },
             .scenery_assess_timer = read_i32(get(at::assess_scenery)),
             .consuming_amount = read_f32(get(at::consuming_amount)),

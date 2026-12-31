@@ -330,6 +330,9 @@ namespace rct3::save::model
         f32 max = 0;
     };
 
+    /// Park time a guest's saved stay (GuestCounters::stay_steps) goes up by one in, as the original's saves show.
+    inline constexpr f32 kStayStepSeconds = 4;
+
     struct GuestCounters
     {
         i32 rides = 0;
@@ -338,7 +341,7 @@ namespace rct3::save::model
         i32 souvenirs = 0;
         i32 photos = 0;
         i32 times_lost = 0;
-        i32 minutes_in_park = 0;
+        i32 stay_steps = 0; ///< Time in the park, in steps of kStayStepSeconds
     };
 
     /// A stamp in a guest's passport, from a passport post.

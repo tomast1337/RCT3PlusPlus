@@ -184,6 +184,10 @@ namespace rct3::simulation::guests
             {
                 if (want.need < kTuning.needs.want.value)
                     break;
+                // Hungry, thirsty or in need of a toilet, they go only once it is worse; what comes after may still do.
+                const bool eats = !want.cold && (want.product == Product::Food || want.product == Product::Drink);
+                if (want.need < (eats ? kTuning.needs.seek.value : want.product == Product::Toilet ? kTuning.needs.seek_toilet.value : 0.0f))
+                    continue;
                 if (want.cold)
                 {
                     if (auto found = nearest_offer(paths, at, offers, wallet, [&](const Offer& o) { return o.kind == AttractionKind::Shop && o.product == want.product && o.serve == Serve::Cold; }))

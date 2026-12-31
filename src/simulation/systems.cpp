@@ -367,9 +367,9 @@ namespace rct3::simulation
                             if (when)
                                 think(&r, g, kind, entt::null, now);
                         };
-                        about(ThoughtKind::Hungry, needs.hunger.value >= kTuning.needs.want.value);
-                        about(ThoughtKind::Thirsty, needs.thirst.value >= kTuning.needs.want.value);
-                        about(ThoughtKind::Toilet, needs.bladder.value >= kTuning.needs.want.value);
+                        about(ThoughtKind::Hungry, needs.hunger.value >= kTuning.needs.seek.value);
+                        about(ThoughtKind::Thirsty, needs.thirst.value >= kTuning.needs.seek.value);
+                        about(ThoughtKind::Toilet, needs.bladder.value >= kTuning.needs.seek_toilet.value);
                         about(ThoughtKind::Tired, mood.energy.value < kTuning.facilities.tired.value);
                         about(mood.nausea.value >= kTuning.sickness.sick.value ? ThoughtKind::VerySick : ThoughtKind::Sick, mood.nausea.value >= kTuning.needs.want.value);
                         about(ThoughtKind::Broke, r.get<Wallet>(g).cash.value < kTuning.facilities.low_cash.value);

@@ -17,6 +17,7 @@
 #include <cmath>
 #include <cstdint>
 #include <doctest/doctest.h>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -88,13 +89,13 @@ TEST_CASE("a guest stays at a toilet or first aid the longer the more they neede
         }
         return seconds;
     };
-    // Not quite sick enough to throw up on the way.
-    for (const auto [product, most] : { std::pair { Product::Toilet, 1.0f }, std::pair { Product::FirstAid, 0.75f } })
+    // Just enough to go there, and not quite sick enough to throw up on the way.
+    for (const auto [product, least, most] : { std::tuple { Product::Toilet, 0.65f, 1.0f }, std::tuple { Product::FirstAid, 0.6f, 0.75f } })
     {
         const f32 longest = stay(product, most);
         CHECK(longest >= kTuning.facilities.relief.value * most - 1);
-        CHECK(stay(product, 0.6f) < longest - 1);
-        CHECK(stay(product, 0.6f) >= kTuning.facilities.served.value);
+        CHECK(stay(product, least) < longest - 1);
+        CHECK(stay(product, least) >= kTuning.facilities.served.value);
     }
 }
 

@@ -42,8 +42,12 @@ namespace rct3::simulation::tuning
         /// below, about 0.25 in 1000 s; in saves a tenth of all guests sit right on it.
         units::PerSecond settling = units::PerSecond::over({ 4000 });
         units::Share neutral { 0.5f };
-        units::Share pressing { 0.7f };     ///< A need this high spoils the guest's mood
-        units::Share want { 0.55f };        ///< A need this high sends the guest to a shop
+        units::Share pressing { 0.7f }; ///< A need this high spoils the guest's mood
+        units::Share want { 0.55f };    ///< A need this high has a guest buy where their party goes; heat, sunburn or nausea this high sends them to a shop
+        /// Measured from saves whose guests were each given needs at random: hunger or thirst this high in one of a
+        /// party sends them all to a stall, and has the guest say so. Over four career parks, 0.69 to 0.74.
+        units::Share seek { 0.7f };
+        units::Share seek_toilet { 0.63f }; ///< Measured from saves, as `seek`: the same for a toilet, 0.63 to 0.64
         units::Chance ride_chance { 0.25 }; ///< Of a guest with no pressing need going for a ride
         units::Share max_nausea { 0.6f };   ///< Guests feeling sicker skip rides
         units::Seconds idle { 5 };          ///< Between thoughts while wandering

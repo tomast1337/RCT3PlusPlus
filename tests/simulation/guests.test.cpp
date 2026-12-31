@@ -17,6 +17,7 @@
 #include <doctest/doctest.h>
 #include <map>
 #include <ranges>
+#include <utility>
 
 using namespace rct3::simulation;
 namespace units = rct3::units;
@@ -123,6 +124,49 @@ TEST_CASE("a guest goes for what they need most")
     CHECK(park.run_until([&] { return r.get<Attraction>(food).customers == 1; }, 60));
     CHECK(r.get<Attraction>(drinks).customers == 0);
     CHECK(r.get<Carried>(guest).food);
+}
+
+TEST_CASE("a guest sets out for food, a drink or a toilet, and says so, once the need is bad enough")
+{
+    const f32 seek = kTuning.needs.seek.value, toilet = kTuning.needs.seek_toilet.value;
+    struct Case
+    {
+        Product product;
+        GuestSetup under;
+        GuestSetup over;
+        ThoughtKind said;
+    };
+    // A minute adds at most 0.03 to any of them at the weather here.
+    for (const Case& c : {
+             Case { Product::Food, { .hunger = seek - 0.05f }, { .hunger = seek + 0.01f }, ThoughtKind::Hungry },
+             Case { Product::Drink, { .thirst = seek - 0.05f }, { .thirst = seek + 0.01f }, ThoughtKind::Thirsty },
+             Case { Product::Toilet, { .bladder = toilet - 0.05f }, { .bladder = toilet + 0.01f }, ThoughtKind::Toilet },
+         })
+        for (const bool enough : { false, true })
+        {
+            CAPTURE(std::to_underlying(c.product));
+            CAPTURE(enough);
+            Sandbox park;
+            park.path({ 0, 0 }, { 4, 0 });
+            const auto place = park.shop("Place", c.product, { 4, 0 }, 0);
+            const auto guest = park.guest({ 0, 0 }, enough ? c.over : c.under);
+            auto& r = park.world().registry;
+            park.run_seconds(60);
+            CHECK((r.get<Attraction>(place).customers > 0) == enough);
+            const auto* thoughts = r.try_get<Thoughts>(guest);
+            CHECK((thoughts != nullptr && std::ranges::any_of(thoughts->recent, [&](const Thought& t) { return t.kind == c.said; })) == enough);
+        }
+}
+
+TEST_CASE("one of a party too little hungry to set out buys where the others go")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 4, 0 });
+    const auto stall = park.shop("Food", Product::Food, { 4, 0 }, 100);
+    const auto members = std::vector<entt::entity> { park.guest({ 0, 0 }, { .hunger = 0.9f }), park.guest({ 0, 0 }, { .hunger = kTuning.needs.want.value + 0.02f }) };
+    park.party(&members);
+    auto& r = park.world().registry;
+    CHECK(park.run_until([&] { return r.get<Attraction>(stall).customers == 2; }, 60));
 }
 
 TEST_CASE("a guest picks the nearer of two stands")

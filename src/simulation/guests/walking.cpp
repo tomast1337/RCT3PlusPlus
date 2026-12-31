@@ -130,8 +130,8 @@ namespace rct3::simulation::guests
             return glm::distance(paths->centre(at), paths->centre(offer->entrance)) / paths->tile_size;
         }
 
-        /// Any offer within reach (Needs::reach) that the guest can pay for and `pick` picks, the likelier the nearer it is,
-        /// with the walk there.
+        /// Any offer within reach (Needs::reach) that the guest can pay for, has a way to, and `pick` picks, the likelier
+        /// the nearer it is (chosen by eye: the odds fall off in a straight line to the edge of reach), with the walk there.
         template<typename Pick> std::optional<Destination> offer_in_reach(const PathNetwork* paths, NodeId at, const std::vector<Offer>* offers, const Wallet* wallet, Dice* dice, const Pick& pick)
         {
             // Per thread and kept, like nearest_offer's lists.
@@ -140,27 +140,35 @@ namespace rct3::simulation::guests
             f32 total = 0;
             for (const Offer& o : *offers)
             {
+                if (o.price > wallet->cash || !pick(o))
+                    continue;
                 const f32 tiles = tiles_off(paths, at, &o);
-                if (o.price > wallet->cash || tiles > kTuning.needs.reach.value || !pick(o))
+                if (tiles > kTuning.needs.reach.value)
                     continue;
                 weighed.emplace_back(&o, kTuning.needs.reach.value + 1 - tiles);
                 total += weighed.back().second;
             }
-            if (weighed.empty())
-                return std::nullopt;
-            f32 roll = static_cast<f32>(random::unit(&dice->state)) * total;
-            const Offer* chosen = weighed.back().first;
-            for (const auto& [o, weight] : weighed)
-                if ((roll -= weight) <= 0)
+            // One with no way there (over water, on paths not joined to theirs) is dropped and another picked.
+            while (!weighed.empty())
+            {
+                f32 roll = static_cast<f32>(random::unit(&dice->state)) * total;
+                auto chosen = weighed.end() - 1;
+                for (auto it = weighed.begin(); it != weighed.end(); ++it)
                 {
-                    chosen = o;
-                    break;
+                    if ((roll -= it->second) <= 0)
+                    {
+                        chosen = it;
+                        break;
+                    }
                 }
-            // On the way only with what they would still have left for it.
-            auto found = paths->route_nearest(at, std::span(&chosen->entrance, 1), Walker::Guest, (wallet->cash - chosen->price).value);
-            if (!found)
-                return std::nullopt;
-            return Destination { .target = chosen->entity, .walk = std::move(found->walk) };
+                const Offer* offer = chosen->first;
+                // On the way only with what they would still have left for it.
+                if (auto found = paths->route_nearest(at, std::span(&offer->entrance, 1), Walker::Guest, (wallet->cash - offer->price).value))
+                    return Destination { .target = offer->entity, .walk = std::move(found->walk) };
+                total -= chosen->second;
+                weighed.erase(chosen);
+            }
+            return std::nullopt;
         }
 
         /// Where the guest goes next: a shop or facility for the most pressing need there is one for, else now
@@ -223,6 +231,7 @@ namespace rct3::simulation::guests
                 const auto fits = [&](const Offer& o) { return o.kind == AttractionKind::Shop && o.product == product && (fit == Fit::Suits ? o.serve == suits : o.serve != wrong || wrong == Serve::Any); };
                 if (product != Product::Food && product != Product::Drink && product != Product::Toilet)
                     return nearest_offer(paths, at, offers, wallet, fits);
+                // shortcut: toilets skip the last one too, though saves cannot tell two toilets apart; measure it when they can.
                 return offer_in_reach(paths, at, offers, wallet, dice, [&](const Offer& o) { return fits(o) && !std::ranges::contains(guest->just_been, o.entity); });
             };
             for (const Want& want : wants)

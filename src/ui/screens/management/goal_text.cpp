@@ -10,6 +10,7 @@
 #include "units/units.hpp"
 
 #include <array>
+#include <cmath>
 #include <format>
 #include <initializer_list>
 #include <utility>
@@ -174,8 +175,8 @@ namespace rct3::ui::screens::management
                         case 10:
                             value = ascii(std::format("{:.0f}", t.value));
                             break;
-                        default: // A rating, without the zeros the game leaves off a whole one ("3", not "3.00")
-                            value = ascii(std::format("{}", t.value));
+                        default: // A rating to two places, without the zeros the game leaves off a whole one ("3", not "3.00")
+                            value = ascii(std::format("{}", std::round(t.value * 100.0f) / 100.0f));
                             break;
                     }
                     out.asked = labelled(figure_name.empty() ? std::u16string_view(name) : figure_name, value);

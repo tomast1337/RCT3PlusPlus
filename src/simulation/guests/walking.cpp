@@ -228,7 +228,13 @@ namespace rct3::simulation::guests
                 NotWrong,
             };
             const auto shop = [&](Product product, Fit fit) {
-                const auto fits = [&](const Offer& o) { return o.kind == AttractionKind::Shop && o.product == product && (fit == Fit::Suits ? o.serve == suits : o.serve != wrong || wrong == Serve::Any); };
+                const auto fits = [&](const Offer& o) {
+                    if (o.kind != AttractionKind::Shop || o.product != product)
+                        return false;
+                    if (fit == Fit::Suits)
+                        return o.serve == suits;
+                    return o.serve != wrong || wrong == Serve::Any;
+                };
                 if (product != Product::Food && product != Product::Drink && product != Product::Toilet)
                     return nearest_offer(paths, at, offers, wallet, fits);
                 // shortcut: toilets skip the last one too, though saves cannot tell two toilets apart; measure it when they can.

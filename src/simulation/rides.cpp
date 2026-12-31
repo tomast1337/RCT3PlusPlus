@@ -1030,10 +1030,16 @@ namespace rct3::simulation
                 if (!on_their_way(g))
                     return false;
                 const auto& walk = r.get<RideWalk>(g);
-                if (walk.pause.value <= 0 || !r.valid(next))
+                // With no one next to time against, the spot is held while they are at it or on the way.
+                if (!r.valid(next))
                     return walk.next == 0 || walk.pause.value > 0;
+                if (walk.pause.value <= 0)
+                    return walk.next == 0;
                 const auto to_spot = [&](entt::entity who) { return glm::distance(r.get<Pose>(who).position, walk.points.front()) / std::max(r.get<Stride>(who).speed.value, 0.1f); };
-                return (walk.next == 0 ? to_spot(g) : 0.0f) + walk.pause.value > to_spot(next);
+                f32 still_needs = walk.pause.value;
+                if (walk.next == 0)
+                    still_needs += to_spot(g);
+                return still_needs > to_spot(next);
             };
 
             // 6. Loads once the first in line has reached the front, as many as there are seats left, and leaves when

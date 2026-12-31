@@ -6,7 +6,8 @@
 //   sim-run SAVE... --left-out-summary
 //
 // Brings over the save's paths, stalls, rides and guests, runs N seconds of park time (default 600) and prints
-// what each shop and ride took and how the guests are doing, with how long the run took. --threads N steps it on N
+// what each shop and ride took and how the guests are doing, with how long the run took. A zoo's animals and keepers
+// live on too: the first tick prints how far each animal's company is from the save's, the end how many are left. --threads N steps it on N
 // threads, the main one among them (1, the default, on the main thread alone). --profile adds the
 // time each phase of a step took: how often it ran, in all and on average over the run. --hash prints a fingerprint of the world every TICKS
 // ticks (0: only at the end) and when the run ends, to compare runs that should go the same way. --reload-at TICK
@@ -31,6 +32,7 @@
 #include "park/build_catalogue.hpp"
 #include "park/carried_goods.hpp"
 #include "park/edge_walls.hpp"
+#include "park/enclosures.hpp"
 #include "park/item_category.hpp"
 #include "park/object/mesh.hpp"
 #include "park/object/models.hpp"
@@ -52,11 +54,13 @@
 #include "save/model/world.hpp"
 #include "save/save_file.hpp"
 #include "save/value.hpp"
+#include "simulation/animal_care.hpp"
 #include "simulation/animals.hpp"
 #include "simulation/awards.hpp"
 #include "simulation/coaster.hpp"
 #include "simulation/component_tags.hpp"
 #include "simulation/components.hpp"
+#include "simulation/fence_wear.hpp"
 #include "simulation/fingerprint.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/import_park.hpp"
@@ -702,6 +706,35 @@ int main(int argc, char** argv)
         .now = park_model ? park_model->clock.time : 0.0f,
     };
     simulation::import_saved_zoo(&world, &zoo);
+    // The animals walk the enclosures' tiles, as in the app.
+    // shortcut: no breeding, water or land surfaces here (they need the game's data); read them with --game if a run needs them.
+    save::model::EnclosureMap enclosures = world_model->enclosures;
+    const save::model::TerrainGrid& terrain = world_model->terrain;
+    const auto tile_of = [&](glm::vec2 p) { return glm::ivec2 { static_cast<i32>(std::floor((p.x - terrain.origin_x) / terrain.tile_size_x)), static_cast<i32>(std::floor((p.y - terrain.origin_z) / terrain.tile_size_z)) }; };
+    const simulation::AnimalGround animal_ground {
+        .height = [&](glm::vec2 p) { return terrain.height_at(p.x, p.y).value_or(0.0f); },
+        .enclosure = [&](glm::vec2 p) { return enclosures.at(tile_of(p).x, tile_of(p).y); },
+        .somewhere = [&](std::optional<i32> which, random::RandomState& dice) -> std::optional<glm::vec2> {
+            const auto tiles = static_cast<u64>(std::ranges::count(enclosures.tiles, which));
+            if (tiles == 0)
+                return std::nullopt;
+            for (u64 i = 0, pick = random::below(&dice, tiles); i < enclosures.tiles.size(); ++i)
+                if (enclosures.tiles[i] == which && pick-- == 0)
+                    return glm::vec2 { terrain.origin_x + (static_cast<f32>(i % static_cast<usize>(enclosures.cols)) + static_cast<f32>(random::unit(&dice))) * terrain.tile_size_x, terrain.origin_z + (static_cast<f32>(i / static_cast<usize>(enclosures.cols)) + static_cast<f32>(random::unit(&dice))) * terrain.tile_size_z };
+            return std::nullopt;
+        },
+        .tiles = [&](i32 which) { return park::enclosure_size(&enclosures, which); },
+        .name = [](const simulation::Animal&, std::optional<const simulation::Animal&>) { return std::string { }; },
+        .grid = { .origin = { terrain.origin_x, terrain.origin_z }, .size = { terrain.tile_size_x, terrain.tile_size_z }, .cols = enclosures.cols, .rows = enclosures.rows },
+    };
+    std::vector<simulation::EnclosureSite> enclosure_sites(enclosures.fences.size());
+    for (const std::optional<i32>& t : enclosures.tiles)
+        if (t && static_cast<usize>(*t) < enclosure_sites.size())
+            ++enclosure_sites[static_cast<usize>(*t)].tiles;
+    std::map<entt::entity, f32> saved_social; // As the save left each animal, to weigh the first tick's against
+    for (const auto [e, animal] : world.registry.view<const simulation::Animal>().each())
+        saved_social[e] = 1 - animal.loneliness.value;
+    simulation::park::ParkMessages animal_messages;
     out.info("facilities {:d}  galleries {:d}  sights {:d}  gate {}  guests back at a use {:d}  animals {:d}", facilities, galleries, sight_count, gate ? "yes" : "none", uses, world.registry.view<const simulation::Animal>().size());
 
     // 9. The park's time of day, as its file left it, run through every hour.
@@ -932,6 +965,24 @@ int main(int argc, char** argv)
             out.info("{:02d}:00{} in the park: {:d} children, {:d} teens, {:d} adults; came {:d}/{:d}/{:d}, went {:d}/{:d}/{:d}; at a pool {:d}, going to one {:d}", now, simulation::is_night(day.time) ? " (dark)" : "", in[0], in[1], in[2], turnstile.in[0], turnstile.in[1], turnstile.in[2], turnstile.out[0], turnstile.out[1], turnstile.out[2], swimming, to_pool);
         }
         profiling::section("Step", [&] { simulation::step(&world, core::maybe(workers.get())); });
+        if (!saved_social.empty())
+            profiling::section("Animals", [&] {
+                (void)simulation::step_animals(&world, &animal_ground, { simulation::kTickSeconds }, &animal_messages);
+                simulation::step_animal_care(&world, enclosure_sites, { simulation::kTickSeconds }, &animal_messages);
+                (void)simulation::step_fence_wear(&world, &enclosures, &animal_ground, [](std::string_view) { return 0.0f; }, { simulation::kTickSeconds }, &animal_messages);
+                if (i == 0)
+                {
+                    f32 most = 0, sum = 0;
+                    for (const auto& [e, was] : saved_social)
+                        if (const auto* animal = world.registry.try_get<const simulation::Animal>(e))
+                        {
+                            const f32 off = std::abs(1 - animal->loneliness.value - was);
+                            most = std::max(most, off);
+                            sum += off;
+                        }
+                    out.info("animals: company against the save's over {:d}: mean off {:.4f}, most {:.4f}", saved_social.size(), sum / static_cast<f32>(saved_social.size()), most);
+                }
+            });
         profiling::capture_frame();
         if (json_every && world.tick % json_ticks == 0)
             print_json();
@@ -1223,7 +1274,28 @@ int main(int argc, char** argv)
             out.info("money: unlimited; {}", paid);
     }
 
-    // 26. Staff, then guests: what they are doing and how they feel.
+    // 26. The animals: how many are left, loose and well, and what the park was told of them.
+    if (!saved_social.empty())
+    {
+        usize left = 0, loose = 0;
+        f32 health = 0, content = 0;
+        for (const auto [e, animal] : r.view<const simulation::Animal>().each())
+        {
+            ++left;
+            loose += animal.escaped ? 1 : 0;
+            health += animal.health.value;
+            content += 1 - animal.loneliness.value;
+        }
+        std::map<std::string, i32> told;
+        for (const simulation::park::ParkMessage& m : animal_messages.list)
+            ++told[m.text_key];
+        std::string line = std::format("animals: {:d} of {:d} left, {:d} loose, health {:.2f}, company {:.2f};", left, saved_social.size(), loose, health / static_cast<f32>(std::max<usize>(left, 1)), content / static_cast<f32>(std::max<usize>(left, 1)));
+        for (const auto& [key, n] : told)
+            line += std::format(" {} {:d}", key, n);
+        out.info("{}", line);
+    }
+
+    // 27. Staff, then guests: what they are doing and how they feel.
     {
         f32 happy = 0, lazy = 0, load = 0;
         usize count = 0, resting = 0;
@@ -1274,7 +1346,7 @@ int main(int argc, char** argv)
         }
     }
 
-    // 27. How well parties keep together: followers' distance from their leader, and how far waiting members stand
+    // 28. How well parties keep together: followers' distance from their leader, and how far waiting members stand
     // from the exit of the ride their party is on.
     {
         std::vector<f32> apart;

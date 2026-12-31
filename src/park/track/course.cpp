@@ -191,6 +191,7 @@ namespace rct3::park::track
                     course.brake_speeds.back() = brake_speed;
                 }
                 course.piece_starts.push_back(course.length());
+                course.piece_ids.push_back(piece.id);
                 const bool water = (shape->record.flags & kPieceWater) != 0 || (model != models->end() && model->second.flows);
                 course.wet.push_back(water && (shape->record.flags & kPieceEnclosed) == 0);
                 course.covered.push_back((shape->record.flags & kPieceEnclosed) != 0);

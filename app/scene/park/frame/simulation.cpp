@@ -356,9 +356,11 @@ namespace rct3::scene::park::frame
                     // A thought about a path item or a ride event is about the placed object it stands as.
                     const auto* item = about == nullptr && scene->sim.registry.valid(t.about) ? scene->sim.registry.try_get<simulation::PathItem>(t.about) : nullptr;
                     const auto* event = scene->sim.registry.valid(t.about) ? scene->sim.registry.try_get<simulation::RideEvent>(t.about) : nullptr;
-                    u64 object = item != nullptr ? item->object : 0;
+                    u64 object = 0;
                     if (about != nullptr)
                         object = about->saved;
+                    else if (item != nullptr)
+                        object = item->object;
                     else if (event != nullptr)
                         object = event->object;
                     slots[0] = { .about = { object }, .id = std::to_underlying(t.kind), .time = std::optional { newest ? *newest + 1 : 0.0f }, .variant = static_cast<i32>(t.variant) };

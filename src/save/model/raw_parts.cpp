@@ -42,8 +42,8 @@ namespace rct3::save::model
             KeptClass { "AttractionSlidePersonStrategy" },
             KeptClass { "WALMoveSpline" },
             // Scenery a passing train sets off, and the track pieces that do it or that walkers queue along.
-            KeptClass { "RideEventBehaviour" },
-            KeptClass { "TrackPiece", { "RideEventTriggers", "WalkAlongTrackPersonInfosOnTrackPiece" } },
+            KeptClass { kRideEventClass },
+            KeptClass { kTrackPieceClass, { kRideEventTriggers, "WalkAlongTrackPersonInfosOnTrackPiece" } },
             // Jumping fountains: their groups, the displays the groups play, and each path fountain.
             KeptClass { "FountainGroup" },
             KeptClass { "JFDisplay_" },

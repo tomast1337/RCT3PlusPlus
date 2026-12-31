@@ -1383,14 +1383,6 @@ namespace rct3::scene::park
                         return file ? rct3::park::special_attraction_kind(&*file, std::string_view(ride.base.symbol).substr(0, ride.base.symbol.find(':'))) : std::nullopt;
                     });
                     simulation::import_galleries(&scene->sim, &scene->rides, &scene->enclosures);
-                    // Once every attraction is in, the thoughts about them.
-                    if (kept == nullptr)
-                        simulation::keep_saved_thoughts(&scene->sim, &scene->people, guests, scene->park.time);
-                    simulation::import_sights(&scene->sim, scene->objects, [&](const save::model::PlacedObject& o) -> std::optional<simulation::PathItemKind> {
-                        const auto model = scene->models.find(rct3::park::object::model_ref(&o));
-                        return model == scene->models.end() ? std::nullopt : simulation::sight_of(model->second.category, model->second.feature);
-                    });
-                    simulation::import_item_setups(&scene->sim, world->item_setups);
                     if (auto raw = save::model::read_raw_parts(file, index); !raw.objects.empty())
                     {
                         simulation::import_ride_events(&scene->sim, &raw, [&](u64 id) -> std::optional<units::Seconds> {
@@ -1400,6 +1392,14 @@ namespace rct3::scene::park
                         });
                         scene->sim.registry.ctx().insert_or_assign(std::move(raw));
                     }
+                    // Once every attraction and ride event is in, the thoughts about them.
+                    if (kept == nullptr)
+                        simulation::keep_saved_thoughts(&scene->sim, &scene->people, guests, scene->park.time);
+                    simulation::import_sights(&scene->sim, scene->objects, [&](const save::model::PlacedObject& o) -> std::optional<simulation::PathItemKind> {
+                        const auto model = scene->models.find(rct3::park::object::model_ref(&o));
+                        return model == scene->models.end() ? std::nullopt : simulation::sight_of(model->second.category, model->second.feature);
+                    });
+                    simulation::import_item_setups(&scene->sim, world->item_setups);
                     simulation::import_scenery(&scene->sim, scene->objects, [&](const save::model::PlacedObject& o) {
                         const auto model = scene->models.find(rct3::park::object::model_ref(&o));
                         return model == scene->models.end() ? 0.0f : simulation::scenery_weight(model->second.category, model->second.feature);

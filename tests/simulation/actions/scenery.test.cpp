@@ -5,6 +5,7 @@
 #include "simulation/actions/queue.hpp"
 #include "simulation/item_setup.hpp"
 #include "simulation/park/finance.hpp"
+#include "simulation/ride_events.hpp"
 
 #include <algorithm>
 #include <doctest/doctest.h>
@@ -381,6 +382,20 @@ TEST_CASE("pulling scenery down pays what its item says, passing over what is go
         CHECK(queue.boxed == std::vector<std::string> { std::string(simulation::park::kCannotPayKey) });
         CHECK(queue.told.empty());
     }
+}
+
+TEST_CASE("a ride event goes with the scenery it stands as")
+{
+    Park p;
+    auto& r = p.sim.registry;
+    r.emplace<simulation::RideEvent>(r.create(), simulation::RideEvent { .object = kTree });
+    const auto other = r.create();
+    r.emplace<simulation::RideEvent>(other, simulation::RideEvent { .object = 999 });
+    const Action action { RemoveScenery { .objects = { kTree } } };
+    REQUIRE(simulation::actions::apply(&p.world, &action));
+    const auto left = r.view<const simulation::RideEvent>();
+    REQUIRE(left.size() == 1);
+    CHECK(*left.begin() == other);
 }
 
 TEST_CASE("taking back what was just placed gives back its price for each still standing")

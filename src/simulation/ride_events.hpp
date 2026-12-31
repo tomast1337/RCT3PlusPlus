@@ -9,12 +9,12 @@
 // once its model's motion has played through, and it changes no one's happiness.
 #pragma once
 
+#include "core/function_ref.hpp"
 #include "core/types.hpp"
 #include "profiling/profiler.hpp"
 #include "simulation/entt.hpp"
 #include "units/units.hpp"
 
-#include <functional>
 #include <optional>
 #include <vector>
 
@@ -49,9 +49,10 @@ namespace rct3::simulation
 
     /// The ride events of an original park and the track that sets them off, as `parts` kept them. `length_of` gives how
     /// long the motion of the placed object of an id is, none for one not in the park. Returns how many were imported.
+    /// Call before keep_saved_thoughts, which finds the events that thoughts are about.
     // shortcut: an event saved while playing starts at rest, and one the player places is set off by no track; upgrade
     // with the original's window for wiring events to track.
-    usize import_ride_events(SimWorld* world, const save::model::RawParts* parts, const std::function<std::optional<units::Seconds>(u64)>& length_of);
+    usize import_ride_events(SimWorld* world, const save::model::RawParts* parts, std::function_ref<std::optional<units::Seconds>(u64)> length_of);
 
     /// How far the event that stands as the placed object `object` is into its motion; none at rest.
     [[nodiscard]] std::optional<units::Seconds> event_motion(const entt::registry* r, u64 object);

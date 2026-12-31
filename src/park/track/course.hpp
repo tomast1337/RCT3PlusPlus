@@ -67,6 +67,7 @@ namespace rct3::park::track
         std::vector<CourseKind> kinds;                     ///< Of the stretch from each point to the next; the last is unused
         std::vector<f32> brake_speeds;                     ///< Of the brake or block brake from each point, in m/s: 0 where it has none of its own, below 0 off them; of a booster, the speed it pushes up to
         std::vector<f32> piece_starts;                     ///< Distance at the start of each of the track's pieces
+        std::vector<u64> piece_ids { };                    ///< By piece, as piece_starts: TrackPiece::id, twice for one passed out and back
         std::vector<bool> wet;                             ///< By piece, as piece_starts: runs through open water, not in a tube
         std::vector<bool> covered;                         ///< By piece, as piece_starts: in a tube or tunnel
         std::vector<bool> water;                           ///< By piece, as piece_starts: PieceRecord::water

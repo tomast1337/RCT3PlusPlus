@@ -30,7 +30,7 @@ namespace rct3::simulation
     usize keep_saved_errands(SimWorld* world, const save::model::PeopleModel* people, std::span<const entt::entity> guests);
 
     /// Gives each guest of `guests` (import_guests's answer) the recent thoughts the saved park lists for them, about
-    /// the attractions they name, as long ago as they were had before `clock_now` (the park's calendar time), so
+    /// the attractions and ride events they name, as long ago as they were had before `clock_now` (the park's calendar time), so
     /// they are not thought again at once and count as had. Returns how many thoughts were kept.
     usize keep_saved_thoughts(SimWorld* world, const save::model::PeopleModel* people, std::span<const entt::entity> guests, f32 clock_now);
 

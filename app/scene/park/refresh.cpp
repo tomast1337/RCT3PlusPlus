@@ -452,7 +452,9 @@ namespace rct3::scene::park
                 {
                     // Still until a train sets it off.
                     const auto into = simulation::event_motion(&scene->sim.registry, scene->objects[boned.object.value].id);
-                    playing = { 0, into && !seconds.empty() ? std::min(into->value + scene->sim_time, seconds.front()) : 0.0f };
+                    playing = { };
+                    if (into && !seconds.empty())
+                        playing.seconds = std::min(into->value + scene->sim_time, seconds.front());
                 }
                 else
                 {

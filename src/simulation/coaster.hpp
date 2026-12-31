@@ -278,7 +278,7 @@ namespace rct3::simulation
         std::vector<f32> drop_offs { };                       ///< As rct3::park::track::TrackCourse::drop_offs
         std::vector<std::array<f32, 2>> wades { };            ///< As rct3::park::track::TrackCourse::wades: in them the pool's water carries the car on slowly
         std::vector<f32> piece_starts { };                    ///< Along the track to where each of its pieces starts
-        std::vector<u64> piece_ids { };                       ///< By piece, as piece_starts: the park's id of it
+        std::vector<u64> piece_ids { };                       ///< By piece, as piece_starts: the park's id of it, twice for one passed out and back
         std::vector<std::vector<Push>> pushes { };            ///< By piece, as piece_starts: on plain track, the pushes it gives each car
         std::vector<bool> water { };                          ///< By piece, as piece_starts: water runs along it
         std::vector<bool> level { };                          ///< By piece, as piece_starts: its ends are at one height

@@ -124,6 +124,33 @@ TEST_CASE("a train sets off an event as it comes to its piece, all on board rema
     CHECK(!event_motion(&r, 50));
 }
 
+TEST_CASE("a train run out and back sets off an event on its way back too")
+{
+    Sandbox park;
+    auto& r = park.world().registry;
+    r.emplace<RideEvent>(r.create(), RideEvent { .object = 50, .pieces = { 2 }, .length = { 2 } });
+    // Two pieces: out over 1 and 2, back over 2 and 1.
+    Trains fleet;
+    fleet.trains = { small_round() };
+    fleet.trains[0].piece_ids = { 1, 2, 2, 1 };
+    const auto ride = r.create();
+    r.emplace<Trains>(ride, fleet);
+    std::optional<profiling::Scope> phase;
+    const auto sets_off = [&](f32 from, f32 to) {
+        for (const auto [e, event] : r.view<RideEvent>().each())
+            event.into.reset();
+        Coaster& train = r.get<Trains>(ride).trains[0];
+        train.was_at = from;
+        train.at = to;
+        step_ride_events(&park.world(), &phase);
+        return event_motion(&r, 50).has_value();
+    };
+    CHECK(sets_off(24, 26));
+    CHECK(sets_off(49, 51));
+    CHECK(!sets_off(74, 76));
+    CHECK(!sets_off(99, 1));
+}
+
 TEST_CASE("a few riders call a shark a shark")
 {
     Sandbox park;

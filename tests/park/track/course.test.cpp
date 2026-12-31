@@ -270,6 +270,7 @@ TEST_CASE("a track in several stretches runs along the first one with a station"
         o.col = static_cast<i32>(i);
         o.force_absolute_height = true;
         save::model::TrackPiece& piece = track.pieces.emplace_back();
+        piece.id = 1 + i;
         piece.symbol = i == 2 ? "Station" : "Plain";
         piece.scenery = o.id;
     }
@@ -281,6 +282,7 @@ TEST_CASE("a track in several stretches runs along the first one with a station"
     REQUIRE(course);
     CHECK(course->first_piece == 2);
     CHECK(course->piece_starts.size() == 2);
+    CHECK(course->piece_ids == std::vector<u64> { 3, 4 });
     CHECK(course->closed);
     CHECK(course->kinds.front() == park::track::CourseKind::Station);
     // Without a station anywhere, the first stretch.
@@ -322,6 +324,7 @@ TEST_CASE("a track run out and back goes out along one rail of its pieces and co
         o.col = static_cast<i32>(i);
         o.force_absolute_height = true;
         save::model::TrackPiece& piece = track.pieces.emplace_back();
+        piece.id = 1 + i;
         piece.symbol = i == 0 ? "Station" : i == 1 ? "Bent" : "End";
         piece.reversed = i == 1;
         piece.scenery = o.id;
@@ -335,6 +338,7 @@ TEST_CASE("a track run out and back goes out along one rail of its pieces and co
     // Out over the backwards piece's right rail, back over its left.
     CHECK(course->length() == doctest::Approx(4 + 5 + 4 + 4 + 3 + 4));
     REQUIRE(course->piece_starts.size() == 6);
+    CHECK(course->piece_ids == std::vector<u64> { 1, 2, 3, 3, 2, 1 });
     CHECK(course->piece_starts[2] == doctest::Approx(9));
     CHECK(course->piece_starts[4] == doctest::Approx(17));
     // Out on one side of the middle line, back on the other; the backwards piece swaps them. Each taken in the second

@@ -666,18 +666,18 @@ int main(int argc, char** argv)
         return found != facility_kinds.end() ? std::optional(found->second) : std::nullopt;
     });
     const usize galleries = simulation::import_galleries(&world, &*rides, &world_model->enclosures);
-    const usize thoughts = simulation::keep_saved_thoughts(&world, &*people, guests, state.time);
-    const usize sight_count = simulation::import_sights(&world, world_model->objects, [&](const save::model::PlacedObject& o) {
-        const auto found = sights.find(o.id);
-        return found != sights.end() ? std::optional(found->second) : std::nullopt;
-    });
-    simulation::import_item_setups(&world, world_model->item_setups);
     const save::model::RawParts raw_parts = save::model::read_raw_parts(&*file, &index);
     simulation::import_ride_events(&world, &raw_parts, [&](u64 id) -> std::optional<units::Seconds> {
         const auto o = std::ranges::find(world_model->objects, id, &save::model::PlacedObject::id);
         const auto model = o == world_model->objects.end() ? piece_models.end() : piece_models.find(park::object::model_ref(&*o));
         return model == piece_models.end() || model->second.animation_seconds.empty() ? std::nullopt : std::optional(units::Seconds { model->second.animation_seconds.front() });
     });
+    const usize thoughts = simulation::keep_saved_thoughts(&world, &*people, guests, state.time);
+    const usize sight_count = simulation::import_sights(&world, world_model->objects, [&](const save::model::PlacedObject& o) {
+        const auto found = sights.find(o.id);
+        return found != sights.end() ? std::optional(found->second) : std::nullopt;
+    });
+    simulation::import_item_setups(&world, world_model->item_setups);
     simulation::import_scenery(&world, world_model->objects, [&](const save::model::PlacedObject& o) {
         const auto found = scenery.find(o.id);
         return found != scenery.end() ? found->second : 0.0f;

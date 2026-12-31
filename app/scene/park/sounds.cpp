@@ -804,6 +804,7 @@ namespace rct3::scene::park
         std::ranges::sort(flat_rides, { }, &HeardRide::distance);
         usize rides_ranked = 0;
         usize scenery_ranked = 0;
+        constexpr usize kNoMotion = std::numeric_limits<usize>::max();            // Has no script, so nothing sounds
         constexpr units::Seconds kWhole { std::numeric_limits<f32>::infinity() }; // Past every step of a script
         for (usize i = 0; i < flat_rides.size(); ++i)
         {
@@ -817,9 +818,11 @@ namespace rct3::scene::park
                 playing = rct3::park::flat_ride_motion(flat_rides[i].model->animation_seconds, 0, 0, false, scene->park_clock + scene->objects[boned.object.value].motion_time.value);
             if (scenery && flat_rides[i].model->category == std::to_underlying(rct3::park::ItemCategory::RideEvent))
             {
-                // Silent at rest: past the last of its motions, so its script begins as a train sets it off.
+                // Silent at rest, and its script begins as a train sets it off.
                 const auto into = simulation::event_motion(&r, scene->objects[boned.object.value].id);
-                playing = into ? rct3::park::MotionAt { 0, into->value } : rct3::park::MotionAt { std::numeric_limits<usize>::max(), 0 };
+                playing = { .motion = kNoMotion };
+                if (into)
+                    playing = { 0, into->value };
             }
             const std::pair key { boned.ride, scenery ? usize { boned.object.value } : usize { } };
             // A second part of a ride already heard in this update is heard afresh and then forgotten: only the first is kept.

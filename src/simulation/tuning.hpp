@@ -371,8 +371,9 @@ namespace rct3::simulation::tuning
         units::Share settled { 0.4f };     ///< Chosen by eye: nausea past which they are too queasy to think so
         units::Share headroom { 0.05f };   ///< Chosen by eye: how far under the wildest they like it must stay
         units::Share sure_thrill { 0.4f }; ///< Chosen by eye: excitement from which they always do; under it the likelier the more
-        /// Of a rider naming what an event of its own kind shows rather than calling it an event: 102 of 840 thoughts in saves.
-        units::Chance names_event { 0.12 };
+        /// Of a rider naming what an event of its own kind shows rather than calling it an event: 61 of 481
+        /// thoughts about such events in saves, each rider's counted once.
+        units::Chance names_event { 0.13 };
     };
 
     /// Litter and bins.

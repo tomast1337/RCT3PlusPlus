@@ -4,6 +4,7 @@
 #include "simulation/components.hpp"
 #include "simulation/day_clock.hpp"
 #include "simulation/guests.hpp"
+#include "simulation/ride_events.hpp"
 #include "simulation/systems.hpp"
 
 #include <doctest/doctest.h>
@@ -53,6 +54,18 @@ TEST_CASE("guests in the park come over with their needs turned the other way up
     CHECK(world.registry.get<simulation::Wallet>(e).cash.value == 1500);
     CHECK(world.registry.get<simulation::Wallet>(e).bank.value == 9000);
     CHECK(world.registry.get<simulation::Wallet>(e).spent_rides.value == 400);
+}
+
+TEST_CASE("guests' saved thoughts about a ride event are about the event standing as the object they name")
+{
+    simulation::SimWorld world;
+    const entt::entity event = world.registry.create();
+    world.registry.emplace<simulation::RideEvent>(event, simulation::RideEvent { .object = 50 });
+    save::model::PeopleModel people;
+    people.guests.emplace_back().person.thoughts[0] = { .about = { 50 }, .id = 80, .time = 100.0f };
+    const auto guests = simulation::import_guests(&world, &people);
+    CHECK(simulation::keep_saved_thoughts(&world, &people, guests, 124) == 1);
+    CHECK(world.registry.get<simulation::Thoughts>(guests[0]).recent[0].about == event);
 }
 
 TEST_CASE("guests keep the thoughts the park lists for them, about the attractions they name, as long ago as had")

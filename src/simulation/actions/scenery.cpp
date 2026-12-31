@@ -14,6 +14,7 @@
 #include "simulation/import_park.hpp"
 #include "simulation/item_setup.hpp"
 #include "simulation/park/finance.hpp"
+#include "simulation/ride_events.hpp"
 
 #include <algorithm>
 #include <utility>
@@ -127,6 +128,9 @@ namespace rct3::simulation::actions
                 }
             for (const auto [e, bed] : r.view<const FlowerBed>().each())
                 if (bed.object == o->id)
+                    gone.push_back(e);
+            for (const auto [e, event] : r.view<const RideEvent>().each())
+                if (event.object == o->id)
                     gone.push_back(e);
             r.destroy(gone.begin(), gone.end());
             std::erase_if(world->bins, [&](const save::model::BinState& b) { return b.object_ref == o->id; });

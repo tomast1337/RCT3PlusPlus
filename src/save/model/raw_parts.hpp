@@ -21,11 +21,17 @@
 #include "save/value.hpp"
 
 #include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
 namespace rct3::save::model
 {
+
+    /// The classes of the parts that ride events are read from (simulation/ride_events.hpp).
+    inline constexpr std::string_view kRideEventClass = "RideEventBehaviour";
+    inline constexpr std::string_view kTrackPieceClass = "TrackPiece";
+    inline constexpr std::string_view kRideEventTriggers = "RideEventTriggers"; ///< The track piece's list of events it sets off
 
     /// An id of an object of the original park, 0 for none.
     struct RawRef

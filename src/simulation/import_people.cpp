@@ -8,6 +8,7 @@
 #include "simulation/guests.hpp"
 #include "simulation/park/state.hpp"
 #include "simulation/parties.hpp"
+#include "simulation/ride_events.hpp"
 #include "simulation/rides.hpp"
 #include "simulation/souvenirs.hpp"
 #include "simulation/systems.hpp"
@@ -151,10 +152,12 @@ namespace rct3::simulation
     usize keep_saved_thoughts(SimWorld* world, const save::model::PeopleModel* people, std::span<const entt::entity> guests, f32 clock_now)
     {
         entt::registry& r = world->registry;
-        std::unordered_map<u64, entt::entity> attractions;
+        std::unordered_map<u64, entt::entity> subjects;
         for (const auto [e, attraction] : r.view<const Attraction>().each())
             if (attraction.saved != 0)
-                attractions.emplace(attraction.saved, e);
+                subjects.emplace(attraction.saved, e);
+        for (const auto [e, event] : r.view<const RideEvent>().each())
+            subjects.emplace(event.object, e);
         const f32 now = static_cast<f32>(world->tick) * kTickSeconds;
         usize kept = 0;
         for (usize i = 0; i < people->guests.size() && i < guests.size(); ++i)
@@ -166,9 +169,9 @@ namespace rct3::simulation
             {
                 if (t.empty() || !t.time)
                     continue;
-                const auto about = attractions.find(t.about.id);
+                const auto about = subjects.find(t.about.id);
                 const f32 ago = std::max(0.0f, clock_now - *t.time) / park::kCalendarUnitsPerHour * kSecondsPerHour;
-                thoughts.recent.push_back({ .kind = static_cast<ThoughtKind>(t.id), .about = about != attractions.end() ? about->second : entt::null, .time = { now - ago }, .variant = static_cast<u32>(t.variant) });
+                thoughts.recent.push_back({ .kind = static_cast<ThoughtKind>(t.id), .about = about != subjects.end() ? about->second : entt::null, .time = { now - ago }, .variant = static_cast<u32>(t.variant) });
             }
             // Newest first, as thought; `had` stays at none, so the park's lists do not take them in again as new.
             std::ranges::stable_sort(thoughts.recent, std::ranges::greater { }, [](const Thought& t) { return t.time.value; });

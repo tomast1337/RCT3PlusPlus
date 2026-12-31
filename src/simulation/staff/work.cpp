@@ -436,10 +436,10 @@ namespace rct3::simulation::staff
                     for (const auto [g, needs, mood, visitor] : r.view<const Needs, const Mood, const Visitor>(entt::exclude<Left>).each())
                     {
                         ++guests;
-                        hungry.guests += needs.hunger.value >= kTuning.needs.want.value ? 1 : 0;
-                        thirsty.guests += needs.thirst.value >= kTuning.needs.want.value ? 1 : 0;
+                        hungry.guests += needs.hunger.value >= kTuning.needs.seek.value ? 1 : 0;
+                        thirsty.guests += needs.thirst.value >= kTuning.needs.seek.value ? 1 : 0;
                         tired.guests += mood.energy.value < kTuning.facilities.tired.value ? 1 : 0;
-                        bursting.guests += needs.bladder.value >= kTuning.needs.want.value ? 1 : 0;
+                        bursting.guests += needs.bladder.value >= kTuning.needs.seek_toilet.value ? 1 : 0;
                     }
                     const auto most = std::ranges::max_element(wanting, { }, &Wanting::guests);
                     if (static_cast<f32>(most->guests) > kTuning.inspector.crowd.value * static_cast<f32>(guests) && std::ranges::count(wanting, most->guests, &Wanting::guests) == 1)

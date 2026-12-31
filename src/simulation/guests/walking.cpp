@@ -231,7 +231,12 @@ namespace rct3::simulation::guests
                     break;
                 // Hungry, thirsty or in need of a toilet, they go only once it is worse; what comes after may still do.
                 const bool eats = !want.cold && (want.product == Product::Food || want.product == Product::Drink);
-                if (want.need < (eats ? kTuning.needs.seek.value : want.product == Product::Toilet ? kTuning.needs.seek_toilet.value : 0.0f))
+                units::Share sets_out { };
+                if (eats)
+                    sets_out = kTuning.needs.seek;
+                else if (want.product == Product::Toilet)
+                    sets_out = kTuning.needs.seek_toilet;
+                if (want.need < sets_out.value)
                     continue;
                 if (want.cold)
                 {

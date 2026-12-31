@@ -161,6 +161,18 @@ TEST_CASE("a guest sets out for food, a drink or a toilet, and says so, once the
         }
 }
 
+TEST_CASE("a guest too little hungry to set out for food still goes for what they need less")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 6, 0 });
+    const auto food = park.shop("Food", Product::Food, { 0, 0 }, 100);
+    const auto aid = park.shop("First aid", Product::FirstAid, { 6, 0 }, 0);
+    park.guest({ 3, 0 }, { .hunger = 0.65f, .nausea = 0.6f });
+    auto& r = park.world().registry;
+    CHECK(park.run_until([&] { return r.get<Attraction>(aid).customers == 1; }, 60));
+    CHECK(r.get<Attraction>(food).customers == 0);
+}
+
 TEST_CASE("one of a party too little hungry to set out buys where the others go")
 {
     Sandbox park;

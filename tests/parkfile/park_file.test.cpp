@@ -7,6 +7,7 @@
 #include "simulation/animals.hpp"
 #include "simulation/component_tags.hpp"
 #include "simulation/components.hpp"
+#include "simulation/crowds.hpp"
 #include "simulation/fingerprint.hpp"
 #include "simulation/guest_edits.hpp"
 #include "simulation/guests.hpp"
@@ -462,4 +463,46 @@ TEST_CASE("a list is not believed longer than the bytes left could hold of its s
     CHECK(parkfile::detail::least_size<Big>() == 512);
     CHECK(parkfile::detail::least_size<std::vector<Big>>() == 4);
     CHECK(parkfile::detail::least_size<std::optional<Big>>() == 1);
+}
+
+TEST_CASE("a link to an entity of the wrong kind, an enumeration past its values or a tile past the paths is refused")
+{
+    // A park whose values the writer takes as they are, each damaged in turn; read back in place, over its own paths.
+    simulation::Sandbox park(random::Seed { 5 });
+    park.path({ 0, 0 }, { 5, 0 });
+    const entt::entity leader = park.guest({ 1, 0 });
+    const entt::entity other = park.guest({ 2, 0 });
+    const auto members = std::vector<entt::entity> { leader, other };
+    const entt::entity party = park.party(&members);
+    auto& r = park.world().registry;
+    const auto good = parkfile::write_park_file(&park.world());
+    const auto refused = [&](std::string_view tag) {
+        const auto bytes = parkfile::write_park_file(&park.world());
+        const auto read = parkfile::read_park_file(bytes, &park.world());
+        REQUIRE_FALSE(read);
+        CHECK(read.error().contains(tag));
+        REQUIRE(parkfile::read_park_file(good, &park.world()));
+    };
+    REQUIRE(parkfile::read_park_file(good, &park.world()));
+    SUBCASE("a guest's party that is a guest")
+    {
+        r.get<simulation::Member>(other).party = other;
+        refused("MEMB");
+    }
+    SUBCASE("a party's leader that is the party")
+    {
+        r.get<simulation::Party>(party).leader = party;
+        refused("PRTY");
+    }
+    SUBCASE("a show move past the last")
+    {
+        // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange): the damage under test
+        r.emplace_or_replace<simulation::Show>(leader, simulation::Show { .moves = { static_cast<simulation::ShowMove>(200) } });
+        refused("SHOW");
+    }
+    SUBCASE("a guest walking from a tile the paths do not have")
+    {
+        r.get<simulation::Stride>(leader).from = simulation::NodeId { 9999 };
+        refused("STRD");
+    }
 }

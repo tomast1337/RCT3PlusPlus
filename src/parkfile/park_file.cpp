@@ -4,11 +4,13 @@
 #include "core/hash.hpp"
 #include "core/types.hpp"
 #include "parkfile/binary.hpp"
+#include "parkfile/link_kinds.hpp"
 #include "simulation/component_tags.hpp"
 
 #include <array>
 #include <format>
 #include <span>
+#include <string>
 #include <string_view>
 #include <tuple>
 #include <type_traits>
@@ -82,6 +84,87 @@ namespace rct3::parkfile
                     *e = entt::null;
             });
             return copy;
+        }
+
+        /// Whether enumeration value `V` has a name: the compiler spells a named one by its name, any other as a cast.
+        template<auto V> consteval bool named()
+        {
+            const std::string_view function = __PRETTY_FUNCTION__;
+            return function[function.find("V = ") + 4] != '(';
+        }
+
+        /// The values of `E` looked at for a name: every one of a one-byte enumeration; of a wider one, the 1152 from
+        /// -128 when signed, else from 0.
+        // shortcut: a wider enumeration's names past 1151 (1023 when signed) are refused; widen when one has them.
+        template<typename E> inline constexpr i64 kFirstLooked = std::is_signed_v<std::underlying_type_t<E>> ? -128 : 0;
+        template<typename E> inline constexpr auto kNamed = []<usize... I>(std::index_sequence<I...>) { return std::array { named<static_cast<E>(kFirstLooked<E> + static_cast<i64>(I))>()... }; }(std::make_index_sequence<sizeof(E) == 1 ? 256 : 1152> { });
+
+        /// What a value read is checked against, and the first thing wrong found in it.
+        struct Checked
+        {
+            const entt::registry* registry = nullptr;
+            usize nodes = 0;                 ///< The path tiles; none, places on them go unchecked
+            entt::entity owner = entt::null; ///< Whose component is checked; none for a park-wide value
+            std::string fault { };
+        };
+
+        template<typename T> void check_value(const T* value, Checked* c);
+
+        /// Checks `member` of `owner`, and that each entity it names has what kLinkKinds says the link needs.
+        template<typename T, typename M> void check_member(const T* owner, const M* member, Checked* c)
+        {
+            const auto follow = [&]<typename L>(L) {
+                if (static_cast<const void*>(&(owner->*L::member)) != static_cast<const void*>(member))
+                    return;
+                each_entity(member, [&](const entt::entity* e) {
+                    if (c->fault.empty() && !L::has(c->registry, *e, c->owner))
+                        c->fault = std::format("names entity {}, which is not of the kind the link needs", entt::to_integral(*e));
+                });
+            };
+            std::apply([&](auto... link) { (follow(link), ...); }, kLinkKinds<T>);
+            check_value(member, c);
+        }
+
+        /// Finds in `value` an enumeration that is none of its values, or a path tile the park does not have.
+        template<typename T> void check_value(const T* value, Checked* c)
+        {
+            if (!c->fault.empty())
+                return;
+            // Any value goes in these: a thought is numbered as the original numbers them, of which only some are named.
+            if constexpr (std::same_as<T, entt::entity> || std::same_as<T, std::byte> || std::same_as<T, simulation::ThoughtKind> || std::same_as<T, std::vector<bool>>)
+                return;
+            else if constexpr (std::is_enum_v<T>)
+            {
+                const i64 stored = static_cast<i64>(std::to_underlying(*value));
+                const i64 at = stored - kFirstLooked<T>;
+                if (at < 0 || at >= static_cast<i64>(kNamed<T>.size()) || !kNamed<T>[static_cast<usize>(at)])
+                    c->fault = std::format("{} is not one of its values", stored);
+            }
+            else if constexpr (std::same_as<T, simulation::NodeId>)
+            {
+                if (c->nodes > 0 && value->value >= c->nodes)
+                    c->fault = std::format("names path tile {} of {}", value->value, c->nodes);
+            }
+            else if constexpr (Scalar<T> || std::same_as<T, std::string> || IsGlm<T>::value || IsBitset<T>::value || IsQuat<T>::value || IsId<T>::value || std::same_as<T, std::monostate>)
+                return;
+            else if constexpr (IsVector<T>::value || IsArray<T>::value)
+            {
+                for (const auto& item : *value)
+                    check_value(&item, c);
+            }
+            else if constexpr (IsOptional<T>::value)
+            {
+                if (*value)
+                    check_value(&**value, c);
+            }
+            else if constexpr (IsVariant<T>::value)
+                std::visit([&](const auto& held) { check_value(&held, c); }, *value);
+            else
+            {
+                const auto& [... members] = *value;
+                // NOLINTNEXTLINE(clang-analyzer-core.CallAndMessage): the analyzer loses track of structured binding packs
+                (check_member(value, &members, c), ...);
+            }
         }
 
         template<typename T> void write_component(Writer* w, const entt::registry* registry, std::string_view tag)
@@ -285,8 +368,6 @@ namespace rct3::parkfile
         // Every entity a value names is none or one in the park, so the park never runs on one that is not. A link
         // to one the park made and destroyed, which files written before links were dropped on save may hold,
         // becomes none; one to an entity the park never made means the file is damaged.
-        // shortcut: not checked that it is of the kind the value means (a party's leader a guest), nor that enums
-        // and places in lists are in range; add those checks per component if damaged files that pass this turn up.
         entt::registry& r = world->registry;
         const auto& made = r.storage<entt::entity>();
         std::expected<void, std::string> result;
@@ -310,6 +391,43 @@ namespace rct3::parkfile
                 repair(name(&t.tag), value);
         };
         std::apply([&](auto... t) { (park_value(t), ...); }, simulation::kParkValues);
+        if (!result)
+            return result;
+
+        // Then each entity has what its components come with, each link names an entity of the kind the park takes it
+        // for, each enumeration is one of its values and each path tile is one of the park's, so the park never reads
+        // a component that is not there, or past a list or a table.
+        Checked checked { .registry = &r, .nodes = world->paths.nodes().size() };
+        const auto check_component = [&]<typename T>(simulation::Tagged<T> t) {
+            for (const entt::entity e : r.view<const T>())
+                if (result && !kComesWith<T>.on(&r, e))
+                    result = std::unexpected(std::format("{}: entity {} lacks what the component comes with", name(&t.tag), entt::to_integral(e)));
+            if constexpr (!std::is_empty_v<T>)
+                for (const auto [e, value] : r.view<const T>().each())
+                {
+                    checked.owner = e;
+                    check_value(&value, &checked);
+                    if (result && !checked.fault.empty())
+                        result = std::unexpected(std::format("{}: entity {}'s {}", name(&t.tag), entt::to_integral(e), checked.fault));
+                }
+        };
+        std::apply([&](auto... t) { (check_component(t), ...); }, simulation::kComponents);
+        const auto check_park_value = [&]<typename T>(simulation::Tagged<T> t) {
+            if (const auto* value = r.ctx().find<T>(); value != nullptr && result)
+            {
+                checked.owner = entt::null;
+                check_value(value, &checked);
+                if (!checked.fault.empty())
+                    result = std::unexpected(std::format("{}: {}", name(&t.tag), checked.fault));
+            }
+        };
+        std::apply([&](auto... t) { (check_park_value(t), ...); }, simulation::kParkValues);
+        if (const auto links = world->paths.links(); result)
+        {
+            check_value(&links, &checked);
+            if (!checked.fault.empty())
+                result = std::unexpected(std::format("PLNK: {}", checked.fault));
+        }
         return result;
     }
 

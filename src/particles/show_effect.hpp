@@ -179,6 +179,15 @@ namespace rct3::particles
     /// The drawing in a laser drawing file.
     [[nodiscard]] std::expected<LaserDrawing, ShowEffectError> read_laser_drawing(std::span<const std::byte> data);
 
+    /// `jet` as a water jet file, laid out as the shipped ones are: each timeline in 20 slots, or as many as it has
+    /// points, and Type 1. Writing and reading a file again gives back the same jet.
+    [[nodiscard]] std::expected<std::vector<std::byte>, ShowEffectError> write_water_jet(const JetPattern* jet);
+    /// `laser` as a laser file, with its drawings; a colour timeline gets a point wherever any of its channels has
+    /// one. Its timelines move with its duration in the designer.
+    [[nodiscard]] std::expected<std::vector<std::byte>, ShowEffectError> write_laser(const Laser* laser);
+    /// `drawing` as a laser drawing file: its points in 1022 slots, or as many as it has, and a blank preview.
+    [[nodiscard]] std::expected<std::vector<std::byte>, ShowEffectError> write_laser_drawing(const LaserDrawing* drawing);
+
     /// The water jet object `id` of `file` describes, as a park keeps one for a shot; none when it is no water jet.
     [[nodiscard]] std::optional<JetPattern> water_jet_in(const save::SaveFile* file, const save::ObjectIndex* index, u64 id);
     /// The laser object `id` of `file` describes; none when it is no laser.

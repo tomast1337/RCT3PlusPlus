@@ -554,3 +554,84 @@ TEST_CASE("an aim tilts a tube off the way it stands, then turns it round")
         CHECK(glm::abs(glm::determinant(turned)) == doctest::Approx(1));
     }
 }
+
+TEST_CASE("a water jet written to a file reads back the same")
+{
+    const JetPattern jet {
+        .name = "Arc",
+        .seconds = 4,
+        .pressure = { .times = { 0.0f, 0.5f, 1.0f }, .values = { 2.0f, 12.0f, 2.0f } },
+        .elevation = { .times = { 0.25f }, .values = { -0.5f } },
+        .widening = { .times = { 0.0f }, .values = { 1.0f } },
+        .colour = { Curve { .times = { 0.0f }, .values = { 1.0f } }, Curve { .times = { 0.0f }, .values = { 0.0f } }, Curve { .times = { 0.0f }, .values = { 0.0f } }, Curve { .times = { 0.0f }, .values = { 1.0f } } },
+    };
+    const auto bytes = write_water_jet(&jet);
+    REQUIRE(bytes);
+    const auto read = read_water_jet(*bytes);
+    REQUIRE(read);
+    CHECK(read->name == "Arc");
+    CHECK(read->seconds == 4);
+    CHECK(read->pressure.times == jet.pressure.times);
+    CHECK(read->pressure.values == jet.pressure.values);
+    CHECK(read->elevation.times == jet.elevation.times);
+    CHECK(read->colour[0].values == std::vector { 1.0f });
+    CHECK(read->colour[1].values == std::vector { 0.0f });
+    CHECK(write_water_jet(&*read) == bytes);
+}
+
+TEST_CASE("a laser written to a file reads back the same, with its drawings")
+{
+    Laser laser {
+        .name = "Fan",
+        .seconds = 8,
+        .look = LaserLook::Plane,
+        .beams = 12,
+        .power = 150,
+        .trail_seconds = 0.5f,
+        .drawing_scale = 10,
+        .elevation = { .times = { 0.0f, 1.0f }, .values = { 0.25f, 1.0f } },
+        .spin = { .times = { 0.5f }, .values = { 3.0f } },
+        .width = { .times = { 0.0f }, .values = { 1.5f } },
+        .drawings = { { .seconds = 2, .points = { { .at = { 1.0f, 2.0f } }, { .at = { 5.0f, 2.0f }, .lit = true } } } },
+    };
+    // Two channels keyed at different times: each gets a point at both.
+    laser.colour = { Curve { .times = { 0.0f }, .values = { 1.0f } }, Curve { .times = { 0.0f, 1.0f }, .values = { 0.0f, 1.0f } }, Curve { .times = { 0.0f }, .values = { 0.0f } }, Curve { .times = { 0.0f }, .values = { 1.0f } } };
+    const auto bytes = write_laser(&laser);
+    REQUIRE(bytes);
+    const auto read = read_laser(*bytes);
+    REQUIRE(read);
+    CHECK(read->name == "Fan");
+    CHECK(read->look == LaserLook::Plane);
+    CHECK(read->beams == 12);
+    CHECK(read->power == 150);
+    CHECK(read->trail_seconds == 0.5f);
+    CHECK(read->drawing_scale == 10);
+    CHECK(read->elevation.values == laser.elevation.values);
+    CHECK(read->spin.times == laser.spin.times);
+    CHECK(read->colour[0].times == std::vector { 0.0f, 1.0f });
+    CHECK(read->colour[0].values == std::vector { 1.0f, 1.0f });
+    CHECK(read->colour[1].values == std::vector { 0.0f, 1.0f });
+    REQUIRE(read->drawings.size() == 1);
+    CHECK(read->drawings[0].seconds == 2);
+    REQUIRE(read->drawings[0].points.size() == 2);
+    CHECK(read->drawings[0].points[1].at == glm::vec2(5.0f, 2.0f));
+    CHECK(read->drawings[0].points[1].lit);
+    CHECK(write_laser(&*read) == bytes);
+}
+
+TEST_CASE("a laser drawing written to a file reads back its points, in the shipped number of slots")
+{
+    const LaserDrawing drawing { .seconds = 1.5f, .points = { { .at = { 0.0f, 0.0f } }, { .at = { 3.0f, 4.0f }, .lit = true }, { .at = { 6.0f, 0.0f }, .lit = true } } };
+    const auto bytes = write_laser_drawing(&drawing);
+    REQUIRE(bytes);
+    const auto file = rct3::save::read_save(*bytes);
+    REQUIRE(file);
+    CHECK(file->has_checksum);
+    const auto read = read_laser_drawing(*bytes);
+    REQUIRE(read);
+    CHECK(read->seconds == 1.5f);
+    REQUIRE(read->points.size() == 3);
+    CHECK(read->points[1].at == glm::vec2(3.0f, 4.0f));
+    CHECK(read->points[1].lit);
+    CHECK(!read->points[0].lit);
+}

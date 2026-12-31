@@ -1460,7 +1460,9 @@ namespace rct3::scene::park
                     // entities: the rides by their saved ids, the people by the entities they were saved as.
                     if (*saved && !(*saved)->world.empty() && kept != nullptr)
                     {
-                        if (const auto check = parkfile::read_park_file((*saved)->world); !check)
+                        // Read first over the park's own paths, as below, so the places on them are checked too.
+                        simulation::SimWorld trial { .paths = scene->sim.paths };
+                        if (const auto check = parkfile::read_park_file((*saved)->world, &trial); !check)
                             log.warning("the simulated park kept: {}; it is made again from the rest of the save", check.error());
                         else
                         {

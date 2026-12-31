@@ -27,7 +27,8 @@
 // Records name only entities in use. A reader skips chunks whose tag it does not know, so newer files with extra
 // chunks still load; it refuses a chunk whose version it does not read, or whose layout differs from its own, and
 // a file whose version is newer than its own, whose checksum does not match, or whose values name an entity that is
-// not in it. Writing what was read gives the same bytes.
+// not in it or lacks what the link to it needs (link_kinds.hpp), hold an enumeration that is none of its values, or
+// name a path tile the world it is read into does not have. Writing what was read gives the same bytes.
 //
 // A park the player saves uses this container with chunks of its own, and keeps one of these inside; see
 // saved_park.hpp.
@@ -54,7 +55,8 @@ namespace rct3::parkfile
 
     [[nodiscard]] std::vector<std::byte> write_park_file(const simulation::SimWorld* world);
 
-    /// The world `bytes` hold, or why they do not hold one.
+    /// The world `bytes` hold, or why they do not hold one. It has no paths, so the places on them it names go unchecked:
+    /// read into a world with the paths before stepping it.
     [[nodiscard]] std::expected<simulation::SimWorld, std::string> read_park_file(std::span<const std::byte> bytes);
 
     /// Puts the entities, park-wide values, run and path links `bytes` hold into `world` in place of its own,

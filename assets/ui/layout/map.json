@@ -1,11 +1,27 @@
 {
   "about": "The park's map window.",
+  "templates": {
+    "map_legend_row": {
+      "about": "A row of the map's legend, a layer, beside its swatch; needs label text; binds text.",
+      "kind": "group",
+      "size": [0, 20],
+      "children": [
+        { "kind": "label", "name": "text", "text": { "bind": "text" }, "place": { "anchors": [0, 0, 1, 1], "offsets": [24, 0, 0, 0] } }
+      ]
+    }
+  },
   "map.window": {
-    "about": "Map window; the map goes where widget map is, the legend in the room on its right.",
+    "about": "Map window; the map goes where widget map is, the legend's rows in group legend on its right.",
     "kind": "group",
     "size": [619, 438],
     "children": [
-      { "kind": "spacer", "name": "map", "place": { "anchors": [0, 0, 1, 1], "offsets": [0, 0, -178, 0] } }
+      { "kind": "spacer", "name": "map", "place": { "anchors": [0, 0, 1, 1], "offsets": [0, 0, -178, 0] } },
+      {
+        "kind": "group",
+        "name": "legend",
+        "rows": { "use": "map_legend_row", "bind": "map.layers", "group": { "bind": "starts_group", "gap": 8 } },
+        "place": { "anchors": [1, 0, 1, 1], "offsets": [-170, 0, 0, 0] }
+      }
     ]
   }
 }

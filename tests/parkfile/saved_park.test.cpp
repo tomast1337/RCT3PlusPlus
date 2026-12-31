@@ -532,10 +532,14 @@ TEST_CASE("a save keeps a ride's low friction tick, a stall thought's item, a ka
     ride.base.raw_fixable_flags = 4;
     ride.options.departure_interval = 20;
     ride.car_light_colours = save::model::RideColours { 7, 18, 28 };
-    ride.track.emplace().pieces.emplace_back().tunnel_light_colour = -63744; // Red
+    save::model::TrackPiece& piece = ride.track.emplace().pieces.emplace_back();
+    piece.tunnel_light_colour = -63744; // Red
+    piece.raw_spiral_lift_distance = 4.25f;
     save::model::Train& kart = ride.trains.emplace_back();
     kart.racing = save::model::Train::Racing { .coming_in_row = 1, .raw_slow_on_corner_timer = 0.25f, .raw_stationary_timer = 2 };
     kart.raw_wide_water = std::array<f32, 6> { 1, 0.5f, 0.25f, 0.125f, -1, 2 };
+    kart.raw_reversed = true;
+    kart.cars.emplace_back().raw_water_waves = { 1, 0.5f, 0.25f };
     park.rides.stalls.back().thoughts = { { .guest = 6, .thought = 26, .time = 12, .variant = 0, .about = 301 } };
 
     const auto read = parkfile::read_saved_park(parkfile::write_saved_park(&park));
@@ -547,10 +551,13 @@ TEST_CASE("a save keeps a ride's low friction tick, a stall thought's item, a ka
     CHECK(back.options.departure_interval == 20);
     CHECK(back.car_light_colours == ride.car_light_colours);
     CHECK(back.track->pieces.at(0).tunnel_light_colour == -63744);
+    CHECK(back.track->pieces[0].raw_spiral_lift_distance == std::optional(4.25f));
     REQUIRE(back.trains.at(0).racing);
     CHECK(back.trains[0].racing->coming_in_row == std::optional<u8>(1));
     CHECK(back.trains[0].racing->raw_stationary_timer == 2);
     CHECK(back.trains[0].raw_wide_water == kart.raw_wide_water);
+    CHECK(back.trains[0].raw_reversed);
+    CHECK(back.trains[0].cars.at(0).raw_water_waves == kart.cars[0].raw_water_waves);
     CHECK(read->rides.stalls.back().thoughts.at(0).about == 301);
     // And again, the same.
     CHECK(parkfile::write_saved_park(&*read) == parkfile::write_saved_park(&park));

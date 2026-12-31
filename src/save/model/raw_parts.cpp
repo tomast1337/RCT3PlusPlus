@@ -21,7 +21,7 @@ namespace rct3::save::model
         struct KeptClass
         {
             std::string_view name;
-            std::array<std::string_view, 2> only { };
+            std::array<std::string_view, 5> only { };
             std::string_view unless_same_as { }; ///< A field the first of `only` is not kept while it equals
         };
 
@@ -48,13 +48,18 @@ namespace rct3::save::model
             KeptClass { "FountainGroup" },
             KeptClass { "JFDisplay_" },
             KeptClass { "PathFountainBehaviour" },
-            // The structure clipboard and rides' scenery selections, toys, cars' water tanks, fake queues, camera
+            // The structure clipboard and rides' scenery selections, toys, cars' water tanks and particle effects, fake queues, camera
             // flights.
             KeptClass { "SavedSelection" },
             KeptClass { "WildAnimalItem" },
-            KeptClass { "RideCarInstance", { "NumTanks", "WaterTanks" } },
+            KeptClass { "RideCarInstance", { "NumTanks", "WaterTanks", "RCParticles" } },
             KeptClass { "FakeQueueLine" },
             KeptClass { "FlyingCameraRoute" },
+            // Placed items' own texture maps, photo spots' views, and which animals a viewing gallery looks at from
+            // where.
+            KeptClass { "IEUVProvider" },
+            KeptClass { "VistaPointBehaviour" },
+            KeptClass { "ViewingGalleryInstance", { "AnimalViewingSlots", "SpeciesNearby", "StartRow", "StartCol", "GalleryDirection" } },
             // The colours of a placed item's lights; the same as its own colours on most items.
             KeptClass { "SceneryItem", { "LightFlexiColourField" }, "FlexiColourField" },
         };

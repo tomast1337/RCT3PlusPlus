@@ -1116,3 +1116,36 @@ TEST_CASE("a racing kart keeps the row it has made up its mind to park in, and a
     CHECK_FALSE(trains[0].raw_wide_water);
     CHECK(trains[2].raw_wide_water == std::optional(std::array<f32, 6> { 1, 0.5f, 0.25f, 0.125f, -1, 2 }));
 }
+
+TEST_CASE("a train, its cars and a spiral lift piece keep the values kept for later")
+{
+    Schema schema = ride_schema();
+    schema.classes["RideTrainInstance"].push_back(attr_u32("Flags"));
+    schema.classes["RideTrainInstance"].push_back(flag("Reversed"));
+    schema.classes["RideTrainInstance"].push_back(attr_i32("WhichRideCarSIVVariant"));
+    schema.classes["RideCarInstance"].push_back(attr_u32("Flags"));
+    schema.classes["RideCarInstance"].push_back(vec3("TrackWaterWaveFactors"));
+    schema.classes["TrackPiece"].push_back(attr_f32("SpiralLiftHillDistance"));
+    auto objs = basic_track(kStale, kStale);
+    objs[0].refs("Trains", { 50 });
+    objs[5].f("SpiralLiftHillDistance", 4.25f); // Piece kB; kA keeps none
+    objs[4].f("SpiralLiftHillDistance", -1);
+    Obj t { "RideTrainInstance", 50, { } };
+    t.r("TrackedRideInstance", kRide).refs("Cars", { 60 }).u("Flags", 3).b("Reversed", true).i("WhichRideCarSIVVariant", 1);
+    Obj c { "RideCarInstance", 60, { } };
+    c.r("RideTrainInstance", 50).i("NCars", 1).u("Flags", 129).raw("TrackWaterWaveFactors", Bytes().put_f32(1).put_f32(0.5f).put_f32(0.25f));
+    objs.push_back(t);
+    objs.push_back(c);
+    const auto w = build(&schema, objs);
+    const Train& train = w->model.rides.at(0).trains.at(0);
+    CHECK(train.raw_flags == 3);
+    CHECK(train.raw_reversed);
+    CHECK(train.raw_car_variant == 1);
+    REQUIRE(train.cars.size() == 1);
+    CHECK(train.cars[0].raw_flags == 129);
+    CHECK(train.cars[0].raw_water_waves == std::array<f32, 3> { 1, 0.5f, 0.25f });
+    const auto& pieces = w->model.rides[0].track->pieces;
+    REQUIRE(pieces.size() == 3);
+    CHECK_FALSE(pieces[0].raw_spiral_lift_distance);
+    CHECK(pieces[1].raw_spiral_lift_distance == std::optional(4.25f));
+}

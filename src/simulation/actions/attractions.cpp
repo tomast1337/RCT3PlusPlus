@@ -2,6 +2,7 @@
 #include "simulation/actions/attractions.hpp"
 
 #include "park/attraction_objects.hpp"
+#include "park/build_catalogue.hpp"
 #include "park/demolish_refund.hpp"
 #include "park/ground/holds.hpp"
 #include "park/path/clearance.hpp"
@@ -226,10 +227,10 @@ namespace rct3::simulation::actions
             stall.base = std::move(base);
             stall.base.symbol = std::format("{}:sta", item.symbol);
             stall.base.name = rct3::park::ride::numbered_name(world->rides.stalls, stall.base.symbol);
-            // Everything its kind sells, each named after its item.
+            // Everything its kind sells that the park has invented, each named after its item.
             // shortcut: at the stall's own price for it; the game lowers a price over what guests would pay,
             // cap it so once carried items' price limits are read.
-            for (const rct3::park::BuildItem::Goods& g : item.goods)
+            for (const rct3::park::BuildItem::Goods& g : rct3::park::BuildOffer(&world->model.content).goods(&item))
                 stall.items.push_back({ .kind_symbol = std::format("{}:cid", g.item), .price = { g.price }, .name = "%ME%" });
             // And the extras those take, at the usual amount, on none of them yet.
             rct3::park::ride::offer_extras(&stall, world->carried.items);

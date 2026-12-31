@@ -87,13 +87,18 @@ namespace rct3::scene::park::frame
         return item != catalogue.end() ? std::optional(static_cast<usize>(item - catalogue.begin())) : std::nullopt;
     }
 
-    std::string_view content_name(const save::model::ParkModel* park_model, const BuildMenus* build, const ParkFootpaths* footpaths, u64 id)
+    std::string_view content_name(const save::model::ParkModel* park_model, const BuildMenus* build, const ParkFootpaths* footpaths, const rct3::park::CarriedKinds* carried, u64 id)
     {
         if (const auto item = content_item(park_model, build, id))
             return loaded_items(build)[*item].name_text;
         if (id >= simulation::kTrickResearchIds && id - simulation::kTrickResearchIds < park_model->content.tricks.size())
             return park_model->content.tricks[id - simulation::kTrickResearchIds].name; // A string key, as the show window shows it
         const auto entry = std::ranges::find(park_model->content.entries, id, &save::model::AssetRequirement::id);
+        if (entry != park_model->content.entries.end() && entry->kind == save::model::AssetKind::CarriedItem)
+        {
+            const auto kind = std::ranges::find_if(carried->items, [&](const rct3::park::CarriedKind& k) { return strings::equals_ignoring_case(k.symbol, entry->symbol); });
+            return kind != carried->items.end() ? std::string_view(kind->name_text) : std::string_view { };
+        }
         if (entry == park_model->content.entries.end() || (entry->kind != save::model::AssetKind::PathType && entry->kind != save::model::AssetKind::QueueType))
             return { };
         const auto style = std::ranges::find_if(footpaths->styles, [&](const rct3::park::path::PathStyle& s) { return s.queue == (entry->kind == save::model::AssetKind::QueueType) && strings::equals_ignoring_case(s.name, entry->symbol); });
@@ -116,7 +121,7 @@ namespace rct3::scene::park::frame
             .zero_time = scene->park.zero_time,
             .research = &scene->research,
             .research_left = scene->research_items ? std::optional(std::span<const simulation::ResearchItem>(*scene->research_items)) : std::nullopt,
-            .research_name = [scene](u64 id) { return content_name(&scene->park_model, &scene->build, &scene->footpaths, id); },
+            .research_name = [scene](u64 id) { return content_name(&scene->park_model, &scene->build, &scene->footpaths, &scene->carried, id); },
             .species_name =
                 [scene](std::string_view species) {
                     const auto catalogue = loaded_items(&scene->build);

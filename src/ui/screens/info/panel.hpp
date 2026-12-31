@@ -360,6 +360,9 @@ namespace rct3::ui::screens::info
     public:
         InfoPanel(std::string name, InfoPanelStyle style);
 
+        /// Takes a new look, say from a layout read again, keeping what it shows.
+        void restyle(InfoPanelStyle style);
+
         /// Opens the panel with `tabs`, the one at `picked` open; none when `picked` is past them.
         void show(std::vector<InfoTab> tabs, usize picked);
         void hide();

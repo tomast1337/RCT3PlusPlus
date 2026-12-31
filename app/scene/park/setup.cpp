@@ -1604,7 +1604,20 @@ namespace rct3::scene::park
             if (const auto read = ui::screens::info::read_info_panel(scene->layout, part, &style); !read)
                 return std::unexpected(std::format("layout: {}", read.error()));
             style.raise = std::max(0.0f, skins::over_tool_row(scene->tool_row_edge) - style.margin.y);
-            put(panel, std::make_unique<ui::screens::info::InfoPanel>(std::string(panel), std::move(style)));
+            // One there already takes the new corner and keeps what it shows.
+            if (auto open = root.find_as<ui::screens::info::InfoPanel>(panel))
+                open->restyle(std::move(style));
+            else
+                root.adopt(std::make_unique<ui::screens::info::InfoPanel>(std::string(panel), std::move(style)));
+        }
+        // The drawer is made with the park, behind the bar; read again, it keeps its messages.
+        if (std::ranges::contains(parts, ui::screens::park_view::kMessagesPart))
+        {
+            auto held = ui::screens::park_view::build_message_drawer(scene->layout, strings);
+            if (!held)
+                return std::unexpected(std::format("layout: {}", held.error()));
+            if (auto drawer = root.find_as<ui::screens::park_view::MessageDrawer>(kMessagesName))
+                drawer->take_part(std::move(*held));
         }
         return { };
     }

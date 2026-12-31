@@ -90,10 +90,19 @@ namespace rct3::ui::screens::info
         close_ = &add<widgets::Button>("close", std::string { }, style_.close_icon);
         hide_ = &add<widgets::Button>("hide", std::string { }, style_.hide_icon);
         hide_->icon_scale = 0.5f; // The arrow's picture is twice the band's room
+        visible = false;
+        restyle(style_);
+        set_body_size(0, 0);
+    }
+
+    void InfoPanel::restyle(InfoPanelStyle style)
+    {
+        style_ = std::move(style);
+        close_->icon = style_.close_icon;
+        hide_->icon = style_.hide_icon;
         const f32 close_bottom = info_panel::kCloseBottom + style_.raise;
         close_->placement = style_.left ? bottom_left(info_panel::kCloseRight, close_bottom, info_panel::kCloseSize, info_panel::kCloseSize) : bottom_right(info_panel::kCloseRight, close_bottom, info_panel::kCloseSize, info_panel::kCloseSize);
-        visible = false;
-        set_body_size(0, 0);
+        set_body_size(body_width_, body_height_);
     }
 
     void InfoPanel::show(std::vector<InfoTab> tabs, usize picked)

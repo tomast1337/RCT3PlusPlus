@@ -99,6 +99,8 @@ namespace rct3::ui::screens::park_view
     public:
         /// `held` is what build_message_drawer gave.
         MessageDrawer(std::string name, MessageDrawerStyle style, std::unique_ptr<Widget> held, const StringTable* strings);
+        /// Puts what build_message_drawer gave in place of the drawer's buttons and labels, keeping the messages.
+        void take_part(std::unique_ptr<Widget> held);
 
         /// The messages to show, oldest first. Those with a serial above any shown before are new; the
         /// first call takes all it is given as already seen.

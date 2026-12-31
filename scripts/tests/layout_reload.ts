@@ -50,3 +50,45 @@ expect(back.problem === undefined && back.parts.includes("park.tool_row"), "the 
 await frames(3);
 expect(Math.abs(width() - built_in) < 1e-6, "the tool buttons are as built in");
 await screenshot("built_in_again");
+
+// The message drawer takes its arrows from the file read again, and stays the same drawer.
+const older = () => must(ui.find("messages/older"), "the drawer's older button");
+const older_left = older().left;
+const drawer_left = must(ui.find("messages"), "the message drawer").left;
+const arrows = await ui.reloadLayout({
+    "arrows.json": JSON.stringify({
+        "park.messages": {
+            kind: "group",
+            children: [
+                {
+                    kind: "button",
+                    name: "newer",
+                    skin: "SquareArrowDown",
+                    place: { anchor: "bottom_left", offset: [330, 5], size: 17 },
+                },
+                {
+                    kind: "button",
+                    name: "older",
+                    skin: "SquareArrowUp",
+                    place: { anchor: "bottom_left", offset: [300, 5], size: 17 },
+                },
+            ],
+        },
+    }),
+});
+expect(
+    arrows.problem === undefined && arrows.parts.includes("park.messages"),
+    `the drawer's part was read again: ${arrows.problem}`,
+);
+await frames(3);
+expect(
+    older().left < older_left - 1e-3,
+    `the older arrow moved left, where the file puts it: ${older().left} from ${older_left}`,
+);
+expect(
+    Math.abs(must(ui.find("messages"), "the message drawer").left - drawer_left) < 1e-6,
+    "the drawer stays where it was",
+);
+await ui.reloadLayout({ "arrows.json": "" });
+await frames(3);
+expect(Math.abs(older().left - older_left) < 1e-3, "the older arrow is back");

@@ -166,11 +166,18 @@ namespace rct3::ui::screens::park_view
         , style_(std::move(style))
     {
         tooltip = strings->get(kDragHelp);
+        take_part(std::move(held));
+        set_height(kClosed);
+    }
+
+    void MessageDrawer::take_part(std::unique_ptr<Widget> held)
+    {
+        while (!children().empty())
+            remove(children().front().get());
         while (!held->children().empty())
             adopt(held->remove(held->children().front().get()));
         newer_ = core::as_pointer(find_as<widgets::Button>("newer"));
         older_ = core::as_pointer(find_as<widgets::Button>("older"));
-        set_height(kClosed);
     }
 
     void MessageDrawer::show(std::span<const DrawerMessage> messages)

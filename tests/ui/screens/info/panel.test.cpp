@@ -559,6 +559,20 @@ TEST_CASE("turned the other way, the panel stands in the bottom-left corner with
     CHECK_FALSE(panel.covers({ d.x1 + 40, (d.y0 + d.y1) / 2 }));
 }
 
+TEST_CASE("a new look moves the panel to its corner and keeps what it shows")
+{
+    Fixture f;
+    f.panel->show(three(), 1);
+    f.desktop.update({ });
+    InfoPanelStyle style = game_skins::info_panel_style(&builtin_palette());
+    style.left = true;
+    f.panel->restyle(style);
+    f.desktop.update({ });
+    CHECK(f.panel->showing());
+    CHECK(f.panel->disc().x0 == doctest::Approx(info_panel::kDiscMargin));
+    CHECK(f.desktop.root().find("info/close")->rect().x0 < 500);
+}
+
 TEST_CASE("a page taller than the strip scrolls with the wheel, and its bar shows")
 {
     Fixture f;

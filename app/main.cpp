@@ -84,6 +84,7 @@
 #include "scene/widget_demo.hpp"
 #include "simulation/balloons.hpp"
 #include "simulation/game_speed.hpp"
+#include "simulation/guest_moods.hpp"
 #include "simulation/park/messages.hpp"
 #include "simulation/ratings.hpp"
 #include "simulation/slide_tuning.hpp"
@@ -928,6 +929,21 @@ int main(int argc, char** argv)
                 log.warning("{}: {}", path->string(), parsed.error());
         }
     }
+    // How guests' happiness moves and when they go home: the same, over the built-in values.
+    rct3::simulation::MoodTuning moods = rct3::simulation::builtin_mood_tuning();
+    if (const auto path = user_file(config::UserFile::GuestMoods))
+    {
+        const auto text = config::read_text_file(&*path);
+        if (!text)
+            log.warning("{}", text.error());
+        else if (*text)
+        {
+            if (auto parsed = rct3::simulation::parse_mood_tuning(**text, &moods))
+                moods = *parsed;
+            else
+                log.warning("{}: {}", path->string(), parsed.error());
+        }
+    }
     // The developer windows start hidden; a command shows and hides them.
     bool developer_windows = false;
 
@@ -1219,7 +1235,7 @@ int main(int argc, char** argv)
             device->end_pass();
             device->end_frame();
         };
-        auto loaded = rct3::scene::park::create_park_scene(&*device, &*install, &*front->assets.strings, &front->assets.palette, &layout, &interface_actions, &front->live->options, &path, seed.value_or(rct3::random::fresh_seed()), &ride_ratings, &bird_rates, &crash_tuning, &balloons, report);
+        auto loaded = rct3::scene::park::create_park_scene(&*device, &*install, &*front->assets.strings, &front->assets.palette, &layout, &interface_actions, &front->live->options, &path, seed.value_or(rct3::random::fresh_seed()), &ride_ratings, &bird_rates, &crash_tuning, &balloons, &moods, report);
         const f64 now = window->time();
         if (loaded)
         {

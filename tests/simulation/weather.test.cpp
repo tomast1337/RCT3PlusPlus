@@ -16,19 +16,19 @@
 using namespace rct3::simulation;
 using namespace rct3::simulation::park;
 
-TEST_CASE("rain soaks a guest with nothing over them and spoils their mood, not one under an umbrella")
+TEST_CASE("rain soaks a guest with nothing over them, not one under an umbrella, and takes no happiness from either")
 {
     Sandbox park;
     park.path({ 0, 0 }, { 3, 0 });
     auto& r = park.world().registry;
     r.ctx().emplace<Weather>(Weather { .rain = true });
-    const auto bare = park.guest({ 0, 0 }, { .happiness = 0.8f });
-    const auto covered = park.guest({ 0, 0 }, { .happiness = 0.8f });
+    const auto bare = park.guest({ 0, 0 }, { .happiness = 0.5f });
+    const auto covered = park.guest({ 0, 0 }, { .happiness = 0.5f });
     r.emplace<Umbrella>(covered);
     park.run_seconds(180);
     CHECK(r.get<Mood>(bare).wet.value == doctest::Approx(1));
-    CHECK(r.get<Mood>(bare).happiness.value < 0.8f);
     CHECK(r.get<Mood>(covered).wet.value == 0);
+    CHECK(r.get<Mood>(bare).happiness.value == doctest::Approx(r.get<Mood>(covered).happiness.value));
     // Out of the rain they dry off.
     r.ctx().get<Weather>().rain = false;
     park.run_seconds(300);
@@ -139,18 +139,16 @@ TEST_CASE("guests queueing under cover stay in an open-air ride's queue in the r
     CHECK(r.get<CycleRide>(ride).queue.size() == 3);
 }
 
-TEST_CASE("in a storm guests of any age head home, by day too")
+TEST_CASE("a storm sends no content guest home")
 {
     Sandbox park;
     park.path({ 0, 0 }, { 5, 0 });
     auto& r = park.world().registry;
     r.emplace<ParkGate>(r.create(), ParkGate { park.world().paths.find({ 0, 0, 0 }).value() });
-    const auto teen = park.guest({ 5, 0 });
-    r.get<Visitor>(teen).age = AgeGroup::Teen;
-    park.run_seconds(120);             // Before a long stay starts sending guests home
-    CHECK_FALSE(r.all_of<Left>(teen)); // Not in fair weather
+    const auto guest = park.guest({ 5, 0 });
     r.ctx().emplace<Weather>(Weather { .rain = true, .storm = true });
-    CHECK(park.run_until([&] { return r.all_of<Left>(teen); }, 3600));
+    park.run_seconds(1200);
+    CHECK_FALSE(r.all_of<Left>(guest));
 }
 
 TEST_CASE("fewer guests come in the rain and the cold, more on a sunny day")

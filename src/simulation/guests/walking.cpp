@@ -7,6 +7,7 @@
 #include "simulation/components.hpp"
 #include "simulation/enjoyment.hpp"
 #include "simulation/galleries.hpp"
+#include "simulation/guest_moods.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/guests/steps.hpp"
 #include "simulation/parties.hpp"
@@ -368,10 +369,11 @@ namespace rct3::simulation::guests
         }
 
         /// A wandering guest (with their party, all walking with them) that may go home now: one done with
-        /// the park, by night a family, in a storm anyone. Where they go, and the way there: out of the gate and
-        /// on to the nearest spawn point, or the gate itself when no spawn point can be reached from it. A party
-        /// goes by how done its members are on average. `cash_machine` is whether the park has one open.
-        std::optional<Destination> going_home(const entt::registry* r, const PathNetwork* paths, entt::entity guest, NodeId at, Dice* dice, bool night, bool storm, bool cash_machine, u64 tick)
+        /// the park. Where they go, and the way there: out of the gate and on to the nearest spawn point, or the
+        /// gate itself when no spawn point can be reached from it. Each member fed up, worn out or broke may take the
+        /// whole party home; a long stay counts once for the party. Neither the dark nor a storm sends anyone home,
+        /// as measured from the original's saves (see #623 and #624). `cash_machine` is whether the park has one open.
+        std::optional<Destination> going_home(const entt::registry* r, const PathNetwork* paths, const MoodTuning* k, entt::entity guest, NodeId at, Dice* dice, bool cash_machine, u64 tick)
         {
             // A guest of honour stays for their whole visit, then heads straight out.
             const auto* vip = r->try_get<Vip>(guest);
@@ -383,23 +385,24 @@ namespace rct3::simulation::guests
             const auto done = [&](entt::entity g) {
                 f64 chance = 0;
                 if (const auto* mood = r->try_get<Mood>(g))
-                    chance = mood->happiness.value < kTuning.leaving.fed_up.value ? kTuning.leaving.fed_up_leave.value : mood->energy.value < kTuning.leaving.worn_out.value && mood->happiness.value < kTuning.leaving.enjoying.value ? kTuning.leaving.worn_out_leave.value : 0;
-                const f32 hours = static_cast<f32>(static_cast<i64>(tick) - r->get<Visitor>(g).arrived) * kTickSeconds / kSecondsPerHour;
-                chance += hours > 2 * kTuning.leaving.long_stay_hours ? 2 * kTuning.leaving.long_stay.value : hours > kTuning.leaving.long_stay_hours ? kTuning.leaving.long_stay.value : 0;
+                {
+                    if (mood->happiness.value < k->fed_up.value)
+                        chance += k->fed_up_leave.value;
+                    if (mood->energy.value < k->worn_out.value)
+                        chance += k->worn_out_leave.value;
+                }
                 if (const auto* wallet = r->try_get<Wallet>(g); wallet != nullptr && wallet->cash.value < kTuning.facilities.low_cash.value && (!cash_machine || wallet->bank.value <= 0))
                     chance += kTuning.leaving.broke.value;
                 return chance;
             };
-            f64 fed_up = done(guest);
+            f64 chance = 0;
             if (member != nullptr)
-            {
-                const auto& members = r->get<Party>(member->party).members;
-                fed_up = 0;
-                for (const entt::entity m : members)
-                    fed_up += done(m);
-                fed_up /= static_cast<f64>(std::max<usize>(members.size(), 1));
-            }
-            const f64 chance = fed_up + (night && age_of(r, guest) != AgeGroup::Teen ? kTuning.leaving.night.value : 0) + (storm ? kTuning.leaving.storm.value : 0);
+                for (const entt::entity m : r->get<Party>(member->party).members)
+                    chance += done(m);
+            else
+                chance = done(guest);
+            if (static_cast<f32>(static_cast<i64>(tick) - r->get<Visitor>(guest).arrived) * kTickSeconds >= k->stay_from.value)
+                chance += k->stay.value;
             if (vip == nullptr && !decided && (chance == 0 || !random::chance(&dice->state, chance * kTuning.needs.idle.value)))
                 return std::nullopt;
             if (member != nullptr && (!r->get<Party>(member->party).away.empty() || std::ranges::any_of(r->get<Party>(member->party).members, [&](entt::entity m) { return m != guest && r->get<Errand>(m).kind != ErrandKind::Following; })))
@@ -681,7 +684,7 @@ namespace rct3::simulation::guests
                             // Not more to eat or drink while still at what they have.
                             if (munching(&r, movers[i]))
                                 want.hunger.value = want.thirst.value = 0;
-                            auto goal = going_home(&r, &paths, movers[i], at, &dice, night, weather.storm, cash_machine, world->tick);
+                            auto goal = going_home(&r, &paths, &world->moods, movers[i], at, &dice, cash_machine, world->tick);
                             const bool with_map = party_map(&r, movers[i]);
                             if (!goal)
                             {

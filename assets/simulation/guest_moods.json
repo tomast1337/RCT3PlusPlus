@@ -1,0 +1,123 @@
+{
+  "about": "How guests' happiness moves while they walk about, and when a party goes home. Measured from the original's saves (see issues #513, #516, #623 and #624) unless a value says otherwise. Happiness changes in steps; each loss below is taken at every step a guest's need or feeling is that high, and the losses of different needs add up. Edit or override freely; a file of this shape named guest_moods.json in the config folder replaces these value by value.",
+  "step": {
+    "value": 16.3,
+    "unit": "seconds",
+    "about": "Park time between two of a guest's happiness steps"
+  },
+  "settling": {
+    "value": 0.004,
+    "unit": "happiness a step",
+    "about": "Between thoughts, happiness drifts back towards 0.5 by this, from above as from below"
+  },
+  "hunger_from": {
+    "value": 0.7,
+    "unit": "share",
+    "about": "Hunger from which a guest loses `hunger`"
+  },
+  "hunger": {
+    "value": 0.002,
+    "unit": "happiness a step",
+    "about": "Lost while hungry"
+  },
+  "starving_from": {
+    "value": 0.9,
+    "unit": "share",
+    "about": "Hunger from which a guest loses `starving` in place of `hunger`"
+  },
+  "starving": {
+    "value": 0.008,
+    "unit": "happiness a step",
+    "about": "Lost while very hungry, not on top of `hunger`"
+  },
+  "thirst_from": {
+    "value": 0.7,
+    "unit": "share",
+    "about": "Thirst from which a guest loses `thirst`"
+  },
+  "thirst": {
+    "value": 0.002,
+    "unit": "happiness a step",
+    "about": "Lost while thirsty"
+  },
+  "parched_from": {
+    "value": 0.9,
+    "unit": "share",
+    "about": "Thirst from which a guest loses `parched` in place of `thirst`"
+  },
+  "parched": {
+    "value": 0.008,
+    "unit": "happiness a step",
+    "about": "Lost while very thirsty, not on top of `thirst`"
+  },
+  "bladder_from": {
+    "value": 0.75,
+    "unit": "share",
+    "about": "Need of a toilet from which a guest loses `bladder`"
+  },
+  "bladder": {
+    "value": 0.01,
+    "unit": "happiness a step",
+    "about": "Lost while needing a toilet"
+  },
+  "nausea_from": {
+    "value": 0.5,
+    "unit": "share",
+    "about": "Nausea from which a guest loses `nausea`"
+  },
+  "nausea": {
+    "value": 0.008,
+    "unit": "happiness a step",
+    "about": "Lost while feeling sick"
+  },
+  "sunburn_from": {
+    "value": 0.5,
+    "unit": "share",
+    "about": "Sunburn from which a guest loses `sunburn`; rain and heat by themselves take nothing"
+  },
+  "sunburn": {
+    "value": 0.001,
+    "unit": "happiness a step",
+    "about": "Lost while sunburnt"
+  },
+  "queue_after": {
+    "value": 85,
+    "unit": "seconds",
+    "about": "Standing in a ride's line this long, a guest starts to lose `queue`"
+  },
+  "queue": {
+    "value": 0.0016,
+    "unit": "happiness a step",
+    "about": "Lost while standing in line past `queue_after`"
+  },
+  "stay_from": {
+    "value": 3600,
+    "unit": "seconds",
+    "about": "In the park this long, a party starts to drift home; before it, a content, rested party with money does not go home at all"
+  },
+  "stay_every": {
+    "value": 2500,
+    "unit": "seconds",
+    "about": "Past `stay_from`, a party goes home on average once in this long; a longer stay does not raise it"
+  },
+  "fed_up": {
+    "value": 0.25,
+    "unit": "share",
+    "about": "Happiness under which a guest has had enough"
+  },
+  "fed_up_every": {
+    "value": 330,
+    "unit": "seconds",
+    "about": "Each fed-up member takes their whole party home on average once in this long"
+  },
+  "worn_out": {
+    "value": 0.2,
+    "unit": "share",
+    "about": "Energy under which a guest is worn out, however happy"
+  },
+  "worn_out_every": {
+    "value": 1800,
+    "unit": "seconds",
+    "about": "Each worn-out member takes their whole party home on average once in this long"
+  }
+}

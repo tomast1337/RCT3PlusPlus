@@ -3,6 +3,7 @@
 // Step 2 of a tick of the guests: their needs and moods.
 #include "core/types.hpp"
 #include "simulation/components.hpp"
+#include "simulation/guest_moods.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/guests/steps.hpp"
 #include "simulation/rides.hpp"
@@ -40,6 +41,9 @@ namespace rct3::simulation::guests
         };
         // Out of the rain: under an umbrella, or under cover.
         const auto sheltered = [&](entt::entity guest) { return r.all_of<Umbrella>(guest) || under(guest, Over::Cover); };
+        const MoodTuning& k = world->moods;
+        // Each amount is per happiness step; taken a share of one at a time, as they are smooth over a step's time.
+        const f32 steps = k.step.value > 0 ? dt / k.step.value : 0.0f;
         f32 thirst = 1;
         for (const tuning::ThirstBand& band : kTuning.needs.thirst_bands)
             if (weather.temperature.value >= band.from.value)
@@ -66,14 +70,9 @@ namespace rct3::simulation::guests
                     mood.wet.value = clamp01(mood.wet.value + kTuning.weather.wetting.value * (weather.storm ? 2 : 1) * dt);
                 else
                     mood.wet.value = clamp01(mood.wet.value - kTuning.weather.drying.value * dt);
-                // Wet is only a misery when it is not hot.
-                if (mood.wet.value >= kTuning.needs.want.value && weather.temperature.value < kTuning.weather.hot.value)
-                    mood.happiness.value = clamp01(mood.happiness.value - kTuning.weather.wet_gloom.value * (weather.temperature.value < kTuning.weather.cold.value ? 2 : 1) * dt);
                 // The sun heats those out in it; shade, a cooler day and getting wet cool them.
                 const f32 sweat = sun && !under(guests[i], Over::Shade) ? kTuning.weather.sweat.value * (1 + kTuning.weather.heat_per_degree.value * (weather.temperature.value - kTuning.weather.hot.value)) : -kTuning.weather.cooling.value;
                 mood.heat.value = clamp01(mood.heat.value + (sweat - (mood.wet.value > 0 ? kTuning.weather.cooling.value : 0)) * dt);
-                if (mood.heat.value >= kTuning.needs.want.value)
-                    mood.happiness.value = clamp01(mood.happiness.value - kTuning.weather.heat_gloom.value * dt);
                 // The sun on a warm day burns those out in it, slower under sun cream; out of it the burn eases.
                 if (const f32 past = weather.temperature.value - kTuning.weather.burning.value; weather.sunny && past > 0 && !under(guests[i], Over::Shade))
                 {
@@ -89,9 +88,24 @@ namespace rct3::simulation::guests
                 else if (const auto* taste = r.try_get<Taste>(guests[i]))
                     needs.swim.value = clamp01(needs.swim.value + kTuning.pools.longing.value * taste->pools.value * dt);
                 mood.energy.value = clamp01(mood.energy.value - kTuning.needs.tiring.value * dt);
-                if (std::max({ needs.thirst.value, needs.hunger.value, needs.bladder.value }) >= kTuning.needs.pressing.value)
-                    mood.happiness.value = clamp01(mood.happiness.value - kTuning.needs.gloom.value * dt);
-                const f32 settle = kTuning.needs.settling.value * dt;
+                // Each need or feeling takes its own amount, set by its level, and the amounts add up; the larger
+                // hunger and thirst amounts replace the smaller. Rain and heat by themselves take nothing.
+                const auto by_level = [](f32 level, units::Share from, units::Share loss, units::Share high_from, units::Share high_loss) {
+                    if (level >= high_from.value)
+                        return high_loss.value;
+                    return level >= from.value ? loss.value : 0.0f;
+                };
+                f32 loss = by_level(needs.hunger.value, k.hunger_from, k.hunger, k.starving_from, k.starving) + by_level(needs.thirst.value, k.thirst_from, k.thirst, k.parched_from, k.parched);
+                if (needs.bladder.value >= k.bladder_from.value)
+                    loss += k.bladder.value;
+                if (mood.nausea.value >= k.nausea_from.value)
+                    loss += k.nausea.value;
+                if (mood.sunburn.value >= k.sunburn_from.value)
+                    loss += k.sunburn.value;
+                if (const auto* errand = r.try_get<Errand>(guests[i]); errand != nullptr && errand->kind == ErrandKind::Queueing && errand->queued.value >= k.queue_after.value)
+                    loss += k.queue.value;
+                mood.happiness.value = clamp01(mood.happiness.value - loss * steps);
+                const f32 settle = k.settling.value * steps;
                 mood.happiness.value += std::clamp(kTuning.needs.neutral.value - mood.happiness.value, -settle, settle);
             }
         });

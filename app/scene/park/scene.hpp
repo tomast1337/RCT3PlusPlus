@@ -1208,7 +1208,8 @@ namespace rct3::scene::park
     /// Loads the park file at `path`, its objects as the game options ask. The strings must outlive the scene.
     /// Its random numbers come from `seed`: the same park and seed give the same park.
     [[nodiscard]] std::expected<ParkScene, std::string> create_park_scene(
-        render::Device* device, const config::game::GameInstall* install, const ui::StringTable* strings, const ui::Palette* palette, const ui::InterfaceLayout* layout, ui::ActionTable* interface_actions, const config::game::GameOptions* options, const std::filesystem::path* path, random::Seed seed, const simulation::RatingModel* ratings, const simulation::BirdRates* bird_rates, const simulation::CrashTuning* crashes, const simulation::BalloonTuning* balloons, const ParkLoadReport& report = { });
+        render::Device* device, const config::game::GameInstall* install, const ui::StringTable* strings, const ui::Palette* palette, const ui::InterfaceLayout* layout, ui::ActionTable* interface_actions, const config::game::GameOptions* options, const std::filesystem::path* path, random::Seed seed, const simulation::RatingModel* ratings, const simulation::BirdRates* bird_rates, const simulation::CrashTuning* crashes, const simulation::BalloonTuning* balloons, const simulation::MoodTuning* moods,
+        const ParkLoadReport& report = { });
 
     /// Builds the widgets of the park view's parts of the scene's layout named in `parts` (all of them when it is
     /// empty) onto its desktop, each in place of the one it had: the tool row, the bar and the round panels. What

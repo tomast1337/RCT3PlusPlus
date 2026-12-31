@@ -3,6 +3,7 @@
 
 #include "core/types.hpp"
 #include "simulation/coaster.hpp"
+#include "simulation/guest_moods.hpp"
 #include "simulation/holding.hpp"
 #include "simulation/parties.hpp"
 #include "simulation/race.hpp"
@@ -338,7 +339,7 @@ namespace
     }
 } // namespace
 
-TEST_CASE("needs grow and a pressing need spoils the mood")
+TEST_CASE("needs grow at the original's pace")
 {
     Sandbox park;
     park.path({ 0, 0 }, { 1, 0 });
@@ -351,10 +352,53 @@ TEST_CASE("needs grow and a pressing need spoils the mood")
     CHECK(needs.thirst.value == doctest::Approx(0.69f + 600.0f / 5430).epsilon(0.02));
     CHECK(needs.hunger.value == doctest::Approx(600.0f / 2130).epsilon(0.02));
     CHECK(needs.bladder.value == doctest::Approx(600.0f / 4080).epsilon(0.02));
-    // Pressing from the first seconds: more lost than settling back towards neutral gives back, and more again for
-    // each time they wished the park had a ride.
-    const f32 lost = 0.5f - r.get<Mood>(guest).happiness.value - static_cast<f32>(wishes(&r, guest)) * kTuning.surroundings.wish_gloom.value;
-    CHECK(lost == doctest::Approx(600.0f / 2350 - 600.0f / 4000).epsilon(0.05));
+}
+
+TEST_CASE("each need takes its own happiness by its level, a high one in place of a low, and they add up")
+{
+    struct Case
+    {
+        f32 thirst = 0;
+        f32 bladder = 0;
+    };
+    Sandbox park;
+    park.path({ 0, 0 }, { 1, 0 });
+    const MoodTuning& k = park.world().moods;
+    const std::array<Case, 3> cases { Case { .thirst = 0.75f }, Case { .thirst = 0.95f }, Case { .thirst = 0.95f, .bladder = 0.8f } };
+    std::array<entt::entity, cases.size()> guests { };
+    for (usize i = 0; i < cases.size(); ++i)
+        guests[i] = park.guest({ 0, 0 }, { .thirst = cases[i].thirst, .bladder = cases[i].bladder, .happiness = 0.3f, .cash = { 0 } });
+    constexpr f32 kSeconds = 160;
+    park.run_seconds(kSeconds);
+    auto& r = park.world().registry;
+    // Below neutral, so drifting back adds `settling` a step all along.
+    const std::array<f32, cases.size()> loss { k.thirst.value, k.parched.value, k.parched.value + k.bladder.value };
+    for (usize i = 0; i < cases.size(); ++i)
+    {
+        CAPTURE(i);
+        const f32 now = r.get<Mood>(guests[i]).happiness.value + static_cast<f32>(wishes(&r, guests[i])) * kTuning.surroundings.wish_gloom.value;
+        CHECK(now == doctest::Approx(0.3f + (k.settling.value - loss[i]) * kSeconds / k.step.value).epsilon(0.02));
+    }
+}
+
+TEST_CASE("the built-in guest mood values are all set, and a file replaces only those it gives")
+{
+    const MoodTuning& k = builtin_mood_tuning();
+    CHECK(k.step.value > 0);
+    CHECK(k.settling.value > 0);
+    CHECK(k.starving.value > k.hunger.value);
+    CHECK(k.stay_from.value > 0);
+    CHECK(k.stay.value > 0);
+    CHECK(k.worn_out_leave.value > 0);
+
+    const auto over = parse_mood_tuning(R"({ "stay_every": { "value": 100, "unit": "seconds" } })", &k);
+    REQUIRE(over);
+    CHECK(over->stay.value == doctest::Approx(0.01));
+    CHECK(over->step.value == doctest::Approx(k.step.value));
+    CHECK(over->fed_up_leave.value == doctest::Approx(k.fed_up_leave.value));
+
+    CHECK_FALSE(parse_mood_tuning(R"({ "step": 3 })", &k));
+    CHECK_FALSE(parse_mood_tuning("[1]", &k));
 }
 
 TEST_CASE("a calm guest's happiness settles back towards neutral, from above and from below, and stays there")
@@ -365,10 +409,11 @@ TEST_CASE("a calm guest's happiness settles back towards neutral, from above and
         park.path({ 0, 0 }, { 1, 0 });
         const auto guest = park.guest({ 0, 0 }, { .happiness = start, .cash = { 0 } });
         park.run_seconds(400);
+        const f32 drift = park.world().moods.settling.value * 400 / park.world().moods.step.value;
         auto& r = park.world().registry;
         // Less for each time they wished the park had a ride, which may have them settle from below for a while.
         const f32 now = r.get<Mood>(guest).happiness.value + static_cast<f32>(wishes(&r, guest)) * kTuning.surroundings.wish_gloom.value;
-        CHECK(now == doctest::Approx(start + std::clamp(0.5f - start, -0.1f, 0.1f)).epsilon(0.02));
+        CHECK(now == doctest::Approx(start + std::clamp(0.5f - start, -drift, drift)).epsilon(0.02));
     }
 }
 

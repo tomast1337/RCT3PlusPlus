@@ -12,6 +12,7 @@
 #include "simulation/bird_rates.hpp"
 #include "simulation/crash.hpp"
 #include "simulation/entt.hpp"
+#include "simulation/guest_moods.hpp"
 #include "simulation/name_cheats.hpp"
 #include "simulation/path_network.hpp"
 #include "simulation/ratings.hpp"
@@ -70,6 +71,7 @@ namespace rct3::simulation
         BirdRates bird_rates = builtin_bird_rates();       ///< How the park's wild birds come and go
         CrashTuning crashes = builtin_crash_tuning();      ///< How crashed trains fly and hurt people
         BalloonTuning balloons = builtin_balloon_tuning(); ///< How guests' balloons are let go, float and pop
+        MoodTuning moods = builtin_mood_tuning();          ///< How guests' happiness moves, and when they go home
         StepBuffers buffers { };
         f32 guest_slowdown = 1;            ///< Developer switch: guests live this many times slower than the park
         bool parties_huddle_often = false; ///< Developer switch: a wandering party stands together at every rest

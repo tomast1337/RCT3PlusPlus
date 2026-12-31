@@ -44,7 +44,7 @@ TEST_CASE("guests come in at the gate: families by day, mostly teens at night")
     }
 }
 
-TEST_CASE("in the dark a family heads for the gate and goes home, together")
+TEST_CASE("the dark sends no content family home; one fed-up member takes the whole party")
 {
     Sandbox park;
     park.path({ 0, 0 }, { 5, 0 });
@@ -57,7 +57,16 @@ TEST_CASE("in the dark a family heads for the gate and goes home, together")
     r.get<Visitor>(child).age = AgeGroup::Child;
     const auto members = std::vector<entt::entity> { parent, child };
     park.party(&members);
-    CHECK(park.run_until([&] { return r.all_of<Left>(parent); }, 3600));
+    park.run_seconds(1200);
+    CHECK_FALSE(r.all_of<Left>(parent));
+    // Held fed up, as needs and moods would keep them, the child alone takes their parent home.
+    CHECK(park.run_until(
+        [&] {
+            if (r.all_of<Mood>(child))
+                r.get<Mood>(child).happiness.value = 0.1f;
+            return r.all_of<Left>(parent);
+        },
+        3600));
     CHECK(r.all_of<Left>(child));
     CHECK_FALSE(r.all_of<Errand>(child));
 }
@@ -68,11 +77,11 @@ TEST_CASE("a party member held up as the others walk out of the gate stays on al
     park.path({ 0, 0 }, { 5, 0 });
     auto& r = park.world().registry;
     r.emplace<ParkGate>(r.create(), ParkGate { park.world().paths.find({ 0, 0, 0 }).value() });
-    r.ctx().emplace<Daylight>(Daylight { 22.0f / 24 });
     const auto parent = park.guest({ 5, 0 });
     const auto child = park.guest({ 5, 0 });
     const auto members = std::vector<entt::entity> { parent, child };
     park.party(&members);
+    r.get<Visitor>(parent).leaving = true;
     // The child stops following just as the parent heads out, as one back from a fall would.
     CHECK(park.run_until(
         [&] {
@@ -88,7 +97,7 @@ TEST_CASE("a party member held up as the others walk out of the gate stays on al
     CHECK_FALSE(r.all_of<Member>(child));
 }
 
-TEST_CASE("guests done with the park go home by day: the broke with no cash machine, the miserable; content ones stay")
+TEST_CASE("guests done with the park go home: the broke with no cash machine, the miserable, the worn out however happy; content ones stay")
 {
     Sandbox park;
     park.path({ 0, 0 }, { 5, 0 });
@@ -98,10 +107,38 @@ TEST_CASE("guests done with the park go home by day: the broke with no cash mach
     const auto broke = park.guest({ 5, 0 });
     r.get<Wallet>(broke).cash.value = 0;
     const auto miserable = park.guest({ 5, 0 });
-    r.get<Mood>(miserable).happiness.value = 0.05f;
+    const auto worn_out = park.guest({ 5, 0 }, { .happiness = 0.9f, .energy = 0.1f });
     CHECK(park.run_until([&] { return r.all_of<Left>(broke); }, 120));
-    CHECK(park.run_until([&] { return r.all_of<Left>(miserable); }, 1200));
+    // Held where they are, as needs and moods would keep them.
+    CHECK(park.run_until(
+        [&] {
+            if (r.all_of<Mood>(miserable))
+                r.get<Mood>(miserable).happiness.value = 0.05f;
+            return r.all_of<Left>(miserable);
+        },
+        3600));
+    CHECK(park.run_until([&] { return r.all_of<Left>(worn_out); }, 3600 * 3));
     CHECK_FALSE(r.all_of<Left>(content));
+}
+
+TEST_CASE("a content guest goes home only after about an hour in the park, then now and then")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 5, 0 });
+    auto& r = park.world().registry;
+    r.emplace<ParkGate>(r.create(), ParkGate { park.world().paths.find({ 0, 0, 0 }).value() });
+    const auto guest = park.guest({ 5, 0 }, { .cash = { 100000 } });
+    // Kept content and rested, as a park with all they need would.
+    const auto content = [&] {
+        if (auto* mood = r.try_get<Mood>(guest))
+        {
+            mood->happiness.value = 0.7f;
+            mood->energy.value = 1;
+        }
+        return r.all_of<Left>(guest);
+    };
+    CHECK_FALSE(park.run_until(content, park.world().moods.stay_from.value - 60));
+    CHECK(park.run_until(content, 3600 * 4));
 }
 
 TEST_CASE("a content guest who had decided to leave when the park was saved goes home at once, with their party")

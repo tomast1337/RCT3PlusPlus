@@ -96,8 +96,8 @@ TEST_CASE("guests saved on their way out still mean to leave, and their stay cou
     CHECK_FALSE(r.get<simulation::Visitor>(made[0]).leaving);
     CHECK(r.get<simulation::Visitor>(made[1]).leaving);
     CHECK(r.get<simulation::Visitor>(made[2]).leaving);
-    // Ninety of the park clock's minutes before the park's first tick.
+    // Ninety of the saved stay's steps, 4 s each, before the park's first tick.
     const i64 stayed = static_cast<i64>(world.tick) - r.get<simulation::Visitor>(made[0]).arrived;
-    CHECK(static_cast<f32>(stayed) * simulation::kTickSeconds == doctest::Approx(1.5f * simulation::kSecondsPerHour));
+    CHECK(static_cast<f32>(stayed) * simulation::kTickSeconds == doctest::Approx(360.0f));
     CHECK(r.get<simulation::Visitor>(made[1]).arrived == static_cast<i64>(world.tick));
 }

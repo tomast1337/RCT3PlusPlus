@@ -419,7 +419,7 @@ TEST_CASE("a minimal guest decodes into typed fields")
     CHECK(guest->ride_preference.max == 7.5f);
     CHECK(guest->nausea_tolerance == NauseaTolerance::VeryHigh);
     CHECK(guest->counters.rides == 4);
-    CHECK(guest->counters.minutes_in_park == 90);
+    CHECK(guest->counters.stay_steps == 90);
     CHECK(guest->in_park);
     CHECK(p.thoughts[0].id == 5);
     CHECK(p.thoughts[0].about.id == 11);

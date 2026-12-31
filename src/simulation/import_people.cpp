@@ -55,10 +55,8 @@ namespace rct3::simulation
             const save::model::Person& p = g.person;
             const entt::entity e = r.create();
             out[i] = e;
-            // The saved stay goes up by one every 4 s of park time (measured from the original's saves, see #624); it
-            // reaches back before the park's first tick.
-            constexpr f32 kSavedStaySeconds = 4;
-            const auto stayed = static_cast<i64>(static_cast<f32>(std::max(g.counters.minutes_in_park, 0)) * kSavedStaySeconds / kTickSeconds);
+            // The saved stay (see #624) reaches back before the park's first tick.
+            const auto stayed = static_cast<i64>(static_cast<f32>(std::max(g.counters.stay_steps, 0)) * save::model::kStayStepSeconds / kTickSeconds);
             r.emplace<Visitor>(e, Visitor { .age = age_group(p.type), .female = p.sub_type == std::to_underlying(save::model::Sex::Female), .name = p.name, .arrived = static_cast<i64>(world->tick) - stayed, .avatar = g.is_avatar, .leaving = g.wants_leave_park || g.leaving_due_to_closed_park });
             const glm::vec3 at { p.position.x, p.position.y, p.position.z };
             r.emplace<Pose>(e, at, units::Radians { -p.heading.value }, at, units::Radians { -p.heading.value }); // The original turns the other way

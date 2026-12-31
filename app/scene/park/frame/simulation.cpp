@@ -318,7 +318,7 @@ namespace rct3::scene::park::frame
                     scene->photos.push_back({ rct3::park::framed(points, yaw, kPhotoPitch.value, kPhotoClosest), std::format("{} at photo spot_", name.empty() ? "Guest" : name) });
                 }
             }
-            // Their money and mood into the saved guests, for their windows and the guest list to show.
+            // Their money, mood and stay into the saved guests, for their windows and the guest list to show.
             for (const ShownPerson& p : scene->shown_people)
             {
                 if (p.staff || p.saved >= scene->people.guests.size() || !scene->sim.registry.valid(p.guest))
@@ -338,6 +338,8 @@ namespace rct3::scene::park::frame
                     kept.mood_now.nausea = mood->nausea.value;
                     kept.mood_now.sunburn = mood->sunburn.value;
                 }
+                if (const auto* visitor = scene->sim.registry.try_get<simulation::Visitor>(p.guest))
+                    kept.counters.stay_steps = static_cast<i32>(static_cast<f32>(std::max<i64>(static_cast<i64>(scene->sim.tick) - visitor->arrived, 0)) * simulation::kTickSeconds / save::model::kStayStepSeconds);
             }
             // New thoughts go into the people's saved thoughts, newest first, for their windows to show.
             for (ShownPerson& p : scene->shown_people)

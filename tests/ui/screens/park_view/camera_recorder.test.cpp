@@ -68,7 +68,7 @@ TEST_CASE("the camera recorder plays only a flight picked, and tells its buttons
     f.click("Rct3pp_CameraRecorder_Play");
     CHECK(f.window->take_command() == RecorderCommand::Play);
     f.window->show({ .recording = true });
-    CHECK(f.window->content().find_as<widgets::Button>("Rct3pp_CameraRecorder_Record")->on);
+    CHECK(f.window->content().find_as<widgets::Button>("Rct3pp_CameraRecorder_Record")->kept_down);
     CHECK(f.window->content().find_as<widgets::Button>("Rct3pp_CameraRecorder_Record")->text == u"Record");
     f.click(kRecorderSmoothing);
     CHECK_FALSE(f.window->smoothing());

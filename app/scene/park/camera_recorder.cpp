@@ -63,7 +63,8 @@ namespace rct3::scene::park
         std::array<std::u16string, static_cast<usize>(RecorderCommand::Count_)> texts;
         std::ranges::transform(ui::screens::park_view::kRecorderButtons, texts.begin(), [&](std::string_view key) { return std::u16string(assets->strings->get(key)); });
         const ui::widgets::WindowStyle style = ui::game_skins::window_style(&assets->palette);
-        (void)desktop.root().add<CameraRecorderWindow>(std::string(kRecorderName), &style, std::move(*held), std::u16string(assets->strings->get("FlyingCameraDialog_Title")), std::move(texts), std::u16string(assets->strings->get(ui::screens::park_view::kRecorderSmoothing)));
+        auto& window = desktop.root().add<CameraRecorderWindow>(std::string(kRecorderName), &style, std::move(*held), std::u16string(assets->strings->get("FlyingCameraDialog_Title")), std::move(texts), std::u16string(assets->strings->get(ui::screens::park_view::kRecorderSmoothing)));
+        window.icon = "Guest_Camera";
     }
 
     bool play_camera_flight(ParkScene* scene, usize flight, rct3::park::Easing easing)

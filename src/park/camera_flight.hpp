@@ -9,14 +9,17 @@
 //   Route  list     the points, each a struct of Control, Position and Target (vector3) and Time (float32)
 //   Speed  float32  about 0.9 to 1.8 in the parks we have
 // In the parks we have, the first point's time is 0 and the others' some seconds each, not growing from point to
-// point, so each looks to be the time from the point before. Where the camera looks is about 10 meters from its
-// place each time, so Target reads as the way it looks rather than a point in the park. Control is 0 in some
-// flights and a place near the points in others. What these mean when a flight plays is still to check in game;
-// they are kept as the file holds them.
+// point, so each is the time from the point before. Target is the way the camera looks, 10 meters long each time,
+// not a point in the park. Control is 0 in some flights and in others about a third of the way to the next point, as
+// a curve's handle; a flight plays along automatic curves (park/camera_path.hpp), which come out much the same, so it
+// is kept as the file holds it and not used. How the speed is meant to act is still to check in game: a flight plays
+// its times over its speed.
 #pragma once
 
 #include "core/types.hpp"
 #include "math/glm.hpp"
+#include "park/camera.hpp"
+#include "park/camera_path.hpp"
 
 #include <cstddef>
 #include <expected>
@@ -36,7 +39,7 @@ namespace rct3::park
     struct FlightPoint
     {
         glm::vec3 position { 0.0f }; ///< Position
-        glm::vec3 target { 0.0f };   ///< Target
+        glm::vec3 target { 0.0f };   ///< Target: the way the camera looks, kTargetDistance long
         glm::vec3 control { 0.0f };  ///< Control
         f32 time = 0;                ///< Time, seconds
         bool operator==(const FlightPoint&) const = default;
@@ -60,6 +63,16 @@ namespace rct3::park
     };
 
     [[nodiscard]] const char* to_string(FlightError e) noexcept;
+
+    /// How long a point's target is, as the parks' flights hold it.
+    inline constexpr f32 kTargetDistance = 10;
+
+    /// The keyed path `flight` plays: a key for each point, its eye at the point's place looking the way its target goes, each
+    /// reached the point's time after the one before, over the flight's speed; the curves between keys as `easing`
+    /// says. None for a flight without points.
+    [[nodiscard]] std::vector<CameraKey> flight_keys(const CameraFlight* flight, Easing easing);
+    /// A point where `camera` looks from, `time` after the point before.
+    [[nodiscard]] FlightPoint flight_point(const ParkCamera* camera, f32 time);
 
     /// Every flight of the park `file`, in the file's order.
     [[nodiscard]] std::vector<CameraFlight> flights_in(const save::SaveFile* file);

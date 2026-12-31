@@ -13,7 +13,8 @@
 // some classes only a few fields are kept, and only from objects where one of them holds something (or differs from
 // the field it most often equals).
 //
-// What most of the other fields mean is still to be checked in game; nothing acts on them yet.
+// What most of the other fields mean is still to be checked in game; nothing acts on them yet. Camera flights are kept
+// here as well, but the flying camera reads them from the original park itself (park/camera_flight.hpp).
 #pragma once
 
 #include "core/types.hpp"
@@ -61,8 +62,8 @@ namespace rct3::save::model
     };
 
     // shortcut: all but ride events kept, never acted on: riders saved mid-session start their visit to the attraction
-    // again, and fountains, clipboard structures, toys, water tanks, car particles, fake queues, camera flights, texture
-    // maps, photo spot views, gallery slots and light colours of an original park do nothing in rct3++, and a light's
+    // again, and fountains, clipboard structures, toys, water tanks, car particles, fake queues, texture maps,
+    // photo spot views, gallery slots and light colours of an original park do nothing in rct3++, and a light's
     // colours do not follow its item being repainted or
     // removed; give each its own model when its feature comes (#356).
     /// A park-wide value of the simulation, so a snapshot of the park writes it.

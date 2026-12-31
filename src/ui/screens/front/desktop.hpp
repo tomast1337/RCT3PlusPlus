@@ -10,7 +10,8 @@
 // shows that game's tutorials over the screen until another game's is pressed or the menu of games is
 // left; the owner says which tutorials' parks are there and starts the one taken. What needs more than the
 // interface goes to the owner: quitting, a new language or screen size, the options to save once their
-// window has closed, and the menu choices nothing handles yet.
+// window has closed, and the menu choices nothing handles yet. The peep designer opens once (asking again
+// brings it to the front); the owner fills it with the groups and reads and writes their files.
 //
 // Update it after the desktop each frame. It never keeps a window it did not see this frame: windows can
 // close in the middle of a desktop update, so it finds them by name.
@@ -24,6 +25,7 @@
 #include "ui/screens/career/map.hpp"
 #include "ui/screens/career/picker.hpp"
 #include "ui/screens/dialogs/files.hpp"
+#include "ui/screens/front/peep_designer.hpp"
 #include "ui/screens/front/screen.hpp"
 #include "ui/screens/options/dialog.hpp"
 #include "ui/screens/options/session.hpp"
@@ -47,6 +49,7 @@ namespace rct3::ui::screens::front
         career::CareerDialogStyle careers;
         career::CareerBoardStyle map;
         tutorial::TutorialPickerStyle tutorials;
+        PeepDesignerStyle designer;
         bool round = false; ///< The front screen laid out at one scale, for a backdrop drawn in code; sets the map's and tutorials' too
     };
 
@@ -58,6 +61,7 @@ namespace rct3::ui::screens::front
         bool open_options = false;               ///< Start with the options window open, e.g. after a language change
         bool settled = false;                    ///< Start without the front screen's opening animation
         bool twelve_hour = true;                 ///< Times with am and pm, as the game shows them in English
+        random::Seed seed;                       ///< Starts the peep designer's random picks
     };
 
     class FrontEnd
@@ -126,6 +130,13 @@ namespace rct3::ui::screens::front
         {
             return tutorial_pickers_opened_;
         }
+        /// The peep designer, while it is open.
+        [[nodiscard]] std::optional<PeepDesigner&> peep_designer() const;
+        /// Counts the peep designers opened, so the owner fills a new one.
+        [[nodiscard]] usize peep_designers_opened() const
+        {
+            return peep_designers_opened_;
+        }
         /// Counts the windows loading a game opened, so the owner tells a new one from the last.
         [[nodiscard]] usize file_dialogs_opened() const
         {
@@ -154,11 +165,13 @@ namespace rct3::ui::screens::front
         static constexpr std::string_view kCareersName = "careers";
         static constexpr std::string_view kCareerBoardName = "career_board";
         static constexpr std::string_view kTutorialsName = "tutorials";
+        static constexpr std::string_view kPeepDesignerName = "peep_designer";
 
     private:
         void open_options();
         void open_careers(i32 pack);
         void open_tutorials(i32 pack);
+        void open_peep_designer();
         void ask_quit();
 
         Desktop& desktop_;
@@ -176,6 +189,7 @@ namespace rct3::ui::screens::front
         usize career_boards_opened_ = 0;
         i32 tutorial_pack_ = 0;
         usize tutorial_pickers_opened_ = 0;
+        usize peep_designers_opened_ = 0;
         bool quit_ = false;
         std::vector<FrontRequest> unhandled_;
     };

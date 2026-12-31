@@ -11,6 +11,7 @@
 #include "core/types.hpp"
 #include "render/device.hpp"
 #include "scene/career_browser.hpp"
+#include "scene/peep_designer_view.hpp"
 #include "scene/save_browser.hpp"
 #include "scene/slideshow_view.hpp"
 #include "ui/desktop.hpp"
@@ -57,6 +58,7 @@ namespace rct3::scene
         std::optional<std::string> slideshow_shown; ///< The career map's folder of pictures shown instead
         SaveBrowser saves;
         CareerBrowser careers;
+        PeepDesignerView designer;
         std::optional<std::filesystem::path> options_file;
         // On the heap: the front end keeps references to the desktop and the options, and the scene moves.
         struct Live

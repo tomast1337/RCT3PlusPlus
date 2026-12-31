@@ -17,7 +17,7 @@ namespace
 {
     FrontEndStyle style()
     {
-        return { game_skins::options_dialog_style(&builtin_palette()), game_skins::question_box_style(&builtin_palette()), game_skins::file_dialog_style(&builtin_palette()), game_skins::career_dialog_style(&builtin_palette()), game_skins::career_board_style(&builtin_palette()), game_skins::tutorial_picker_style(&builtin_palette()) };
+        return { game_skins::options_dialog_style(&builtin_palette()), game_skins::question_box_style(&builtin_palette()), game_skins::file_dialog_style(&builtin_palette()), game_skins::career_dialog_style(&builtin_palette()), game_skins::career_board_style(&builtin_palette()), game_skins::tutorial_picker_style(&builtin_palette()), game_skins::peep_designer_style(&builtin_palette()) };
     }
 
     struct Fixture

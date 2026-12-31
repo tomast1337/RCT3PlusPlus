@@ -6,6 +6,7 @@
 #include "save/value.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <string_view>
 #include <utility>
 
@@ -65,6 +66,27 @@ namespace rct3::park
                 return "the flight could not be decoded or written";
         }
         return "unknown";
+    }
+
+    std::vector<CameraKey> flight_keys(const CameraFlight* flight, Easing easing)
+    {
+        // A flight with no speed of its own plays at the speed it was recorded at.
+        const f32 speed = flight->speed > 0 && std::isfinite(flight->speed) ? flight->speed : 1.0f;
+        std::vector<CameraKey> keys;
+        units::Seconds at { };
+        for (const FlightPoint& p : flight->points)
+        {
+            if (!keys.empty() && std::isfinite(p.time))
+                at += units::Seconds { std::max(p.time, 0.0f) / speed };
+            keys.push_back({ .time = at, .from = p.position, .at = p.position + p.target, .easing = easing });
+        }
+        return keys;
+    }
+
+    FlightPoint flight_point(const ParkCamera* camera, f32 time)
+    {
+        const glm::vec3 from = eye(camera);
+        return { .position = from, .target = eye_forward(camera) * kTargetDistance, .time = time };
     }
 
     std::vector<CameraFlight> flights_in(const save::SaveFile* file)

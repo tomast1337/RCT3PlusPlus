@@ -328,6 +328,29 @@ TEST_CASE("a saved park keeps its firework displays, with those the player made,
     CHECK((*kept->displays)[2].show == 9u); // A show ride's own
 }
 
+TEST_CASE("a saved park keeps its camera flights, with those the player recorded")
+{
+    parkfile::SavedPark park = small_park();
+    const auto older = parkfile::read_saved_park(parkfile::write_saved_park(&park));
+    REQUIRE(older);
+    CHECK_FALSE(older->flights.has_value()); // Read again from the original park
+    const park::CameraFlight recorded {
+        .id = 7,
+        .name = "Round the lake",
+        .speed = 1.5f,
+        .points = { { .position = { 1, 2, 3 }, .target = { 4, 5, 6 } }, { .position = { 7, 8, 9 }, .target = { 1, 1, 1 }, .control = { 2, 2, 2 }, .time = 3.5f } },
+    };
+    park.flights = std::vector<park::CameraFlight> { recorded, { .name = "Empty", .flags = 0 } };
+    const auto kept = parkfile::read_saved_park(parkfile::write_saved_park(&park));
+    REQUIRE(kept);
+    REQUIRE(kept->flights.has_value());
+    CHECK(*kept->flights == *park.flights);
+    park.flights = std::vector<park::CameraFlight> { }; // The player deleted them all: none come back
+    const auto none = parkfile::read_saved_park(parkfile::write_saved_park(&park));
+    REQUIRE(none);
+    CHECK(none->flights == std::optional(std::vector<park::CameraFlight> { }));
+}
+
 TEST_CASE("a cut or changed saved park is refused")
 {
     const auto small = small_park();

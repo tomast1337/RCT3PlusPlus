@@ -6,6 +6,7 @@
 #include "ui/game_style.hpp"
 
 #include <doctest/doctest.h>
+#include <format>
 
 using namespace rct3;
 using namespace rct3::ui;
@@ -200,11 +201,37 @@ TEST_CASE("the layout file's career window puts the line, the list and the butto
     CHECK(f.dialog->new_button().icon_scale == doctest::Approx(0.6f));
 }
 
-TEST_CASE("a career window part without its list is an error")
+TEST_CASE("the layout file's rows put each career's counts, name and progress where the window had them")
+{
+    Fixture f;
+    f.dialog->set_careers({ row(u"First", 0, 0, 0, 9), row(u"Second", 0, 0, 0, 9) });
+    f.desktop.layout({ 0, 0, 1280, 720 });
+    const Rect list = f.dialog->content().find("list/view/content")->rect();
+    struct Want
+    {
+        std::string_view name;
+        Rect rect; ///< From the top-left corner of the list
+    };
+    for (const Want& want : { Want { "row0", { 0, 0, 362, 60 } }, Want { "row1", { 0, 60, 362, 120 } }, Want { "row1/count0", { 20, 60, 40, 80 } }, Want { "row1/count2", { 20, 100, 40, 120 } }, Want { "row1/name", { 120, 60, 362, 80 } }, Want { "row1/progress", { 123, 100, 365, 120 } } })
+    {
+        CAPTURE(want.name);
+        const auto found = f.dialog->content().find(std::format("list/view/content/{}", want.name));
+        REQUIRE(found);
+        CHECK(found->rect() == Rect { list.x0 + want.rect.x0, list.y0 + want.rect.y0, list.x0 + want.rect.x1, list.y0 + want.rect.y1 });
+    }
+}
+
+TEST_CASE("a career window part without its list, or whose rows have no name box, is an error")
 {
     const auto without = rct3::ui::parse_layout(R"({ "career.picker": { "kind": "group", "size": [300, 200], "children": [ { "kind": "label", "name": "subtitle" }, { "kind": "label", "name": "hover" }, { "kind": "button", "name": "new" }, { "kind": "button", "name": "load" }, { "kind": "button", "name": "cancel" }, { "kind": "button", "name": "delete" } ] } })", rct3::ui::builtin_layout());
     REQUIRE(without);
     const auto held = build_career_dialog(&*without, nullptr);
     REQUIRE(!held);
     CHECK(held.error() == "career.picker needs a scroll named list, with a bar down");
+
+    const auto nameless = rct3::ui::parse_layout(R"({ "templates": { "career_row": { "kind": "group", "size": [362, 60] } } })", rct3::ui::builtin_layout());
+    REQUIRE(nameless);
+    const auto built = build_career_dialog(&*nameless, nullptr);
+    REQUIRE(!built);
+    CHECK(built.error() == "career.picker/list: each row needs a text_input named name");
 }

@@ -6,14 +6,15 @@
 // room the legend leaves and keeps its shape inside it.
 //
 // The window knows nothing of the park: the owner names the rows, reads which are on and fills the map. How
-// large the window is at first and where the map lies in it is the layout file's part "map.window"
-// (build_map_window); the legend's rows come from the owner, so they are placed in code.
+// large the window is at first, where the map lies in it and the legend's rows are the layout file's part
+// "map.window" (build_map_window); a row's swatch is drawn here.
 #pragma once
 
 #include "core/types.hpp"
 #include "ui/layout.hpp"
 #include "ui/screens/map/canvas.hpp"
 #include "ui/widgets/label.hpp"
+#include "ui/widgets/rows.hpp"
 #include "ui/widgets/window.hpp"
 
 #include <cstddef>
@@ -31,9 +32,6 @@ namespace rct3::ui::screens::map
         widgets::WindowStyle window;
         MapCanvasStyle canvas;
         Point min_size { 460, 420 }; ///< Room for the whole legend
-        f32 gap = 8;                 ///< Between the map and the legend
-        f32 row_height = 20;
-        f32 group_gap = 8; ///< Above a row that starts a group
         f32 swatch = 12;
         f32 swatch_gap = 8;
         font::FontRole font = font::FontRole::Small;
@@ -53,15 +51,15 @@ namespace rct3::ui::screens::map
         std::string name = { }; ///< Its row's name: the text's string key, to find where it is made by
     };
 
-    /// Where the legend's rows go, from the top of the legend: each row's top.
-    [[nodiscard]] std::vector<f32> legend_tops(const MapPanelStyle* style, const std::vector<MapLegendEntry>* entries);
-
     class MapLegendRow;
 
     inline constexpr std::string_view kMapWindowPart = "map.window";
+    /// The list the legend's rows bind, a row a layer: its text, and starts_group, 1 for a row that starts a group.
+    inline constexpr std::string_view kMapLegendRows = "map.layers";
 
     /// The layout's map window part as widgets, for MapPanel; an error when it cannot be built, has no size or
-    /// lacks the widget named map, which must leave room on its right for the legend.
+    /// lacks the widget named map, which must leave room on its right for the legend, or the group legend with
+    /// rows, each with a label named text.
     [[nodiscard]] std::expected<std::unique_ptr<Widget>, std::string> build_map_window(const InterfaceLayout* layout);
 
     class MapPanel : public widgets::Window
@@ -88,6 +86,7 @@ namespace rct3::ui::screens::map
     private:
         MapPanelStyle style_;
         MapCanvas* canvas_ = nullptr;
+        widgets::Rows* legend_ = nullptr;
         std::vector<MapLegendRow*> rows_;
         std::vector<widgets::Label*> labels_;
     };

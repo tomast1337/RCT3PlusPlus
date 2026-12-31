@@ -238,7 +238,7 @@ namespace rct3::simulation
     {
         const glm::vec3 a = lane_point(paths, s->from, s->lane_from);
         const glm::vec3 b = lane_point(paths, s->to, s->lane_to);
-        pose->position = glm::mix(a, b, s->progress.value);
+        pose->position = glm::mix(a, b, clamp01(s->progress.value)); // Within the step, whatever pace a file gave them
         pose->position.y = paths->surface(s->from, s->to, { pose->position.x, pose->position.z });
     }
 

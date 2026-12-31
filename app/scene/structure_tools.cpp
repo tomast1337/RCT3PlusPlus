@@ -84,6 +84,28 @@ namespace rct3::scene
                     panel->close();
         }
 
+        /// Starts placing `structure`, or moving the items `moving` names when there are any; false when the
+        /// layout has no panel for it.
+        bool begin_placing(park::ParkScene* scene, save::model::Structure structure, std::vector<u64> moving, const ui::InterfaceAssets* assets)
+        {
+            // The layout was checked when the program started.
+            // shortcut: turning only, without the game's button that recolours the structure; add it to the part once
+            // it is known whether that recolours every item or only those with colours of their own.
+            auto held = ui::screens::build::build_delete_area_panel(scene->layout, ui::screens::build::kStructurePlacePart, &*assets->strings);
+            if (!held)
+                return false;
+            stop_structure_tools(scene);
+            StructureTools& t = scene->structures;
+            t.tool = StructureTools::Tool::Place;
+            t.structure = std::move(structure);
+            t.moving = std::move(moving);
+            t.turn = { };
+            auto& panel = scene->desktop->root().add<ui::screens::build::DeleteAreaPanel>(std::string(kPlaceName), std::move(*held), skins::over_tool_row(scene->tool_row_edge, 1));
+            panel.set_marked(true);
+            logging::logger("park").info("structures: {} {} ({} items)", t.moving.empty() ? "placing" : "moving", t.structure->name, t.structure->pieces.size());
+            return true;
+        }
+
     } // namespace
 
     void stop_structure_tools(park::ParkScene* scene)
@@ -96,6 +118,8 @@ namespace rct3::scene
         t.corner.reset();
         t.other.reset();
         t.structure.reset();
+        t.moving.clear();
+        t.solids_of.reset();
         t.ghost_items.clear();
         t.ghost_mesh = { };
         t.pointed_tile.reset();
@@ -141,23 +165,7 @@ namespace rct3::scene
             read = std::move(*original);
         else
             logging::logger("park").warning("structures: {}: {}", file->filename().string(), save::model::to_string(original.error()));
-        if (!read)
-            return false;
-        // The layout was checked when the program started.
-        // shortcut: turning only, without the game's button that recolours the structure; add it to the part once
-        // it is known whether that recolours every item or only those with colours of their own.
-        auto held = ui::screens::build::build_delete_area_panel(scene->layout, ui::screens::build::kStructurePlacePart, &*assets->strings);
-        if (!held)
-            return false;
-        stop_structure_tools(scene);
-        StructureTools& t = scene->structures;
-        t.tool = StructureTools::Tool::Place;
-        t.structure = std::move(read);
-        t.turn = { };
-        auto& panel = scene->desktop->root().add<ui::screens::build::DeleteAreaPanel>(std::string(kPlaceName), std::move(*held), skins::over_tool_row(scene->tool_row_edge, 1));
-        panel.set_marked(true);
-        logging::logger("park").info("structures: placing {} ({} items)", t.structure->name, t.structure->pieces.size());
-        return true;
+        return read && begin_placing(scene, std::move(*read), { }, assets);
     }
 
     void update_structure_tools(render::Device* device, park::ParkScene* scene, const ui::InterfaceAssets* assets, ui::Point at, ui::Point size, ToolInput input, std::span<const ui::PlayCommand> commands)
@@ -198,15 +206,18 @@ namespace rct3::scene
                     std::ranges::fill(t.marks, 0);
                     t.marks_changed = true;
                 }
-                else if (asked == ui::screens::build::DeleteAreaAction::Delete && any)
+                else if (asked && *asked != ui::screens::build::DeleteAreaAction::Clear && any)
                 {
-                    save::model::Structure s = rct3::park::pick_structure(marked_tiles(&t, &scene->grid), scene->objects, &scene->models, &scene->grid);
+                    std::vector<u64> ids;
+                    save::model::Structure s = rct3::park::pick_structure(marked_tiles(&t, &scene->grid), scene->objects, &scene->models, &scene->grid, &ids);
                     logging::logger("park").info("structures: {} items on {} tiles picked out", s.pieces.size(), std::ranges::count(s.tiles, 1));
-                    if (!s.pieces.empty())
+                    if (!s.pieces.empty() && *asked == ui::screens::build::DeleteAreaAction::Delete)
                     {
                         t.structure = std::move(s);
                         t.asked = ui::screens::dialogs::FileDialogMode::Save;
                     }
+                    else if (!s.pieces.empty())
+                        (void)begin_placing(scene, std::move(s), *asked == ui::screens::build::DeleteAreaAction::Move ? std::move(ids) : std::vector<u64> { }, assets);
                 }
             }
         }
@@ -267,7 +278,15 @@ namespace rct3::scene
         }
         if (t.solids_of != scene->objects.size())
         {
-            t.solids = rct3::park::path::solid_tiles(scene->objects, &scene->models, &scene->grid);
+            // Items being moved leave their own room free.
+            std::vector<save::model::PlacedObject> others;
+            if (!t.moving.empty())
+            {
+                others = scene->objects;
+                for (save::model::PlacedObject& o : others)
+                    o.hidden = o.hidden || std::ranges::contains(t.moving, o.id);
+            }
+            t.solids = rct3::park::path::solid_tiles(t.moving.empty() ? scene->objects : others, &scene->models, &scene->grid);
             t.solids_of = scene->objects.size();
         }
         std::vector<save::model::PlacedObject> placed = rct3::park::structure_objects(&*t.structure, *t.pointed_tile, t.turn, t.height, &scene->models);
@@ -277,7 +296,8 @@ namespace rct3::scene
         const rct3::park::StructureProblem problem = rct3::park::structure_problem(&*t.structure, *t.pointed_tile, t.turn, t.ghost_items, &scene->models, &t.solids, scene->footpaths.paths, &scene->grid);
         t.cost = { };
         for (const save::model::PlacedObject& o : t.ghost_items)
-            t.cost += price_of(&scene->build, o.symbol);
+            if (t.moving.empty())
+                t.cost += price_of(&scene->build, o.symbol);
         const bool affordable = !scene->park.cash || *scene->park.cash >= t.cost;
         if (!moved && problem == t.problem && affordable == t.affordable && !t.ghost_mesh.vertices.empty())
             return;
@@ -299,9 +319,12 @@ namespace rct3::scene
             return false;
         if (t.ghost_items.empty() || t.problem != rct3::park::StructureProblem::None)
             return true;
-        // The tool stays out for another, as in the game.
-        simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::PlaceStructure { .pieces = t.ghost_items });
-        logging::logger("park").info("structures: building {} ({} items) at {},{} height {} turned {}", t.structure->name, t.ghost_items.size(), t.pointed_tile->col, t.pointed_tile->row, t.height, t.turn.value);
+        // The tool stays out for another, as in the game; items moved are set down once (show_changed_scenery).
+        if (t.moving.empty())
+            simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::PlaceStructure { .pieces = t.ghost_items });
+        else if (t.moving.size() == t.ghost_items.size())
+            simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::MoveScenery { .objects = t.moving, .to = t.ghost_items });
+        logging::logger("park").info("structures: {} {} ({} items) at {},{} height {} turned {}", t.moving.empty() ? "building" : "moving", t.structure->name, t.ghost_items.size(), t.pointed_tile->col, t.pointed_tile->row, t.height, t.turn.value);
         t.ghost_mesh = { };
         return true;
     }

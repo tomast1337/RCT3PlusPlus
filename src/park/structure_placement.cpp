@@ -75,7 +75,7 @@ namespace rct3::park
         return !std::ranges::contains(kLeft, category);
     }
 
-    save::model::Structure pick_structure(std::span<const save::model::Tile> marked, std::span<const save::model::PlacedObject> objects, const object::ObjectModels* models, const save::model::TerrainGrid* grid)
+    save::model::Structure pick_structure(std::span<const save::model::Tile> marked, std::span<const save::model::PlacedObject> objects, const object::ObjectModels* models, const save::model::TerrainGrid* grid, std::vector<u64>* ids)
     {
         save::model::Structure s;
         if (marked.empty())
@@ -114,6 +114,8 @@ namespace rct3::park
                     .quadrant = o.quadrant & 3,
                     .colours = o.colours,
                 });
+            if (ids)
+                ids->push_back(o.id);
         }
         save::model::rebase_heights(&s);
         return s;

@@ -1093,6 +1093,8 @@ namespace rct3::scene
             logging::logger("park").info("{} {} ({} items) at {},{} height {}", put.by == simulation::actions::PutScenery::By::Move ? "moved" : "placed", placed.symbol, put.objects.size(), placed.col, placed.row, placed.base_height.value_or(0));
             if (put.by == simulation::actions::PutScenery::By::Move && p.moving)
                 stop_ride_placing(scene);
+            if (put.by == simulation::actions::PutScenery::By::Move && !scene->structures.moving.empty())
+                stop_structure_tools(scene);
         }
         for (const save::model::Tile tile : changed.walled_tiles)
             park::wall_changed(device, scene, assets, tile);

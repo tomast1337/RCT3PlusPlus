@@ -3,10 +3,10 @@
 // The small panel shown while the area delete tool is out, over the tool row: a button that clears the tiles
 // marked so far and one that deletes what stands on them. The owner takes what was asked with take_action().
 // The structure tools use it too, with their own pictures and help: picking out a structure (clear the marks,
-// save them), and placing one (a lone turn button).
+// save them, move or copy what stands on them), and placing one (a lone turn button).
 //
 // What each of the three holds is a part of the layout files (build_delete_area_panel): the panel's size, its
-// back and its buttons, of which the first clears and the second, when there is one, deletes.
+// back and its buttons, which ask in turn, as many as there are, to clear, delete, move and copy.
 #pragma once
 
 #include "core/types.hpp"
@@ -14,6 +14,7 @@
 #include "ui/string_table.hpp"
 #include "ui/widgets/button.hpp"
 
+#include <array>
 #include <cstdint>
 #include <expected>
 #include <memory>
@@ -36,6 +37,8 @@ namespace rct3::ui::screens::build
     {
         Clear,
         Delete,
+        Move,
+        Copy,
     };
 
     class DeleteAreaPanel : public Widget
@@ -59,8 +62,7 @@ namespace rct3::ui::screens::build
         void update(const UpdateContext& context) override;
 
     private:
-        widgets::Button* clear_ = nullptr;
-        widgets::Button* delete_ = nullptr;
+        std::array<widgets::Button*, 4> buttons_ { }; ///< In the order of DeleteAreaAction
         std::optional<DeleteAreaAction> asked_;
     };
 

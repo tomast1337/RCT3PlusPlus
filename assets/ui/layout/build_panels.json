@@ -11,13 +11,15 @@
     ]
   },
   "build.structure_grab": {
-    "about": "Structure pick-out panel, as build.delete_area: first button clears the marks, second saves.",
+    "about": "Structure pick-out panel, as build.delete_area: the buttons clear the marks, save, move and copy what stands on them.",
     "kind": "group",
-    "size": [92, 52],
+    "size": [172, 52],
     "children": [
       { "kind": "panel", "name": "back", "image": "CircularPanelDialog" },
       { "use": "area_button", "name": "SavedSelectionGrabber_ClearIcon", "icon": "SavedSelectionGrabber_ClearIcon", "help": "SavedSelectionGrabber_TT_Clear", "place": { "anchor": "top_left", "offset": [10, 10], "size": 32 } },
-      { "use": "area_button", "name": "SavedSelectionGrabber_SaveIcon", "icon": "SavedSelectionGrabber_SaveIcon", "help": "SavedSelectionGrabber_TT_Save", "place": { "anchor": "top_left", "offset": [50, 10], "size": 32 } }
+      { "use": "area_button", "name": "SavedSelectionGrabber_SaveIcon", "icon": "SavedSelectionGrabber_SaveIcon", "help": "SavedSelectionGrabber_TT_Save", "place": { "anchor": "top_left", "offset": [50, 10], "size": 32 } },
+      { "use": "area_button", "name": "Staff_MovePincerLarge", "icon": "Staff_MovePincerLarge", "help": "Rct3pp_MoveMarkedHelp", "place": { "anchor": "top_left", "offset": [90, 10], "size": 32 } },
+      { "use": "area_button", "name": "SavedSelection_List", "icon": "SavedSelection_List", "help": "Rct3pp_CopyMarkedHelp", "place": { "anchor": "top_left", "offset": [130, 10], "size": 32 } }
     ]
   },
   "build.structure_place": {

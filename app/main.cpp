@@ -1852,7 +1852,7 @@ int main(int argc, char** argv)
                 });
                 prof::section("Draw", [&] {
                     // The anti-aliasing option picks among the levels the device offers, after none.
-                    const rct3::ui::RenderScales scales = rct3::ui::split_render_scale(front ? front->live->options.get(config::game::GameOption::RenderScale) / 100 : 1);
+                    const rct3::ui::RenderScales scales = front ? rct3::ui::render_scales(static_cast<usize>(front->live->options.choice(config::game::GameOption::Upscaling)), front->live->options.get(config::game::GameOption::RenderScale) / 100) : rct3::ui::RenderScales { };
                     if (front)
                     {
                         const auto level = static_cast<usize>(front->live->options.choice(config::game::GameOption::AntiAliasing));

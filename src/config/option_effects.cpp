@@ -81,6 +81,8 @@ namespace rct3::config
             O::AntiAliasing, // The screen's passes
             O::RenderScale,
             O::SmoothScaling,
+            O::Upscaling,
+            O::Sharpness,
             O::SurfaceDetail, // The lit shaders
             O::TextureDetail, // When a park loads
         };

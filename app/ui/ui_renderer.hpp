@@ -22,6 +22,8 @@ namespace rct3::ui
         /// As `pipeline`, but over what is there whatever the picture's alpha: for the park's 3D view stretched
         /// over the screen.
         render::PipelineHandle opaque;
+        /// As `opaque`, through the Upscale shader: for that view grown and sharpened (the Upscaling option).
+        render::PipelineHandle upscale;
         render::TextureHandle white;
     };
 

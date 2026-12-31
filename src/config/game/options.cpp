@@ -58,6 +58,8 @@ namespace rct3::config::game
             { O::AntiAliasing, "anti_aliasing", 0, 8, 1, 0 },
             { O::RenderScale, "render_scale", 50, 200, 25, 100 },
             { O::SmoothScaling, "smooth_scaling", 0, 1, 1, 1 },
+            { O::Upscaling, "upscaling", 0, 4, 1, 0 },
+            { O::Sharpness, "sharpness", 0, 1, kAny, 0.5f },
             { O::Shadows, "shadows", 0, 2, 1, 2 },
             { O::BlendShadows, "blend_shadows", 0, 1, 1, 1 },
             { O::ShowDetailLevels, "show_detail_levels", 0, 1, 1, 0 },

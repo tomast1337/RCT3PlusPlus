@@ -74,6 +74,9 @@ namespace
     const u32 kLensDropsFrag[] =
 #include "lens_drops.frag.inc"
         ;
+    const u32 kUpscaleFrag[] =
+#include "upscale.frag.inc"
+        ;
     const u32 kPresentVert[] =
 #include "present.vert.inc"
         ;
@@ -134,6 +137,8 @@ namespace rct3::render::vulkan
                     return { kShaftsVert, kShaftsFrag };
                 case Shader::LensDrops:
                     return { kTexturedVert, kLensDropsFrag };
+                case Shader::Upscale:
+                    return { kTexturedVert, kUpscaleFrag };
             }
             return { };
         }

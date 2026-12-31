@@ -72,6 +72,8 @@ namespace rct3::config::game
         AntiAliasing,    ///< 0 none, then each level the device offers
         RenderScale,     ///< Per cent of the window's pixels the 3D view draws at (ui::split_render_scale)
         SmoothScaling,   ///< The stretch blends neighbouring pixels; off, each shows as a sharp block
+        Upscaling,       ///< 0 off (the render scale stands), then the presets of ui::kUpscaleShares
+        Sharpness,       ///< How strongly an upscaled view is sharpened, 0 to 1
         Shadows,         ///< 0 none, 1 static, 2 dynamic
         BlendShadows,    ///< Shadows move smoothly between drawings from the sun, rather than step
         ShowDetailLevels,

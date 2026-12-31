@@ -777,9 +777,10 @@ namespace rct3::scene::park
         if (!scene->photos.empty() && !scene->photo_reading)
             profiling::section("Photo", [&] { draw_photo(device, scene); });
         // Below a 3D render scale of 1 the 3D view draws into the top-left share of its part of the screen, then is
-        // stretched over that part before the interface draws, at the screen's own pixels.
+        // stretched over that part before the interface draws, at the screen's own pixels. With the Upscaling option
+        // it is grown following its edges and sharpened instead, also at a share of 1.
         const std::optional<render::ScreenView> whole_view = device->view();
-        const bool small = world_scale < 1;
+        const bool small = world_scale < 1 || scene->sharpen;
         if (small)
         {
             const render::ScreenView area = whole_view.value_or(render::ScreenView { .size = device->screen_extent() });
@@ -958,26 +959,64 @@ namespace rct3::scene::park
                 const render::Extent screen = device->extent();
                 const f32 w = static_cast<f32>(screen.width);
                 const f32 h = static_cast<f32>(screen.height);
-                constexpr std::array<u8, 4> kWhite { 255, 255, 255, 255 };
-                const std::array<ui::Vertex, 6> corners { {
-                    { 0, 0, kWhite, 0, 0 },
-                    { w, 0, kWhite, 1, 0 },
-                    { w, h, kWhite, 1, 1 },
-                    { 0, 0, kWhite, 0, 0 },
-                    { w, h, kWhite, 1, 1 },
-                    { 0, h, kWhite, 0, 1 },
-                } };
-                const auto vertices = device->allocate_transient(std::as_bytes(std::span(corners)));
-                if (!vertices)
+                // Over the whole of the pass, coloured `colour`: white for the stretch, else the Upscale shader's step.
+                const auto cover = [&](render::PipelineHandle pipeline, render::TextureHandle texture, std::array<u8, 4> colour) {
+                    const std::array<ui::Vertex, 6> corners { {
+                        { 0, 0, colour, 0, 0 },
+                        { w, 0, colour, 1, 0 },
+                        { w, h, colour, 1, 1 },
+                        { 0, 0, colour, 0, 0 },
+                        { w, h, colour, 1, 1 },
+                        { 0, h, colour, 0, 1 },
+                    } };
+                    const auto vertices = device->allocate_transient(std::as_bytes(std::span(corners)));
+                    if (!vertices)
+                        return;
+                    render::DrawCommand draw;
+                    draw.pipeline = pipeline;
+                    draw.vertices = *vertices;
+                    draw.count = static_cast<u32>(corners.size());
+                    draw.transform = glm::ortho(0.0f, w, h, 0.0f, -1.0f, 1.0f);
+                    draw.texture = texture;
+                    draw.filter = device->smooth_scaling() ? render::Filter::Linear : render::Filter::Nearest;
+                    device->draw(draw);
+                };
+                if (!scene->sharpen)
+                {
+                    cover(assets->renderer.opaque, scene->small_world, { 255, 255, 255, 255 });
                     return;
-                render::DrawCommand stretch;
-                stretch.pipeline = assets->renderer.opaque;
-                stretch.vertices = *vertices;
-                stretch.count = static_cast<u32>(corners.size());
-                stretch.transform = glm::ortho(0.0f, w, h, 0.0f, -1.0f, 1.0f);
-                stretch.texture = scene->small_world;
-                stretch.filter = device->smooth_scaling() ? render::Filter::Linear : render::Filter::Nearest;
-                device->draw(stretch);
+                }
+                // Grown into a picture of the screen's size, unless it was drawn at that size, then sharpened onto
+                // the screen.
+                render::TextureHandle grown = scene->small_world;
+                if (size.width != screen.width || size.height != screen.height)
+                {
+                    if (scene->upscaled_world && (scene->upscaled_world_size.width != screen.width || scene->upscaled_world_size.height != screen.height))
+                    {
+                        device->destroy_texture(scene->upscaled_world);
+                        scene->upscaled_world = { };
+                    }
+                    if (!scene->upscaled_world)
+                        if (auto made = device->create_texture({ .width = screen.width, .height = screen.height, .label = "upscaled 3D view", .target = true }))
+                        {
+                            scene->upscaled_world = *made;
+                            scene->upscaled_world_size = screen;
+                        }
+                    if (!scene->upscaled_world)
+                    {
+                        cover(assets->renderer.opaque, scene->small_world, { 255, 255, 255, 255 });
+                        return;
+                    }
+                    device->end_pass();
+                    render::PassDesc into;
+                    into.target = scene->upscaled_world;
+                    device->begin_pass(into);
+                    cover(assets->renderer.upscale, scene->small_world, { 255, 255, 255, 255 });
+                    device->end_pass();
+                    device->begin_pass(back);
+                    grown = scene->upscaled_world;
+                }
+                cover(assets->renderer.upscale, grown, { static_cast<u8>(std::lround(std::clamp(*scene->sharpen, 0.0f, 1.0f) * 255)), 0, 0, 0 });
             });
         if (!interface || !scene->show_interface)
             return;

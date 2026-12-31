@@ -1254,6 +1254,7 @@ namespace rct3::render::software
                 return { shape_vertex, shape_fragment, 34 };
             case Shader::Glow:
             case Shader::LensDrops:
+            case Shader::Upscale:
             case Shader::Occlusion:
             case Shader::Shafts:
                 return { }; // Screen-wide effects the software backend leaves out (scene/park/scene.cpp)

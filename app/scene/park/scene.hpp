@@ -574,9 +574,13 @@ namespace rct3::scene::park
         ParkWaterfalls waterfalls; ///< At the Waterfall detail option's level
         ParkGlow glow;
         ParkLens lens; ///< Water on the camera's lens
-        /// The 3D view drawn at a 3D render scale below 1, copied out to be stretched over the screen.
+        /// The 3D view drawn at a 3D render scale below 1, or with the Upscaling option, copied out to be stretched
+        /// or upscaled over the screen.
         render::TextureHandle small_world;
         render::Extent small_world_size;
+        render::TextureHandle upscaled_world; ///< small_world grown to the screen's size, to be sharpened onto it
+        render::Extent upscaled_world_size;
+        std::optional<f32> sharpen;                             ///< With the Upscaling option, how strongly the view is sharpened (0 to 1)
         ParkParticles particles;                                ///< The effects scenery and rides show
         ParkFireworks fireworks;                                ///< The park's firework displays
         ParkMixMaster mixmaster;                                ///< The windows the displays are made in

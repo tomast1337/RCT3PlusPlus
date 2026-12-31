@@ -805,3 +805,28 @@ TEST_CASE("the finances show what the park and the company are worth now")
     CHECK(value_of(&page, u"Park value:") == money(worth.value));
     CHECK(value_of(&page, u"Company value:") == money(42000 - 20000 + worth.value));
 }
+
+TEST_CASE("the pools tab lists each complex once, by its number, with the people in it when open")
+{
+    StringTable s = test_strings();
+    s.add("PoolComplexDefaultName", u"Pool Complex");
+    s.add("AttractionStatusOpen", u"Open");
+    s.add("AttractionStatusClosed", u"Closed");
+    s.add("PeopleInPoolComplex1", u"# person in pool complex");
+    s.add("PeopleInPoolComplexX", u"# people in pool complex");
+    const save::model::RideModel rides;
+    const ManagementFacts facts {
+        .rides = &rides,
+        .pools = [] { return std::vector<ListedPool> { { .name = { }, .number = 3, .open = true, .people = 282, .room = 0 }, { .name = { }, .number = 3, .open = true, .people = 1, .room = 2 }, { .name = u"Lido", .open = true, .people = 0, .room = 3 }, { .name = { }, .number = 1, .open = false, .people = 5, .room = 4 } }; },
+    };
+    const auto rows = management_page(ManagementTopic::Attractions, 3, &facts, &s, &kUnits).rows;
+    REQUIRE(rows.size() == 4);
+    CHECK(rows[0].cells[0] == u"Pool Complex 3");
+    CHECK(rows[0].cells[1] == u"282 people in pool complex");
+    CHECK(rows[1].cells[0] == u"Pool Complex 3"); // Two complexes may share a number
+    CHECK(rows[1].cells[1] == u"1 person in pool complex");
+    CHECK(rows[2].cells[0] == u"Lido");
+    CHECK(rows[2].cells[1] == u"Open"); // No one in it
+    CHECK(rows[3].cells[1] == u"Closed");
+    CHECK(management_row(rows[1].id) == ManagementRow { ManagementRow::Kind::Pool, 2 });
+}

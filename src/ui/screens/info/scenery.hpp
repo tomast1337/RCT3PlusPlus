@@ -100,7 +100,8 @@ namespace rct3::ui::screens::info
     /// The pool complex a changing room lets guests into, and the room itself.
     struct PoolComplexFacts
     {
-        std::u16string name { }; ///< Empty for the default
+        std::u16string name { }; ///< Empty for the default, which shows `complex_number`
+        i32 complex_number = 1;  ///< As park::pools::PoolRoom keeps it
         usize number = 1;        ///< Of the room among the park's rooms of its kind, from 1, for its name
         units::Money ticket { };
         bool free = false; ///< The park has free rides, so the complex charges nothing

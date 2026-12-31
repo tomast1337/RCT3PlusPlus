@@ -155,7 +155,7 @@ TEST_CASE("a changing room's window is an attraction's, its tabs round the ring 
     CHECK(tabs[3].icon == "Attraction_General_Closed");
     const SceneryFacts open_pool { .pool = PoolComplexFacts { .open = true } };
     CHECK(scenery_tabs(&open_pool)[3].icon == "Attraction_General_Open");
-    CHECK(scenery_page(RoomFinances, &scenery_facts, &s).title == u"Pool complex");
+    CHECK(scenery_page(RoomFinances, &scenery_facts, &s).title == u"Pool complex 1"); // The default name, numbered
     const SceneryFacts lagoon { .pool = PoolComplexFacts { .name = u"Lagoon" } };
     CHECK(scenery_page(RoomFinances, &lagoon, &s).title == u"Lagoon");
 }

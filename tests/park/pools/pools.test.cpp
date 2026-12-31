@@ -862,6 +862,7 @@ TEST_CASE("pools: a park from the game gives its squares, boards and changing ro
     CHECK(map.rooms[0].side == Side::kColBefore); // Its paved square a column back
     CHECK(map.rooms[0].ticket == 250);
     CHECK(map.rooms[0].complex_name == "Lido");
+    CHECK(map.rooms[0].complex_number == 1); // A name of its own shows no number
     CHECK(map.rooms[0].open);
     CHECK(map.rooms[0].fluid == 2);
     CHECK(map.rooms[0].waves.height == 5);
@@ -870,6 +871,23 @@ TEST_CASE("pools: a park from the game gives its squares, boards and changing ro
     CHECK(map.rooms[0].waves.every.value == 120);
     CHECK(map.rooms[0].dirt == 30);
     CHECK(map.rooms[0].saved.guests == 12);
+}
+
+TEST_CASE("pools: a changing room from a park from the game keeps the number of its complex's default name")
+{
+    save::model::WorldModel world;
+    world.pool_segments = { { .id = 1, .col = 6, .row = 5, .type = 1, .surface = 4, .complex = 1 }, { .id = 2, .col = 9, .row = 5, .type = 1, .surface = 4, .complex = 3 } };
+    // Two complexes may show the same number.
+    world.pool_complexes = { { .index = 1, .name = "%ME% 3" }, { .index = 3, .name = "%ME% 3" } };
+    world.changing_rooms = { { .object_ref = 90, .segment = 1 }, { .object_ref = 91, .segment = 2 } };
+    const std::vector<save::model::PlacedObject> objects { { .id = 90, .symbol = "Room", .col = 7, .row = 5 }, { .id = 91, .symbol = "Room", .col = 10, .row = 5 } };
+    const park::pools::PoolMap map = park::pools::saved_pools(&world, objects);
+    REQUIRE(map.rooms.size() == 2);
+    for (const park::pools::PoolRoom& room : map.rooms)
+    {
+        CHECK(room.complex_name.empty());
+        CHECK(room.complex_number == 3);
+    }
 }
 
 TEST_CASE("pools: a park from the game's own pieces for its squares go, so the squares alone place them; its extras stay")

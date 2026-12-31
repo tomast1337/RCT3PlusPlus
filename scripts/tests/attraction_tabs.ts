@@ -2,8 +2,9 @@
 //
 // The attractions window's tabs: rides, shops, facilities, pools, viewing galleries, animals, and all of them at
 // once. A zoo lists its galleries on their own tab, not with the facilities, open or closed (never broken down), and its animals with what each is
-// doing; a row opens the animal's window. Given a park with a pool complex, it lists the changing rooms on the
-// pools tab instead, and a row opens the room's window. Each tab is kept as a screenshot.
+// doing; a row opens the animal's window. Given a park with a pool complex, it lists each complex once on the
+// pools tab instead, saying how many are in it, and a row opens the window of the complex's first room. Each tab is
+// kept as a screenshot.
 //
 //   ./nob script scripts/tests/attraction_tabs.ts -- --no-intro --no-audio --seed 1 [--park PARK]
 
@@ -44,7 +45,7 @@ if (park.loaded()) {
     const pools = await tab("Obj_Pools");
     await screenshot("pools");
     log("pools", pools.map((r) => r.join(" | ")).join("; "));
-    expect(pools.length > 0, "the park's changing rooms on the pools tab");
+    expect(pools.length > 0, "the park's pool complexes on the pools tab");
     // The flag's red light closes every complex.
     await ui.click(must(under(kWindow, "Attraction_General_OpenClose"), "open or close all for pools"));
     await until(() => under(kWindow, "Attraction_Button_Closed") !== undefined, 60, "the flag's lights");
@@ -54,7 +55,7 @@ if (park.loaded()) {
     log("closed", closed.map((r) => r[1]).join(", "));
     expect(
         closed.every((r) => r[1] === "Closed"),
-        "every changing room closed",
+        "every pool complex closed",
     );
     await screenshot("pools_closed");
     const area = must(ui.find(must(under(kWindow, "table"), "the table")), "the table shown");

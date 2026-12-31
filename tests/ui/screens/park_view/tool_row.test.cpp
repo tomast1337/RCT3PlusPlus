@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include <doctest/doctest.h>
+#include <filesystem>
 #include <string>
 #include <utility>
 #include <vector>
@@ -34,12 +35,14 @@ namespace
         {
             for (const char* name : { "park.leave", "park.toggle_map", "park.toggle_paths" })
                 actions.add(name, [](ActionCall* call) { ++call->context->runs; });
-            // Down the left edge: the built-in row as a column from the top-left corner.
+            // Down the left edge: the sample file players copy, the built-in row as a column from the top-left corner.
             InterfaceLayout layout = builtin_layout();
             if (edge == ToolRowEdge::Left)
             {
-                layout.parts[std::string(kToolRowPart)]["direction"] = "column";
-                layout.parts[std::string(kToolRowPart)]["place"] = { { "anchor", "top_left" }, { "offset", { 8, 8 } } };
+                const std::filesystem::path samples = "docs/layouts";
+                auto read = read_layout_folder(&samples, std::move(layout));
+                REQUIRE_MESSAGE(read, read.error());
+                layout = std::move(*read);
             }
             const BuildContext with { .actions = &actions };
             auto built = build_part(&layout, kToolRowPart, &with);

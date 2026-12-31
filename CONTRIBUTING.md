@@ -78,6 +78,11 @@ settings (`settings.json`), what the options window sets (`options.json`) and th
 `screenshots/` (JPEG, PNG, BMP or TGA) join the game's own in the slideshow behind the front screen. The files are JSON,
 read with the vendored [JSON for Modern C++](third_party/nlohmann/).
 
+`config/layout/` holds your own layout files: each `.json` file there replaces, whole, the parts of the
+interface it names (the tool row, the bar, the windows; the built-in ones are in `assets/ui/layout/`), and the
+game reads them again when they change. [docs/layouts/](docs/layouts/) has samples, shipped in the `layouts`
+folder of the download; copy `left_tool_row.json` into `config/layout/` to put the tool row down the left edge.
+
 The load window lists the parks in `parks/` (and `scenarios/`, `new_scenarios/`) and then those the original
 game saved, found in its `RCT3` folder in Documents (for a Steam install played through Proton, inside the
 game's Proton prefix), or in `$RCT3PP_GAME_SAVES`. The game's own files are only read, never changed or

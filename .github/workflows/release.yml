@@ -1,6 +1,6 @@
 # Packages for players, made by `./nob package` (the same command runs locally):
 #
-#   rct3pp-VERSION-linux-x86_64.tar.gz       the game (one binary), README, LICENSE, CHANGELOG and the icons
+#   rct3pp-VERSION-linux-x86_64.tar.gz       the game (one binary), README, LICENSE, CHANGELOG, the icons and sample layouts
 #   rct3pp-VERSION-windows-x86_64.zip        the same for Windows
 #   rct3pp-tools-VERSION-PLATFORM.tar.gz/.zip  the command line tools (ovl-dump, sim-run, ...), shipped apart
 #

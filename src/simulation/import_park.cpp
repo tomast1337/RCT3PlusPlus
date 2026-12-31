@@ -1736,6 +1736,7 @@ namespace rct3::simulation
             if (ride.assessment.valid)
                 cycle.cover.value = std::clamp(ride.assessment.under_cover.value, 0.0f, 1.0f);
             cycle.splash = splashes(ride.base.symbol);
+            cycle.chairlift = std::ranges::equal(ride.base.symbol, std::string_view("chair"), [](char a, char b) { return std::tolower(static_cast<unsigned char>(a)) == b; });
             // A flat ride goes on through its cycle from where the park kept it: its time in a running state counts
             // over every loop run so far.
             if (ride.kind == save::model::RideKind::Flat)

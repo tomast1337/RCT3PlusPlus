@@ -6,6 +6,7 @@
 #include "core/types.hpp"
 #include "logging/log.hpp"
 
+#include <algorithm>
 #include <array>
 #include <format>
 #include <utility>
@@ -34,7 +35,9 @@ namespace rct3::simulation
         f32 stay_every = every_of(out.stay);
         f32 fed_up_every = every_of(out.fed_up_leave);
         f32 worn_out_every = every_of(out.worn_out_leave);
-        const std::array<std::pair<std::string_view, f32*>, 24> values { {
+        f32 wish = static_cast<f32>(out.wish.value);
+        f32 wish_queue = static_cast<f32>(out.wish_queue);
+        const std::array<std::pair<std::string_view, f32*>, 27> values { {
             { "step", &out.step.value },
             { "settling", &out.settling.value },
             { "hunger_from", &out.hunger_from.value },
@@ -59,6 +62,9 @@ namespace rct3::simulation
             { "fed_up_every", &fed_up_every },
             { "worn_out", &out.worn_out.value },
             { "worn_out_every", &worn_out_every },
+            { "wish", &wish },
+            { "wish_reach", &out.wish_reach.value },
+            { "wish_queue", &wish_queue },
         } };
         for (const auto& [name, to] : values)
             if (!read(name, to))
@@ -67,6 +73,8 @@ namespace rct3::simulation
         out.stay = every(stay_every);
         out.fed_up_leave = every(fed_up_every);
         out.worn_out_leave = every(worn_out_every);
+        out.wish = { wish };
+        out.wish_queue = static_cast<usize>(std::max(wish_queue, 0.0f));
         return out;
     }
 

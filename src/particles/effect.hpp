@@ -83,8 +83,12 @@ namespace rct3::particles
 
     struct Effect
     {
-        f32 lifetime = 1;        ///< One round of it, in seconds; a lasting effect starts it again
-        f32 lifetime_random = 0; ///< Up to this share of the lifetime taken off
+        std::string name { };                ///< A firework's name; the shipped ones give a text key
+        i32 cost = 0;                        ///< What a firework costs to fire, as the file holds it
+        glm::vec3 list_colour { 1.0f };      ///< The colour the firework's entry in the MixMaster's list is drawn in
+        glm::vec3 list_colour_dark { 0.0f }; ///< And its darker shade
+        f32 lifetime = 1;                    ///< One round of it, in seconds; a lasting effect starts it again
+        f32 lifetime_random = 0;             ///< Up to this share of the lifetime taken off
         glm::vec4 tint { 1.0f };
         f32 strength = 1;
         std::string sound { };
@@ -107,5 +111,9 @@ namespace rct3::particles
 
     /// The effect in an effect file. Attributes missing from older files take their defaults above.
     [[nodiscard]] std::expected<Effect, EffectError> read_effect(std::span<const std::byte> data);
+    /// `effect` as an effect file with a header, its classes laid out as the shipped fireworks' are. The fields
+    /// the model does not hold are written as every shipped firework has them; each object's count of what points
+    /// at it is counted again. Fails when an index names no emitter or particle.
+    [[nodiscard]] std::expected<std::vector<std::byte>, EffectError> write_effect(const Effect* effect);
 
 } // namespace rct3::particles

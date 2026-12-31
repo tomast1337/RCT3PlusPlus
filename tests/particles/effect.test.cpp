@@ -556,3 +556,58 @@ TEST_CASE("a display's shots go off once each, as its time reaches theirs, from 
     CHECK(advance_display(&run, &d, 1).empty());
     CHECK(run.next_shot == d.shots.size());
 }
+
+TEST_CASE("an effect written to a file reads back the same, shared particles and all")
+{
+    Effect fw {
+        .name = "Comet",
+        .cost = 499,
+        .list_colour = { 1.0f, 0.5f, 0.25f },
+        .list_colour_dark = { 0.5f, 0.25f, 0.0f },
+        .lifetime = 2,
+        .tint = { 1.0f, 0.75f, 0.5f, 1.0f },
+        .sound = "Bang",
+        .sound_near = 70,
+        .sound_far = 300,
+        .roots = { 0 },
+        .emitters = { { .end = 0.5f, .count = 1, .speed = 60, .particle = 0 }, { .start = 0.2f, .count = 30, .speed_random = 5, .relative = true, .particle = 1 }, { .count = 3, .particle = 1 } },
+    };
+    fw.particles = { { .lifetime = 1.5f, .gravity = 1, .skin = "Flare", .emitters = { 1, 2 } }, { .lifetime = 0.5f, .start_size = 2, .end_size = 0, .skin = "Spark", .tinted = true } };
+    fw.particles[1].colour[3] = { .times = { 0.0f, 1.0f }, .values = { 1.0f, 0.0f }, .wrap = true };
+    const auto bytes = write_effect(&fw);
+    REQUIRE(bytes);
+    const auto read = read_effect(*bytes);
+    REQUIRE(read);
+    CHECK(read->name == "Comet");
+    CHECK(read->cost == 499);
+    CHECK(read->list_colour == fw.list_colour);
+    CHECK(read->list_colour_dark == fw.list_colour_dark);
+    CHECK(read->tint == fw.tint);
+    CHECK(read->sound == "Bang");
+    REQUIRE(read->emitters.size() == 3);
+    REQUIRE(read->particles.size() == 2);
+    // The reader numbers objects as it meets them; the shape is what must match.
+    CHECK(read->roots.size() == 1);
+    const Emitter& root = read->emitters[read->roots[0]];
+    CHECK(root.speed == 60);
+    REQUIRE(root.particle);
+    const Particle& comet = read->particles[*root.particle];
+    CHECK(comet.skin == "Flare");
+    REQUIRE(comet.emitters.size() == 2);
+    const Emitter& sparks = read->emitters[comet.emitters[0]];
+    CHECK(sparks.count == 30);
+    CHECK(sparks.relative);
+    REQUIRE(sparks.particle);
+    CHECK(read->emitters[comet.emitters[1]].particle == sparks.particle);
+    const Particle& spark = read->particles[*sparks.particle];
+    CHECK(spark.tinted);
+    CHECK(spark.colour[3].wrap);
+    CHECK(spark.colour[3].values == std::vector { 1.0f, 0.0f });
+    CHECK(write_effect(&*read).has_value());
+}
+
+TEST_CASE("an effect whose emitter names no particle it has is not written")
+{
+    const Effect fw { .roots = { 0 }, .emitters = { { .particle = 3 } } };
+    CHECK(write_effect(&fw).error() == EffectError::Unreferable);
+}

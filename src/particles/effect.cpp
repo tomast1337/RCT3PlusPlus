@@ -8,7 +8,10 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <optional>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace rct3::particles
 {
@@ -19,6 +22,8 @@ namespace rct3::particles
         constexpr std::string_view kEffectClass = "ParticleBaseDesc";
         constexpr std::string_view kEmitterClass = "ParticleEmitterDesc";
         constexpr std::string_view kParticleClass = "ParticleDesc";
+        /// The header the shipped particle effect files carry.
+        constexpr save::Header kFileHeader { .words = { 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0xFFFFFFFFu, 0xFFFFFFFFu, 0, 0 } };
         /// An emitter's particles over its owner's life, at most: many times what a run's pool holds, so a count
         /// from a broken file cannot keep a step busy.
         constexpr f32 kMostParticles = 1 << 20;
@@ -166,6 +171,10 @@ namespace rct3::particles
         const auto base = save::decode_object(&*file, &*root);
         if (!base)
             return std::unexpected(EffectError::BadObject);
+        effect.name = text(&*base, "Name");
+        effect.cost = static_cast<i32>(number(&*base, "Cost", 0));
+        effect.list_colour = { number(&*base, "IdentifyingColourR", 1), number(&*base, "IdentifyingColourG", 1), number(&*base, "IdentifyingColourB", 1) };
+        effect.list_colour_dark = { number(&*base, "IdentifyingColourDarkR", 0), number(&*base, "IdentifyingColourDarkG", 0), number(&*base, "IdentifyingColourDarkB", 0) };
         effect.lifetime = number(&*base, "Lifetime", effect.lifetime);
         effect.lifetime_random = number(&*base, "LifetimeRandom", 0);
         effect.tint = { number(&*base, "ColourModifierR", 1), number(&*base, "ColourModifierG", 1), number(&*base, "ColourModifierB", 1), number(&*base, "ColourModifierA", 1) };
@@ -248,6 +257,210 @@ namespace rct3::particles
             effect.particles[particle_at.at(id)] = std::move(p);
         }
         return effect;
+    }
+
+    std::expected<std::vector<std::byte>, EffectError> write_effect(const Effect* effect)
+    {
+        using save::Attribute;
+        using save::Value;
+        using save::ValueKind;
+        const auto f = [](std::string_view name) { return Attribute { .name = name, .type = "float32", .size = 4 }; };
+        const auto i = [](std::string_view name) { return Attribute { .name = name, .type = "int32", .size = 4 }; };
+        const auto text_field = [](std::string_view name) { return Attribute { .name = name, .type = "string" }; };
+        const Attribute emitter_list { .name = "ParticleEmitterDescs", .type = "array", .children = { { .name = "ParticleEmitterDescsElement", .type = "reference", .size = 8 } } };
+        // What is alive of a running effect; files hold none.
+        const Attribute alive { .name = "Particles", .type = "array", .children = { f("Lifetime"), { .name = "Orientation", .type = "orientation", .size = 12 }, { .name = "PlayedSound", .type = "bool", .size = 1 }, { .name = "Position", .type = "vector3", .size = 12 }, f("SizeScale"), f("Time"), { .name = "Velocity", .type = "vector3", .size = 12 } } };
+        const auto curve_field = [&](char c) {
+            const std::string_view names[4][3] = { { "ColourA", "ColourATimes", "ColourAValues" }, { "ColourB", "ColourBTimes", "ColourBValues" }, { "ColourG", "ColourGTimes", "ColourGValues" }, { "ColourR", "ColourRTimes", "ColourRValues" } };
+            const std::string_view elements[4][2] = { { "ColourATimesElement", "ColourAValuesElement" }, { "ColourBTimesElement", "ColourBValuesElement" }, { "ColourGTimesElement", "ColourGValuesElement" }, { "ColourRTimesElement", "ColourRValuesElement" } };
+            const usize k = c == 'A' ? 0 : c == 'B' ? 1 : c == 'G' ? 2 : 3;
+            return Attribute { .name = names[k][0], .type = "struct", .children = { { .name = names[k][1], .type = "array", .children = { f(elements[k][0]) } }, { .name = names[k][2], .type = "array", .children = { f(elements[k][1]) } }, { .name = "wrap", .type = "bool", .size = 1 } } };
+        };
+        // The fields every kind shares, after the colour modifiers: cost, list colours, icon, lifetime, name, count.
+        const std::vector<Attribute> tint { f("ColourModifierA"), f("ColourModifierB"), f("ColourModifierDefaultA"), f("ColourModifierDefaultB"), f("ColourModifierDefaultG"), f("ColourModifierDefaultR") };
+        const std::vector<Attribute> listing { i("Cost"), f("IdentifyingColourB"), f("IdentifyingColourDarkB"), f("IdentifyingColourDarkG"), f("IdentifyingColourDarkR"), f("IdentifyingColourG"), f("IdentifyingColourR"), i("IdentifyingIcon"), f("Lifetime"), f("LifetimeRandom"), text_field("Name"), i("NumParticles"), emitter_list, alive, i("RefCount") };
+        const std::vector<Attribute> sound { f("SoundMaxDist"), f("SoundMinDist"), text_field("SoundName"), f("SoundPlayTime"), f("StrengthModifier"), f("StrengthModifierDefault") };
+
+        std::vector<save::Class> classes(3);
+        classes[0] = { .name = kEffectClass };
+        classes[0].attributes = tint;
+        classes[0].attributes.insert(classes[0].attributes.end(), { f("ColourModifierG"), f("ColourModifierR") });
+        classes[0].attributes.insert(classes[0].attributes.end(), listing.begin(), listing.end());
+        classes[0].attributes.insert(classes[0].attributes.end(), sound.begin(), sound.end());
+        classes[1] = { .name = kEmitterClass, .attributes = { f("EndTime"), i("NumParticles"), i("NumParticlesModifierEnable"), f("ParentSpeedFactor"), { .name = "ParticleDesc", .type = "reference", .size = 8 }, i("ParticleRelative"), f("ParticleSpeed"), f("PositionRandom"), f("PositionRandomCircle"), i("RefCount"), f("SpeedRandom"), f("SpeedRandomCircle"), f("SpinOffsetX"), f("SpinOffsetY"), f("SpinOffsetZ"), f("SpinRateX"), f("SpinRateY"), f("SpinRateZ"), f("StartTime"), f("TimeRandom") } };
+        classes[2] = { .name = kParticleClass, .attributes = { f("AnimTimeScale"), i("BurnLength"), f("BurnSize"), f("CameraSpinRate"), curve_field('A'), curve_field('B'), curve_field('G') } };
+        classes[2].attributes.insert(classes[2].attributes.end(), tint.begin(), tint.end());
+        classes[2].attributes.insert(classes[2].attributes.end(), { i("ColourModifierEnable"), f("ColourModifierG"), f("ColourModifierR"), curve_field('R') });
+        classes[2].attributes.insert(classes[2].attributes.end(), listing.begin(), listing.end());
+        classes[2].attributes.insert(classes[2].attributes.end(), { f("SizeRandom") });
+        classes[2].attributes.insert(classes[2].attributes.end(), sound.begin(), sound.begin() + 4);
+        classes[2].attributes.insert(classes[2].attributes.end(), { f("SpinRateX"), f("SpinRateY"), f("StartSize"), f("StrengthModifier"), f("StrengthModifierDefault"), text_field("TextureNameReduced"), i("TextureTileIndex"), f("UpScale"), f("VelStretch") });
+
+        // 1. Ids: the effect 1, its emitters next, then its particles; and how many point at each.
+        const usize emitters = effect->emitters.size();
+        const auto emitter_id = [](usize k) { return static_cast<u64>(2 + k); };
+        const auto particle_id = [&](usize k) { return static_cast<u64>(2 + emitters + k); };
+        std::vector<i32> emitter_refs(emitters, 1);
+        std::vector<i32> particle_refs(effect->particles.size(), 1);
+        for (const usize k : effect->roots)
+            if (k < emitters)
+                ++emitter_refs[k];
+        for (const Particle& p : effect->particles)
+            for (const usize k : p.emitters)
+                if (k < emitters)
+                    ++emitter_refs[k];
+        for (const Emitter& e : effect->emitters)
+            if (e.particle && *e.particle < particle_refs.size())
+                ++particle_refs[*e.particle];
+
+        // 2. The objects, field by field in their class's order.
+        const auto emitter_refs_of = [&](std::span<const usize> list) -> std::optional<Value> {
+            std::vector<Value> v;
+            for (const usize k : list)
+            {
+                if (k >= emitters)
+                    return std::nullopt;
+                v.push_back(Value::make_reference(emitter_id(k)));
+            }
+            return Value::make_list(std::move(v));
+        };
+        const auto names_of = [](const save::Class* c) {
+            std::vector<std::string_view> n;
+            for (const Attribute& a : c->attributes)
+                n.push_back(a.name);
+            return n;
+        };
+        const auto num = [](f32 x) { return Value::make_float(x); };
+        const auto whole = [](i64 x) { return Value::make_integer(x); };
+        std::vector<std::pair<u32, Value>> objects;
+        {
+            auto roots = emitter_refs_of(effect->roots);
+            if (!roots)
+                return std::unexpected(EffectError::Unreferable);
+            std::vector<Value> v;
+            for (const f32 x : { effect->tint.a, effect->tint.b, 1.0f, 1.0f, 1.0f, 1.0f, effect->tint.g, effect->tint.r })
+                v.push_back(num(x));
+            v.push_back(whole(effect->cost));
+            for (const f32 x : { effect->list_colour.b, effect->list_colour_dark.b, effect->list_colour_dark.g, effect->list_colour_dark.r, effect->list_colour.g, effect->list_colour.r })
+                v.push_back(num(x));
+            v.push_back(whole(0));
+            v.push_back(num(effect->lifetime));
+            v.push_back(num(effect->lifetime_random));
+            v.push_back(Value::make_string(effect->name));
+            v.push_back(whole(0));
+            v.push_back(std::move(*roots));
+            v.push_back(Value::make_list({ }));
+            v.push_back(whole(1));
+            v.push_back(num(effect->sound_far));
+            v.push_back(num(effect->sound_near));
+            v.push_back(Value::make_string(effect->sound));
+            v.push_back(num(0));
+            v.push_back(num(effect->strength));
+            v.push_back(num(1));
+            objects.emplace_back(0, Value::make_struct(names_of(&classes[0]), std::move(v)));
+        }
+        for (usize k = 0; k < emitters; ++k)
+        {
+            const Emitter& e = effect->emitters[k];
+            if (e.particle && *e.particle >= effect->particles.size())
+                return std::unexpected(EffectError::Unreferable);
+            std::vector<Value> v;
+            v.push_back(num(e.end));
+            v.push_back(whole(e.count));
+            v.push_back(whole(e.count_scaled ? 1 : 0));
+            v.push_back(num(e.parent_speed));
+            v.push_back(Value::make_reference(e.particle ? particle_id(*e.particle) : 0));
+            v.push_back(whole(e.relative ? 1 : 0));
+            v.push_back(num(e.speed));
+            v.push_back(num(e.position_random));
+            v.push_back(num(e.position_circle));
+            v.push_back(whole(emitter_refs[k]));
+            v.push_back(num(e.speed_random));
+            v.push_back(num(e.speed_circle));
+            for (const f32 x : { e.spin_offset.x, e.spin_offset.y, e.spin_offset.z, e.spin_rate.x, e.spin_rate.y, e.spin_rate.z, e.start, e.time_random })
+                v.push_back(num(x));
+            objects.emplace_back(1, Value::make_struct(names_of(&classes[1]), std::move(v)));
+        }
+        for (usize k = 0; k < effect->particles.size(); ++k)
+        {
+            const Particle& p = effect->particles[k];
+            auto children = emitter_refs_of(p.emitters);
+            if (!children)
+                return std::unexpected(EffectError::Unreferable);
+            const auto colour = [&](usize channel) {
+                const std::string_view names[4][3] = { { "ColourRTimes", "ColourRValues", "wrap" }, { "ColourGTimes", "ColourGValues", "wrap" }, { "ColourBTimes", "ColourBValues", "wrap" }, { "ColourATimes", "ColourAValues", "wrap" } };
+                const Curve& curve = p.colour[channel];
+                std::vector<Value> times;
+                std::vector<Value> values;
+                for (const f32 t : curve.times)
+                    times.push_back(num(t));
+                for (const f32 x : curve.values)
+                    values.push_back(num(x));
+                std::vector<Value> parts;
+                parts.push_back(Value::make_list(std::move(times)));
+                parts.push_back(Value::make_list(std::move(values)));
+                parts.push_back(Value::make_bool(curve.wrap));
+                return Value::make_struct({ names[channel][0], names[channel][1], names[channel][2] }, std::move(parts));
+            };
+            std::vector<Value> v;
+            v.push_back(num(1)); // How fast its picture's frames run, 1 in every shipped firework
+            v.push_back(whole(p.burn_length));
+            v.push_back(num(p.burn_size));
+            v.push_back(num(p.roll));
+            v.push_back(colour(3));
+            v.push_back(colour(2));
+            v.push_back(colour(1));
+            for (const f32 x : { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f })
+                v.push_back(num(x));
+            v.push_back(whole(p.tinted ? 1 : 0));
+            v.push_back(num(1));
+            v.push_back(num(1));
+            v.push_back(colour(0));
+            v.push_back(whole(-1)); // Particles have no cost of their own
+            // A particle's own list colours, the same in every shipped firework.
+            for (const f32 x : { 0.5f, 0.25f, 0.25f, 0.25f, 0.5f, 0.5f })
+                v.push_back(num(x));
+            v.push_back(whole(0));
+            v.push_back(num(p.lifetime));
+            v.push_back(num(p.lifetime_random));
+            v.push_back(Value::make_string({ }));
+            v.push_back(whole(0));
+            v.push_back(std::move(*children));
+            v.push_back(Value::make_list({ }));
+            v.push_back(whole(particle_refs[k]));
+            v.push_back(num(p.size_random));
+            v.push_back(num(p.sound_far));
+            v.push_back(num(p.sound_near));
+            v.push_back(Value::make_string(p.sound));
+            v.push_back(num(0));
+            v.push_back(num(p.spin_rate.x));
+            v.push_back(num(p.spin_rate.y));
+            v.push_back(num(p.start_size));
+            v.push_back(num(1));
+            v.push_back(num(1));
+            v.push_back(Value::make_string(p.skin));
+            v.push_back(whole(-1)); // Which tile of its picture, -1 in every shipped firework
+            v.push_back(num(p.up_scale));
+            v.push_back(num(p.stretch));
+            objects.emplace_back(2, Value::make_struct(names_of(&classes[2]), std::move(v)));
+        }
+
+        // 3. The container.
+        std::vector<std::vector<std::byte>> payloads;
+        payloads.reserve(objects.size());
+        std::vector<save::ObjectRecord> records;
+        for (usize k = 0; k < objects.size(); ++k)
+        {
+            auto payload = save::encode_object(&classes[objects[k].first], &objects[k].second);
+            if (!payload)
+                return std::unexpected(EffectError::BadObject);
+            payloads.push_back(std::move(*payload));
+            records.push_back({ .class_index = objects[k].first, .id = 1 + k, .payload = payloads.back() });
+        }
+        auto file = save::write_save(kFileHeader, classes, records);
+        if (!file)
+            return std::unexpected(EffectError::BadObject);
+        return std::move(*file);
     }
 
 } // namespace rct3::particles

@@ -8,6 +8,7 @@
 #include "park/object/pick.hpp"
 #include "park/person/motions.hpp"
 #include "physics/racer.hpp"
+#include "scene/park/camera_recorder.hpp"
 #include "scene/park/holding.hpp"
 #include "scene/park/patrol.hpp"
 #include "scene/park/ride_camera.hpp"
@@ -82,6 +83,8 @@ namespace rct3::scene::park
         }
         else if (found->cheat == simulation::NameCheat::Racer)
             logging::logger("park").warning("no racer: its models are missing from the game's folder");
+        else if (found->cheat == simulation::NameCheat::FlyingCamera)
+            open_camera_recorder(scene, assets);
         else if (found->cheat == simulation::NameCheat::NotYet)
             logging::logger("park").info("name cheat {} is not in rct3++ yet", found->key);
         simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::UseNameCheat { .cheat = found->cheat });

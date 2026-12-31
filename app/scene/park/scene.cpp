@@ -354,6 +354,7 @@ namespace rct3::scene::park
         saved.campaigns = scene->park_model.campaigns;
         saved.standing = parkfile::SavedStanding { .awards = scene->park_model.awards, .messages = { park.messages.list.begin(), park.messages.list.end() }, .last_serial = park.messages.last_serial, .entrance_fee = scene->park_model.finance.entrance_fee, .rating_bonus = park.rating_bonus };
         saved.displays = park_displays_to_save(&scene->fireworks);
+        saved.flights = scene->recorder.flights;
         saved.litter = parkfile::keep_litter(&scene->sim);
         saved.no_queue_signs.assign(scene->led_signs.hidden.begin(), scene->led_signs.hidden.end());
         saved.shows = scene->shows;

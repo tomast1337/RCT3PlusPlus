@@ -38,6 +38,7 @@ namespace rct3::config
             { UserFolder::WaterJetEffects, "water_jet_effects", "The player's own water jet effects" },
             { UserFolder::Logs, "logs", "A log of each run" },
             { UserFolder::Exports, "exports", "What the player writes out of a park, such as its ledger" },
+            { UserFolder::CameraFlights, "camera_flights", "Flights of the flying camera" },
         } };
 
         constexpr std::array<UserFileInfo, kUserFileCount> kFiles = { {

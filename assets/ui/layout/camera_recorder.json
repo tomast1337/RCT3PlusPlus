@@ -1,0 +1,25 @@
+{
+  "about": "The flying camera's recorder, which the Lean name cheat opens.",
+  "templates": {
+    "recorder_text": { "kind": "button", "skin": "GUI2Swatch_Background" }
+  },
+  "park.camera_recorder": {
+    "about": "Recorder; list flights, text_input name, toggle Rct3pp_CameraRecorder_Smoothing and the buttons by name (park_view/camera_recorder.hpp).",
+    "kind": "group",
+    "size": [380, 176],
+    "children": [
+      { "use": "recorder_text", "name": "Rct3pp_CameraRecorder_Play", "help": "Rct3pp_CameraRecorder_PlayHelp", "place": { "anchor": "top_left", "offset": [0, 0], "size": [58, 24] } },
+      { "use": "recorder_text", "name": "Rct3pp_CameraRecorder_Pause", "help": "Rct3pp_CameraRecorder_PauseHelp", "place": { "anchor": "top_left", "offset": [62, 0], "size": [58, 24] } },
+      { "use": "recorder_text", "name": "Rct3pp_CameraRecorder_Stop", "help": "Rct3pp_CameraRecorder_StopHelp", "place": { "anchor": "top_left", "offset": [124, 0], "size": [58, 24] } },
+      { "use": "recorder_text", "name": "Rct3pp_CameraRecorder_Record", "toggle": true, "help": "Rct3pp_CameraRecorder_RecordHelp", "place": { "anchor": "top_left", "offset": [186, 0], "size": [82, 24] } },
+      { "use": "recorder_text", "name": "Rct3pp_CameraRecorder_Waypoint", "help": "Rct3pp_CameraRecorder_WaypointHelp", "place": { "anchor": "top_left", "offset": [272, 0], "size": [108, 24] } },
+      { "kind": "list", "name": "flights", "place": { "anchors": [0, 0, 0.5, 1], "offsets": [0, 30, -3, 0] } },
+      { "use": "recorder_text", "name": "FlyingCameraDialog_NewRoute", "place": { "anchors": [0.5, 0, 0.75, 0], "offsets": [3, 30, -2, 52] } },
+      { "use": "recorder_text", "name": "FlyingCameraDialog_DeleteRoute", "place": { "anchors": [0.75, 0, 1, 0], "offsets": [2, 30, 0, 52] } },
+      { "use": "recorder_text", "name": "Rct3pp_CameraRecorder_Smoothing", "toggle": true, "help": "Rct3pp_CameraRecorder_SmoothingHelp", "place": { "anchors": [0.5, 0, 1, 0], "offsets": [3, 58, 0, 80] } },
+      { "kind": "text_input", "name": "name", "help": "Rct3pp_CameraRecorder_NameHelp", "max_length": 40, "place": { "anchors": [0.5, 0, 1, 0], "offsets": [3, 88, 0, 108] } },
+      { "use": "recorder_text", "name": "Rct3pp_CameraRecorder_Load", "help": "Rct3pp_CameraRecorder_LoadHelp", "place": { "anchors": [0.5, 0, 0.75, 0], "offsets": [3, 114, -2, 136] } },
+      { "use": "recorder_text", "name": "Rct3pp_CameraRecorder_Save", "help": "Rct3pp_CameraRecorder_SaveHelp", "place": { "anchors": [0.75, 0, 1, 0], "offsets": [2, 114, 0, 136] } }
+    ]
+  }
+}

@@ -54,6 +54,7 @@
 #include "scene/build_menus.hpp"
 #include "scene/land_tools.hpp"
 #include "scene/led_signs.hpp"
+#include "scene/park/camera_recorder.hpp"
 #include "scene/park/deleting.hpp"
 #include "scene/park/developer_editor.hpp"
 #include "scene/park/fireworks.hpp"
@@ -556,12 +557,13 @@ namespace rct3::scene::park
         const ui::InterfaceLayout* layout = nullptr; ///< The interface's arrangement, for what is built while the park is open
         rct3::park::ParkCamera camera;
         rct3::park::ParkCamera opening_camera; ///< The view the park opened with, which the reset key goes back to
-        /// A script's keyed flight of the overhead camera and how far into it the view is, in seconds of the frames
-        /// drawn (fixed while recording); none while no flight plays.
+        /// A keyed flight of the overhead camera, a script's or the flying camera's, and how far into it the view is, in
+        /// seconds of the frames drawn (fixed while recording); none while no flight plays.
         struct CameraFlight
         {
             std::vector<rct3::park::CameraKey> keys { };
             units::Seconds at { };
+            bool paused = false; ///< Held where it is
         };
         std::optional<CameraFlight> camera_flight;
         std::vector<GroundChunk> ground_chunks; ///< kGroundChunk tiles square, row by row, then the land round the park
@@ -584,6 +586,7 @@ namespace rct3::scene::park
         ParkParticles particles;                                ///< The effects scenery and rides show
         ParkFireworks fireworks;                                ///< The park's firework displays
         ParkMixMaster mixmaster;                                ///< The windows the displays are made in
+        ParkCameraRecorder recorder;                            ///< The park's camera flights and the window they are made in
         ParkRain rain;                                          ///< Rain falling round the camera
         rct3::park::WeatherLook weather_look;                   ///< How the weather shows now
         random::RandomState weather_dice = random::seeded({ }); ///< Looks only: when lightning strikes

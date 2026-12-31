@@ -261,6 +261,27 @@
             "HighPitch": "Cheat on: the park's sounds play high",
             "NotYet": "This cheat is not in rct3++ yet"
         },
+        "CameraRecorder": {
+            "Play": "Play",
+            "PlayHelp": "Play the flight picked from its start, in the main view",
+            "Pause": "Pause",
+            "PauseHelp": "Hold the flight where it is, and go on from there",
+            "Stop": "Stop",
+            "StopHelp": "Stop the flight, leaving the view where it is",
+            "Record": "Record",
+            "RecordHelp": "Record the view as you move it, adding a point to the flight picked every half second",
+            "Waypoint": "Add waypoint",
+            "WaypointHelp": "Add the view as it is now to the end of the flight picked",
+            "Smoothing": "Smoothing",
+            "SmoothingHelp": "Play the flight along smooth curves; off, the view goes straight from point to point",
+            "NameHelp": "The flight's name, and the name of its file",
+            "Load": "Load",
+            "LoadHelp": "Add the flight saved under this name to the park",
+            "Save": "Save",
+            "SaveHelp": "Save the flight picked to a file under its name",
+            "NewName": "Flight",
+            "Saved": "Camera flight saved to %NAME%"
+        },
         "Racer": {
             "Chase": "Chase camera",
             "ChaseHigh": "High chase camera",

@@ -101,6 +101,7 @@ namespace rct3::simulation
             case NameCheat::Money:
             case NameCheat::GuestCamera:
             case NameCheat::Racer:
+            case NameCheat::FlyingCamera:
             case NameCheat::Nothing:
             case NameCheat::NotYet:
                 return 0;
@@ -146,6 +147,7 @@ namespace rct3::simulation
             case NameCheat::Retch:
             case NameCheat::GuestCamera:
             case NameCheat::Racer:
+            case NameCheat::FlyingCamera:
             case NameCheat::Hurry:
             case NameCheat::Nervous:
             case NameCheat::Photos:

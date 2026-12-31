@@ -29,6 +29,7 @@
 #include "ui/screens/map/window.hpp"
 #include "ui/screens/mixmaster/sequencer.hpp"
 #include "ui/screens/options/dialog.hpp"
+#include "ui/screens/park_view/camera_recorder.hpp"
 #include "ui/screens/park_view/messages.hpp"
 #include "ui/screens/park_view/ride_camera.hpp"
 #include "ui/screens/park_view/tool_menus.hpp"
@@ -143,6 +144,7 @@ namespace rct3::ui
             screens::career::kCareerPickerPart,
             screens::park_view::kRideCameraPart,
             screens::park_view::kMessagesPart,
+            screens::park_view::kCameraRecorderPart,
             // Map, management, tutorial and MixMaster windows.
             screens::map::kMapWindowPart,
             screens::management::kManagementWindowPart,
@@ -952,7 +954,7 @@ namespace rct3::ui
         if (const auto view = screens::loading_screen::build_view(layout, &builtin_palette()); !view)
             return std::unexpected(view.error());
 
-        // ── 7. The options and career windows, the park's messages and ride camera ──
+        // ── 7. The options and career windows, the park's messages, ride camera and camera recorder ──
         if (const auto options = screens::options::build_options_dialog(layout, nullptr); !options)
             return std::unexpected(options.error());
         if (const auto careers = screens::career::build_career_dialog(layout, nullptr); !careers)
@@ -961,6 +963,8 @@ namespace rct3::ui
             return std::unexpected(riding.error());
         if (const auto messages = build_message_drawer(layout, nullptr); !messages)
             return std::unexpected(messages.error());
+        if (const auto recorder = screens::park_view::build_camera_recorder(layout, nullptr); !recorder)
+            return std::unexpected(recorder.error());
 
         // ── 8. The build screens (screens/build/) ──
         if (const auto picker = screens::build::build_picker_window(layout, &builtin_palette()); !picker)

@@ -3,7 +3,7 @@
 // Cheats set off by a guest's name: renaming a guest to a name the language files keep under one of
 // kNameCheatKeys sets that cheat off, whatever the case of its letters. Some act once on the spot (money, the
 // whole park cheering); others stay on in the park from then on, until it is loaded again, as they are not
-// saved; a few last a short while. The guest camera, the racer and the money are the scene's to do (they need the
+// saved; a few last a short while. The guest camera, the racer, the flying camera and the money are the scene's to do (they need the
 // view, the player's keys and the ledger), as are showing the frame rate and playing the sounds high; the rest act
 // on the simulated park here. While the player has cheats
 // off, a cheat's name is only a name.
@@ -50,6 +50,7 @@ namespace rct3::simulation
         AnySpeed,       ///< A ride's lift and launch speeds go past their usual range
         TrainedStaff,   ///< Every worker, and every one hired after, is fully trained, paid for as the staff window pays
         HighPitch,      ///< The park's sounds and guests' chatter play high
+        FlyingCamera,   ///< The flying camera's recorder opens
         Nothing,        ///< A name the game knows that changes nothing there either
         NotYet,         ///< A cheat whose system rct3++ does not have yet: the player is told so
     };
@@ -78,7 +79,7 @@ namespace rct3::simulation
         NameCheatKey { "CheatPeepName_CoasterHeights", NameCheat::AnyHeight },
         NameCheatKey { "CheatPeepName_Fawkes", NameCheat::NotYet }, ///< Unlocks the firework display designer
         NameCheatKey { "CheatPeepName_Moss", NameCheat::Racer },    ///< A little car the player drives
-        NameCheatKey { "CheatPeepName_Lean", NameCheat::NotYet },   ///< Opens the flying camera editor
+        NameCheatKey { "CheatPeepName_Lean", NameCheat::FlyingCamera },
         NameCheatKey { "CheatPeepName_FunnyDarts", NameCheat::DinosaurDarts },
         // Names the game keeps in no language file, under keys of rct3++'s, spelled as players type them.
         NameCheatKey { "Rct3pp_CheatPeepName_Breeding", NameCheat::Breeding },

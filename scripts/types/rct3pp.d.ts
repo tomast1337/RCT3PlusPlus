@@ -115,7 +115,7 @@ declare namespace clipboard {
 declare namespace ui {
     /** The middle of the widget at `path` (such as "tools/Land/Land") and its edges, or undefined when it is not shown;
      * `disabled` for one greyed out, `on` for a toggle button or a tick box, `text` for an edit box, a label, a button with words or a drop-down list's pick, `rows` for a
-     * table (each row's cells as shown), `tooltip` for one with help.
+     * table (each row's cells as shown), `items` for a list (its rows) with the row `selected`, `tooltip` for one with help.
      * These stay optional: they follow the widget's kind, which no field gives. */
     function find(path: string):
         | {
@@ -129,6 +129,8 @@ declare namespace ui {
               on?: boolean;
               text?: string;
               rows?: string[][];
+              items?: string[];
+              selected?: number;
               tooltip?: string;
           }
         | undefined;

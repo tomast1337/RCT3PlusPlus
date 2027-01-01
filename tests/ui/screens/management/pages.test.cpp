@@ -553,6 +553,7 @@ TEST_CASE("the objectives page bands every level, hides the goals of one not rea
     CHECK(page.lines[0].label == u"Made-up Lake");
     CHECK(page.lines[0].large);
     CHECK(page.lines[1].label == u"A lake made up for the test");
+    CHECK(page.heading_lines == 2); // The name and the description stand above the levels' box
     const auto line = [&](std::u16string_view label) { return std::ranges::find(page.lines, label, &InfoLine::label); };
     REQUIRE(line(u"Apprentice") != page.lines.end());
     CHECK(line(u"Apprentice")->icon == "Difficulty_Hat_Apprentice");

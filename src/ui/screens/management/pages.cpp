@@ -1072,16 +1072,17 @@ namespace rct3::ui::screens::management
                 page->note = text(strings, kNotRead);
                 return;
             }
-            // One page, as the game has it: the scenario's name and description, then each level under a band with
-            // its hat. A level not reached yet shows a padlock and keeps its goals hidden; the others list theirs.
+            // One page, as the game has it: the scenario's name and its description in a frame, even an empty one,
+            // then a scrolling box with each level under a band with its hat. A level not reached yet shows a padlock
+            // and keeps its goals hidden; the others list theirs.
             page->scrolls = true;
             const save::model::Park& park = f->park->park;
             page->lines.push_back({ .label = park_name(&park, strings), .name = "ScenarioName", .large = true });
             std::u16string description = text(strings, park.scenario_description);
             if (description.empty())
                 description = strings::to_utf16(park.scenario_description);
-            if (!description.empty())
-                page->lines.push_back({ .label = std::move(description), .name = "ScenarioDescription", .plain = true });
+            page->lines.push_back({ .label = std::move(description), .name = "ScenarioDescription", .plain = true });
+            page->heading_lines = page->lines.size();
             const save::model::ObjectiveSet& set = f->park->objectives;
             const i32 playing = simulation::level_playing(&set);
             for (usize level = 0; level < kLevels.size(); ++level)
@@ -1091,9 +1092,6 @@ namespace rct3::ui::screens::management
                 page->lines.push_back({ .label = text(strings, kLevels[level].name), .name = std::string(kLevels[level].name), .icon = std::string(kLevels[level].icon), .value_icon = locked ? std::string(kLockIcon) : std::string { }, .large = true });
                 if (locked)
                     continue;
-                const auto objective = std::ranges::find_if(set.objectives, [&](const save::model::Objective& o) { return o.difficulty == at && o.objective_id == 0; });
-                if (objective != set.objectives.end() && objective->prize_id > 0 && objective->prize_id < simulation::kApprenticePrize)
-                    page->lines.push_back({ text(strings, "Objectives_Prize"), text(strings, simulation::prize_name(objective->prize_id)), false, "Objectives_Prize" });
                 for (const save::model::Condition* c : set.conditions_for(at, 0))
                     goal_lines(page, c, f, strings, units);
             }

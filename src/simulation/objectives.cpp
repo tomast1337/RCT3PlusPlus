@@ -20,11 +20,6 @@ namespace rct3::simulation
     {
         constexpr i32 kLevels = 3;
 
-        // Prizes by number: none, the nine a scenario may give for a level, then the levels' own.
-        constexpr std::array<std::string_view, 13> kPrizeKeys = {
-            "", "Prize_LargeCash", "Prize_SmallCash", "Prize_Lollipop", "Prize_ParkRatingBonus", "Prize_InterestRateDrop", "Prize_LoanIncrease", "Prize_ConstructionRights", "Prize_CSCoaster", "Prize_ResearchCatagory", "Prize_Apprentice", "Prize_Entrepreneur", "Prize_Tycoon",
-        };
-
         std::optional<save::model::Objective&> objective_of(save::model::ObjectiveSet* set, i32 level)
         {
             const auto found = std::ranges::find_if(set->objectives, [&](const save::model::Objective& o) { return o.difficulty == level && o.objective_id == 0; });
@@ -381,11 +376,6 @@ namespace rct3::simulation
                 // the career has that level.
                 break;
         }
-    }
-
-    std::string_view prize_name(i32 id)
-    {
-        return id > 0 && std::cmp_less(id, kPrizeKeys.size()) ? kPrizeKeys[static_cast<usize>(id)] : std::string_view("Prize_Invalid");
     }
 
     std::string_view prize_message(i32 id)

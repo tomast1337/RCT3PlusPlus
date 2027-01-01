@@ -78,6 +78,7 @@ namespace rct3::ui::screens::management
         f32 large_height = 30;              ///< Of a line in the large font
         Color band { };                     ///< Behind a large line with an icon
         f32 line_icon = 24;                 ///< Of the icons on a large line and at a line's end
+        f32 band_icon = 40;                 ///< Of the icon at a band's start. Chosen by eye: a level's hat, clear margin round it, as big as the game draws it
         f32 band_indent = 46;               ///< Of the lines under a band, past its icon
         widgets::ScrollBarStyle scroll { }; ///< Of the box a page's lines scroll in when they ask to
         std::string list_border;            ///< Round that box
@@ -128,6 +129,8 @@ namespace rct3::ui::screens::management
         std::vector<ManagementButton> buttons;
         std::u16string note;  ///< Under everything, across the page
         bool scrolls = false; ///< The lines lie in a box of their own that scrolls when they run past it
+        /// With `scrolls`, how many of the first lines stand above that box; a plain one sits in a frame of its own.
+        usize heading_lines = 0;
     };
 
     inline constexpr std::string_view kManagementWindowPart = "management.window";
@@ -242,6 +245,7 @@ namespace rct3::ui::screens::management
         Widget* page_ = nullptr;
         Widget* lines_ = nullptr;             ///< The page's lines, graph, buttons and note, made again with each page
         widgets::ScrollArea* list_ = nullptr; ///< Holds the lines of a page that scrolls them, kept so the place in it stays
+        Widget* list_border_ = nullptr;       ///< Round list_
         widgets::ColumnTable* table_ = nullptr;
         widgets::LinePlot* plot_ = nullptr;
         std::vector<info::InfoSeries> graph_;         ///< The page's graph's series, as plot_ draws them when ticked

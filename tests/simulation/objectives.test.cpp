@@ -121,7 +121,6 @@ TEST_CASE("prizes pay out, their cash booked as prize money")
     CHECK(land.cells[0].has(save::model::TileFlag::ForSale));
     CHECK_FALSE(land.cells[1].has(save::model::TileFlag::ForSale));
     CHECK(simulation::prize_message(12) == "Prize_TycoonAward");
-    CHECK(simulation::prize_name(0) == "Prize_Invalid");
 }
 
 TEST_CASE("a park whose money never runs out gets nothing from a cash prize")

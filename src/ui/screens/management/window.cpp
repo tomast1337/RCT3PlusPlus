@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdint>
 #include <format>
+#include <utility>
 
 namespace rct3::ui::screens::management
 {
@@ -89,20 +90,17 @@ namespace rct3::ui::screens::management
         sorts_.resize(tabs_.size());
 
         page_ = core::as_pointer(body.find("page"));
-        // Without tabs the page has the room the part leaves for them.
-        if (tabs_.empty())
-            page_->placement.offsets.y0 = 0;
         lines_ = core::as_pointer(page_->find("lines"));
         controls_box_ = core::as_pointer(page_->find("controls"));
         table_ = core::as_pointer(page_->find_as<widgets::ColumnTable>("table"));
         table_->visible = false;
         // The box a page's lines scroll in when it asks, in its frame over the whole page.
-        auto& border = page_->add<widgets::Panel>("list_border", style_.list_border);
-        border.placement = { { 0, 0, 1, 1 }, { } };
+        list_border_ = &page_->add<widgets::Panel>("list_border", style_.list_border);
+        list_border_->placement = { { 0, 0, 1, 1 }, { } };
         list_ = &page_->add<widgets::ScrollArea>("list", style_.scroll);
         list_->placement = { { 0, 0, 1, 1 }, { 2, 2, -2, -2 } };
         list_->visible = false;
-        border.visible = false;
+        list_border_->visible = false;
         open_tab(std::min(picked, tabs_.empty() ? 0 : tabs_.size() - 1));
     }
 
@@ -132,30 +130,46 @@ namespace rct3::ui::screens::management
         Widget& listed = list_->content();
         while (!listed.children().empty())
             (void)listed.remove(&(*listed.children().back()));
+        Widget& list_border = *list_border_;
         list_->visible = shown->scrolls;
-        page_->find("list_border")->visible = shown->scrolls;
+        list_border.visible = shown->scrolls;
+        list_border.placement.offsets.y0 = 0;
+        list_->placement.offsets.y0 = 2;
         buttons_.clear();
         button_choices_.clear();
         marks_.clear();
         ranges_.clear();
 
-        // 2. The lines, a row each, or two half lines side by side; in the scrolling box when the page asks.
+        // 2. The lines, a row each, or two half lines side by side; in the scrolling box when the page asks, all
+        // but its heading lines, which stand above the box.
         f32 y = 0; // Down the page, past what is placed so far
         {
-            Widget& into = shown->scrolls ? listed : *lines_;
+            Widget* into = shown->scrolls && shown->heading_lines == 0 ? &listed : lines_;
             const auto label = [&](std::string name, const std::u16string& text, Placement placement, Color colour, Align align = Align::Start) -> widgets::Label& {
-                widgets::Label& l = into.add<widgets::Label>(std::move(name), text, font::FontRole::Small);
+                widgets::Label& l = into->add<widgets::Label>(std::move(name), text, font::FontRole::Small);
                 l.placement = placement;
                 l.style.colour = colour;
                 l.style.horizontal = align;
                 return l;
             };
-            const auto picture = [&](std::string name, const std::string& skin, Placement placement) { into.add<widgets::Panel>(std::move(name), skin).placement = placement; };
-            f32 indent = 0;     // Of the lines under a band
-            bool right = false; // Whether the row has a half line on its left, waiting for one on its right
+            const auto picture = [&](std::string name, const std::string& skin, Placement placement) { into->add<widgets::Panel>(std::move(name), skin).placement = placement; };
+            f32 indent = 0;          // Of the lines under a band
+            bool right = false;      // Whether the row has a half line on its left, waiting for one on its right
+            bool after_band = false; // Whether the line just placed was a band
             for (usize i = 0; i < shown->lines.size(); ++i)
             {
                 const info::InfoLine& l = shown->lines[i];
+                if (shown->scrolls && i == shown->heading_lines && i > 0)
+                {
+                    // The scrolling box starts under the heading lines.
+                    y += style_.gap;
+                    list_border.placement.offsets.y0 = y;
+                    list_->placement.offsets.y0 = y + 2;
+                    into = &listed;
+                    y = 0;
+                }
+                const bool heading = shown->scrolls && i < shown->heading_lines;
+                const bool under_band = std::exchange(after_band, false);
                 if (l.half)
                 {
                     const f32 x0 = right ? 0.5f : 0;
@@ -179,12 +193,17 @@ namespace rct3::ui::screens::management
                     indent = 0;
                     if (!l.icon.empty())
                     {
-                        auto& band = into.add<widgets::Panel>(info::keyed_name(l.name, "band", i), std::string { });
+                        // A thin gap between two bands, so they read apart.
+                        if (under_band)
+                            y += 2;
+                        auto& band = into->add<widgets::Panel>(info::keyed_name(l.name, "band", i), std::string { });
                         band.placement = { { 0, 0, 1, 0 }, { 0, y, 0, y + style_.large_height } };
                         band.colour = style_.band;
-                        picture(info::keyed_name(l.name, "icon", i), l.icon, top_left(style_.gap, y + middle, style_.line_icon, style_.line_icon));
+                        const f32 icon_top = (style_.large_height - style_.band_icon) / 2;
+                        picture(info::keyed_name(l.name, "icon", i), l.icon, top_left(style_.gap, y + icon_top, style_.band_icon, style_.band_icon));
                         indent = style_.band_indent;
                     }
+                    after_band = !l.icon.empty();
                     if (!l.value_icon.empty())
                         picture(info::keyed_name(l.name, "value_icon", i), l.value_icon, top_right(style_.gap, y + middle, style_.line_icon, style_.line_icon));
                     widgets::Label& title = label(info::keyed_name(l.name, "label", i), l.label, { { 0, 0, 1, 0 }, { indent, y, 0, y + style_.large_height } }, style_.text_colour);
@@ -193,10 +212,31 @@ namespace rct3::ui::screens::management
                     y += style_.large_height;
                     continue;
                 }
+                if (heading && l.plain)
+                {
+                    // A line of text in a frame of its own, as a scenario's description.
+                    // shortcut: one line high, text past the frame's width is cut off; let it wrap when a page needs more.
+                    auto& frame = into->add<widgets::Panel>(info::keyed_name(l.name, "frame", i), style_.list_border);
+                    frame.placement = band(0, 1, y, style_.line_height + 6);
+                    Placement inside = band(0, 1, y + 3, style_.line_height);
+                    inside.offsets.x0 = 4;
+                    inside.offsets.x1 = -4;
+                    label(info::keyed_name(l.name, "label", i), l.label, inside, style_.text_colour);
+                    y += style_.line_height + 6;
+                    continue;
+                }
                 // Room at the line's end for its tick box and its picture, right to left.
                 f32 end = 0;
                 if (l.ticked)
                 {
+                    // A rule between one goal's lines and the next one's.
+                    if (!under_band && y > 0)
+                    {
+                        auto& rule = into->add<widgets::Panel>(info::keyed_name(l.name, "rule", i), std::string { });
+                        rule.placement = { { 0, 0, 1, 0 }, { 0, y + 1, 0, y + 2 } };
+                        rule.colour = style_.band;
+                        y += 3;
+                    }
                     const f32 top = y + (style_.line_height - style_.tick_size) / 2;
                     picture(info::keyed_name(l.name, "box", i), style_.tick_box, top_right(style_.gap, top, style_.tick_size, style_.tick_size));
                     if (*l.ticked)
@@ -228,10 +268,10 @@ namespace rct3::ui::screens::management
                     {
                         // The value after its bar.
                         const Placement bar = { { style_.value_column, 0, style_.value_column, 0 }, { 0, y + 1, style_.bar_width, y + style_.line_height - 1 } };
-                        auto& back = into.add<widgets::Panel>(info::keyed_name(l.name, "bar", i), std::string { });
+                        auto& back = into->add<widgets::Panel>(info::keyed_name(l.name, "bar", i), std::string { });
                         back.placement = bar;
                         back.colour = style_.bar_back;
-                        auto& filled = into.add<widgets::Panel>(info::keyed_name(l.name, "filled", i), std::string { });
+                        auto& filled = into->add<widgets::Panel>(info::keyed_name(l.name, "filled", i), std::string { });
                         filled.placement = bar;
                         filled.placement.offsets.x1 = std::round(style_.bar_width * std::clamp(*l.bar, 0.0f, 1.0f));
                         filled.colour = l.bar_colour;

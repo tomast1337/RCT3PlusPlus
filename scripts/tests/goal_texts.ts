@@ -10,6 +10,8 @@ export {};
 
 const kParks = [
     "BoxOffice",
+    "BroomLake",
+    "La-La-Land",
     "Soaked/FountainOfYouth",
     "Soaked/TreasureIsland",
     "Soaked/WorldOfTheSea",

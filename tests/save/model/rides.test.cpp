@@ -14,6 +14,7 @@
 #include <doctest/doctest.h>
 #include <map>
 #include <memory>
+#include <numbers>
 #include <string>
 #include <vector>
 
@@ -1148,4 +1149,15 @@ TEST_CASE("a train, its cars and a spiral lift piece keep the values kept for la
     REQUIRE(pieces.size() == 3);
     CHECK_FALSE(pieces[0].raw_spiral_lift_distance);
     CHECK(pieces[1].raw_spiral_lift_distance == std::optional(4.25f));
+}
+
+TEST_CASE("a piece's facing reads from the angle its file holds its cars at and writes back to it")
+{
+    CHECK(facing_of(-1) == kSpinsFreely);
+    CHECK(facing_of(0) == kFacesForwards);
+    CHECK(facing_of(std::numbers::pi_v<f32>) == kFacesBackwards);
+    CHECK(facing_of(0.2f) == kFacesForwards);
+    CHECK(facing_of(6.1f) == kFacesForwards);
+    for (const u8 facing : { kFacesForwards, kFacesBackwards, kSpinsFreely })
+        CHECK(facing_of(spin_lock_of(facing)) == facing);
 }

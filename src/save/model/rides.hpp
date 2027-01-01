@@ -23,9 +23,11 @@
 #include "units/units.hpp"
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <numbers>
 #include <optional>
 #include <string>
 #include <vector>
@@ -323,6 +325,29 @@ namespace rct3::save::model
     /// The colour a track piece's tunnel lights have till the player paints them, packed as TrackPiece keeps it.
     inline constexpr i32 kPaleTunnelLight = static_cast<i32>(255u << 24 | 255u << 16 | 242u << 8 | 153u);
 
+    /// TrackPiece::facing values.
+    inline constexpr u8 kFacesForwards = 0;
+    inline constexpr u8 kFacesBackwards = 1;
+    inline constexpr u8 kSpinsFreely = 2;
+
+    /// A piece's facing from the angle a file holds its cars at: below 0 spinning freely, else the nearer of forwards
+    /// and backwards.
+    [[nodiscard]] constexpr u8 facing_of(f32 angle)
+    {
+        constexpr f32 kPi = std::numbers::pi_v<f32>;
+        if (angle < 0)
+            return kSpinsFreely;
+        return std::abs(std::remainder(angle, 2 * kPi)) > kPi / 2 ? kFacesBackwards : kFacesForwards;
+    }
+
+    /// The angle a file holds a piece's cars at, from its facing.
+    [[nodiscard]] constexpr f32 spin_lock_of(u8 facing)
+    {
+        if (facing == kSpinsFreely)
+            return -1;
+        return facing == kFacesBackwards ? std::numbers::pi_v<f32> : 0.0f;
+    }
+
     struct TrackPiece
     {
         ObjectId id = 0;
@@ -350,9 +375,9 @@ namespace rct3::save::model
         /// Of a ride whose cars turn as the player sets, degrees they turn to by the end of this piece: past a
         /// half turn either way they keep turning on round. Other rides' pieces keep what the box last held.
         f32 car_turn = 0;
-        /// Of a ride whose cars face as the player sets: 0 forwards, 1 backwards, 2 spinning freely. Not read from
-        /// files.
-        u8 facing = 0;
+        /// Of a ride whose cars face as the player sets: 0 forwards, 1 backwards, 2 spinning freely. Files keep it as
+        /// the angle the cars are held at, a half turn backwards, below 0 spinning freely.
+        u8 facing = kSpinsFreely;
         /// The colour of the lights in its tunnel, packed as the park keeps it: alpha, red, green and blue, a byte each
         /// from the highest down. Pale yellow, as parks keep it, till the player paints them.
         /// shortcut: tunnel lights are not drawn; light tunnels in it once they are.

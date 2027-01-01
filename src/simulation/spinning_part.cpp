@@ -18,6 +18,7 @@ namespace rct3::simulation
         constexpr units::TurnRate kSquarePace { 1 };         ///< As in the original game: a part squaring up turns on to its stop at this, slow enough to look deliberate
         constexpr units::TurnAcceleration kSquareEase { 2 }; ///< As in the original game: and is eased to that pace by this
         constexpr f32 kSettleFaster = 5;                     ///< As in the original game: a part settling at a station dies down this many times faster than its own damping
+        constexpr units::TurnRate kHeldPace { 2 };           ///< Measured from saves of a running Spinning Steel: a held part turns the shorter way round on to its way at this steady pace
         constexpr f32 kStoppingFaster = 2;                   ///< As in the original game: pulling in to a station, a part dies down this many times faster than its own damping
     } // namespace
 
@@ -31,6 +32,25 @@ namespace rct3::simulation
             spin->squaring = Squaring::Free;
         if (spin->squaring == Squaring::Squared)
             return;
+
+        // Held by its piece: it turns the shorter way round on to the way it is held at, at a steady pace, and then
+        // turns with its car; stopped at a station so it is squared.
+        if (const auto& held = car->held_at)
+        {
+            const f32 off = std::remainder(held->value - angle, kTurn);
+            const f32 step = kHeldPace.value * dt;
+            if (std::abs(off) <= step)
+            {
+                angle = std::remainder(held->value, kTurn);
+                rate = car->turning.value;
+                if (car->ground == SpinGround::Station)
+                    spin->squaring = Squaring::Squared;
+                return;
+            }
+            angle = std::remainder(angle + std::copysign(step, off), kTurn);
+            rate = car->turning.value + std::copysign(kHeldPace.value, off);
+            return;
+        }
 
         // Its car turns under it: its angle on the car moves by its own spin less the car's turning.
         const f32 was = angle;

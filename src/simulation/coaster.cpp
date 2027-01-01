@@ -417,7 +417,10 @@ namespace rct3::simulation
                     // The car's heading turns about its up as fast as its way bends at its speed.
                     const units::TurnRate turning { speed * glm::dot(glm::cross(way, bend), axes[1]) };
                     const auto push = piece >= 0 && static_cast<usize>(piece) < c->spin_pushes.size() ? c->spin_pushes[static_cast<usize>(piece)] : std::nullopt;
-                    const SpinCar spin_car { .axes = axes, .acceleration = acceleration, .turning = turning, .ground = ground, .push = push };
+                    std::optional<units::Radians> held_at;
+                    if (c->spinning->faced_by_track && piece >= 0 && static_cast<usize>(piece) < c->facings.size())
+                        held_at = c->facings[static_cast<usize>(piece)];
+                    const SpinCar spin_car { .axes = axes, .acceleration = acceleration, .turning = turning, .ground = ground, .push = push, .held_at = held_at };
                     spin_on(&c->spins[k], &*c->spinning, &spin_car, dt);
                 }
             }

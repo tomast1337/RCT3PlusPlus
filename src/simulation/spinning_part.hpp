@@ -7,7 +7,8 @@
 // slope or bank. Its spin dies down, a spring may draw it back to face ahead, and it may be held to a furthest angle
 // and a fastest turn. Some are held still on a lift chain. Pulling in to a station nothing turns it and its spin dies
 // down twice as fast; stopped there it squares up, turning slowly to the nearest of the ways it may stop at, or, as a
-// raft does, slows to a stop wherever it faces.
+// raft does, slows to a stop wherever it faces. On some rides the player sets each piece to hold it facing forwards
+// or backwards: there it turns the shorter way round to that and stays.
 
 #include "core/types.hpp"
 #include "math/glm.hpp"
@@ -41,6 +42,7 @@ namespace rct3::simulation
         u32 stops = 1;                              ///< The ways round it may stop at a station, evenly spaced from facing ahead
         SpinRest rest = SpinRest::Squares;
         bool held_on_chains = false; ///< It is held from spinning on a lift chain
+        bool faced_by_track = false; ///< On each piece where the player set one, it is turned to and held at the way round they set
     };
 
     /// What a spinning part's car is on.
@@ -86,6 +88,8 @@ namespace rct3::simulation
         units::TurnRate turning { };
         SpinGround ground = SpinGround::Track;
         std::optional<SpinPush> push { }; ///< From the piece of track it is on
+        /// Of a part the track faces, the way round the piece it is on holds it, as Spin::angle; none where it spins freely.
+        std::optional<units::Radians> held_at { };
     };
 
     /// Steps `spin` of `part` on by `seconds`, its car moving as `car` has it.

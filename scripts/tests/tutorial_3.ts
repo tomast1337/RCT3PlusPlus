@@ -24,9 +24,15 @@ await frames(20);
 await screenshot("flashing_a");
 await frames(10);
 await screenshot("flashing_b");
+// Clicked as a player does: the step's window in the middle must not hide the row.
 const pick = {
-    2: () =>
-        expect(build.pick("tracks/coasters/WoodenRC/WoodenRC", "WoodenRC"), "the wooden coaster in the build list"),
+    2: async () => {
+        const wooden = "build_list/content/list/view/content/WoodenRC";
+        await scroll_to(wooden);
+        await ui.click(wooden);
+        await frames(5);
+        expect(build.construction() !== undefined, "the wooden coaster picked with a click in the build list");
+    },
 };
 let reached = await walk_tutorial({ last: 3, at: pick });
 const tiles = must(tutorial.step()?.trackTiles, "a step marking where the station goes");

@@ -180,8 +180,9 @@ namespace rct3::ui::screens::tutorial
         usize placed_seen_ = 0;
         bool starting_ = true; // The step's first lead() is still to come
         bool normal_camera_out_ = false;
-        Point size_;            // Of the window as last fitted
-        bool to_place_ = false; // A new step goes to its place once its text has been measured
+        Point size_;                                            // Of the window as last fitted
+        bool to_place_ = false;                                 // A new step goes to its place once its text has been measured
+        TutorialGuidePlace place_ = TutorialGuidePlace::Centre; // The step's, unless that hid what it leaves usable
         bool quit_out_ = false;
     };
 

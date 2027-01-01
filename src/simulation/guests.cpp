@@ -82,7 +82,7 @@ namespace rct3::simulation
                 return true;
             }
             for (const entt::entity m : party)
-                --r->ctx().get<Turnstile>().in[std::to_underlying(r->get<Visitor>(m).age)];
+                --r->ctx().emplace<Turnstile>().in[std::to_underlying(r->get<Visitor>(m).age)];
             ++r->ctx().emplace<Turnstile>().turned_away;
             return false;
         }

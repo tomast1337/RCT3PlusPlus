@@ -274,9 +274,11 @@ namespace rct3::simulation::guests
                 }
                 for (const entt::entity m : party)
                 {
-                    r.get<Outside>(m).way = Outside::Way::TurnedAway;
+                    // A follower already inside (as a park file may hold) stays so.
+                    if (auto* out = r.try_get<Outside>(m))
+                        out->way = Outside::Way::TurnedAway;
                     if (shut) // Not counted in, as those who cannot pay are not
-                        --r.ctx().get<Turnstile>().in[std::to_underlying(r.get<Visitor>(m).age)];
+                        --r.ctx().emplace<Turnstile>().in[std::to_underlying(r.get<Visitor>(m).age)];
                 }
                 if (auto off = way_off(&r, &paths, r.get<ParkGate>(arrived[i]).node))
                 {

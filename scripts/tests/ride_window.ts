@@ -101,10 +101,10 @@ const customers = must(run.customers, "the coaster's customers");
 expect(customers > 0, "the coaster to have had riders");
 await ui.click("info/Attraction_Finances");
 await frames(10);
-for (const key of ["Income", "ProjectedRunningCost", "Profit"])
+for (const key of ["Income", "RunningCost", "Profit"])
     expect(value(`AttractionFinancesDialogLabel_${key}`).includes(hourly), `${key} an hour`);
-// The cost of an inspection: nothing, the mechanics' wages pay for it.
-expect(digits(value("AttractionFinancesDialogLabel_CostPerInspection")) === 0, "the cost per inspection line");
+// No line for the cost of an inspection, as the game shows none: the mechanics' wages pay for it.
+expect(ui.find("info/body/AttractionFinancesDialogLabel_CostPerInspection_label") === undefined, "no inspection line");
 const total = digits(value("AttractionFinancesDialogLabel_TotalProfit"));
 const taken = rides.list()[coaster.index];
 expect(

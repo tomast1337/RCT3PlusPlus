@@ -286,26 +286,23 @@ namespace rct3::ui::screens::info
             // is charged a week at a time. Income, cost and profit, then the total under them.
             const auto hourly = [&](units::Money m) { return per_hour(strings, money_text(&units->currency, m)); };
             const units::Money running { std::llround(static_cast<f64>(a.running_cost.value) * kWeeksPerHour) };
+            // As the game lays them out for every kind: a gap under the price (or where it would be), the three
+            // projections, a gap, the total. Mechanics inspect for their wages alone, so no line costs an inspection.
+            page->lines.push_back({ });
             add(page, strings, "AttractionFinancesDialogLabel_Income", f->takings ? hourly(f->takings->income_per_hour) : missing());
-            const bool ride = f->ride != nullptr && f->ride->kind != save::model::RideKind::Special;
-            add(page, strings, ride ? "AttractionFinancesDialogLabel_ProjectedRunningCost" : "AttractionFinancesDialogLabel_RunningCost", hourly(running));
+            add(page, strings, "AttractionFinancesDialogLabel_RunningCost", hourly(running));
             add(page, strings, "AttractionFinancesDialogLabel_Profit", f->takings ? hourly(f->takings->income_per_hour - running) : missing());
-            // Mechanics inspect a ride for their wages alone, so an inspection costs it nothing. Without that line
-            // the total sits under a gap.
-            if (ride)
-                add(page, strings, "AttractionFinancesDialogLabel_CostPerInspection", money_text(&units->currency, units::Money { }));
-            else
-                page->lines.push_back({ });
+            page->lines.push_back({ });
             add(page, strings, "AttractionFinancesDialogLabel_TotalProfit", money_text(&units->currency, a.total_profit + (f->takings ? f->takings->income : units::Money { })));
             if (f->ride == nullptr)
                 return;
-            // A park with free rides has no ticket to price on its rides and galleries; its facilities still charge.
+            // A park with free rides says so in place of the price on its rides and galleries; its facilities still charge.
             if (f->free_rides && f->ride->kind != save::model::RideKind::Special)
             {
-                page->lines.push_back({ text(strings, "FinancialSummary_FreeRides"), { }, false, "FinancialSummary_FreeRides" });
+                page->lines.insert(page->lines.begin(), { text(strings, "FinancialSummary_FreeRides"), { }, false, "FinancialSummary_FreeRides" });
                 return;
             }
-            page->controls.push_back(price(control_id(AttractionControl::Price), "AttractionFinancesDialogLabel_AdmissionPrice", text(strings, "AttractionFinancesDialogLabel_AdmissionPrice"), f->ride->ticket_price.value, ride ? kMostRidePrice : kMostPrice));
+            page->controls.push_back(price(control_id(AttractionControl::Price), "AttractionFinancesDialogLabel_AdmissionPrice", text(strings, "AttractionFinancesDialogLabel_AdmissionPrice"), f->ride->ticket_price.value, f->ride->kind != save::model::RideKind::Special ? kMostRidePrice : kMostPrice));
             // The price over the sums, as the player sets it first.
             page->controls_after = 0;
         }

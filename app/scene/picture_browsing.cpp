@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "scene/picture_browsing.hpp"
 
+#include "config/environment.hpp"
 #include "image/picture_file.hpp"
 #include "scene/advert_boards.hpp"
 #include "scene/park/scene.hpp"
@@ -31,13 +32,26 @@ namespace rct3::scene
             b->picked.reset();
         }
 
-        /// The name the folder shown goes by, as the game titles it: "My Pictures\<folders>\".
-        std::u16string folder_title(const std::filesystem::path* folder)
+        /// The folder shown, as the game titles it: its whole path, ending in a separator. Under the home folder it
+        /// starts with "~", which keeps the player's name out of the title; without our data folder it is "My
+        /// Pictures\<folders>\".
+        std::u16string folder_title(const park::ParkScene* scene, const std::filesystem::path* folder)
         {
-            std::string title(rct3::park::kPicturesFolder);
-            for (const std::filesystem::path& part : *folder)
-                title += '\\' + part.string();
-            return strings::to_utf16(title + '\\');
+            if (!scene->saves.data)
+            {
+                std::string title(rct3::park::kPicturesFolder);
+                for (const std::filesystem::path& part : *folder)
+                    title += '\\' + part.string();
+                return strings::to_utf16(title + '\\');
+            }
+            std::string title = (scene->saves.data->folder(config::UserFolder::Pictures) / *folder / "").make_preferred().string();
+            if (const auto home = config::Environment::from_process().path(config::EnvVar::Home))
+            {
+                const std::string prefix = home->string();
+                if (!prefix.empty() && title.size() > prefix.size() && title.starts_with(prefix) && title[prefix.size()] == std::filesystem::path::preferred_separator)
+                    title = "~" + title.substr(prefix.size());
+            }
+            return strings::to_utf16(title);
         }
 
         /// Lists `b->folder` in the browser: its folders and pictures from every pictures folder, each name once,
@@ -56,10 +70,9 @@ namespace rct3::scene
             }
             std::ranges::stable_sort(found, [](const rct3::park::PictureEntry& l, const rct3::park::PictureEntry& r) { return l.folder && !r.folder; });
             found.resize(std::min(found.size(), rct3::park::kMostPictureEntries));
-            b->up = !b->folder.empty();
+            // "Up a level" leads no higher than the pictures folders, but is offered there too, as the game does.
             std::vector<ui::screens::build::PictureTile> tiles;
-            if (b->up)
-                tiles.push_back({ .name = std::u16string(strings->get("AdMenu_DirUp")), .folder = true });
+            tiles.push_back({ .name = std::u16string(strings->get("AdMenu_DirUp")), .folder = true, .up = true });
             for (rct3::park::PictureEntry& e : found)
             {
                 PictureBrowsing::Entry& entry = b->entries.emplace_back(PictureBrowsing::Entry { .entry = std::move(e) });
@@ -94,7 +107,7 @@ namespace rct3::scene
                     tile.height = h;
                 }
             }
-            browser->show_folder(folder_title(&b->folder), std::move(tiles));
+            browser->show_folder(folder_title(scene, &b->folder), std::move(tiles));
         }
 
         void show_queue(const PictureBrowsing* b, ui::screens::build::PictureBrowser* browser)
@@ -120,7 +133,7 @@ namespace rct3::scene
             (void)scene->saves.data->make_folder(config::UserFolder::Pictures);
         const ui::StringTable& strings = *assets->strings;
         const auto style = ui::game_skins::picture_browser_style(&assets->palette);
-        auto& browser = root.add<ui::screens::build::PictureBrowser>(std::string(kBrowserName), &style, std::move(*held), "Obj_Scenery_Adverts", std::u16string(strings.get("AdMenu_QueueImage")), std::u16string(strings.get("AdMenu_UnQueueImage")), std::u16string(strings.get(board ? "AdMenu_SuitableAdverts" : "AdMenu_SuitableScenery")));
+        auto& browser = root.add<ui::screens::build::PictureBrowser>(std::string(kBrowserName), &style, std::move(*held), std::u16string(strings.get("AdMenu_QueueImage")), std::u16string(strings.get("AdMenu_UnQueueImage")), std::u16string(strings.get(board ? "AdMenu_SuitableAdverts" : "AdMenu_SuitableScenery")));
         const ui::Rect& r = root.rect();
         browser.placement = ui::top_left((r.width() - browser.placement.offsets.width()) / 2, (r.height() - browser.placement.offsets.height()) / 2, browser.placement.offsets.width(), browser.placement.offsets.height());
         PictureBrowsing& b = scene->picture_browsing;
@@ -150,12 +163,12 @@ namespace rct3::scene
         }
         if (const auto opened = browser->take_opened())
         {
-            if (b.up && *opened == 0)
+            if (*opened == 0)
             {
                 b.folder = b.folder.parent_path();
                 show_folder(device, scene, &*assets->strings, &b, &*browser);
             }
-            else if (const usize at = *opened - (b.up ? 1 : 0); at < b.entries.size() && b.entries[at].entry.folder)
+            else if (const usize at = *opened - 1; at < b.entries.size() && b.entries[at].entry.folder)
             {
                 b.folder /= b.entries[at].entry.path.filename();
                 show_folder(device, scene, &*assets->strings, &b, &*browser);

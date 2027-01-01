@@ -465,6 +465,13 @@ namespace rct3::ui::game_frames
         return f;
     }
 
+    CodedFrame blue_window(const Palette* p)
+    {
+        CodedFrame f = window_body(p, hex("#0b0b0b99"), 4);
+        f.layers.push_back({ { { 0, 0 }, { 0, 0 }, { 1, -kWindowShade }, { 1, -kWindowShade } }, solid(p->patch, { kBandCorner, kBandCorner, 4, 4 }), { } });
+        return f;
+    }
+
     CodedFrame window_background(const Palette* p)
     {
         constexpr f32 kTile = 16;

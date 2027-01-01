@@ -47,6 +47,9 @@ namespace rct3::ui::game_frames
 
     /// The small window's frame: a blue band along the top, thin grey sides, a drop shadow.
     [[nodiscard]] CodedFrame mini_window(const Palette* p);
+    /// A window light blue all over, as the park bar, its content on white panes of its own: the custom image
+    /// browser's.
+    [[nodiscard]] CodedFrame blue_window(const Palette* p);
     /// The white panel the small window's content sits on.
     [[nodiscard]] CodedFrame mini_window_panel(const Palette* p);
 

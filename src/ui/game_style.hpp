@@ -70,6 +70,7 @@ namespace rct3::ui::game_skins
     inline constexpr std::string_view kWindowBackground = "GUI2Dialog_Background"; ///< A small tile, repeated
     inline constexpr std::string_view kMiniBackground = "GUI2MiniDialog_Background";
     inline constexpr std::string_view kMiniFrame = "GUI2MiniDialog_Frame";
+    inline constexpr std::string_view kBlueWindowFrame = "CodedBlueWindowFrame"; ///< Drawn in code only
     /// Textures drawn whole rather than cut by a skin; loaded as skins of their own name.
     inline constexpr std::array<std::string_view, 1> kWholeTextures = { kWindowBackground };
     inline constexpr std::string_view kTitleButton = "GUI2Dialog_TitleButton"; ///< Family
@@ -176,6 +177,7 @@ namespace rct3::ui::game_skins
             { kDrawerLipRight, "message-drawer", Coded, game_frames::drawer_lip_right(p) },
             { kMiniFrame, "mini-window", Coded, game_frames::mini_window(p) },
             { kMiniBackground, "mini-window", Coded, game_frames::mini_window_panel(p) },
+            { kBlueWindowFrame, "mini-window", Coded, game_frames::blue_window(p) },
             { kCurvedStrip, "construction-strip", Coded, game_frames::curved_strip(p) },
             { kWindowFrame, "window", Coded, game_frames::window(p) },
             { kWindowFrameUnfocused, "window", Coded, game_frames::window(p) },
@@ -850,16 +852,29 @@ namespace rct3::ui::game_skins
         return s;
     }
 
-    /// The custom image browser in the game's frame, its billboards' icons as the build lists show them.
+    /// The custom image browser as the game draws it: blue all over, its title small on top, the folder, the queue
+    /// and the billboards on white panes, the game's folder and arrow icons.
     [[nodiscard]] inline screens::build::PictureBrowserStyle picture_browser_style(const Palette* p)
     {
         screens::build::PictureBrowserStyle s;
-        s.window = window_style(p);
+        s.window = mini_window_style(p);
+        s.window.frame = kBlueWindowFrame;
+        s.window.frame_unfocused = kBlueWindowFrame;
+        s.window.background.clear();
+        s.window.content_background.clear();
+        s.window.title_colour = p->text_on_band;
+        s.window.title_font = font::FontRole::Small;
         s.signs = build_picker_style(p);
-        s.button_inset = kLozengeInset;
+        s.signs.picked_colour = p->patch;
         s.text_colour = p->text;
-        s.tile_colour = hex("#b4b4e6"); // Chosen by eye: the lavender behind the game's small copies
-        s.picked_colour = p->selection;
+        s.picked_text_colour = p->text_on_band;
+        s.tile_colour = hex("#b4b4e6");   // Chosen by eye: the lavender behind the game's small copies
+        s.picked_colour = hex("#202088"); // Chosen by eye: the game's navy over the entry picked
+        s.row_colour = p->stripe;
+        s.folder_icon = "CustObj_Folder";
+        s.up_icon = "CustObj_FolderBack";
+        s.queue_icon = "GUI2_UpGreen";
+        s.unqueue_icon = "GUI2_BackBlue";
         return s;
     }
 

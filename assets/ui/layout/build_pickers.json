@@ -32,24 +32,27 @@
     ]
   },
   "build.pictures": {
-    "about": "Custom image browser for billboards; needs scroll grid, list queued, buttons queue and unqueue, group picked (picture, labels name, size, suitable, scroll signs).",
+    "about": "Custom image browser for billboards; needs scroll grid, list queued, buttons queue and unqueue, group picked (picture, labels name, size, suitable, scroll signs). The panes are the white boxes behind them.",
     "kind": "group",
     "size": [530, 390],
     "children": [
-      { "kind": "scroll", "name": "grid", "place": { "anchor": "top_left", "offset": [0, 0], "size": [320, 262] } },
-      { "kind": "list", "name": "queued", "place": { "anchor": "top_left", "offset": [0, 266], "size": [320, 74] } },
-      { "kind": "button", "name": "queue", "skin": "GUI2Swatch_Background", "place": { "anchor": "bottom_left", "offset": [0, 0], "size": [140, 26] } },
-      { "kind": "button", "name": "unqueue", "skin": "GUI2Swatch_Background", "place": { "anchor": "bottom_left", "offset": [150, 0], "size": [140, 26] } },
+      { "kind": "panel", "name": "grid_pane", "image": "GUI2MiniDialog_Background", "place": { "anchor": "top_left", "offset": [6, 18], "size": [322, 260] } },
+      { "kind": "scroll", "name": "grid", "place": { "anchor": "top_left", "offset": [8, 20], "size": [318, 256] } },
+      { "kind": "panel", "name": "queue_pane", "image": "GUI2MiniDialog_Background", "place": { "anchor": "top_left", "offset": [6, 283], "size": [322, 73] } },
+      { "kind": "list", "name": "queued", "place": { "anchor": "top_left", "offset": [6, 283], "size": [322, 73] } },
+      { "kind": "button", "name": "queue", "place": { "anchor": "top_left", "offset": [0, 360], "size": [140, 30] } },
+      { "kind": "button", "name": "unqueue", "place": { "anchor": "top_left", "offset": [148, 360], "size": [150, 30] } },
       {
         "kind": "group",
         "name": "picked",
-        "place": { "anchor": "top_right", "offset": [0, 0], "size": [200, 390] },
+        "place": { "anchor": "top_left", "offset": [334, 0], "size": [196, 390] },
         "children": [
-          { "kind": "group", "name": "picture", "place": { "anchor": "top", "offset": [0, 0], "size": 64 } },
-          { "kind": "label", "name": "name", "align": "centre", "place": { "anchor": "top", "offset": [0, 68], "size": [200, 16] } },
-          { "kind": "label", "name": "size", "place": { "anchor": "top_left", "offset": [0, 104], "size": [200, 16] } },
-          { "kind": "label", "name": "suitable", "place": { "anchor": "top_left", "offset": [0, 120], "size": [200, 16] } },
-          { "kind": "scroll", "name": "signs", "place": { "anchor": "top_left", "offset": [0, 140], "size": [200, 250] } }
+          { "kind": "group", "name": "picture", "place": { "anchor": "top_left", "offset": [65, 0], "size": 64 } },
+          { "kind": "label", "name": "name", "align": "centre", "place": { "anchor": "top_left", "offset": [0, 70], "size": [196, 16] } },
+          { "kind": "label", "name": "size", "place": { "anchor": "top_left", "offset": [3, 104], "size": [190, 16] } },
+          { "kind": "label", "name": "suitable", "place": { "anchor": "top_left", "offset": [3, 118], "size": [190, 16] } },
+          { "kind": "panel", "name": "signs_pane", "image": "GUI2MiniDialog_Background", "place": { "anchor": "top_left", "offset": [4, 143], "size": [187, 217] } },
+          { "kind": "scroll", "name": "signs", "place": { "anchor": "top_left", "offset": [8, 150], "size": [179, 204] } }
         ]
       }
     ]

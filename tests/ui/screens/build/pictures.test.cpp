@@ -21,10 +21,10 @@ namespace
         Fixture()
         {
             const auto style = game_skins::picture_browser_style(&builtin_palette());
-            window = &desktop.root().add<PictureBrowser>("pictures", &style, *build_picture_browser(&builtin_layout(), &builtin_palette()), "", u"Queue", u"Unqueue", u"Suitable:");
+            window = &desktop.root().add<PictureBrowser>("pictures", &style, *build_picture_browser(&builtin_layout(), &builtin_palette()), u"Queue", u"Unqueue", u"Suitable:");
             desktop.layout({ 0, 0, 1024, 768 });
             desktop.update({ });
-            window->show_folder(u"My Pictures\\", { { .name = u"<Up>", .folder = true }, { .name = u"Trips", .folder = true }, { .name = u"logo.png", .picture = 7, .width = 64, .height = 16 } });
+            window->show_folder(u"My Pictures\\", { { .name = u"<Up>", .folder = true, .up = true }, { .name = u"Trips", .folder = true }, { .name = u"logo.png", .picture = 7, .width = 64, .height = 16 } });
             desktop.layout({ 0, 0, 1024, 768 });
             desktop.update({ });
         }
@@ -39,13 +39,15 @@ namespace
     };
 } // namespace
 
-TEST_CASE("the folders come first, in rows of their own, and a picture clicked is reported and may be queued")
+TEST_CASE("the entries fill a grid of three columns in order, and a picture clicked is reported and may be queued")
 {
     Fixture f;
     CHECK(f.window->title == u"My Pictures\\");
     REQUIRE(f.window->tiles().size() == 3);
     CHECK(f.window->tiles()[1]->rect().y0 == f.window->tiles()[0]->rect().y0);
-    CHECK(f.window->tiles()[2]->rect().y0 > f.window->tiles()[0]->rect().y0);
+    CHECK(f.window->tiles()[2]->rect().y0 == f.window->tiles()[0]->rect().y0);
+    CHECK(f.window->tiles()[1]->rect().x0 > f.window->tiles()[0]->rect().x0);
+    CHECK(f.window->tiles()[2]->rect().x0 > f.window->tiles()[1]->rect().x0);
     auto queue = f.window->find_as<widgets::Button>("content/queue");
     REQUIRE(queue);
     CHECK_FALSE(queue->enabled); // Nothing picked yet
@@ -70,14 +72,22 @@ TEST_CASE("a billboard offered for the picture is reported by its item")
     CHECK(f.window->take_sign() == std::optional<usize>(41));
 }
 
-TEST_CASE("the queue's pictures may be unqueued, and the button shows only while there are any")
+TEST_CASE("the queue and its Unqueue button show only while pictures are queued, the grid giving them room")
 {
     Fixture f;
     auto unqueue = f.window->find_as<widgets::Button>("content/unqueue");
+    auto queued = f.window->find("content/queued");
+    auto grid = f.window->find("content/grid");
     REQUIRE(unqueue);
+    REQUIRE(queued);
+    REQUIRE(grid);
     CHECK_FALSE(unqueue->visible);
+    CHECK_FALSE(queued->visible);
+    const f32 tall = grid->placement.offsets.height();
     f.window->show_queue({ u"My Pictures\\logo.png" });
     CHECK(unqueue->visible);
+    CHECK(queued->visible);
+    CHECK(grid->placement.offsets.height() < tall);
     unqueue->click();
     f.desktop.update({ });
     CHECK(f.window->take_unqueue() == std::optional<usize>(0));

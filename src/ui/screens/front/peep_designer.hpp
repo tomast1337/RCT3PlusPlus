@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The peep designer, opened from the front screen's Tools menu: the window where the player makes groups of
-// guests (a family, friends) to come to their parks.
+// The peep designer, opened from the front screen's Tools menu: where the player makes groups of guests (a
+// family, friends) to come to their parks. It is no window: like the tutorials, it stands on a white disc in
+// the top right of the front screen while the Tools menu stays open, and goes when that menu is left.
 //
 // It has two faces. The groups face picks a group from a drop-down list, makes a new one (asking its name), saves
 // it (asking first) and deletes it (asking first); under it the group's members, the leader's row with a crown,
@@ -9,14 +10,17 @@
 // The member face edits one member: which of the six kinds they are, their name, the head, body and legs they
 // wear, and their skin, top and bottom colours, each stepped back and forth, whether they are shown in their
 // swimsuit (whose parts and colours the steps then change), how intense they like their rides, and a button that
-// picks everything at random. A picture of the member turning round stands on the left; the owner draws it.
+// picks everything at random. A picture of the member turning round stands on the left, on a shadow; the owner
+// draws it. Round buttons sit on the disc's rim: the group buttons on its upper left, the member buttons on its
+// lower right, the way back and the random button where those are on the member face.
 //
-// The window knows nothing of files. The owner gives the groups and what each kind of person can wear with
+// The designer knows nothing of files. The owner gives the groups and what each kind of person can wear with
 // set_groups(), writes a group when take_save() says, and deletes the file of one take_delete() gives. Groups from
 // the game's own folder are only read: saving one writes it among ours, and it cannot be deleted.
 //
 // Both faces are the layout part "front.peep_designer" (build_peep_designer), and the box asking for a name is
-// "front.peep_name".
+// "front.peep_name". The part is the disc's square, in the front screen's design units (front/layout.hpp);
+// everything in it is placed and sized at the disc's scale.
 #pragma once
 
 #include "core/maybe.hpp"
@@ -33,7 +37,6 @@
 #include "ui/widgets/list_box.hpp"
 #include "ui/widgets/question_box.hpp"
 #include "ui/widgets/tickbox.hpp"
-#include "ui/widgets/window.hpp"
 
 #include <array>
 #include <cstddef>
@@ -49,12 +52,14 @@ namespace rct3::ui::screens::front
 
     struct PeepDesignerStyle
     {
-        widgets::WindowStyle window;
         widgets::QuestionBoxStyle question; ///< Its window frames the box asking for a name too
-        std::string icon;                   ///< Of the window
+        /// The disc's quarters round the buttons' centre: top left, top right, bottom left, bottom right.
+        std::array<std::string, 4> quarters { };
+        std::string button { }; ///< Skin of the round buttons on the rim, which swell under the pointer
         Color text_colour { };
-        Color heading_colour { }; ///< Of the member face's headings
-        Color preview_back { };   ///< Behind the picture of the member
+        Color heading_colour { }; ///< Of the member face's headings, and the line under the kind picked
+        Color shadow { };         ///< The disc the member stands on
+        bool round = false;       ///< The front screen's design at one scale, as the screen under it is laid out
     };
 
     inline constexpr std::string_view kPeepDesignerPart = "front.peep_designer";
@@ -68,18 +73,24 @@ namespace rct3::ui::screens::front
         bool game_file = false;    ///< Read from the game's folder: never written or deleted there
     };
 
-    /// The window's insides, built from the layout's "front.peep_designer" part; an error when it lacks a widget
+    /// The designer's insides, built from the layout's "front.peep_designer" part; an error when it lacks a widget
     /// the header of the part's file names.
     [[nodiscard]] std::expected<std::unique_ptr<Widget>, std::string> build_peep_designer(const InterfaceLayout* layout, const StringTable* strings);
     /// The insides of the box asking for a name, from "front.peep_name".
     [[nodiscard]] std::expected<std::unique_ptr<Widget>, std::string> build_peep_name(const InterfaceLayout* layout, const StringTable* strings);
 
-    class PeepDesigner : public widgets::Window
+    class PeepDesigner : public Widget
     {
     public:
         /// `held` is what build_peep_designer gave; `layout` builds the boxes asking for names and must outlive the
-        /// window. `seed` starts the random button's picks.
+        /// designer. `seed` starts the random button's picks.
         PeepDesigner(std::string name, const PeepDesignerStyle* style, std::unique_ptr<Widget> held, const InterfaceLayout* layout, const StringTable* strings, random::Seed seed);
+
+        /// What the layout part holds, on the disc.
+        [[nodiscard]] Widget& content() const
+        {
+            return *content_;
+        }
 
         /// Shows these groups, the first picked.
         void set_groups(std::vector<DesignerGroup> groups, park::person::GroupWardrobe wardrobe);
@@ -139,6 +150,12 @@ namespace rct3::ui::screens::front
         void show_member();
         void edit_member();
 
+        struct Placed
+        {
+            Widget* widget = nullptr;
+            Rect design; ///< In the disc's square, as the layout part gives it
+        };
+
         PeepDesignerStyle style_;
         const InterfaceLayout& layout_;
         const StringTable& strings_;
@@ -147,6 +164,8 @@ namespace rct3::ui::screens::front
         park::person::GroupWardrobe wardrobe_;
         std::optional<usize> group_;
         std::optional<usize> member_; ///< Edited on the member face
+        Widget* content_ = nullptr;
+        std::vector<Placed> placed_;
         Widget* groups_page_ = nullptr;
         Widget* member_page_ = nullptr;
         widgets::Dropdown* group_list_ = nullptr;

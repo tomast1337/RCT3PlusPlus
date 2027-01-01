@@ -53,6 +53,9 @@ namespace rct3::ui::screens::tutorial
             }
         };
         [[nodiscard]] DiscPlace disc_place(const front::front_screen::Frame* frame);
+        /// The disc from its four quarters (top left, top right, bottom left, bottom right), each at its own size
+        /// times the disc's scale, its inner corner on the disc's middle.
+        void draw_disc(DrawContext* context, const std::array<std::string, 4>* quarters, const DiscPlace* disc);
 
         /// The tutorials on a circle round the buttons' centre, the first at the top.
         inline constexpr f32 kRadius = 270;

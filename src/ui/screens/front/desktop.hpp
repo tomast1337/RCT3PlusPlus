@@ -10,8 +10,8 @@
 // shows that game's tutorials over the screen until another game's is pressed or the menu of games is
 // left; the owner says which tutorials' parks are there and starts the one taken. What needs more than the
 // interface goes to the owner: quitting, a new language or screen size, the options to save once their
-// window has closed, and the menu choices nothing handles yet. The peep designer opens once (asking again
-// brings it to the front); the owner fills it with the groups and reads and writes their files.
+// window has closed, and the menu choices nothing handles yet. The peep designer shows over the screen while
+// the Tools menu stays open; the owner fills it with the groups and reads and writes their files.
 //
 // Update it after the desktop each frame. It never keeps a window it did not see this frame: windows can
 // close in the middle of a desktop update, so it finds them by name.

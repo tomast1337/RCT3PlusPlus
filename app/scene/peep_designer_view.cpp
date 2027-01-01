@@ -45,7 +45,7 @@ namespace rct3::scene
             { 3, render::VertexFormat::Float3, offsetof(rct3::park::GroundVertex, normal) },
             { 6, render::VertexFormat::Float2, offsetof(rct3::park::GroundVertex, sway) },
         } };
-        constexpr render::Color kPictureBack = render::hex("#f2f2f2"); ///< Near white, as the park shows people alone
+        constexpr render::Color kPictureBack = render::hex("#00000000"); ///< Clear: the member stands on the disc
 
         std::optional<fs::path> our_folder(const PeepDesignerView* view)
         {

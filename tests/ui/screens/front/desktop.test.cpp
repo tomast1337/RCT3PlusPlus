@@ -214,3 +214,22 @@ TEST_CASE("a game's tutorial button shows its tutorials until the menu of games 
     f.step();
     CHECK(!f.front.tutorial_picker());
 }
+
+TEST_CASE("the peep designer stands on the screen until the Tools menu is left")
+{
+    Fixture f;
+    f.front.screen().open(FrontMenu::Tools);
+    f.step();
+    f.press(f.front.screen().button(FrontMenu::Tools, 0));
+    REQUIRE(f.front.peep_designer());
+    CHECK(f.front.peep_designers_opened() == 1);
+    CHECK(f.desktop.root().children().at(1).get() == rct3::core::as_pointer(f.front.peep_designer()));
+
+    // Passing over its button again keeps the one open.
+    f.press(f.front.screen().button(FrontMenu::Tools, 0));
+    CHECK(f.front.peep_designers_opened() == 1);
+
+    f.front.screen().back();
+    f.step();
+    CHECK(!f.front.peep_designer());
+}

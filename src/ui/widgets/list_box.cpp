@@ -234,9 +234,16 @@ namespace rct3::ui::widgets
                         skin::draw_skin(&context.list, context.skins.find(icon), { x, top, x + style.icon_size, top + style.icon_size }, faded ? style.greyed_tint : kWhite);
                     x += style.icon_size + style.icon_gap;
                 }
+                f32 text_end = row.x1;
+                if (i < end_icons.size() && !end_icons[i].empty())
+                {
+                    text_end -= style.text_indent + style.icon_size;
+                    const f32 top = std::round(row.y0 + (style.row_height - style.icon_size) / 2);
+                    skin::draw_skin(&context.list, context.skins.find(end_icons[i]), { text_end, top, text_end + style.icon_size, top + style.icon_size }, faded ? style.greyed_tint : kWhite);
+                }
                 if (f)
                 {
-                    const Rect text { x, row.y0, row.x1, row.y1 };
+                    const Rect text { x, row.y0, text_end, row.y1 };
                     draw_text(&context.list, &*f, items[i], text, { faded ? style.disabled_text_colour : style.text_colour, Align::Start, Align::Centre, false });
                 }
             }

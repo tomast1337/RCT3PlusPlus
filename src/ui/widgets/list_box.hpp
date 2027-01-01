@@ -53,6 +53,7 @@ namespace rct3::ui::widgets
         ListBoxStyle style;
         std::vector<std::u16string> items;
         std::vector<std::vector<std::string>> icons; ///< Skins of the pictures before each row's text, by row
+        std::vector<std::string> end_icons;          ///< By row, a skin at the row's right end; empty for none
         std::vector<bool> greyed;                    ///< By row; rows past its end are not
 
         [[nodiscard]] std::optional<usize> selected() const

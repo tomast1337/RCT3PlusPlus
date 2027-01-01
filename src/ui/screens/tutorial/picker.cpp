@@ -38,6 +38,20 @@ namespace rct3::ui::screens::tutorial
         return { { inside(wanted.x, area.x0, area.x1), inside(wanted.y, area.y0, area.y1) }, radius / kDiscRadius };
     }
 
+    void tutorial_picker::draw_disc(DrawContext* context, const std::array<std::string, 4>* quarters, const DiscPlace* disc)
+    {
+        for (usize q = 0; q < quarters->size(); ++q)
+        {
+            const auto skin = context->skins.find((*quarters)[q]);
+            if (!skin)
+                continue;
+            const auto [w, h] = skin->size();
+            const f32 x = q % 2 == 0 ? disc->centre.x - w * disc->scale : disc->centre.x;
+            const f32 y = q < 2 ? disc->centre.y - h * disc->scale : disc->centre.y;
+            skin::draw_skin(&context->list, skin, { x, y, x + w * disc->scale, y + h * disc->scale });
+        }
+    }
+
     f32 tutorial_picker::angle(usize index)
     {
         return kFirstAngle + kAngleStep * static_cast<f32>(index);
@@ -124,19 +138,9 @@ namespace rct3::ui::screens::tutorial
 
     void TutorialPicker::draw(DrawContext& context) const
     {
-        // Each quarter at its own size times the disc's one scale, its inner corner on the disc's middle.
         const auto disc_frame = fs::frame_for(rect(), style_.round);
         const tm::DiscPlace disc = tm::disc_place(&disc_frame);
-        for (usize q = 0; q < style_.quarters.size(); ++q)
-        {
-            const auto skin = context.skins.find(style_.quarters[q]);
-            if (!skin)
-                continue;
-            const auto [w, h] = skin->size();
-            const f32 x = q % 2 == 0 ? disc.centre.x - w * disc.scale : disc.centre.x;
-            const f32 y = q < 2 ? disc.centre.y - h * disc.scale : disc.centre.y;
-            skin::draw_skin(&context.list, skin, { x, y, x + w * disc.scale, y + h * disc.scale });
-        }
+        tm::draw_disc(&context, &style_.quarters, &disc);
 
         const auto name_font = context.fonts.get(font::FontRole::ScaledMedium);
         const auto picked_font = context.fonts.get(font::FontRole::ScaledLarge);

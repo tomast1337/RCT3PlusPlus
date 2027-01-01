@@ -632,7 +632,7 @@ TEST_CASE("a limit shuts out what its guidance does not leave usable")
     }
 }
 
-TEST_CASE("under a limit, what is shut is darkened where it draws, once, and what is usable lit")
+TEST_CASE("under a limit, a shut control is darkened where it draws, once, and what is usable lit")
 {
     // Draws a half see-through square in a corner of its rect, as a button's picture would.
     class Painted : public Widget
@@ -642,6 +642,10 @@ TEST_CASE("under a limit, what is shut is darkened where it draws, once, and wha
         void draw(DrawContext& context) const override
         {
             context.list.fill(Rect { rect().x0, rect().y0, rect().x0 + 10, rect().y0 + 10 }, Color { 200, 100, 50, 128 });
+        }
+        [[nodiscard]] bool takes_pointer() const override
+        {
+            return true;
         }
     };
     Desktop desktop;
@@ -670,7 +674,7 @@ TEST_CASE("under a limit, what is shut is darkened where it draws, once, and wha
     CHECK_FALSE(list.shape_vertices().empty()); // The light under the usable one
     CHECK(!list.clip());
 
-    SUBCASE("a shut panel across the desktop darkens only what it draws")
+    SUBCASE("a shut panel across the desktop darkens only its controls, where they draw")
     {
         Widget& panel = desktop.root().add<Painted>("panel");
         panel.add<Painted>("part").placement = top_left(150, 50, 30, 30);
@@ -680,7 +684,9 @@ TEST_CASE("under a limit, what is shut is darkened where it draws, once, and wha
         desktop.draw(&again);
         REQUIRE(parts.vertices().size() == 4 + 8); // The window as before, then the panel and its part
         for (const Vertex& v : parts.vertices())
-            CHECK(v.x <= 160); // Never out to the view's far side
+            CHECK(v.x <= 160);                                                       // Never out to the view's far side
+        CHECK(parts.vertices()[4].color == std::array<u8, 4> { 200, 100, 50, 128 }); // The panel holds a control
+        CHECK(parts.vertices()[8].color[0] == toward(200, shade.r));
     }
 }
 

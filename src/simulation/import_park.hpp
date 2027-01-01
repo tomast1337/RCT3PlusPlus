@@ -236,6 +236,15 @@ namespace rct3::simulation
     /// The flags of the item of each ride of `rides` (see ovl::AttractionInfo::flags); nothing where it cannot be read.
     [[nodiscard]] std::vector<std::optional<u32>> ride_flags(const save::model::RideModel* rides, const std::function<std::optional<std::filesystem::path>(std::string_view)>& find);
 
+    /// What the item of each flat ride of `rides` says it is worth (see ovl::RideRatingItems); nothing for other rides
+    /// and where it cannot be read.
+    [[nodiscard]] std::vector<std::optional<FlatRideRatings>> ride_worths(const save::model::RideModel* rides, const std::function<std::optional<std::filesystem::path>(std::string_view)>& find);
+
+    /// Tells the park what the kinds of the flat rides of `rides` are worth (`worths`, by place), so they are rated by
+    /// their items from now on; those of `added` (as import_rides made them, by place, empty for none) keep the share
+    /// of scenery bonus the ratings they were saved with hold.
+    void value_flat_rides(SimWorld* world, std::span<const entt::entity> added, const save::model::RideModel* rides, std::span<const std::optional<FlatRideRatings>> worths);
+
     /// Marks the rides of `added` (as import_rides and the like made them, by place) whose item's `flags` say they
     /// are not for children.
     void bar_children(SimWorld* world, std::span<const entt::entity> added, std::span<const std::optional<u32>> flags);

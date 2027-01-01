@@ -1302,6 +1302,7 @@ namespace rct3::scene::park
                         if (const entt::entity e = scene->ride_entities[i++]; seating && e != entt::null)
                             scene->ride_seatings[e] = static_cast<u8>(*seating);
                     simulation::bar_children(&scene->sim, scene->ride_entities, simulation::ride_flags(&scene->rides, [&](std::string_view path) { return install->find(path); }));
+                    simulation::value_flat_rides(&scene->sim, scene->ride_entities, &scene->rides, simulation::ride_worths(&scene->rides, [&](std::string_view path) { return install->find(path); }));
                     for (const auto kind : simulation::ride_kinds(&scene->rides, [&](std::string_view path) { return install->find(path); }))
                         scene->ride_groups.push_back(kind ? simulation::ride_group(*kind) : simulation::RideGroup::Other);
                     const auto solid_tiles = track::boat_obstacles(scene);

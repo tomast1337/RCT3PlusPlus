@@ -1156,6 +1156,13 @@ namespace rct3::scene
             else
             {
                 fence_ride(scene, assets, &*ride);
+                // Rated by what its kind's item says it is worth, from its first test, path or none.
+                if (assets->install)
+                {
+                    save::model::RideModel one;
+                    one.rides.push_back(*ride);
+                    simulation::value_flat_rides(&scene->sim, { }, &one, simulation::ride_worths(&one, [&](std::string_view path) { return assets->install->find(path); }));
+                }
                 if (placing(rct3::park::BuildKind::FlatRide))
                 {
                     // It takes the tune and colours its panel was given.

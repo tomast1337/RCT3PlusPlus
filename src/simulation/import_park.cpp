@@ -450,11 +450,11 @@ namespace rct3::simulation
     namespace
     {
         /// What `pick` reads from each ride's item in its overlay, by the ride's place in `rides.rides`.
-        template<typename Pick> std::vector<std::optional<u32>> from_ride_items(const save::model::RideModel* rides, const std::function<std::optional<std::filesystem::path>(std::string_view)>& find, Pick pick)
+        template<typename Value = u32, typename Pick> std::vector<std::optional<Value>> from_ride_items(const save::model::RideModel* rides, const std::function<std::optional<std::filesystem::path>(std::string_view)>& find, Pick pick)
         {
             // Each overlay's rides by symbol (tag included), read once.
-            std::unordered_map<std::string, std::map<std::string, u32, strings::LessIgnoringCase>> loaded;
-            std::vector<std::optional<u32>> out(rides->rides.size());
+            std::unordered_map<std::string, std::map<std::string, Value, strings::LessIgnoringCase>> loaded;
+            std::vector<std::optional<Value>> out(rides->rides.size());
             for (usize i = 0; i < rides->rides.size(); ++i)
             {
                 const save::model::Ride& ride = rides->rides[i];
@@ -467,10 +467,10 @@ namespace rct3::simulation
                         if (!part)
                             continue;
                         for (const auto& item : ovl::read_tracked_rides(&*overlay, &*part))
-                            if (const std::optional<u32> v = item.ride ? pick(*item.ride) : std::nullopt)
+                            if (const std::optional<Value> v = item.ride ? pick(*item.ride) : std::nullopt)
                                 at->second[std::format("{}:trr", item.name)] = *v;
                         for (const auto& item : ovl::read_animated_rides(&*overlay, &*part))
-                            if (const std::optional<u32> v = item.ride ? pick(*item.ride) : std::nullopt)
+                            if (const std::optional<Value> v = item.ride ? pick(*item.ride) : std::nullopt)
                                 at->second[std::format("{}:anr", item.name)] = *v;
                     }
                 }
@@ -514,6 +514,33 @@ namespace rct3::simulation
     std::vector<std::optional<u32>> ride_flags(const save::model::RideModel* rides, const std::function<std::optional<std::filesystem::path>(std::string_view)>& find)
     {
         return from_ride_items(rides, find, [](const auto& ride) { return std::optional(ride.info.flags); });
+    }
+
+    std::vector<std::optional<FlatRideRatings>> ride_worths(const save::model::RideModel* rides, const std::function<std::optional<std::filesystem::path>(std::string_view)>& find)
+    {
+        return from_ride_items<FlatRideRatings>(rides, find, [](const auto& ride) -> std::optional<FlatRideRatings> {
+            if constexpr (requires { ride.ratings; })
+                if (ride.ratings)
+                {
+                    const auto as_ratings = [](const std::array<f32, 3>& a) { return Ratings { a[0], a[1], a[2] }; };
+                    return FlatRideRatings { .fixed = as_ratings(ride.ratings->fixed), .per_circuit = as_ratings(ride.ratings->per_circuit), .per_second = as_ratings(ride.ratings->per_second), .scenery = as_ratings(ride.ratings->scenery) };
+                }
+            return std::nullopt;
+        });
+    }
+
+    void value_flat_rides(SimWorld* world, std::span<const entt::entity> added, const save::model::RideModel* rides, std::span<const std::optional<FlatRideRatings>> worths)
+    {
+        for (usize i = 0; i < worths.size() && i < rides->rides.size(); ++i)
+        {
+            const save::model::Ride& ride = rides->rides[i];
+            if (!worths[i] || ride.kind != save::model::RideKind::Flat)
+                continue;
+            world->flat_worths.insert_or_assign(ride.base.symbol, *worths[i]);
+            auto* cycle = i < added.size() && added[i] != entt::null ? world->registry.try_get<CycleRide>(added[i]) : nullptr;
+            if (cycle != nullptr && ride.assessment.valid)
+                cycle->scenery = scenery_share(&*worths[i], static_cast<u32>(std::max(ride.loop_count, 1)), { cycle_seconds(cycle) }, ride.assessment.excitement);
+        }
     }
 
     void bar_children(SimWorld* world, std::span<const entt::entity> added, std::span<const std::optional<u32>> flags)

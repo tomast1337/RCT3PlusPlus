@@ -2,7 +2,7 @@
 //
 // A flat ride is rated by its test: placed on the game's blank landscape with its doors, and no path to it, its
 // test results page says it is not assessed while it is closed; tested, the page shows its excitement, intensity
-// and nausea a moment later; closed again, it keeps them. A screenshot of each.
+// and nausea a moment later; set to 4 circuits, they rise; closed again, it keeps them. A screenshot of each.
 //
 //   ./nob script scripts/tests/flat_ride_test.ts -- --no-audio
 
@@ -10,12 +10,11 @@ export {};
 
 await park.open("Campaigns/Base/BlankLandscape.dat");
 await until(() => ui.find("tools/Paths/Obj_Paths") !== undefined && build.flatRides() !== undefined, 1200, "tools");
-// The smallest ride with doors that stands on land.
+// The merry-go-round, whose ratings rise with each circuit; else the smallest ride with doors that stands on land.
+const landRides = build.flatRides()!.filter((i) => i.doors && !i.water);
 const item = must(
-    build
-        .flatRides()!
-        .filter((i) => i.doors && !i.water)
-        .sort((a, b) => a.width * a.length - b.width * b.length)[0],
+    landRides.find((i) => i.symbol.startsWith("MerryGoRound")) ??
+        landRides.sort((a, b) => a.width * a.length - b.width * b.length)[0],
     "a flat ride to place",
 );
 log(`placing ${item.symbol}, ${item.width} x ${item.length}`);
@@ -70,6 +69,30 @@ expect(rides.setState(ride.index, "testing") == null, "the ride tested");
 await until(() => ratings().length === 3, 120, "its ratings once tested");
 log(`tested: ${JSON.stringify(ratings())}`);
 await screenshot("tested");
+
+// More circuits a round: its ratings rise within moments, each circuit adding its item's amounts.
+const one = ratings();
+await ui.click("info/Attraction_OpMode");
+await frames(5);
+const circuits = must(
+    (ui.children("info/body") ?? []).find((n) => n.startsWith("RideOpModeDialog_NumCircuits") && !n.endsWith("_label")),
+    `the circuits box, among ${JSON.stringify(ui.children("info/body"))}`,
+);
+await ui.click(`info/body/${circuits}/field`);
+keys.press("Ctrl+A");
+keys.type("4");
+keys.press("Enter");
+await frames(3);
+await ui.click("info/Attraction_TestResults");
+await until(
+    () => ratings().length === 3 && JSON.stringify(ratings()) !== JSON.stringify(one),
+    120,
+    "its ratings after 4 circuits",
+);
+log(`4 circuits: ${JSON.stringify(ratings())}`);
+const number = (line: string | undefined) => parseFloat(line ?? "");
+expect(number(ratings()[1]) > number(one[1]), "its intensity up with more circuits");
+await screenshot("four_circuits");
 
 const tested = ratings();
 expect(rides.setState(ride.index, "closed") == null, "the ride closed");

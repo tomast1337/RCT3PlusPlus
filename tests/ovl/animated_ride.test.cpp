@@ -111,3 +111,56 @@ TEST_CASE("an animated ride whose seating word is out of range has no seating")
     CHECK(items[0].ride->guests == 40u);
     CHECK_FALSE(items[0].ride->seating.has_value());
 }
+
+TEST_CASE("an animated ride's worth is its amounts summed by what they go by, those under a condition left out")
+{
+    constexpr u32 kLater = 1u << 24; // What an amount goes by, as files after version 1 write it
+    Pool pool;
+    pool.add("Carousel:anr");
+    const u32 base = pool.base();
+    std::vector<u32> w(0xC4 / 4 + 2, 0);
+    w[0x2C / 4] = 30;
+    // The list of entries, then the entries, after the record's own fields.
+    const u32 list = static_cast<u32>(w.size());
+    const auto entry = [&](std::vector<u32> words) {
+        const u32 at = static_cast<u32>(w.size());
+        w.insert(w.end(), words.begin(), words.end());
+        return base + at * 4;
+    };
+    w.resize(w.size() + 7, 0); // Room for six entries and the 0 that ends the list
+    std::vector<u32> entries {
+        entry({ 12, bits(50), bits(10), 0 }),                                       // Weights: not an amount
+        entry({ 8, bits(0.2f), bits(0.35f), bits(0.35f), kLater | 2, bits(0.5f) }), // Each circuit
+        entry({ 8, bits(0.7f), 0, 0, kLater | 5, bits(1) }),                        // The most scenery adds
+        entry({ 8, bits(1.5f), bits(0.5f), bits(0.75f), kLater | 0, bits(1) }),     // Always
+        entry({ 7, kLater | 3, bits(4) }),                                          // A condition...
+        entry({ 8, bits(9), bits(9), bits(9), kLater | 0, bits(1) }),               // ...whose amount is left out
+    };
+    for (usize k = 0; k < entries.size(); ++k)
+        w[list + k] = entries[k];
+    w[0x2C / 4 + 2] = base + list * 4;
+    std::vector<std::byte> bytes;
+    for (auto v : w)
+        append_u32(&bytes, v);
+    const auto overlay = make_record_overlay(5, &pool, "Carousel:anr", bytes);
+    const auto items = read_animated_rides(&overlay, &overlay.common());
+    REQUIRE(items[0].ride.has_value());
+    REQUIRE(items[0].ride->ratings.has_value());
+    const auto& worth = *items[0].ride->ratings;
+    CHECK(worth.fixed[0] == doctest::Approx(1.5));
+    CHECK(worth.fixed[2] == doctest::Approx(0.75));
+    CHECK(worth.per_circuit[1] == doctest::Approx(0.175));
+    CHECK(worth.scenery[0] == doctest::Approx(0.7));
+    CHECK(worth.scenery[1] == doctest::Approx(0));
+
+    SUBCASE("a list with an entry off its block is not read")
+    {
+        std::vector<u32> broken = w;
+        broken[list + 1] = base + (1u << 30);
+        std::vector<std::byte> b;
+        for (auto v : broken)
+            append_u32(&b, v);
+        const auto bad = make_record_overlay(5, &pool, "Carousel:anr", b);
+        CHECK_FALSE(read_animated_rides(&bad, &bad.common())[0].ride->ratings.has_value());
+    }
+}

@@ -513,9 +513,11 @@ namespace rct3::save::model
         f32 acceleration = 0;
         std::optional<i32> station { }; ///< Station indices
         std::optional<i32> start_station { };
-        std::optional<i32> current_station { };
+        std::optional<i32> current_station { }; ///< None on every train of the shipped and community parks
+        /// Circuits gone round since it set off: up to the ride's circuits as it comes back in. A race's karts count
+        /// the lap they set off on.
         i32 lap_count = 0;
-        i32 shuttle_direction = 0; ///< 0 or 1
+        i32 shuttle_direction = 0; ///< 0 or 1; 1 only on trains standing in their station, in the parks seen
         f32 static_friction = 0;
         f32 dynamic_friction = 0;
         f32 mass = 0;

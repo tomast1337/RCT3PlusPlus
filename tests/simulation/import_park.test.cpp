@@ -1621,6 +1621,42 @@ TEST_CASE("a shuttle along level track, as a tram's, runs no train yet")
     CHECK_FALSE(simulation::coaster_of(&course, &ride));
 }
 
+TEST_CASE("a train a park kept on a later lap of a ride of several circuits runs only the laps it has left")
+{
+    // A 100 m circuit gone round three times: a 10 m station, then 90 m level back home.
+    simulation::Coaster coaster;
+    coaster.distance = { 0, 10, 100 };
+    coaster.height = { 0, 0, 0 };
+    coaster.kinds = { simulation::Stretch::Station, simulation::Stretch::Plain, simulation::Stretch::Plain };
+    coaster.station_speed = 2;
+    coaster.train_length = 5;
+    coaster.start = 10;
+    coaster.at = 10;
+    coaster.passes = 3;
+    save::model::Ride ride;
+    ride.trains.resize(4);
+    for (save::model::Train& t : ride.trains)
+    {
+        t.distance = { 60 };
+        t.speed = { 3 };
+    }
+    ride.trains[0].lap_count = 1;
+    ride.trains[1].lap_count = 2;
+    ride.trains[2].lap_count = 7;  // More than the ride runs now: its last lap
+    ride.trains[3].lap_count = -4; // Broken: its first
+    const simulation::Trains trains = trains_of(&coaster, &ride);
+    REQUIRE(trains.trains.size() == 4);
+    CHECK(trains.trains[0].passed == 1);
+    CHECK(trains.trains[1].passed == 2);
+    CHECK(trains.trains[2].passed == 2);
+    CHECK(trains.trains[3].passed == 0);
+    // On its last lap, it stops at the station once round.
+    simulation::Coaster last = trains.trains[1];
+    for (i32 t = 0; t < 2000 && last.running; ++t)
+        simulation::drive(&last, 0.05f);
+    CHECK_FALSE(last.running);
+}
+
 TEST_CASE("a train a park kept standing at another station is set off from it as one that stopped there is")
 {
     // A 100 m circuit: a 10 m station, 20 m level, a second 10 m station, then 60 m level back home.

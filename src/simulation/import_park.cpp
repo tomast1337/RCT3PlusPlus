@@ -1341,6 +1341,10 @@ namespace rct3::simulation
                 train.next_stop = static_cast<usize>(stop - train.stops.begin()) + 1;
                 train.running = false;
             }
+            // Under way, it keeps the laps the park counted it round: one on its last lap, or past it where the
+            // ride's circuits were lowered since, stops at the station next time.
+            if (train.running)
+                train.passed = std::clamp(saved.lap_count, 0, std::max(train.passes - 1, 0));
             // Standing at a station, it has yet to set off from it.
             train.launched = train.running && train.travelled >= train.train_length;
             train.speed = train.running ? saved.speed.value : 0;

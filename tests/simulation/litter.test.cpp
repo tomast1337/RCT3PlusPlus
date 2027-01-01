@@ -247,14 +247,39 @@ TEST_CASE("a handyman told to leave broken things does, and still sweeps; replac
     CHECK(replacement(&park.world(), [](u64) { return units::Money { 1 }; }).items == 0);
 }
 
-TEST_CASE("a dirty path spoils the mood of the guests on it")
+TEST_CASE("a guest looking round on a dirty path thinks so and loses a step of happiness, sick there as much")
 {
-    Sandbox park;
-    park.path({ 0, 0 }, { 0, 0 });
-    park.litter({ 0, 0 }, 5);
-    const auto g = park.guest({ 0, 0 }, { .happiness = 0.5f });
-    park.run_seconds(60);
-    CHECK(park.world().registry.get<Mood>(g).happiness.value < 0.5f);
+    for (const bool sick : { false, true })
+    {
+        Sandbox park;
+        park.path({ 0, 0 }, { 0, 0 });
+        park.litter({ 0, 0 }, 5);
+        auto& r = park.world().registry;
+        if (sick)
+            r.get<Litter>(r.view<Litter>().front()).vomit = true;
+        const auto g = park.guest({ 0, 0 }, { .happiness = 0.5f });
+        const auto happiness = [&] { return r.get<Mood>(g).happiness.value; };
+        const ThoughtKind kind = sick ? ThoughtKind::Vomit : ThoughtKind::Litter;
+        const auto thought = [&] {
+            const auto* thoughts = r.try_get<Thoughts>(g);
+            return thoughts != nullptr && std::ranges::contains(thoughts->recent, kind, &Thought::kind);
+        };
+        // Standing on it does nothing to them until they look round; then it takes one step at once.
+        f32 was = happiness();
+        REQUIRE(park.run_until(
+            [&] {
+                if (thought())
+                    return true;
+                was = happiness();
+                return false;
+            },
+            2 * kTuning.surroundings.look.value + 60));
+        CHECK(was - happiness() == doctest::Approx(kTuning.surroundings.dirt_gloom.value).epsilon(0.05));
+        // Until the next look, standing there takes no more for the dirt.
+        const f32 after = happiness();
+        park.run_seconds(kTuning.surroundings.look.value / 2);
+        CHECK(after - happiness() < kTuning.surroundings.dirt_gloom.value / 2);
+    }
 }
 
 TEST_CASE("litter counts against the rating once it has lain a while")

@@ -388,7 +388,9 @@ namespace rct3::simulation::staff
                         staff.job = StaffJob::Mend;
                         return kTuning.handymen.mend.value;
                     }
-                    if (auto* bin = r.try_get<Bin>(i); empties && bin != nullptr && bin->contents > 0 && bin->contents >= kTuning.handymen.empty_at.value * bin->capacity)
+                    // A bin with anything in it: most bins of the saved parks handymen reach are empty, and those that
+                    // are not hold a piece or two far more often than more.
+                    if (auto* bin = r.try_get<Bin>(i); empties && bin != nullptr && bin->contents > 0)
                     {
                         bin->contents = 0;
                         ++staff.emptied;

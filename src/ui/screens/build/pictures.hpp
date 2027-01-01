@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The window that picks the player's own picture for a billboard, as the game's custom image browser does. The
-// folder shown is the title. On the left its entries as a grid of three columns: "up a level", then its folders by
-// name, then its pictures, each a small copy over its name. Under the grid the pictures queued for the board, with
-// "Queue Image" and "Unqueue Image" below. On the right, once a picture is picked, a larger copy, its name, its
-// size and shape, and the billboards it suits, each with its icon, name, ground and price: clicking one starts
-// placing it with the picture.
+// The window that picks the player's own picture for a billboard, as the game's custom image browser does: blue all
+// over, the folder shown as its title. On the left, on a white pane, the folder's entries as a grid of three
+// columns: "up a level", then its folders, then its pictures, each a small copy over its name. Under the grid the
+// pictures queued for the board on a pane of their own, shown once one is queued, and "Queue Image" and "Unqueue
+// Image" below, each an icon and its words. On the right, once a picture is picked, a larger copy, its name, its
+// size and shape, and on a pane the billboards it suits, a row each with its icon, name, ground and price: clicking
+// one starts placing it with the picture.
 //
 // The window knows nothing of files. The owner gives the entries with show_folder() and hears with take_opened()
 // the one clicked; answers a picture with show_picture(); hears take_queue() and take_unqueue() and answers with
@@ -40,20 +41,26 @@ namespace rct3::ui::screens::build
     namespace picture_browser
     {
         inline constexpr i32 kColumns = 3;
-        inline constexpr f32 kTileHeight = 100;  ///< A picture's small copy over its name
-        inline constexpr f32 kFolderHeight = 20; ///< A row of folders, names alone
+        inline constexpr f32 kTileHeight = 100; ///< An entry's small copy over its name
         inline constexpr f32 kThumbnail = 64;
-        inline constexpr f32 kSignHeight = 72; ///< A billboard's row: its icon's tile
+        inline constexpr f32 kSignHeight = 68;  ///< A billboard's row, as tall as its icon
+        inline constexpr f32 kButtonIcon = 28;  ///< The queue buttons' arrows
+        inline constexpr f32 kPaneOverhang = 2; ///< Of a pane round what it holds
     } // namespace picture_browser
 
     struct PictureBrowserStyle
     {
         widgets::WindowStyle window;
         BuildPickerStyle signs; ///< Of the billboards' icons
-        Rect button_inset;      ///< Of the text buttons' text; see Button::text_inset
         Color text_colour { };
-        Color tile_colour { };   ///< Behind a picture's small copy
-        Color picked_colour { }; ///< Behind the picture picked
+        Color picked_text_colour { }; ///< The name of the entry picked
+        Color tile_colour { };        ///< Behind an entry's small copy
+        Color picked_colour { };      ///< Over the entry picked
+        Color row_colour { };         ///< Behind a billboard's row
+        std::string folder_icon { };  ///< Skins: a folder's small copy
+        std::string up_icon { };      ///< ... "up a level"'s
+        std::string queue_icon { };
+        std::string unqueue_icon { };
     };
 
     /// One entry of the folder shown.
@@ -64,6 +71,7 @@ namespace rct3::ui::screens::build
         u32 width = 0;         ///< Of the small copy
         u32 height = 0;
         bool folder = false; ///< A folder, or "up a level"
+        bool up = false;     ///< "Up a level"
     };
 
     inline constexpr std::string_view kPicturesPart = "build.pictures";
@@ -75,8 +83,8 @@ namespace rct3::ui::screens::build
     class PictureBrowser : public widgets::Window
     {
     public:
-        /// `held` is what build_picture_browser gave; `icon` in the frame's corner.
-        PictureBrowser(std::string name, const PictureBrowserStyle* style, std::unique_ptr<Widget> held, std::string icon, std::u16string queue_text, std::u16string unqueue_text, std::u16string suitable_text);
+        /// `held` is what build_picture_browser gave.
+        PictureBrowser(std::string name, const PictureBrowserStyle* style, std::unique_ptr<Widget> held, std::u16string queue_text, std::u16string unqueue_text, std::u16string suitable_text);
 
         /// Shows the folder `title` holding `tiles`, none picked.
         void show_folder(std::u16string title, std::vector<PictureTile> tiles);
@@ -123,6 +131,8 @@ namespace rct3::ui::screens::build
     private:
         PictureBrowserStyle style_;
         widgets::ScrollArea* grid_ = nullptr;
+        Widget* grid_pane_ = nullptr;
+        Widget* queue_pane_ = nullptr;
         widgets::ListBox* queue_list_ = nullptr;
         widgets::Button* queue_button_ = nullptr;
         widgets::Button* unqueue_button_ = nullptr;

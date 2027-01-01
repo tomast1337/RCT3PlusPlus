@@ -26,19 +26,21 @@ log("billboards list", JSON.stringify(ui.children(listed)));
 expect(ui.children(listed)?.length === 1, "the billboards' list holds Custom Image alone");
 await ui.click(`${listed}/AdMenu_CustomImage`);
 
-// 2. The browser on the pictures folder: the folder first, then the pictures by name.
+// 2. The browser on the pictures folder: "up a level", the folder, then the pictures by name.
 const grid = "picture_browser/content/grid/view/content";
 await until(() => ui.find(grid) !== undefined, 120, "the custom image browser");
 await frames(3);
 const names = () => (ui.children(grid) ?? []).map((n) => ui.find(`${grid}/${n}`)?.text);
 log("entries", JSON.stringify(names()));
 expect(
-    JSON.stringify(names()) === JSON.stringify(["Trips", "square.png", "tall2.png", "wide4.png"]),
-    `the folder, then the pictures, not ${JSON.stringify(names())}`,
+    JSON.stringify(names()) ===
+        JSON.stringify([ui.text("AdMenu_DirUp"), "Trips", "square.png", "tall2.png", "wide4.png"]),
+    `up a level, the folder, then the pictures, not ${JSON.stringify(names())}`,
 );
 const entry = (name: string) => `${grid}/${must(ui.children(grid), "the entries")[names().indexOf(name)]}`;
 
 // Into the folder and back up.
+await screenshot("picture_browser_folder");
 await ui.click(entry("Trips"));
 await frames(2);
 expect(

@@ -28,7 +28,7 @@ namespace rct3::scene
     struct PictureBrowsing
     {
         std::filesystem::path folder; ///< Under the pictures folders; empty for their top
-        /// The entries listed after "up a level" when there is one, and of each its size and small copy.
+        /// The entries listed after "up a level", and of each its size and small copy.
         struct Entry
         {
             rct3::park::PictureEntry entry;
@@ -37,7 +37,6 @@ namespace rct3::scene
             std::optional<render::TextureHandle> thumbnail;
         };
         std::vector<Entry> entries;
-        bool up = false;                ///< The grid starts with "up a level"
         std::optional<usize> picked;    ///< Of `entries`
         std::vector<std::string> queue; ///< As parks name the pictures
         std::optional<u64> board;       ///< The billboard the browser gives a picture to; none to place a new one

@@ -529,6 +529,7 @@ namespace rct3::save::model
                     p.integer("BrakeSpeed", piece.brake_speed.value_or(-1));
                     p.integer("HoldingTime", piece.holding_time);
                     p.integer("UserAngleDegrees", static_cast<i32>(piece.car_turn));
+                    p.number("SpinLockAngle", spin_lock_of(piece.facing));
                     p.integer("Speed", piece.speed_class.value_or(-1));
                     {
                         std::vector<Value> angles;

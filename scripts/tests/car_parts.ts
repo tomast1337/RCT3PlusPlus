@@ -9,6 +9,7 @@
 //   - Dizzymouse: its tubs spin in the turns, and square up, slowly, once their train stands in the station, before
 //     its doors open;
 //   - King Rapids: its whirlpool spins its rafts round;
+//   - Spin Crazy: its tubs face backwards on the pieces that hold them so, and spin freely on the rest;
 //   - Stomach Turn: its seats spin on its swinging arms, and square up at the station;
 //   - Splash Down and Water Python: dinghies and bobsleighs sit upright at the station and swing in the turns;
 //   - Toxic Toboggan: the ends of the links between its sleds meet the sleds where they couple on.
@@ -26,6 +27,7 @@ async function lay(name: string): Promise<RideIndex> {
     await park.open("Campaigns/Base/BlankLandscape.dat");
     await until(() => ui.find("tools/Paths/Obj_Paths") !== undefined && build.flatRides() !== undefined, 1200, "tools");
     await until(() => build.designs() !== undefined, 1200, "the saved designs");
+    debug.use("unlock_designs"); // Spin Crazy waits for a career scenario
     const d = must(
         build.designs()!.find((d) => d.file.includes(name)),
         `the ${name} design`,
@@ -287,6 +289,33 @@ async function shoot(car: MapPoint, name: string, rise = 2): Promise<void> {
         "s",
     );
     expect(spinning > 0.5, `King Rapids rafts spun round in the whirlpool, only ${spinning.toFixed(2)} s fast`);
+}
+
+// Faced by the track: each of Spin Crazy's pieces holds its tubs facing forwards or backwards, or lets them spin. Under
+// way its trains come to stretches where every tub faces backwards, and others where they spin freely.
+{
+    const ride = await lay("Spin Crazy");
+    let backwards = 0; // Looks at a moving train with every tub held backwards
+    let free = 0; // Looks at a moving train with a tub turned well off both ways
+    let shot = false;
+    await watchTest(ride, 120, async (cars, trains) => {
+        for (const [t, train] of trains.entries()) {
+            if (train.station !== null || train.spins.length === 0) continue;
+            const back = (s: number) => Math.abs(Math.abs(s) - Math.PI) < 0.01;
+            if (train.spins.every(back)) {
+                ++backwards;
+                const car = cars[t * train.spins.length];
+                if (!shot && car !== undefined) {
+                    await shoot(car, "car_parts_held_backwards", 4);
+                    shot = true;
+                }
+            }
+            if (train.spins.some((s) => Math.abs(s) > 0.3 && Math.abs(Math.abs(s) - Math.PI) > 0.3)) ++free;
+        }
+    });
+    log("Spin Crazy: every tub held backwards in", backwards, "looks, a tub spinning freely in", free);
+    expect(backwards > 0, "Spin Crazy's tubs held facing backwards on its backwards pieces");
+    expect(free > 0, "Spin Crazy's tubs spinning freely where its pieces let them");
 }
 
 // Spinning on a swinging part: Stomach Turn's seats spin on the arms that swing out under its track in the turns, and

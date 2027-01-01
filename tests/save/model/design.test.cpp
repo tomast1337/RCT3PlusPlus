@@ -63,6 +63,7 @@ namespace
                     .speed_class = i == 1 ? std::optional(9) : std::nullopt,
                     .platform = i == 0 ? std::optional(TrackPlatform { .id = 200, .tile_x = 10, .tile_z = 20, .height = 3, .flags = 8 }) : std::nullopt,
                     .arm_angles = i == 2 ? std::optional(std::array { 1.0f, 2.0f, 3.0f, 4.0f }) : std::nullopt,
+                    .facing = static_cast<u8>(i), // Forwards, backwards and spinning freely
                 });
         }
         f.objects.push_back({ .id = 201, .symbol = "Ledge", .overlay = "Tracks/Platforms/Invented", .owner_ref = 200 });
@@ -219,6 +220,7 @@ TEST_CASE("a written design reads back as the same ride and track")
         CHECK(got.brake_speed == want.brake_speed);
         CHECK(got.speed_class == want.speed_class);
         CHECK(got.arm_angles == want.arm_angles);
+        CHECK(got.facing == want.facing);
         CHECK(got.scenery == 0); // A design's pieces stand nowhere yet
     }
     REQUIRE(r.track->pieces[0].platform);

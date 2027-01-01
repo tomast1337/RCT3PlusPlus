@@ -292,7 +292,6 @@ namespace rct3::save
             Skip { "Track", "Track", "empty in every save seen", SkipKind::NotNeeded },
             Skip { "TrackPiece", "AnimToPlayOnNextFrame", "-1 in every save seen", SkipKind::NotNeeded },
             Skip { "TrackPiece", "CarTransformBone", "-1 in every save seen", SkipKind::NotNeeded },
-            Skip { "TrackPiece", "SpinLockAngle", "-1 in every save seen", SkipKind::NotNeeded },
             Skip { "TrackPiece", "CurrentAnim", "where a moving piece's animation is, started again from rest", SkipKind::NotNeeded },
             Skip { "TrackPiece", "CurrentAnimIndex", "where a moving piece's animation is, started again from rest", SkipKind::NotNeeded },
             Skip { "TrackPiece", "CurrentAnimTime", "where a moving piece's animation is, started again from rest", SkipKind::NotNeeded },

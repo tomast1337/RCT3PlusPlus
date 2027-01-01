@@ -245,6 +245,7 @@ namespace rct3::park::track
                 course.level.push_back(level);
                 course.spins.push_back(shape->record.spin);
                 course.car_turns.push_back({ glm::radians(piece.car_turn) });
+                course.facings.push_back(piece.facing == save::model::kSpinsFreely ? std::nullopt : std::optional(units::Radians { save::model::spin_lock_of(piece.facing) }));
                 for (PiecePush p : shape->record.pushes)
                 {
                     if (!level)

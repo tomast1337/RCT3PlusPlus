@@ -248,3 +248,46 @@ TEST_CASE("a piece that spins a part, as a whirlpool, turns it on up to the piec
         CHECK(stopping.rate.value == 0);
     }
 }
+
+TEST_CASE("a spinning part its piece holds turns the shorter way on to the way it is held at and stays there")
+{
+    // Facing a little left of backwards, held forwards: it turns back the shorter way, on through its left.
+    Spin spin { .angle = { 2.5f }, .rate = { 3 } };
+    const auto spinning_part = tub();
+    SpinCar held = turning();
+    held.held_at = units::Radians { 0 };
+    spin_on(&spin, &spinning_part, &held, 0.05f);
+    CHECK(spin.angle.value < 2.5f);
+    run(&spin, &spinning_part, &held, 5);
+    CHECK(spin.angle.value == doctest::Approx(0));
+    // Held, it turns with its car, so it keeps that way round on it.
+    CHECK(spin.rate.value == doctest::Approx(held.turning.value));
+    run(&spin, &spinning_part, &held, 5);
+    CHECK(spin.angle.value == doctest::Approx(0));
+}
+
+TEST_CASE("a spinning part held backwards comes to face backwards, and spins freely again once let go")
+{
+    Spin spin { .angle = { 0.3f } };
+    const auto spinning_part = tub();
+    SpinCar held = turning();
+    held.held_at = units::Radians { std::numbers::pi_v<f32> };
+    run(&spin, &spinning_part, &held, 5);
+    CHECK(std::abs(spin.angle.value) == doctest::Approx(std::numbers::pi_v<f32>));
+    // Let go in the turn, its weight is thrown out of it again.
+    const auto free = turning();
+    run(&spin, &spinning_part, &free, 60);
+    CHECK(spin.angle.value == doctest::Approx(kQuarter).epsilon(0.1));
+}
+
+TEST_CASE("a spinning part held at a station is squared once it faces the way it is held at")
+{
+    Spin spin { .angle = { 1 } };
+    const auto spinning_part = tub();
+    const SpinCar held { .ground = SpinGround::Station, .held_at = units::Radians { 0 } };
+    spin_on(&spin, &spinning_part, &held, 0.05f);
+    CHECK(spin.squaring == Squaring::Free);
+    run(&spin, &spinning_part, &held, 2);
+    CHECK(spin.squaring == Squaring::Squared);
+    CHECK(spin.angle.value == doctest::Approx(0));
+}

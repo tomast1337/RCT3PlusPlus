@@ -622,6 +622,7 @@ namespace rct3::scene::track
             laid.brake_speed = design[i].brake_speed.value_or(0);
             laid.holding_time = design[i].holding_time;
             laid.car_turn = static_cast<i32>(design[i].car_turn);
+            laid.facing = design[i].facing;
             laid.speed_class = design[i].speed_class;
             laid.segment = design[i].segment;
         }

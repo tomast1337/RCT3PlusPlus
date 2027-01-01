@@ -270,20 +270,21 @@ namespace rct3::simulation
         /// Of a train whose cars have a part swinging on them, how it swings, alike on every car; nothing for every
         /// other train.
         std::optional<SwingingPart> swinging;
-        f32 swung_speed = 0;                                  ///< Its speed when its cars' parts last swung, for how fast it has sped up since
-        std::vector<Swing> swings { };                        ///< By car, front first: where its swinging part is
-        std::vector<Spin> spins { };                          ///< By car, front first: where its spinning part is
-        std::vector<bool> covered { };                        ///< By point: the stretch from it is a tube, which no car goes out of
-        std::vector<bool> steady { };                         ///< By point: on the stretch from it a slide's car swings by its weight alone
-        std::vector<f32> drop_offs { };                       ///< As rct3::park::track::TrackCourse::drop_offs
-        std::vector<std::array<f32, 2>> wades { };            ///< As rct3::park::track::TrackCourse::wades: in them the pool's water carries the car on slowly
-        std::vector<f32> piece_starts { };                    ///< Along the track to where each of its pieces starts
-        std::vector<u64> piece_ids { };                       ///< By piece, as piece_starts: the park's id of it, twice for one passed out and back
-        std::vector<std::vector<Push>> pushes { };            ///< By piece, as piece_starts: on plain track, the pushes it gives each car
-        std::vector<bool> water { };                          ///< By piece, as piece_starts: water runs along it
-        std::vector<bool> level { };                          ///< By piece, as piece_starts: its ends are at one height
-        std::vector<std::optional<SpinPush>> spin_pushes { }; ///< By piece, as piece_starts: the turn it gives a spinning car on it
-        std::vector<units::Radians> car_turns { };            ///< By piece, as piece_starts: how far a part the track turns is turned by its end
+        f32 swung_speed = 0;                                    ///< Its speed when its cars' parts last swung, for how fast it has sped up since
+        std::vector<Swing> swings { };                          ///< By car, front first: where its swinging part is
+        std::vector<Spin> spins { };                            ///< By car, front first: where its spinning part is
+        std::vector<bool> covered { };                          ///< By point: the stretch from it is a tube, which no car goes out of
+        std::vector<bool> steady { };                           ///< By point: on the stretch from it a slide's car swings by its weight alone
+        std::vector<f32> drop_offs { };                         ///< As rct3::park::track::TrackCourse::drop_offs
+        std::vector<std::array<f32, 2>> wades { };              ///< As rct3::park::track::TrackCourse::wades: in them the pool's water carries the car on slowly
+        std::vector<f32> piece_starts { };                      ///< Along the track to where each of its pieces starts
+        std::vector<u64> piece_ids { };                         ///< By piece, as piece_starts: the park's id of it, twice for one passed out and back
+        std::vector<std::vector<Push>> pushes { };              ///< By piece, as piece_starts: on plain track, the pushes it gives each car
+        std::vector<bool> water { };                            ///< By piece, as piece_starts: water runs along it
+        std::vector<bool> level { };                            ///< By piece, as piece_starts: its ends are at one height
+        std::vector<std::optional<SpinPush>> spin_pushes { };   ///< By piece, as piece_starts: the turn it gives a spinning car on it
+        std::vector<units::Radians> car_turns { };              ///< By piece, as piece_starts: how far a part the track turns is turned by its end
+        std::vector<std::optional<units::Radians>> facings { }; ///< By piece, as piece_starts: the way round a spinning part the track faces is held on it, none where it spins freely
         /// Of a ride whose water flows all along it, on every water piece: pushes each car on up to its speed, and on
         /// level water holds back a faster one. Nothing on other rides.
         struct Flow

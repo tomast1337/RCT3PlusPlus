@@ -62,29 +62,30 @@ namespace rct3::park::track
     struct TrackCourse
     {
         std::vector<glm::vec3> points;
-        std::vector<glm::vec3> ups;                        ///< Up for the track at each point, leaning with its bank; none is straight up
-        std::vector<f32> distance;                         ///< From the start to each point
-        std::vector<CourseKind> kinds;                     ///< Of the stretch from each point to the next; the last is unused
-        std::vector<f32> brake_speeds;                     ///< Of the brake or block brake from each point, in m/s: 0 where it has none of its own, below 0 off them; of a booster, the speed it pushes up to
-        std::vector<f32> piece_starts;                     ///< Distance at the start of each of the track's pieces
-        std::vector<u64> piece_ids { };                    ///< By piece, as piece_starts: TrackPiece::id, twice for one passed out and back
-        std::vector<bool> wet;                             ///< By piece, as piece_starts: runs through open water, not in a tube
-        std::vector<bool> covered;                         ///< By piece, as piece_starts: in a tube or tunnel
-        std::vector<bool> water;                           ///< By piece, as piece_starts: PieceRecord::water
-        std::vector<bool> level;                           ///< By piece, as piece_starts: its ends are at one height
-        std::vector<bool> steady;                          ///< By piece: a slide's car's swing is not pushed by its turns
-        std::vector<std::vector<PiecePush>> pushes;        ///< By piece, as piece_starts: from and to along the course
-        std::vector<std::optional<PieceSpin>> spins;       ///< By piece, as piece_starts: PieceRecord::spin
-        std::vector<units::Radians> car_turns;             ///< By piece, as piece_starts: how far the player set the cars to turn on it
-        bool closed = false;                               ///< The end joins the start, so cars go round
-        std::optional<f32> reverse_lift { };               ///< Where the hill a reverse cable lift pulls the train up backwards ends; none without one
-        bool splash_end = false;                           ///< Its last piece is a pool slide's open end
-        usize first_piece = 0;                             ///< Of the track's pieces, the one the course starts on
-        std::vector<glm::vec3> other_stations { };         ///< Where the track's other stretches with a station start, in their order
-        std::vector<std::vector<glm::vec3>> climbs { };    ///< Of a slide climbed on foot, its pieces' ways up and down (PieceRecord::climbs)
-        std::vector<PieceHole> holes { };                  ///< Of a crazy golf course, its holes in course order (PieceRecord::hole)
-        std::vector<pools::PoolOpening> pool_openings { }; ///< Where its pieces join a pool beside them (PieceRecord::pool_sides)
-        std::vector<f32> drop_offs { };                    ///< Distances where a slide's riders are let off into the pool, on the way back to its lift
+        std::vector<glm::vec3> ups;                         ///< Up for the track at each point, leaning with its bank; none is straight up
+        std::vector<f32> distance;                          ///< From the start to each point
+        std::vector<CourseKind> kinds;                      ///< Of the stretch from each point to the next; the last is unused
+        std::vector<f32> brake_speeds;                      ///< Of the brake or block brake from each point, in m/s: 0 where it has none of its own, below 0 off them; of a booster, the speed it pushes up to
+        std::vector<f32> piece_starts;                      ///< Distance at the start of each of the track's pieces
+        std::vector<u64> piece_ids { };                     ///< By piece, as piece_starts: TrackPiece::id, twice for one passed out and back
+        std::vector<bool> wet;                              ///< By piece, as piece_starts: runs through open water, not in a tube
+        std::vector<bool> covered;                          ///< By piece, as piece_starts: in a tube or tunnel
+        std::vector<bool> water;                            ///< By piece, as piece_starts: PieceRecord::water
+        std::vector<bool> level;                            ///< By piece, as piece_starts: its ends are at one height
+        std::vector<bool> steady;                           ///< By piece: a slide's car's swing is not pushed by its turns
+        std::vector<std::vector<PiecePush>> pushes;         ///< By piece, as piece_starts: from and to along the course
+        std::vector<std::optional<PieceSpin>> spins;        ///< By piece, as piece_starts: PieceRecord::spin
+        std::vector<units::Radians> car_turns;              ///< By piece, as piece_starts: how far the player set the cars to turn on it
+        std::vector<std::optional<units::Radians>> facings; ///< By piece, as piece_starts: the way round the player set the cars to face on it, none spinning freely
+        bool closed = false;                                ///< The end joins the start, so cars go round
+        std::optional<f32> reverse_lift { };                ///< Where the hill a reverse cable lift pulls the train up backwards ends; none without one
+        bool splash_end = false;                            ///< Its last piece is a pool slide's open end
+        usize first_piece = 0;                              ///< Of the track's pieces, the one the course starts on
+        std::vector<glm::vec3> other_stations { };          ///< Where the track's other stretches with a station start, in their order
+        std::vector<std::vector<glm::vec3>> climbs { };     ///< Of a slide climbed on foot, its pieces' ways up and down (PieceRecord::climbs)
+        std::vector<PieceHole> holes { };                   ///< Of a crazy golf course, its holes in course order (PieceRecord::hole)
+        std::vector<pools::PoolOpening> pool_openings { };  ///< Where its pieces join a pool beside them (PieceRecord::pool_sides)
+        std::vector<f32> drop_offs { };                     ///< Distances where a slide's riders are let off into the pool, on the way back to its lift
         /// Stretches, from and to a distance, where a slide's car on its way back to its lift is down in the pool's
         /// water: from where its path first falls below the height its piece starts at, to that piece's end.
         std::vector<std::array<f32, 2>> wades { };

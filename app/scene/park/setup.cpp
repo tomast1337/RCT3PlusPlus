@@ -1037,6 +1037,7 @@ namespace rct3::scene::park
                 .stops = spin->stops,
                 .rest = spin->settles ? simulation::SpinRest::Settles : simulation::SpinRest::Squares,
                 .held_on_chains = spin->held_on_chains,
+                .faced_by_track = rules && rules->car_facing,
             };
         }
         // How big a car is, for its wreck, from the finest look of its shape.

@@ -251,6 +251,7 @@ namespace rct3::save::model
             constexpr std::string_view kPieceBrake = "BrakeSpeed";
             constexpr std::string_view kPieceHolding = "HoldingTime";
             constexpr std::string_view kPieceCarTurn = "UserAngleDegrees";
+            constexpr std::string_view kPieceSpinLock = "SpinLockAngle";
             constexpr std::string_view kPieceTunnelLights = "TunnelLightColours";
             constexpr std::string_view kSpiralLift = "SpiralLiftHillDistance";
             constexpr std::string_view kArmAngles = "RobotArmAngles";
@@ -649,6 +650,7 @@ namespace rct3::save::model
                                 .holding_time = f[id::kPieceHolding].read_i32(0),
                                 .speed_class = core::none_if_negative(f[id::kPieceSpeed].read_i32(-1)),
                                 .car_turn = static_cast<f32>(f[id::kPieceCarTurn].read_i32(0)),
+                                .facing = facing_of(f[id::kPieceSpinLock].number(-1)),
                                 .tunnel_light_colour = f[id::kPieceTunnelLights].read_i32(kPaleTunnelLight),
                                 .raw_spiral_lift_distance = core::none_if_negative(f[id::kSpiralLift].number(-1)),
                             },

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Opens the peep designer from the front screen's Tools, makes a group of two, dresses the second, saves the
+// Opens the peep designer on the front screen's disc from Tools, makes a group of two, dresses the second, saves the
 // group and opens the designer again to find it listed from its file.
 //
 //   ./nob script scripts/tests/peep_designer.ts -- --no-intro --no-audio --seed 1
@@ -86,8 +86,8 @@ await until(() => ui.find("peep_question") !== undefined, 120, "the question bef
 await screenshot("save_question");
 await ui.click("peep_question/content/GUI2MiniDialog_Confirm");
 await until(() => ui.find("peep_question") === undefined, 120, "the question to close");
-await ui.click("peep_designer/close");
-await until(() => ui.find("peep_designer") === undefined, 120, "the designer to close");
+await ui.click("front/back");
+await until(() => ui.find("peep_designer") === undefined, 120, "the designer to go with the Tools menu");
 await open_designer();
 expect(
     ui.find(`${kGroups}/group`)?.text === kGroupName,

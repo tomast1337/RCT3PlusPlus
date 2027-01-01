@@ -35,6 +35,7 @@ namespace rct3::ui::screens::front
         // The career map and the tutorials stand on the front screen's artwork: laid out the same way.
         style_.map.round = style_.round;
         style_.tutorials.round = style_.round;
+        style_.designer.round = style_.round;
         screen_->round = style_.round;
         if (setup_.settled)
             screen_->settle();
@@ -108,11 +109,8 @@ namespace rct3::ui::screens::front
 
     void FrontEnd::open_peep_designer()
     {
-        if (auto open = peep_designer())
-        {
-            desktop_.root().raise(&*open);
+        if (peep_designer())
             return;
-        }
         const InterfaceLayout* layout = setup_.layout;
         if (layout == nullptr)
             layout = &builtin_layout();
@@ -120,7 +118,10 @@ namespace rct3::ui::screens::front
         if (!held)
             return;
         ++peep_designers_opened_;
-        desktop_.root().add<PeepDesigner>(std::string(kPeepDesignerName), &style_.designer, std::move(*held), layout, &strings_, random::Seed { .value = setup_.seed.value + peep_designers_opened_ });
+        auto& designer = desktop_.root().add<PeepDesigner>(std::string(kPeepDesignerName), &style_.designer, std::move(*held), layout, &strings_, random::Seed { .value = setup_.seed.value + peep_designers_opened_ });
+        // Part of the screen, under any window open over it.
+        desktop_.root().lower(&designer);
+        desktop_.root().lower(screen_);
     }
 
     career::CareerBoard& FrontEnd::open_career_board(std::vector<career::CareerBoardScenario> scenarios, usize picked)
@@ -211,6 +212,8 @@ namespace rct3::ui::screens::front
             else if (auto help = menu->help())
                 screen_->show_help(std::move((*help)[0]), std::move((*help)[1]));
         }
+        if (auto designer = peep_designer(); designer && (screen_->current() != FrontMenu::Tools || !screen_->visible))
+            desktop_.root().remove(&*designer);
         if (auto map = career_board())
         {
             if (map->take_quit())

@@ -4,7 +4,10 @@
 #include "core/maybe.hpp"
 #include "core/types.hpp"
 #include "strings/unicode.hpp"
+#include "ui/screens/tutorial/picker.hpp"
+#include "ui/shape.hpp"
 #include "ui/widgets/label.hpp"
+#include "ui/widgets/window.hpp"
 
 #include <format>
 #include <utility>
@@ -16,9 +19,18 @@ namespace rct3::ui::screens::front
     {
 
         namespace person = park::person;
+        namespace fs = front_screen;
+        namespace tm = tutorial::tutorial_picker;
 
         constexpr std::string_view kTitle = "AvatarEditor_Title";
-        constexpr std::string_view kSubtitle = "AvatarEditor_SubTitle";
+        /// The square round the disc, which the layout part fills, in design units.
+        constexpr Rect kDiscSquare { fs::kRingCentre.x - tm::kDiscRadius, fs::kRingCentre.y - tm::kDiscRadius, fs::kRingCentre.x + tm::kDiscRadius, fs::kRingCentre.y + tm::kDiscRadius };
+        /// The shadow under the member: a flat disc across the bottom of the picture, as wide as this share of it
+        /// and as tall as this share of its width. Chosen by eye.
+        constexpr f32 kShadowWidth = 0.75f;
+        constexpr f32 kShadowHeight = 0.5f;
+        constexpr f32 kShadowSoftness = 10;
+        constexpr f32 kPickedLine = 2; ///< Under the kind picked
         constexpr std::string_view kNewGroupMessage = "AvatarEditor_AddAvatarMessage";
         constexpr std::string_view kNewGroupName = "AvatarEditor_AddAvatarDefault";
         constexpr std::string_view kNewMemberMessage = "AvatarEditor_AddMemberMessage";
@@ -79,7 +91,6 @@ namespace rct3::ui::screens::front
             if (auto found = needs<widgets::Label>(h, kPeepDesignerPart, std::format("member/{}", label), "label"); !found)
                 return std::unexpected(found.error());
         for (const auto& check : {
-                 needs<widgets::Label>(h, kPeepDesignerPart, "groups/subtitle", "label").transform([](auto*) { return 0; }),
                  needs<widgets::Dropdown>(h, kPeepDesignerPart, "groups/group", "dropdown").transform([](auto*) { return 0; }),
                  needs<widgets::ListBox>(h, kPeepDesignerPart, "groups/members", "list").transform([](auto*) { return 0; }),
                  needs<widgets::EditBox>(h, kPeepDesignerPart, "member/name", "text_input").transform([](auto*) { return 0; }),
@@ -168,23 +179,28 @@ namespace rct3::ui::screens::front
     };
 
     PeepDesigner::PeepDesigner(std::string name, const PeepDesignerStyle* style, std::unique_ptr<Widget> held, const InterfaceLayout* layout, const StringTable* strings, random::Seed seed)
-        : widgets::Window(std::move(name), style->window, held->placement.offsets.width() + style->window.content_inset.x0 + style->window.content_inset.x1, held->placement.offsets.height() + style->window.content_inset.y0 + style->window.content_inset.y1)
+        : Widget(std::move(name))
         , style_(*style)
         , layout_(*layout)
         , strings_(*strings)
         , random_(random::seeded(seed))
     {
-        title = text(kTitle);
-        icon = style->icon;
-        Widget& body = content();
+        placement = fill();
+        content_ = &add<Widget>("content");
+        content_->placement = top_left(0, 0, 0, 0); // Nowhere until the first layout
+        Widget& body = *content_;
         while (!held->children().empty())
             body.adopt(held->remove(held->children().front().get()));
+        // The pages and what is on them, to place at the disc's scale.
+        for (const auto& page : body.children())
+        {
+            placed_.push_back({ page.get(), page->placement.offsets });
+            for (const auto& w : page->children())
+                placed_.push_back({ w.get(), w->placement.offsets });
+        }
         const auto button = [&](std::string_view path) { return core::as_pointer(body.find_as<widgets::Button>(path)); };
         groups_page_ = core::as_pointer(body.find("groups"));
         member_page_ = core::as_pointer(body.find("member"));
-        auto& subtitle = *core::as_pointer(body.find_as<widgets::Label>("groups/subtitle"));
-        subtitle.text = text(kSubtitle);
-        subtitle.style.colour = style->heading_colour;
         for (const auto& [label, key] : kLabels)
         {
             auto& l = *core::as_pointer(body.find_as<widgets::Label>(std::format("member/{}", label)));
@@ -288,16 +304,15 @@ namespace rct3::ui::screens::front
     {
         members_->items.clear();
         members_->icons.clear();
+        members_->end_icons.clear();
         const person::GuestGroupFile* g = group();
         if (g != nullptr)
             for (usize m = 0; m < g->members.size(); ++m)
             {
                 const auto kind = person::member_kind(&g->members[m]);
-                std::vector<std::string> icons { std::string(kKindIcons[static_cast<usize>(kind.value_or(person::PersonKind::AdultMale))]) };
-                if (std::cmp_equal(g->leader, m))
-                    icons.emplace_back(kCrown);
                 members_->items.push_back(strings::to_utf16(g->members[m].name));
-                members_->icons.push_back(std::move(icons));
+                members_->icons.push_back({ std::string(kKindIcons[static_cast<usize>(kind.value_or(person::PersonKind::AdultMale))]) });
+                members_->end_icons.emplace_back(std::cmp_equal(g->leader, m) ? kCrown : std::string_view { });
             }
         if (picked && *picked >= members_->items.size())
             picked = members_->items.empty() ? std::nullopt : std::optional<usize>(members_->items.size() - 1);
@@ -413,9 +428,23 @@ namespace rct3::ui::screens::front
         show_member();
     }
 
-    void PeepDesigner::update(const UpdateContext& context)
+    void PeepDesigner::update(const UpdateContext&)
     {
-        widgets::Window::update(context);
+        // 0. Everything on the disc at its scale; the round buttons swell as the front screen's do.
+        const auto disc_frame = fs::frame_for(rect(), style_.round);
+        const tm::DiscPlace disc = tm::disc_place(&disc_frame);
+        const Rect square = disc.rect(kDiscSquare);
+        content_->placement = top_left(square.x0 - rect().x0, square.y0 - rect().y0, square.width(), square.height());
+        for (const Placed& p : placed_)
+        {
+            p.widget->placement = top_left(p.design.x0 * disc.scale, p.design.y0 * disc.scale, p.design.width() * disc.scale, p.design.height() * disc.scale);
+            if (auto* b = dynamic_cast<widgets::Button*>(p.widget); b != nullptr && b->skin == style_.button)
+            {
+                b->swell = { p.design.width() * disc.scale * (fs::kSwellFactor - 1) / 2 };
+                b->swell_time = units::Seconds { (fs::kSwellFactor - 1) / fs::kSwellRate };
+                b->icon_scale = disc.scale;
+            }
+        }
 
         // 1. A box asking: nothing else happens until it is answered.
         if (prompt_ != nullptr)
@@ -506,11 +535,25 @@ namespace rct3::ui::screens::front
 
     void PeepDesigner::draw(DrawContext& context) const
     {
-        widgets::Window::draw(context);
+        const auto disc_frame = fs::frame_for(rect(), style_.round);
+        const tm::DiscPlace disc = tm::disc_place(&disc_frame);
+        tm::draw_disc(&context, &style_.quarters, &disc);
         if (!member_page_->visible)
             return;
+        for (const widgets::Button* kind : kinds_)
+        {
+            if (kind->on)
+            {
+                const Rect r = kind->rect();
+                context.list.fill({ r.x0, r.y1, r.x1, r.y1 + kPickedLine * disc.scale }, style_.heading_colour);
+            }
+        }
         const Rect at = preview_area_->rect();
-        context.list.fill(at, style_.preview_back);
+        const f32 w = at.width() * kShadowWidth;
+        const f32 h = w * kShadowHeight;
+        const f32 cx = (at.x0 + at.x1) / 2;
+        const Shape shadow { .rect = { cx - w / 2, at.y1 - h, cx + w / 2, at.y1 }, .corners = round_corners(h / 2), .top = style_.shadow, .bottom = style_.shadow, .softness = kShadowSoftness * disc.scale };
+        context.list.shape(&shadow);
         if (preview_ != 0)
             context.list.image(at, preview_, { 0, 0, 1, 1 });
     }

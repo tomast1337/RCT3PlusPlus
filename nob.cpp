@@ -1277,7 +1277,9 @@ namespace
             return false;
 
         Cmd cmd;
-        cmd << binary.string() << std::format("-max_total_time={}", seconds) << std::format("-artifact_prefix={}/", crashes.string()) << "-print_final_stats=1";
+        // -timeout: libFuzzer's default of 1200 s per input outlasts the CI job, so a hang was a cancelled job with
+        // no input kept; 10 s is far above any sane input and reports a hang as a saved timeout input instead.
+        cmd << binary.string() << std::format("-max_total_time={}", seconds) << "-timeout=10" << std::format("-artifact_prefix={}/", crashes.string()) << "-print_final_stats=1";
         if (fs::exists("fuzz/ovl.dict"))
             cmd << "-dict=fuzz/ovl.dict";
         cmd << corpus.string();

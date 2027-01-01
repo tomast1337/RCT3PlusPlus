@@ -116,8 +116,9 @@ namespace rct3::ui::screens::info
         Color text_colour { };
         Color paper_text_colour { }; ///< Of a page on paper
         std::string hide_icon;       ///< On the button in the band that puts the strip away, pointing at the disc
-        /// The colours of a graph's series, in turn.
-        std::vector<Color> series_colours { hex("#ffe14a"), hex("#6be36b"), hex("#ff7a5c"), hex("#7ac8ff") };
+        /// The colours of a graph's series, in turn. Chosen by eye, as the game draws a ride's graph: speed red, height
+        /// green, vertical forces blue, lateral purple.
+        std::vector<Color> series_colours { hex("#ff3333"), hex("#007f00"), hex("#3333ff"), hex("#7f007f") };
     };
 
     /// Takes into `style` what the layout's `part` says of a round panel: its corner (left), its margin and its

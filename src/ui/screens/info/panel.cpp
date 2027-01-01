@@ -415,7 +415,10 @@ namespace rct3::ui::screens::info
             const f32 left = page->graph_axis.empty() ? 0 : info_panel::kAxisWidth;
             const f32 plot_width = info_panel::kPageWidth - left - (page->graph_axis.empty() ? 0 : info_panel::kRingReach);
             const f32 plot_height = page->graph_axis.empty() ? info_panel::kPlotHeight : info_panel::kAxisPlotHeight;
-            if (!page->graph_axis.empty())
+            const bool timed = std::ranges::any_of(page->graph_ticks, [](const InfoTick& t) { return !t.label.empty(); });
+            if (timed)
+                y += info_panel::kLineHeight; // The times go over the plot, as the game has them
+            else if (!page->graph_axis.empty())
                 y += info_panel::kLineHeight / 2; // Room for the top number's upper half
             plot.placement = top_left(left, y, plot_width, plot_height);
             for (usize i = 0; i < page->graph_axis.size(); ++i)
@@ -431,7 +434,7 @@ namespace rct3::ui::screens::info
             // Across the longest series, shown or not, so the marks stay put as series are ticked.
             for (const InfoSeries& series : page->graph)
                 plot.slots = std::max(plot.slots, series.values.size());
-            // The marks along the bottom, their words just inside it, centred on them.
+            // The marks along the bottom, their words over the plot, centred on them.
             for (usize i = 0; i < page->graph_ticks.size(); ++i)
             {
                 const InfoTick& t = page->graph_ticks[i];
@@ -442,7 +445,7 @@ namespace rct3::ui::screens::info
                 constexpr f32 kWordWidth = 40;
                 const f32 x = left + std::clamp(widgets::plot_x(t.back, plot.span(), plot_width), kWordWidth / 2, plot_width - kWordWidth / 2);
                 widgets::Label& word = line(std::format("mark{}", i), t.label, 0, 0, font::FontRole::Tiny);
-                word.placement = top_left(x - kWordWidth / 2, y + plot_height - info_panel::kLineHeight, kWordWidth, info_panel::kLineHeight);
+                word.placement = top_left(x - kWordWidth / 2, y - info_panel::kLineHeight, kWordWidth, info_panel::kLineHeight);
                 word.style.horizontal = Align::Centre;
                 word.style.vertical = Align::End;
             }

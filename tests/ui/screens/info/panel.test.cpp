@@ -367,6 +367,24 @@ TEST_CASE("a page's graph is plotted with each series named under it")
     CHECK(f.panel->body().find("series1"));
 }
 
+TEST_CASE("a graph's times stand over the plot, as the game's ride graphs have them")
+{
+    Fixture f;
+    f.panel->show(three(), 0);
+    InfoPage page;
+    page.graph = { { u"Speed", { 0, 1, 2, 3 } } };
+    page.graph_axis = { u"0", u"1", u"2" };
+    page.graph_ticks = { { 3, u"0:00" }, { 1, { } } };
+    f.panel->show_page(&page);
+    f.desktop.update({ });
+    const auto plot = f.panel->body().find("graph");
+    const auto time = f.panel->body().find("mark0");
+    REQUIRE(plot);
+    REQUIRE(time);
+    CHECK(time->rect().y1 <= plot->rect().y0);
+    CHECK(!f.panel->body().find("mark1")); // An unnamed mark has no words
+}
+
 TEST_CASE("a page of only controls sits on paper too, in dark text")
 {
     Fixture f;

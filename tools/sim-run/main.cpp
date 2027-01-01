@@ -169,6 +169,7 @@ int main(int argc, char** argv)
     bool left_out = false;                           // Print what loading the park left behind, then stop
     bool left_out_summary = false;                   // Only the totals of that, over every save given
     std::optional<f32> json_every;                   // Print the park and its guests as JSON this often in seconds
+    const char* moods = nullptr;                     // A guest moods file whose values replace the built-in ones
     std::vector<const char*> paths;
     for (i32 i = 1; i < argc; ++i)
     {
@@ -204,13 +205,15 @@ int main(int argc, char** argv)
             weather = argv[++i];
         else if (arg == "--json-every" && has_value)
             json_every = std::strtof(argv[++i], nullptr);
+        else if (arg == "--moods" && has_value)
+            moods = argv[++i];
         else
             paths.push_back(argv[i]);
     }
     constexpr std::array<std::string_view, 5> kWeathers { "", "rain", "storm", "hot", "cold" };
     if (paths.empty() || (paths.size() > 1 && !left_out_summary) || ((car_places || awards) && !game) || !std::ranges::contains(kWeathers, weather) || threads == 0 || threads > 1024 || !(seconds > 0 && std::isfinite(seconds)) || (json_every && !(*json_every > 0 && std::isfinite(*json_every))))
     {
-        out.error("usage: sim-run SAVE [--seconds N] [--threads N] [--seed N] [--game DIR] [--weather rain|storm|hot|cold] [--whole-day] [--patrol] [--profile] [--hash TICKS] [--reload-at TICK]... [--awards] [--car-places] [--left-out] [--json-every SECONDS]\n       sim-run SAVE... --left-out-summary");
+        out.error("usage: sim-run SAVE [--seconds N] [--threads N] [--seed N] [--game DIR] [--weather rain|storm|hot|cold] [--whole-day] [--patrol] [--profile] [--hash TICKS] [--reload-at TICK]... [--awards] [--car-places] [--left-out] [--json-every SECONDS] [--moods FILE]\n       sim-run SAVE... --left-out-summary");
         return 2;
     }
 
@@ -333,6 +336,17 @@ int main(int argc, char** argv)
                     park::add_carried_kinds(&*overlay, &carried);
     }
     simulation::SimWorld world;
+    if (moods != nullptr)
+    {
+        const auto text = read_file(moods);
+        auto parsed = text ? simulation::parse_mood_tuning(std::string_view(text->data(), text->size()), &world.moods) : std::unexpected(std::string("cannot read it"));
+        if (!parsed)
+        {
+            out.error("{}: {}", moods, parsed.error());
+            return 2;
+        }
+        world.moods = *parsed;
+    }
     world.seed = rct3::random::Seed { seed };
     simulation::import_paths(&world, world_model->paths, &world_model->terrain);
     const auto guests = simulation::import_guests(&world, &*people);
@@ -1183,7 +1197,8 @@ int main(int argc, char** argv)
         for (const auto [kind, n] : thought)
             line += std::format(" {:d}:{}", std::to_underlying(kind), n);
         out.info("{}", line);
-        out.info("guests sat on benches {:d} times and stopped at sights {:d} times", tally.sat, tally.watched);
+        const usize sitting = static_cast<usize>(std::ranges::count_if(r.view<const simulation::Linger>().each(), [](const auto& l) { return std::get<1>(l).at == simulation::PathItemKind::Bench; }));
+        out.info("guests sat on benches {:d} times and stopped at sights {:d} times; {:d} sitting now", tally.sat, tally.watched, sitting);
     }
 
     // 23. Maps, passports and sickness.

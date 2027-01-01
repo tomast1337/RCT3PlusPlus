@@ -770,8 +770,7 @@ TEST_CASE("a running attraction's finances and customers follow what it takes, i
     StringTable s = table();
     s.add("AttractionNumberArea_PerHour", u"# an hour");
     s.add("AttractionFinancesDialogLabel_Income", u"Income");
-    s.add("AttractionFinancesDialogLabel_ProjectedRunningCost", u"Upkeep");
-    s.add("AttractionFinancesDialogLabel_RunningCost", u"Stall upkeep");
+    s.add("AttractionFinancesDialogLabel_RunningCost", u"Upkeep");
     s.add("AttractionFinancesDialogLabel_Profit", u"Gain");
     s.add("AttractionFinancesDialogLabel_CostPerInspection", u"Inspection");
     s.add("AttractionCustomersDialogLabel_Customers", u"Riders");
@@ -810,7 +809,12 @@ TEST_CASE("a running attraction's finances and customers follow what it takes, i
     CHECK(value(page, u"Upkeep") == money(100 * weekly) + u" an hour");
     CHECK(value(page, u"Gain") == kMissingValue);
     CHECK(value(page, u"Profit") == money(10'000));
-    CHECK(value(page, u"Inspection") == money(0)); // Mechanics inspect for their wages alone
+    // Laid out as the game does: a gap under the price, the projections, a gap, the total; no inspection line, as
+    // mechanics inspect for their wages alone.
+    REQUIRE(page.lines.size() == 6);
+    CHECK(page.lines[0].label.empty());
+    CHECK(page.lines[4].label.empty());
+    CHECK_FALSE(std::ranges::contains(page.lines, std::u16string(u"Inspection"), &InfoLine::label));
     page = attraction_page(AttractionTab::Customers, &f, &s, &units);
     CHECK(value(page, u"Built") == kMissingValue);
     CHECK(value(page, u"Favourite of") == u"2");
@@ -839,8 +843,7 @@ TEST_CASE("a running attraction's finances and customers follow what it takes, i
     AttractionFacts shop { &stall.base, nullptr, &stall };
     shop.takings = Takings { .customers_per_hour = 41.6f };
     CHECK(value(attraction_page(AttractionTab::Customers, &shop, &s, &units), u"Riders") == u"42 an hour");
-    CHECK(value(attraction_page(AttractionTab::Finances, &shop, &s, &units), u"Stall upkeep") == money(0) + u" an hour");
-    CHECK_FALSE(std::ranges::contains(attraction_page(AttractionTab::Finances, &shop, &s, &units).lines, std::u16string(u"Inspection"), &InfoLine::label));
+    CHECK(value(attraction_page(AttractionTab::Finances, &shop, &s, &units), u"Upkeep") == money(0) + u" an hour");
 }
 
 TEST_CASE("saved messages name tabs by number: a breakdown opens maintenance, a long queue the operating mode")
@@ -876,7 +879,7 @@ TEST_CASE("in a park with free rides a ride's and a gallery's finances say so in
         ride.kind = kind;
         const InfoUnits info_units;
         const InfoPage page = attraction_page(AttractionTab::Finances, &f, &s, &info_units);
-        return std::ranges::contains(page.lines, std::u16string(u"Free"), &InfoLine::label) && page.controls.empty();
+        return page.lines.front().label == u"Free" && page.controls.empty(); // In place of the price, over the sums
     };
     CHECK(free_line(save::model::RideKind::Tracked));
     CHECK(free_line(save::model::RideKind::Flat));

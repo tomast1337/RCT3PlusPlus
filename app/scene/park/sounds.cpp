@@ -219,6 +219,8 @@ namespace rct3::scene::park
         s.explosions = main(kExplosions);
         constexpr std::array<std::string_view, 2> kBurning { "CoasterBurn01", "CoasterBurn02" };
         s.burning = main(kBurning);
+        constexpr std::array<std::string_view, 2> kTills { "CashTill01", "CashTill02" };
+        s.tills = main(kTills);
         constexpr std::array<std::string_view, 3> kRain { "Rain1", "Rain4", "Rain5" };
         for (usize i = 0; i < kRain.size(); ++i)
             if (auto found = main(std::span(&kRain[i], 1)); !found.empty())
@@ -549,9 +551,9 @@ namespace rct3::scene::park
             for (const simulation::EverydayHeardShot& shot : sounds->everyday.shots)
             {
                 using enum simulation::EverydayShot;
-                constexpr std::array<std::string_view, 5> kKinds { "surprise", "bench", "breakdown", "slide", "splash" };
+                constexpr std::array<std::string_view, 6> kKinds { "surprise", "bench", "breakdown", "slide", "splash", "till" };
                 ++sounds->everyday_played[std::string(kKinds[static_cast<usize>(shot.shot)])];
-                const std::vector<audio::SoundBuffer>& set = shot.shot == Surprise ? sounds->surprises[static_cast<usize>(shot.crier)] : shot.shot == BenchBreaks ? sounds->bench_breaks : shot.shot == Breakdown ? sounds->malfunctions : shot.shot == SlideDown ? sounds->slides : sounds->slide_splashes;
+                const std::vector<audio::SoundBuffer>& set = shot.shot == Surprise ? sounds->surprises[static_cast<usize>(shot.crier)] : shot.shot == BenchBreaks ? sounds->bench_breaks : shot.shot == Breakdown ? sounds->malfunctions : shot.shot == SlideDown ? sounds->slides : shot.shot == SlideSplash ? sounds->slide_splashes : sounds->tills;
                 const audio::PlayParams params = shot.shot == Breakdown ? audio::PlayParams { .volume = kRideLevel, .at = shot.at, .near = kFlatRideNear.value, .far = kFlatRideFar.value } : audio::heard(shot.at, kGestureLevel);
                 play_any(engine, set, &sounds->random, params);
             }

@@ -7,6 +7,7 @@
 #include "simulation/guests.hpp"
 #include "simulation/rides.hpp"
 #include "simulation/sim_world.hpp"
+#include "simulation/stalls.hpp"
 #include "simulation/swimming.hpp"
 
 #include <algorithm>
@@ -96,7 +97,18 @@ namespace rct3::simulation
             if (!now.splashing_down.contains(e) && r.valid(e) && r.all_of<Swimmer, Pose>(e))
                 heard->shots.push_back({ .shot = EverydayShot::SlideSplash, .at = r.get<Pose>(e).position });
 
-        // 4. Showers in use and spa pools sat in, one loop a place however many are there.
+        // 4. A stall's till, as a guest who bought steps up to its counter; facilities (toilets, first aid, cash
+        // machines) sell nothing.
+        for (const auto [e, errand, pose] : r.view<const Errand, const Pose>(entt::exclude<Staff>).each())
+        {
+            const auto* shop = errand.kind == ErrandKind::Buying && r.valid(errand.target) ? r.try_get<Shop>(errand.target) : nullptr;
+            if (shop == nullptr || shop->product == Product::Toilet || shop->product == Product::FirstAid || shop->product == Product::CashMachine)
+                continue;
+            now.buying.insert(e);
+            shot(watch->buying.contains(e), EverydayShot::Sale, pose.position);
+        }
+
+        // 5. Showers in use and spa pools sat in, one loop a place however many are there.
         const f32 tile = world->paths.tile_size;
         for (const auto [e, swimmer, errand] : r.view<const Swimmer, const Errand>().each())
         {

@@ -139,6 +139,8 @@ namespace rct3::ui::game_skins
     inline constexpr std::string_view kStyleFilterHelp = "ASM_StyleFilterHelp";
     inline constexpr std::string_view kOpenHeading = "Box_Minus";
     inline constexpr std::string_view kClosedHeading = "Box_Plus";
+    inline constexpr std::string_view kCollapseItems = "MagnifyingGlass_Minus";
+    inline constexpr std::string_view kExpandItems = "MagnifyingGlass_Plus";
     inline constexpr std::string_view kCurvedStrip = "BackgroundCurvedMirrored";
 
     /// A skin that can be drawn in code (game_frames.hpp), the panel it belongs to and whether the game's look
@@ -839,6 +841,8 @@ namespace rct3::ui::game_skins
         s.progress_back = p->bar_shade;
         s.progress_colour = p->research_bar;
         s.window = window_style(p);
+        s.collapse_icon = kCollapseItems;
+        s.expand_icon = kExpandItems;
         s.open_heading = kOpenHeading;
         s.closed_heading = kClosedHeading;
         s.object_filter = kObjectFilter;

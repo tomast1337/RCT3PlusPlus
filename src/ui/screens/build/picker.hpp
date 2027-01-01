@@ -23,6 +23,9 @@
 // - Pack filters, one for each add-on pack the items come from: while any is on, only the items of the packs
 //   that are on show.
 //
+// A button left of the title bar's close button collapses the items to a line each, their picture small
+// beside their name, and expands them back to tiles.
+//
 // Picking an item marks it; the owner asks for it with take_picked(). The window knows nothing of the items:
 // the owner hands it rows (rows.hpp makes them) and gets back the number it gave the row picked.
 //
@@ -67,6 +70,14 @@ namespace rct3::ui::screens::build
         inline constexpr f32 kTile = 72;
         inline constexpr f32 kTileIcon = 64;
         inline constexpr f32 kBadge = 16; ///< In a tile's top corners
+
+        /// The list while collapsed: a line for each item, its picture small at its start, as the game's list has them.
+        inline constexpr f32 kLine = 16;
+        inline constexpr f32 kLineIcon = 14;
+
+        /// The button that collapses and expands the items, left of the title bar's buttons. Chosen by eye.
+        inline constexpr f32 kCollapseSize = 20;
+        inline constexpr f32 kCollapseGap = 6;
     } // namespace build_picker
 
     /// One item, or a heading over a set of them, as the window shows it.
@@ -99,7 +110,9 @@ namespace rct3::ui::screens::build
     struct BuildPickerStyle
     {
         widgets::WindowStyle window;
-        std::string open_heading; ///< On an open heading
+        std::string collapse_icon; ///< On the button that collapses the items, while they are expanded
+        std::string expand_icon;   ///< ... and that expands them, while collapsed
+        std::string open_heading;  ///< On an open heading
         std::string closed_heading;
         std::string object_filter;     ///< + an object filter's name: its skin while on
         std::string object_filter_off; ///< ... and while off
@@ -154,6 +167,8 @@ namespace rct3::ui::screens::build
         std::set<std::string, std::less<>> kinds_off;
         std::set<std::string, std::less<>> styles_off;
         std::set<u32> packs_only;
+        /// The items shown as lines; the owner may set it before the first update, as the filters.
+        bool collapsed = false;
 
         // For tests and owners that drive the window.
         [[nodiscard]] std::span<BuildPickerRow* const> rows() const
@@ -203,6 +218,8 @@ namespace rct3::ui::screens::build
         std::vector<widgets::Button*> filters_;
         std::vector<FilterKey> keys_; ///< Of each filter
         widgets::EditBox* search_ = nullptr;
+        widgets::Button* collapse_ = nullptr;
+        bool laid_collapsed_ = false;
         widgets::ScrollArea* list_ = nullptr;
         std::u16string query_; ///< Folded, as the layout last filtered by
         bool dirty_ = true;
@@ -235,6 +252,7 @@ namespace rct3::ui::screens::build
         }
         bool open = false;   ///< Headings: their rows show
         bool picked = false; ///< Drawn marked
+        bool line = false;   ///< Drawn as a line of the collapsed list, not a tile
         bool dear = false;   ///< Costs more than the park can pay
 
         /// True once for each click since the last call.

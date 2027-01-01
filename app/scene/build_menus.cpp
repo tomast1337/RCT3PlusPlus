@@ -143,6 +143,7 @@ namespace rct3::scene
         picker.kinds_off = menus->kinds_off;
         picker.styles_off = menus->styles_off;
         picker.packs_only = menus->packs_only;
+        picker.collapsed = menus->collapsed;
         if (!menus->offer.known())
             picker.note = std::u16string(strings->get(kAllShown));
         if (marked)
@@ -190,6 +191,7 @@ namespace rct3::scene
         menus->kinds_off = picker->kinds_off;
         menus->styles_off = picker->styles_off;
         menus->packs_only = picker->packs_only;
+        menus->collapsed = picker->collapsed;
         const ui::Rect& o = picker->placement.offsets;
         menus->size = ui::Point { o.x1 - o.x0, o.y1 - o.y0 };
         if (const auto picked = picker->take_picked(); picked == kCustomImageItem)

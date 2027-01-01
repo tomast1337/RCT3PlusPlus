@@ -56,6 +56,7 @@ namespace rct3::scene
         std::set<std::string, std::less<>> kinds_off;        ///< Object filters turned off; the lists share them
         std::set<std::string, std::less<>> styles_off;       ///< Theme filters turned off
         std::set<u32> packs_only;                            ///< Pack filters turned on
+        bool collapsed = false;                              ///< The lists show their items as lines
         std::optional<rct3::park::BuildItem> asked;          ///< Picked by a script, taken as a pick from a list
         std::string asked_picture;                           ///< The picture the billboard asked for shows, as parks name it
         bool custom_image = false;                           ///< "Custom Image" was picked from the billboards' list

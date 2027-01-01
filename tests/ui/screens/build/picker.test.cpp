@@ -149,6 +149,24 @@ TEST_CASE("the items fill as many columns as the panel is wide")
     CHECK(tiles[columns]->rect().y0 == tiles[0]->rect().y0 + build_picker::kTile);
 }
 
+TEST_CASE("the collapse button turns the items into lines across the list and back into tiles")
+{
+    Fixture f({ row(u"One", 1), row(u"Two", 2) });
+    const auto button = f.picker->find("collapse");
+    REQUIRE(button);
+    const auto& rows = f.picker->rows();
+    f.press(&*button);
+    CHECK(f.picker->collapsed);
+    CHECK(rows[0]->line);
+    CHECK(rows[0]->rect().width() == rows[0]->parent()->rect().width());
+    CHECK(rows[1]->rect().x0 == rows[0]->rect().x0);
+    CHECK(rows[1]->rect().y0 == rows[0]->rect().y0 + build_picker::kLine);
+    f.press(&*button);
+    CHECK_FALSE(f.picker->collapsed);
+    CHECK_FALSE(rows[0]->line);
+    CHECK(rows[1]->rect().x0 == rows[0]->rect().x0 + build_picker::kTile);
+}
+
 TEST_CASE("items dearer than the cash are marked; none when money never runs out")
 {
     PickerRow cheap = row(u"Cheap", 1);

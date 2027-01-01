@@ -22,6 +22,8 @@ namespace rct3::ui::screens::build
         constexpr std::string_view kNothing = "NoItemsMeetFilterCriteria";
         constexpr std::string_view kSearchHint = "Rct3pp_BuildPicker_Search";
         constexpr std::string_view kPackPrefix = "pack";
+        constexpr std::string_view kCollapseHelp = "RideSelectionWindow_ContractAll";
+        constexpr std::string_view kExpandHelp = "RideSelectionWindow_ExpandAll";
 
         /// The kinds and add-on packs of `rows`.
         void collect(const std::vector<PickerRow>* rows, std::set<std::string, std::less<>>* kinds, std::set<u32>* packs)
@@ -84,6 +86,10 @@ namespace rct3::ui::screens::build
         list_->placement = { { 0, 0, 1, 1 }, { grid.x0, grid.y0, grid.x1 - width, list_foot_ } };
         add_filters(&themes);
         wrap_filters(width);
+
+        const widgets::WindowStyle& w = style_.window;
+        collapse_ = &add<widgets::Button>("collapse", std::string { }, style_.collapse_icon);
+        collapse_->placement = top_right(w.title_button_margin.x + w.title_button_size + kCollapseGap, w.title_button_margin.y, kCollapseSize, kCollapseSize);
 
         add_rows(&data_, nullptr);
     }
@@ -200,7 +206,10 @@ namespace rct3::ui::screens::build
         // As many columns as fit; a heading takes a tile, and its open items follow it. While searching,
         // headings show their matching items as if open.
         laid_width_ = list_->content().rect().width();
-        const i32 columns = std::max(1, static_cast<i32>(laid_width_ / kTile));
+        laid_collapsed_ = collapsed;
+        // Collapsed, a line each across the list.
+        const f32 cell = collapsed ? kLine : kTile;
+        const i32 columns = collapsed ? 1 : std::max(1, static_cast<i32>(laid_width_ / kTile));
         i32 column = 0;
         f32 y = 0;
         for (BuildPickerRow* row : rows_)
@@ -211,12 +220,13 @@ namespace rct3::ui::screens::build
             row->visible = shown;
             if (!shown)
                 continue;
+            row->line = collapsed;
             const f32 x = static_cast<f32>(column) * kTile;
-            row->placement = top_left(x, y, kTile, kTile);
+            row->placement = collapsed ? top_left(0, y, laid_width_, kLine) : top_left(x, y, kTile, kTile);
             if (++column == columns)
             {
                 column = 0;
-                y += kTile;
+                y += cell;
             }
         }
         dirty_ = false;
@@ -227,7 +237,11 @@ namespace rct3::ui::screens::build
         widgets::Window::update(context);
         if (const f32 width = content().rect().width(); width > 0 && width != laid_filter_width_)
             wrap_filters(width);
-        if (list_->content().rect().width() != laid_width_ || note.empty() == laid_note_)
+        if (collapse_->take_click())
+            collapsed = !collapsed;
+        collapse_->icon = collapsed ? style_.expand_icon : style_.collapse_icon;
+        collapse_->tooltip = std::u16string(strings_.get(collapsed ? kExpandHelp : kCollapseHelp));
+        if (list_->content().rect().width() != laid_width_ || note.empty() == laid_note_ || collapsed != laid_collapsed_)
             dirty_ = true;
         if (std::u16string query = strings::search_folded(search_->text); query != query_)
         {
@@ -330,10 +344,28 @@ namespace rct3::ui::screens::build
         const Rect& r = rect();
         if (picked || hovered())
             context.list.fill(r, picked ? style_.picked_colour : style_.hover_colour);
+        const std::string& corner = is_heading() ? (open ? style_.open_heading : style_.closed_heading) : row_.badge;
+        if (line)
+        {
+            // The picture, the name, and the badges at the end: the pack's last, the theme's before it.
+            const f32 inset = (kLine - kLineIcon) / 2;
+            if (const auto skin = context.skins.find(row_.icon))
+                skin::draw_skin(&context.list, skin, { r.x0 + inset, r.y0 + inset, r.x0 + inset + kLineIcon, r.y0 + inset + kLineIcon });
+            if (const auto skin = context.skins.find(corner))
+                skin::draw_skin(&context.list, skin, { r.x1 - kLine, r.y0, r.x1, r.y1 });
+            if (const auto skin = row_.style.empty() ? std::nullopt : context.skins.find(style_.style_filter + row_.style))
+                skin::draw_skin(&context.list, skin, { r.x1 - 2 * kLine, r.y0, r.x1 - kLine, r.y1 });
+            if (const auto small = context.fonts.get(font::FontRole::Small))
+                draw_text(&context.list, &*small, row_.name, { r.x0 + kLine + inset, r.y0, r.x1 - 2 * kLine, r.y1 }, { style_.text_colour, Align::Start, Align::Centre, false });
+            if (dear)
+                context.list.fill(r, style_.dear_colour);
+            if (row_.locked)
+                context.list.fill(r, style_.locked_colour);
+            return;
+        }
         const f32 inset = (kTile - kTileIcon) / 2;
         if (const auto skin = context.skins.find(row_.icon))
             skin::draw_skin(&context.list, skin, { r.x0 + inset, r.y0 + inset, r.x0 + inset + kTileIcon, r.y0 + inset + kTileIcon });
-        const std::string& corner = is_heading() ? (open ? style_.open_heading : style_.closed_heading) : row_.badge;
         if (const auto skin = context.skins.find(corner))
             skin::draw_skin(&context.list, skin, { r.x1 - kBadge, r.y0, r.x1, r.y0 + kBadge });
         if (const auto skin = row_.style.empty() ? std::nullopt : context.skins.find(style_.style_filter + row_.style))

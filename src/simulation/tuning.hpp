@@ -395,7 +395,6 @@ namespace rct3::simulation::tuning
         units::Seconds empty { 4 }; ///< A bin
         units::Seconds mend { 8 };
         units::Seconds water { 6 };          ///< A flower bed
-        units::Share empty_at { 0.5f };      ///< Of a bin's room filled before a handyman empties it
         units::Seconds dry { 1200 };         ///< A full flower bed's water lasts
         units::Distance garden_reach { 60 }; ///< As the crow flies, a handyman goes to water a dry flower bed
     };

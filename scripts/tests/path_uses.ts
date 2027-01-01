@@ -107,6 +107,8 @@ expect(
 park.setWeather("sunny");
 park.setTime(0.4);
 park.dropParties(100, 3);
+// Thirsty, so they go for drinks and soon carry empties.
+park.hungerGuests(0.2, 0.9);
 /** Daylight for a picture, whatever time the park has run to. */
 const daylight = () => {
     park.setWeather("sunny");

@@ -160,6 +160,18 @@ TEST_CASE("a handyman sweeps up the litter and empties the bins on their way")
     CHECK(park.run_until([&] { return litter(&park) == 0 && r.get<Bin>(bin).contents == 0; }, 300));
 }
 
+TEST_CASE("a handyman passing a bin with a single piece in it empties it")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 5, 0 });
+    const auto bin = park.item(PathItemKind::Bin, { 3, 0 });
+    auto& r = park.world().registry;
+    r.get<Bin>(bin).contents = 1;
+    const auto handyman = park.staff(StaffRole::Handyman, { 0, 0 });
+    CHECK(park.run_until([&] { return r.get<Bin>(bin).contents == 0; }, 300));
+    CHECK(r.get<Staff>(handyman).emptied == 1);
+}
+
 TEST_CASE("an angry guest breaks what stands by them unless a guard is near, and a handyman mends it")
 {
     {

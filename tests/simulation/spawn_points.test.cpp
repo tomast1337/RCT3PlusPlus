@@ -12,6 +12,7 @@
 #include <doctest/doctest.h>
 #include <functional>
 #include <set>
+#include <span>
 
 using namespace rct3::simulation;
 
@@ -162,4 +163,23 @@ TEST_CASE("a park with a second gate draws no more guests, who head for the gate
     // Not to the party: who leaves when, and so how many more the park draws, shifts with the nearer gate.
     CHECK(static_cast<f64>(with_second) < 1.25 * static_cast<f64>(alone) + 1);
     CHECK(near == with_second);
+}
+
+TEST_CASE("a party turned away at a shut gate with one of them already in (as a park file may hold) keeps that one in")
+{
+    Road road { 0 };
+    auto& r = road.park.world().registry;
+    r.get<ParkGate>(road.gate).closed = true;
+    const auto leader = road.park.guest({ 3, 0 });
+    const auto follower = road.park.guest({ 3, 0 });
+    const auto members = std::vector<entt::entity> { leader, follower };
+    road.park.party(&members);
+    r.emplace<Outside>(leader);
+    const NodeId gate = r.get<ParkGate>(road.gate).node;
+    auto walk = road.park.world().paths.route_nearest(r.get<Stride>(leader).to, std::span(&gate, 1));
+    REQUIRE(walk);
+    r.get<Errand>(leader) = { ErrandKind::Heading, road.gate, 0 };
+    r.get<Stride>(leader).route = std::move(walk->walk);
+    REQUIRE(road.park.run_until([&] { return r.all_of<Outside>(leader) && r.get<Outside>(leader).way == Outside::Way::TurnedAway; }, 60));
+    CHECK_FALSE(r.all_of<Outside>(follower));
 }

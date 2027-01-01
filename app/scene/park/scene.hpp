@@ -51,6 +51,7 @@
 #include "save/model/people.hpp"
 #include "save/model/rides.hpp"
 #include "save/model/tutorial.hpp"
+#include "scene/advert_boards.hpp"
 #include "scene/build_menus.hpp"
 #include "scene/land_tools.hpp"
 #include "scene/led_signs.hpp"
@@ -71,6 +72,7 @@
 #include "scene/park/view.hpp"
 #include "scene/park/water.hpp"
 #include "scene/park/waterfalls.hpp"
+#include "scene/picture_browsing.hpp"
 #include "scene/ride_looks.hpp"
 #include "scene/ride_placing.hpp"
 #include "scene/save_browser.hpp"
@@ -1189,6 +1191,8 @@ namespace rct3::scene::park
         RideLooks ride_looks;                                          ///< A ride's fence or doors, while their looks are picked
         StructureTools structures;                                     ///< The scenery menu's tools that pick out and place structures
         DesignFiles designs;                                           ///< The window that saves a ride's design
+        AdvertBoards advert_boards;                                    ///< The player's pictures on the billboards
+        PictureBrowsing picture_browsing;                              ///< The custom image browser's folder and queue
         LedSigns led_signs;                                            ///< The scrolling boards over queues and on park entrances
         /// The threads moving_build and riders_build run on, kept so each build starts none. Last, so they finish
         /// their builds before what the builds read goes; on the heap, as the scene moves.

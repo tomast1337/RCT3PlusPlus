@@ -21,6 +21,7 @@
 #include "scene/park/ride_camera.hpp"
 #include "scene/park/setup.hpp"
 #include "scene/park/view.hpp"
+#include "scene/picture_browsing.hpp"
 #include "scene/pool_tools.hpp"
 #include "scene/track/building.hpp"
 #include "scene/track/trains.hpp"
@@ -254,9 +255,11 @@ namespace rct3::scene::park::frame
                 folders.push_back(assets->install->find("Coaster Designs").value_or(std::filesystem::path { }));
                 start_design_scan(&scene->build, std::move(folders));
             }
+            update_picture_browsing(device, scene, assets, options->choice(config::game::GameOption::Currency));
             if (const auto picked = update_build_menus(&scene->build, &desktop.root(), scene->park.cash))
             {
                 bool building = false;
+                std::string picture = std::exchange(scene->build.asked_picture, { });
                 if (start_pooling(scene, &*picked))
                 {
                     stop_enclosing(scene);
@@ -279,6 +282,7 @@ namespace rct3::scene::park::frame
                 }
                 else if (start_ride_placing(scene, &*picked))
                 {
+                    scene->placing.picture = std::move(picture);
                     stop_enclosing(scene);
                     stop_pooling(scene);
                     track::close_track_building(scene);

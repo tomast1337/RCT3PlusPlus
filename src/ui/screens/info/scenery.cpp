@@ -225,9 +225,8 @@ namespace rct3::ui::screens::info
         }
         else if (tab == SceneryTab::Advert && facts->advert)
         {
-            // shortcut: the advert is named, not picked; offer the game's choice of adverts and pictures once
-            // billboards draw them.
             page.lines.push_back({ .label = std::u16string(strings->get("Rct3pp_AdvertShown")), .value = facts->advert->empty() ? std::u16string(strings->get("Rct3pp_AdvertNone")) : strings::to_utf16(*facts->advert), .name = "Rct3pp_AdvertShown" });
+            page.controls.push_back({ .id = kAdvertPictureControl, .name = "AdMenu_CustomImage", .kind = InfoControlKind::Button, .icon = "Obj_Scenery_Adverts", .help = std::u16string(strings->get("AdMenu_SelectCustomImage_TT")) });
         }
         else if (tab == SceneryTab::HouseDetails && facts->house)
         {

@@ -93,7 +93,11 @@ namespace rct3::scene::park::frame
             read_pool_ride_platforms(scene, assets);
             simulation::actions::apply_due(&scene->actions, action_world);
             show_changed_people(scene);
+            // A billboard's window names the picture it shows, so it shows again once another is put on.
+            const bool shown_painted = scene->shown_prop && scene->shown_prop->value < scene->objects.size() && std::ranges::contains(scene->actions.changed.painted_objects, scene->objects[scene->shown_prop->value].id);
             show_changed_looks(device, scene, assets);
+            if (auto info = desktop.root().find_as<ui::screens::info::InfoPanel>(kInfoName); info && shown_painted)
+                show_info_page(scene, &*info, assets, options);
             show_changed_scenery(device, scene, assets);
             show_changed_paths(device, scene, assets);
             show_changed_ground(device, scene, assets);

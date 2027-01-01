@@ -30,5 +30,28 @@
       { "kind": "button", "name": "build", "skin": "GUI2Swatch_Background", "place": { "anchor": "bottom_right", "offset": [108, 0], "size": [100, 22] } },
       { "kind": "button", "name": "cancel", "skin": "GUI2Swatch_Background", "place": { "anchor": "bottom_right", "offset": [0, 0], "size": [100, 22] } }
     ]
+  },
+  "build.pictures": {
+    "about": "Custom image browser for billboards; needs scroll grid, list queued, buttons queue and unqueue, group picked (picture, labels name, size, suitable, scroll signs).",
+    "kind": "group",
+    "size": [530, 390],
+    "children": [
+      { "kind": "scroll", "name": "grid", "place": { "anchor": "top_left", "offset": [0, 0], "size": [320, 262] } },
+      { "kind": "list", "name": "queued", "place": { "anchor": "top_left", "offset": [0, 266], "size": [320, 74] } },
+      { "kind": "button", "name": "queue", "skin": "GUI2Swatch_Background", "place": { "anchor": "bottom_left", "offset": [0, 0], "size": [140, 26] } },
+      { "kind": "button", "name": "unqueue", "skin": "GUI2Swatch_Background", "place": { "anchor": "bottom_left", "offset": [150, 0], "size": [140, 26] } },
+      {
+        "kind": "group",
+        "name": "picked",
+        "place": { "anchor": "top_right", "offset": [0, 0], "size": [200, 390] },
+        "children": [
+          { "kind": "group", "name": "picture", "place": { "anchor": "top", "offset": [0, 0], "size": 64 } },
+          { "kind": "label", "name": "name", "align": "centre", "place": { "anchor": "top", "offset": [0, 68], "size": [200, 16] } },
+          { "kind": "label", "name": "size", "place": { "anchor": "top_left", "offset": [0, 104], "size": [200, 16] } },
+          { "kind": "label", "name": "suitable", "place": { "anchor": "top_left", "offset": [0, 120], "size": [200, 16] } },
+          { "kind": "scroll", "name": "signs", "place": { "anchor": "top_left", "offset": [0, 140], "size": [200, 250] } }
+        ]
+      }
+    ]
   }
 }

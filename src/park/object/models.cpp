@@ -318,6 +318,7 @@ namespace rct3::park::object
                     part.slots = whole.slots;
                     part.blend = whole.blend;
                     part.board = whole.board;
+                    part.advert = whole.advert;
                     part.bone = bone;
                     remap.assign(whole.vertices.size(), UINT32_MAX);
                 }
@@ -837,6 +838,7 @@ namespace rct3::park::object
                     ModelPart part = part_of(mesh, [](const ovl::BoneMesh& m, usize i) { return static_cast<u32>(m.index(i)); });
                     set_texture(&part, mesh.texture, mesh.style, file->first);
                     part.board = (mesh.texture_flags & ovl::kMeshFlagBoard) != 0;
+                    part.advert = (mesh.texture_flags & ovl::kMeshFlagAdvertisement) != 0;
                     if (!joint_of.empty())
                         for (ModelPart& one : parts_by_bone(std::move(part)))
                         {
@@ -942,6 +944,7 @@ namespace rct3::park::object
             set_texture(&level->parts.back(), mesh.texture, mesh.style, file->first);
             level->parts.back().board = (mesh.texture_flags & ovl::kMeshFlagBoard) != 0;
             level->parts.back().chain = (mesh.texture_flags & ovl::kMeshFlagChain) != 0;
+            level->parts.back().advert = (mesh.texture_flags & ovl::kMeshFlagAdvertisement) != 0;
         }
         return shape;
     }

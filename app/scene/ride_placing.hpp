@@ -94,6 +94,7 @@ namespace rct3::scene
             Scenery,
         };
         std::optional<rct3::park::BuildItem> item; ///< Being placed; none while idle
+        std::string picture { };                   ///< Of a billboard: the player's picture it shows, as parks name it
         Step step = Step::Ride;
         rct3::park::ModelTurn turn;
         std::optional<rct3::park::ride::RideSite> site;     ///< Pointed at, then where the ride was placed

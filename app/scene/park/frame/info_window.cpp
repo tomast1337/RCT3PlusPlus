@@ -21,6 +21,7 @@
 #include "scene/park/ride_camera.hpp"
 #include "scene/park/setup.hpp"
 #include "scene/park/view.hpp"
+#include "scene/picture_browsing.hpp"
 #include "scene/pool_tools.hpp"
 #include "scene/track/building.hpp"
 #include "scene/track/trains.hpp"
@@ -250,6 +251,8 @@ namespace rct3::scene::park::frame
                 simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::SetPassportRules { .gift = gifts[static_cast<usize>(change->value)]->symbol });
             scene->info_after_actions = true;
         }
+        else if (change && scene->shown_prop && change->id == ui::screens::info::kAdvertPictureControl)
+            open_picture_browser(scene, assets, scene->objects[scene->shown_prop->value].id);
         else if (const entt::entity spot = change && scene->shown_prop ? simulation::set_up_item(&scene->sim.registry, scene->objects[scene->shown_prop->value].id) : entt::null; spot != entt::null)
         {
             // A photo spot looks out from its path, from eye height just in front of where it stands, clear of its

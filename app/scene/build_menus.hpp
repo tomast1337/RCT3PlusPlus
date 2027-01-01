@@ -44,6 +44,9 @@ namespace rct3::scene
         save::model::DesignSummary summary;
     };
 
+    /// The billboards' list offers this row alone, which opens the custom image browser (scene/picture_browsing.hpp).
+    inline constexpr usize kCustomImageItem = SIZE_MAX;
+
     struct BuildMenus
     {
         std::shared_future<std::vector<rct3::park::BuildItem>> items;
@@ -54,6 +57,8 @@ namespace rct3::scene
         std::set<std::string, std::less<>> styles_off;       ///< Theme filters turned off
         std::set<u32> packs_only;                            ///< Pack filters turned on
         std::optional<rct3::park::BuildItem> asked;          ///< Picked by a script, taken as a pick from a list
+        std::string asked_picture;                           ///< The picture the billboard asked for shows, as parks name it
+        bool custom_image = false;                           ///< "Custom Image" was picked from the billboards' list
         bool asked_designs = false;                          ///< The script asks for the saved designs, as a list does
         bool offer_designs = false;                          ///< The last pick offers the ride's saved designs
         std::shared_future<std::vector<DesignFile>> designs; ///< In the order of their folders, then their names

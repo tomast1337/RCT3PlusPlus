@@ -71,6 +71,7 @@ namespace rct3::scene::park::frame
         if (scene->footpaths.pavings_stale)
             profiling::section("Ground", [&] { rebuild_ground(device, scene, assets); });
         profiling::section("LedSigns", [&] { update_led_signs(device, scene, assets); });
+        profiling::section("AdvertBoards", [&] { update_advert_boards(device, scene); });
         const f32 scale = scale_for(device, scene);
         const render::Extent extent = device->extent();
         ui::Desktop& desktop = *scene->desktop;

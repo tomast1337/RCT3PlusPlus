@@ -114,6 +114,51 @@ TEST_CASE("a ride with no lap to measure is rated once tested or open, and keeps
     CHECK(unjoined.assessment.intensity == doctest::Approx(5));
 }
 
+TEST_CASE("a flat ride worth what its item says is rated afresh as its circuits and breakdowns change")
+{
+    SimWorld world;
+    auto model = parse_rating_model(R"({ "features": {}, "broken_down": { "nausea": 10 }, "families": { "default": { "intensity": { "one": 5 } } } })");
+    REQUIRE(model);
+    world.ratings = *model;
+    auto& r = world.registry;
+    const auto e = r.create();
+    r.emplace<Attraction>(e, Attraction { .kind = AttractionKind::Ride, .open = true });
+    r.emplace<CycleRide>(e, CycleRide { .scenery = { 0.5f } });
+    world.flat_worths["Carousel:anr"] = FlatRideRatings { .fixed = { 2, 1, 1 }, .per_circuit = { 0.5f, 0.5f, 0.5f }, .scenery = { 1, 0, 0 } };
+    rct3::save::model::Ride ride;
+    ride.kind = rct3::save::model::RideKind::Flat;
+    ride.base.symbol = "carousel:ANR"; // Kinds match whatever their case
+    ride.loop_count = 1;
+    ride.base.state = rct3::save::model::AttractionState::Open;
+
+    // Its item's amounts, not the model's default family; its scenery share kept.
+    CHECK(rate_unmeasured(&world, e, &ride));
+    CHECK(ride.assessment.excitement == doctest::Approx(3));
+    CHECK(ride.assessment.intensity == doctest::Approx(1.5));
+    CHECK_FALSE(rate_unmeasured(&world, e, &ride)); // Nothing changed
+
+    // Two more circuits: each adds its amounts.
+    ride.loop_count = 3;
+    CHECK(rate_unmeasured(&world, e, &ride));
+    CHECK(ride.assessment.excitement == doctest::Approx(4));
+    CHECK(ride.assessment.nausea == doctest::Approx(2.5));
+    CHECK(r.get<CycleRide>(e).intensity.value == doctest::Approx(0.25f));
+
+    // Broken down, its nausea is ten times as high, and back when mended.
+    r.emplace<Upkeep>(e).broken = true;
+    CHECK(rate_unmeasured(&world, e, &ride));
+    CHECK(ride.assessment.nausea == doctest::Approx(25));
+    r.get<Upkeep>(e).broken = false;
+    CHECK(rate_unmeasured(&world, e, &ride));
+    CHECK(ride.assessment.nausea == doctest::Approx(2.5));
+
+    // Closed, its ratings stay as they were.
+    ride.base.state = rct3::save::model::AttractionState::Closed;
+    ride.loop_count = 1;
+    CHECK_FALSE(rate_unmeasured(&world, e, &ride));
+    CHECK(ride.assessment.excitement == doctest::Approx(4));
+}
+
 TEST_CASE("a rider off at a station no path reaches comes out where the first station lets riders out")
 {
     PathNetwork paths;

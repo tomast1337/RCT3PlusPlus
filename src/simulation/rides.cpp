@@ -258,10 +258,27 @@ namespace rct3::simulation
 
     bool rate_unmeasured(SimWorld* world, entt::entity e, save::model::Ride* saved)
     {
-        if (saved->assessment.valid || saved->base.state == save::model::AttractionState::Closed)
+        if (saved->base.state == save::model::AttractionState::Closed)
+            return false;
+        const entt::registry& r = world->registry;
+        // A flat ride is rated by its item afresh as it runs, so its circuits and breakdowns move its ratings.
+        if (const auto worth = world->flat_worths.find(saved->base.symbol); saved->kind == save::model::RideKind::Flat && worth != world->flat_worths.end())
+        {
+            const auto* cycle = r.valid(e) ? r.try_get<CycleRide>(e) : nullptr;
+            const auto* upkeep = r.valid(e) ? r.try_get<Upkeep>(e) : nullptr;
+            const bool broken = upkeep != nullptr ? upkeep->broken : (saved->base.flags & save::model::AttractionCommon::kBrokenDown) != 0;
+            const units::Seconds round { cycle != nullptr ? cycle_seconds(cycle) : 0 };
+            const units::Share scenery = cycle != nullptr ? cycle->scenery : units::Share { };
+            const Ratings rated = rate_flat(&world->ratings, &worth->second, static_cast<u32>(std::max(saved->loop_count, 1)), round, scenery, broken ? RideWorking::BrokenDown : RideWorking::Working);
+            const save::model::Assessment& a = saved->assessment;
+            if (a.valid && a.excitement == rated.excitement && a.intensity == rated.intensity && a.nausea == rated.nausea)
+                return false;
+            give_ratings(world, e, saved, rated);
+            return true;
+        }
+        if (saved->assessment.valid)
             return false;
         // A lazy river and a slide climbed on foot are rated as they were when the park took them in.
-        const entt::registry& r = world->registry;
         const auto tuned = [](const std::array<f32, 3>& t) { return Ratings { t[0], t[1], t[2] }; };
         const save::model::TestResults unmeasured;
         const bool runs = r.valid(e);

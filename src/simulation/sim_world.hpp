@@ -16,9 +16,12 @@
 #include "simulation/name_cheats.hpp"
 #include "simulation/path_network.hpp"
 #include "simulation/ratings.hpp"
+#include "strings/ascii.hpp"
 
 #include <cstdint>
+#include <map>
 #include <optional>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -67,7 +70,9 @@ namespace rct3::simulation
         /// What the park rolls outside the entities' own dice (weather, research, awards, the player's hires); set with
         /// `seed`, as its Gameplay stream.
         random::RandomState gameplay = random::stream({ }, random::RandomStream::Gameplay);
-        RatingModel ratings = builtin_rating_model();      ///< How rides untested in the park get rated
+        RatingModel ratings = builtin_rating_model(); ///< How rides untested in the park get rated
+        /// What each kind of flat ride is worth as its item says, by its symbol ("Name:anr"): they are rated by it.
+        std::map<std::string, FlatRideRatings, strings::LessIgnoringCase> flat_worths { };
         BirdRates bird_rates = builtin_bird_rates();       ///< How the park's wild birds come and go
         CrashTuning crashes = builtin_crash_tuning();      ///< How crashed trains fly and hurt people
         BalloonTuning balloons = builtin_balloon_tuning(); ///< How guests' balloons are let go, float and pop

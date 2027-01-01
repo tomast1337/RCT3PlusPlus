@@ -26,6 +26,10 @@
     ],
     "keep": 0.75
   },
+  "broken_down": {
+    "about": "A flat ride broken down has this many times its nausea, as the broken-down flat rides of saved parks have it. Flat rides take their other ratings from their own items.",
+    "nausea": 10
+  },
   "families": {
     "steel": {
       "types": [

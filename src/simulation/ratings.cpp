@@ -79,6 +79,8 @@ namespace rct3::simulation
                     model.penalty_bounds.push_back(bound.get<f32>());
             model.penalty_keep = penalty.value("keep", 1.0f);
         }
+        if (root->contains("broken_down"))
+            model.broken_nausea = (*root)["broken_down"].value("nausea", 1.0f);
         const auto& families = (*root)["families"];
         if (!families.is_object())
             return std::unexpected("families is not an object");
@@ -142,6 +144,28 @@ namespace rct3::simulation
             if (r.intensity >= bound)
                 r.excitement *= model->penalty_keep;
         return r;
+    }
+
+    Ratings rate_flat(const RatingModel* model, const FlatRideRatings* items, u32 circuits, units::Seconds round, units::Share scenery, RideWorking working)
+    {
+        const auto n = static_cast<f32>(circuits);
+        const f32 share = std::clamp(scenery.value, 0.0f, 1.0f);
+        const auto sum = [&](f32 Ratings::* part) { return items->fixed.*part + n * items->per_circuit.*part + round.value * items->per_second.*part + share * items->scenery.*part; };
+        Ratings r { std::max(sum(&Ratings::excitement), 0.0f), std::max(sum(&Ratings::intensity), 0.0f), std::max(sum(&Ratings::nausea), 0.0f) };
+        if (working == RideWorking::BrokenDown)
+            r.nausea *= model->broken_nausea;
+        for (const f32 bound : model->penalty_bounds)
+            if (r.intensity >= bound)
+                r.excitement *= model->penalty_keep;
+        return r;
+    }
+
+    units::Share scenery_share(const FlatRideRatings* items, u32 circuits, units::Seconds round, f32 excitement)
+    {
+        if (items->scenery.excitement <= 0)
+            return { };
+        const f32 without = items->fixed.excitement + static_cast<f32>(circuits) * items->per_circuit.excitement + round.value * items->per_second.excitement;
+        return { std::clamp((excitement - without) / items->scenery.excitement, 0.0f, 1.0f) };
     }
 
     std::optional<save::model::TestResults> test_lap(Coaster c, f32 most)

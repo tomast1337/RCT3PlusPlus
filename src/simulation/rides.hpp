@@ -83,16 +83,20 @@ namespace rct3::simulation
         units::Seconds stop { };
         u32 loops = 1;
         RidePhase phase = RidePhase::Loading;
-        units::Seconds in_phase { };         ///< Into the phase; loading counts in `loading` instead
-        u32 loop = 0;                        ///< Loops of running done this cycle
-        units::Share excitement { 0.5f };    ///< How much a ride cheers its riders
-        units::Share intensity { 0.3f };     ///< How much it shakes them
-        units::Share nausea { 0.3f };        ///< How sick it makes them
-        units::Share cover { };              ///< How much of it is under cover
-        bool splash = false;                 ///< Rides through water, splashing its riders
-        bool untested = false;               ///< Not yet round a whole lap, so guests do not know its ratings
-        bool no_children = false;            ///< Its kind is not for children, as its item says: they are turned away
-        bool chairlift = false;              ///< Guests ride it across the park; it does not keep them from wishing for more rides
+        units::Seconds in_phase { };      ///< Into the phase; loading counts in `loading` instead
+        u32 loop = 0;                     ///< Loops of running done this cycle
+        units::Share excitement { 0.5f }; ///< How much a ride cheers its riders
+        units::Share intensity { 0.3f };  ///< How much it shakes them
+        units::Share nausea { 0.3f };     ///< How sick it makes them
+        units::Share cover { };           ///< How much of it is under cover
+        bool splash = false;              ///< Rides through water, splashing its riders
+        bool untested = false;            ///< Not yet round a whole lap, so guests do not know its ratings
+        bool no_children = false;         ///< Its kind is not for children, as its item says: they are turned away
+        bool chairlift = false;           ///< Guests ride it across the park; it does not keep them from wishing for more rides
+        /// A flat ride's share of the most its scenery can add (FlatRideRatings::scenery): kept from a saved park's
+        /// ratings, nothing for a ride built.
+        /// shortcut: the scenery round a ride is not counted; count it once its reach and weights are measured.
+        units::Share scenery { };
         std::vector<entt::entity> queue { }; ///< Guests waiting, first in line first
         /// The queue line's tiles from the entrance back to where it meets the paths; empty when guests walk
         /// straight in from a path.
@@ -248,8 +252,9 @@ namespace rct3::simulation
 
     /// Rates `saved`, a ride with no lap to measure (a flat ride, boats, a walk-through...), with nothing measured,
     /// once it is tested or open and has no ratings: so it has them as soon as it leaves closed, and keeps them when
-    /// closed again. Its guests, `ride` (none while the park does not run it), then go by them too. Whether it was
-    /// rated now.
+    /// closed again. A flat ride whose kind's worth the park knows (SimWorld::flat_worths) is rated by it whenever it
+    /// is tested or open, as its circuits, round and breakdowns are now. Its guests, `ride` (none while the park does
+    /// not run it), then go by them too. Whether it was rated now.
     bool rate_unmeasured(SimWorld* world, entt::entity ride, save::model::Ride* saved);
 
     /// One tick of the rides, in entity order: queues shuffle forward, riders get off, the next ones board, and

@@ -14,6 +14,7 @@
 #include "core/types.hpp"
 #include "save/model/rides.hpp"
 #include "simulation/coaster.hpp"
+#include "units/units.hpp"
 
 #include <algorithm>
 #include <array>
@@ -58,6 +59,7 @@ namespace rct3::simulation
         RatingFeatures caps { };
         std::vector<f32> penalty_bounds; ///< Intensities at each of which excitement is cut
         f32 penalty_keep = 1;            ///< Share of excitement kept at each bound passed
+        f32 broken_nausea = 1;           ///< Times its nausea a flat ride has while broken down
         std::vector<Family> families;    ///< The one named "default" rates types in no family
     };
 
@@ -71,6 +73,32 @@ namespace rct3::simulation
 
     /// The ratings a test run of a ride of type `type` earns under `model`.
     [[nodiscard]] Ratings rate(const RatingModel* model, std::string_view type, const save::model::TestResults* test);
+
+    /// What a flat ride's item says it is worth: the ratings it always has, those each circuit of a round adds, those
+    /// each second of a round adds, and the most the scenery round it can add.
+    struct FlatRideRatings
+    {
+        Ratings fixed { };
+        Ratings per_circuit { };
+        Ratings per_second { };
+        Ratings scenery { };
+    };
+
+    /// Whether a ride is broken down, for its ratings.
+    enum class RideWorking : u8
+    {
+        Working,
+        BrokenDown,
+    };
+
+    /// The ratings of a flat ride worth `items`, running `circuits` a round of `round`, with `scenery` (0 to 1) of
+    /// the most its scenery can add; its nausea rises while it is broken down, and very intense rides lose
+    /// excitement, as `model` says.
+    [[nodiscard]] Ratings rate_flat(const RatingModel* model, const FlatRideRatings* items, u32 circuits, units::Seconds round, units::Share scenery, RideWorking working);
+
+    /// The share (0 to 1) of the most its scenery can add that a flat ride worth `items`, running `circuits` a round
+    /// of `round`, has in `excitement`: so a ride keeps the scenery bonus a park saved it with.
+    [[nodiscard]] units::Share scenery_share(const FlatRideRatings* items, u32 circuits, units::Seconds round, f32 excitement);
 
     /// A test run of `coaster` from a standing start, as far as the model knows: speeds, time, length and the
     /// drops it goes down. Forces, air time and turns are left at nothing. Nothing if the train does not come

@@ -132,7 +132,9 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         }
         for (const auto& e : model->content.entries)
         {
-            if (e.overlay_stem.empty())
+            // Path and queue styles and carried items name no overlay; every other entry does.
+            const bool named_only = e.kind == rct3::save::model::AssetKind::PathType || e.kind == rct3::save::model::AssetKind::QueueType || e.kind == rct3::save::model::AssetKind::CarriedItem;
+            if (e.overlay_stem.empty() != named_only)
                 __builtin_trap();
         }
         (void)rct3::save::model::validate(&*model);

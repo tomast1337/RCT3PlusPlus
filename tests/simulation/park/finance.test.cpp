@@ -13,6 +13,7 @@
 #include <cmath>
 #include <cstdint>
 #include <doctest/doctest.h>
+#include <limits>
 
 using namespace rct3;
 using namespace rct3::simulation;
@@ -258,6 +259,18 @@ TEST_CASE("a loan is charged a week's interest as each week ends, and no loan no
     charges.loan = units::Money { 0 };
     park.run_seconds(kWeek);
     CHECK(charges.interest == weekly_interest(units::Money { 1'000'000 }, 6));
+}
+
+TEST_CASE("a charges week far past its end, as a broken park file holds, charges one week and goes on")
+{
+    Sandbox park;
+    for (const f32 far : { 1e30f, std::numeric_limits<f32>::infinity() })
+    {
+        auto& charges = park.world().registry.ctx().insert_or_assign(Charges { .loan = { 1'000'000 }, .rate = 6, .week = { far } });
+        park.run(2);
+        CHECK(charges.interest == weekly_interest(units::Money { 1'000'000 }, 6));
+        CHECK(charges.week.value < kWeek);
+    }
 }
 
 TEST_CASE("an open ride costs its running cost each week; a closed ride nothing")

@@ -82,9 +82,14 @@ namespace rct3::simulation::staff
         {
             constexpr f32 kSecondsPerWeek = kSecondsPerHour * save::model::GameClock::kUnitsPerWeek / park::kCalendarUnitsPerHour;
             auto& payroll = r.ctx().emplace<Payroll>();
-            for (payroll.week.value += dt; payroll.week.value >= kSecondsPerWeek; payroll.week.value -= kSecondsPerWeek)
+            // One week at most a tick: a count far past a week, as a broken park file may hold, would else pay week
+            // after week for ever within the tick (past 2^24 weeks, taking one away changes nothing).
+            if (payroll.week.value += dt; payroll.week.value >= kSecondsPerWeek)
+            {
+                payroll.week.value = std::min(payroll.week.value - kSecondsPerWeek, dt);
                 for (const auto [e, staff] : r.view<const Staff>().each())
                     payroll.paid.value += staff.wage.value / 4;
+            }
         }
 
         // 2. Vendors stay at their post and lifeguards in their chair, at work while guests are near; keepers in their

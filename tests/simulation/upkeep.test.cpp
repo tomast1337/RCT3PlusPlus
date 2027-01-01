@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <doctest/doctest.h>
+#include <limits>
 
 using namespace rct3::simulation;
 using namespace rct3::simulation::park;
@@ -107,6 +108,22 @@ TEST_CASE("staff are paid a quarter of their monthly wage as each week ends, ven
     CHECK(r.ctx().get<Payroll>().paid.value == 0);
     park.run_seconds(week * 0.2f);
     CHECK(r.ctx().get<Payroll>().paid.value == (staff::wage_at(StaffRole::Handyman, 1) + staff::wage_at(StaffRole::Vendor, 1) + staff::wage_at(StaffRole::Keeper, 1)) / 4);
+}
+
+TEST_CASE("a payroll week far past its end, as a broken park file holds, pays one week and goes on")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 2, 0 });
+    auto& r = park.world().registry;
+    staff::set_wage_level(&r.get<Staff>(park.staff(StaffRole::Handyman, { 0, 0 })), 1);
+    const f32 week = kSecondsPerHour * rct3::save::model::GameClock::kUnitsPerWeek / kCalendarUnitsPerHour;
+    for (const f32 far : { 1e30f, std::numeric_limits<f32>::infinity() })
+    {
+        r.ctx().insert_or_assign(Payroll { .week = { far } });
+        park.run(2);
+        CHECK(r.ctx().get<Payroll>().paid.value == staff::wage_at(StaffRole::Handyman, 1) / 4);
+        CHECK(r.ctx().get<Payroll>().week.value < week);
+    }
 }
 
 TEST_CASE("a vendor's mood moves as other staff's do, but they never quit")

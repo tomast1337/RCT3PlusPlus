@@ -217,8 +217,11 @@ namespace rct3::simulation::park
             rate.customers_seen = a.customers;
         }
         auto& charges = r.ctx().emplace<Charges>();
-        for (charges.week.value += kTickSeconds; charges.week.value >= kWeekSeconds.value; charges.week.value -= kWeekSeconds.value)
+        // One week at most a tick, as for the payroll: a count far past a week from a broken park file would else loop
+        // for ever.
+        if (charges.week.value += kTickSeconds; charges.week.value >= kWeekSeconds.value)
         {
+            charges.week.value = std::min(charges.week.value - kWeekSeconds.value, kTickSeconds);
             charges.interest += weekly_interest(charges.loan, charges.rate);
             // One broken down is shut to guests but still open to the player, and goes on costing.
             for (const auto [e, a] : r.view<const Attraction>().each())

@@ -63,4 +63,25 @@ namespace rct3::ovl::texture
     /// edges. The image itself for 0.
     [[nodiscard]] RgbaImage halved(RgbaImage image, i32 times);
 
+    /// What a mip chain's smaller levels do with alpha.
+    enum class MipAlpha : u8
+    {
+        Averaged, ///< Each level's alpha the average of the pixels it covers
+        /// For pictures drawn with holes where alpha is under half: each smaller level's alpha is the share of the
+        /// pixels it covers that are drawn at full size, and its colour theirs alone. The cut-out shader draws that
+        /// share of pixels far off. Opaque and wholly clear images are left as averaged.
+        Coverage,
+    };
+
+    /// An image followed by its smaller mip levels, packed one after another.
+    struct MipChain
+    {
+        u32 levels = 0;
+        std::vector<u8> pixels;
+    };
+
+    /// The image and each level `halved` once from the one before, until a side is one pixel: level k's sides are
+    /// the image's shifted right k times. An image whose pixels do not match its size comes back alone.
+    [[nodiscard]] MipChain mip_chain(const RgbaImage* image, MipAlpha alpha);
+
 } // namespace rct3::ovl::texture

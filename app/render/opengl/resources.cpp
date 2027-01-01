@@ -241,10 +241,11 @@ namespace rct3::render::opengl
         const auto width = static_cast<GLsizei>(desc->width);
         const auto height = static_cast<GLsizei>(desc->height);
         gl.CreateTextures(GL_TEXTURE_2D, 1, &t.texture);
-        gl.TextureStorage2D(t.texture, 1, gl_format(desc->format), width, height);
+        gl.TextureStorage2D(t.texture, static_cast<GLsizei>(desc->levels), gl_format(desc->format), width, height);
         if (!desc->target)
         {
-            gl.TextureSubImage2D(t.texture, 0, 0, 0, width, height, GL_RGBA, gl_type(desc->format), desc->pixels.data());
+            for (u32 k = 0; k < desc->levels; ++k)
+                gl.TextureSubImage2D(t.texture, static_cast<GLint>(k), 0, 0, width >> k, height >> k, GL_RGBA, gl_type(desc->format), desc->pixels.data() + texture_bytes(desc->width, desc->height, desc->format, k));
             return t;
         }
         const std::array<f32, 4> clear { };
@@ -277,7 +278,9 @@ namespace rct3::render::opengl
     {
         if (desc.width == 0 || desc.height == 0)
             return std::unexpected("empty texture");
-        if (desc.target ? !desc.pixels.empty() : desc.pixels.size() != texture_bytes(desc.width, desc.height, desc.format))
+        if (desc.levels == 0 || desc.levels > most_levels(desc.width, desc.height) || (desc.target && desc.levels != 1))
+            return std::unexpected("mip levels out of range");
+        if (desc.target ? !desc.pixels.empty() : desc.pixels.size() != texture_bytes(desc.width, desc.height, desc.format, desc.levels))
             return std::unexpected("pixel data does not match the texture size");
         if (desc.target && desc.format != TextureFormat::Rgba8)
             return std::unexpected("targets take the screen's format");

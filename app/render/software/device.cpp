@@ -177,10 +177,14 @@ namespace rct3::render::software
             }
             return TextureHandle { id };
         }
-        if (desc.pixels.size() != texture_bytes(desc.width, desc.height, desc.format))
+        if (desc.levels == 0 || desc.levels > most_levels(desc.width, desc.height))
+            return std::unexpected(std::format("texture of {}x{} cannot have {} mip levels", desc.width, desc.height, desc.levels));
+        if (desc.pixels.size() != texture_bytes(desc.width, desc.height, desc.format, desc.levels))
             return std::unexpected(std::format("texture of {}x{} has {} bytes of pixels", desc.width, desc.height, desc.pixels.size()));
         Texture t { .extent = { desc.width, desc.height }, .format = desc.format };
-        copy_pixels(&t, desc.pixels);
+        // shortcut: only the first mip level is kept and sampled, so far textures shimmer here; keep the others and
+        // pick one by the texel's size on screen if the software renderer is used for more than a fallback.
+        copy_pixels(&t, desc.pixels.first(texture_bytes(desc.width, desc.height, desc.format)));
         textures_.emplace(id, std::move(t));
         return TextureHandle { id };
     }

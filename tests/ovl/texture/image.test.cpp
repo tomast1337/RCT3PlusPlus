@@ -3,6 +3,7 @@
 
 #include "core/types.hpp"
 
+#include <array>
 #include <cstdint>
 #include <doctest/doctest.h>
 #include <vector>
@@ -394,4 +395,63 @@ TEST_CASE("halving averages each two by two, weighting colour by alpha")
     CHECK(halved(image, 0).pixels == image.pixels);
     RgbaImage odd { .width = 3, .height = 1, .pixels = std::vector<u8>(12, 255) };
     CHECK(halved(odd, 1).width == 3); // A side of one pixel is not halved
+}
+
+TEST_CASE("a mip chain packs each halved level after the image, down to a side of one pixel")
+{
+    const RgbaImage image { .width = 8, .height = 2, .pixels = std::vector<u8>(8 * 2 * 4, 255) };
+    const MipChain chain = mip_chain(&image, MipAlpha::Averaged);
+    CHECK(chain.levels == 2); // 8x2, then 4x1
+    CHECK(chain.pixels.size() == (8 * 2 + 4 * 1) * 4);
+    const RgbaImage square { .width = 4, .height = 4, .pixels = std::vector<u8>(4 * 4 * 4, 255) };
+    CHECK(mip_chain(&square, MipAlpha::Averaged).levels == 3);
+    CHECK(mip_chain(&square, MipAlpha::Averaged).pixels.size() == (16 + 4 + 1) * 4);
+    const RgbaImage broken { .width = 4, .height = 4, .pixels = std::vector<u8>(3, 0) };
+    CHECK(mip_chain(&broken, MipAlpha::Averaged).levels == 1);
+}
+
+TEST_CASE("a cut-out's mip levels hold the share of pixels drawn at full size")
+{
+    // A 4x4 picture of 2x2 blocks in four kinds: three pixels drawn, one drawn, none, and four faint ones the
+    // cut-out leaves out.
+    RgbaImage image { .width = 4, .height = 4, .pixels = std::vector<u8>(4 * 4 * 4, 0) };
+    const std::array<std::array<u8, 4>, 4> blocks { { { 255, 255, 255, 0 }, { 255, 0, 0, 0 }, { 0, 0, 0, 0 }, { 120, 120, 120, 120 } } };
+    for (u32 y = 0; y < 4; ++y)
+        for (u32 x = 0; x < 4; ++x)
+            image.pixels[(y * 4 + x) * 4 + 3] = blocks[(y / 2) * 2 + x / 2][(y % 2) * 2 + x % 2];
+    const auto alpha = [](const MipChain& chain, u32 texel) { return chain.pixels[(16 + texel) * 4 + 3]; }; // Second level
+    const MipChain coverage = mip_chain(&image, MipAlpha::Coverage);
+    CHECK(coverage.levels == 3);
+    CHECK(alpha(coverage, 0) == 191);
+    CHECK(alpha(coverage, 1) == 64);
+    CHECK(alpha(coverage, 2) == 0);
+    CHECK(alpha(coverage, 3) == 0); // Left out at full size, it stays out
+    CHECK(alpha(mip_chain(&image, MipAlpha::Averaged), 3) == 120);
+    CHECK(coverage.pixels[3] == 255); // The image itself as it was
+    // Opaque pictures are not touched.
+    const RgbaImage opaque { .width = 4, .height = 4, .pixels = std::vector<u8>(4 * 4 * 4, 255) };
+    CHECK(mip_chain(&opaque, MipAlpha::Coverage).pixels == mip_chain(&opaque, MipAlpha::Averaged).pixels);
+}
+
+TEST_CASE("a cut-out's mip levels take their colour from the pixels it draws")
+{
+    // Bright pixels drawn, and dark faint ones round them that the cut-out leaves out.
+    RgbaImage image { .width = 2, .height = 2, .pixels = { 200, 200, 200, 255, 0, 0, 0, 100, 0, 0, 0, 100, 0, 0, 0, 100 } };
+    CHECK(mip_chain(&image, MipAlpha::Averaged).pixels[16] < 200); // The second level, after the image's four pixels
+    CHECK(mip_chain(&image, MipAlpha::Coverage).pixels[16] == 200);
+}
+
+TEST_CASE("a cut-out's clear mip texels take the colour of the drawn ones beside them")
+{
+    // The left half drawn bright, the right half clear and black: filtering across the edge should not darken it.
+    RgbaImage image { .width = 4, .height = 4, .pixels = std::vector<u8>(4 * 4 * 4, 0) };
+    for (u32 y = 0; y < 4; ++y)
+        for (u32 x = 0; x < 2; ++x)
+            for (usize c = 0; c < 4; ++c)
+                image.pixels[(y * 4 + x) * 4 + c] = c == 3 ? 255 : 200;
+    const usize right = (16 + 1) * 4; // The second level's top right texel
+    CHECK(mip_chain(&image, MipAlpha::Averaged).pixels[right] == 0);
+    const MipChain coverage = mip_chain(&image, MipAlpha::Coverage);
+    CHECK(coverage.pixels[right] == 200);
+    CHECK(coverage.pixels[right + 3] == 0); // Still clear
 }

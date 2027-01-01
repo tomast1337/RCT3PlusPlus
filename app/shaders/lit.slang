@@ -272,6 +272,34 @@ float3 eased_off(float3 c)
     return c * (eased / top);
 }
 
+// The alpha under which a cut-out's pixel is not drawn. Close, half. Far off, where the picture is read from its
+// smaller mip levels, whose alpha is the share of the pixels drawn at full size there (MipAlpha::Coverage), a
+// threshold random for each two by two texels of the level read: that share of pixels is drawn, scattered as at
+// full size. A cut at half would fill or empty whole patches instead, showing the crossed cards of leafy trees as
+// solid planes. Chosen by eye: cells of one texel flicker as much as no mip levels do as trees sway.
+float cutout_edge(float2 uv)
+{
+    static const float kAnisotropy = 8.0; // render::kAnisotropy
+    const float2 size = size_of(u_texture);
+    const float2 across = ddx(uv) * size;
+    const float2 down = ddy(uv) * size;
+    const float longest = sqrt(max(dot(across, across), dot(down, down)));
+    const float shortest = sqrt(min(dot(across, across), dot(down, down)));
+    const float level = max(log2(max(longest / kAnisotropy, shortest)), 0.0);
+    if (level <= 0.0)
+        return 0.5;
+    const float whole = floor(level);
+    const int2 texel = int2(floor(uv * size / exp2(whole + 1.0)));
+    uint h = uint(texel.x) * 73856093u ^ uint(texel.y) * 19349663u ^ uint(whole) * 83492791u;
+    h ^= h >> 16;
+    h *= 2246822519u;
+    h ^= h >> 13;
+    h *= 3266489917u;
+    h ^= h >> 16;
+    const float random = (float(h >> 8) + 0.5) / 16777216.0;
+    return lerp(0.5, random, saturate(level));
+}
+
 [shader("fragment")]
 float4 fragment_main(LitVaryings f) : SV_Target
 {
@@ -280,11 +308,12 @@ float4 fragment_main(LitVaryings f) : SV_Target
     // The flags are small whole numbers, so their bits can be read straight.
     const uint flags = uint(u_draw.sky.w);
     static const float kClear = 0.25; // Chosen by eye: the faint rim of a path's edge still blends in
+    const float edge = kMode == 1 ? cutout_edge(f.uv) : 0.5;
     // Depth only: just the discards below, by the picture's alpha, as the software backend does.
     if ((flags & 128u) != 0u)
     {
         const float alpha = (kMode == 4 ? 1.0 : u_texture.Sample(u_sampler, f.uv).a) * f.color.a;
-        if (((flags & 64u) != 0u && alpha < kClear) || (kMode == 1 && alpha < 0.5))
+        if (((flags & 64u) != 0u && alpha < kClear) || (kMode == 1 && alpha < edge))
             discard;
         return float4(0.0, 0.0, 0.0, 1.0);
     }
@@ -343,7 +372,7 @@ float4 fragment_main(LitVaryings f) : SV_Target
         discard;
     if (kMode == 1)
     {
-        if (color.a < 0.5)
+        if (color.a < edge)
             discard;
         color.a = 1.0;
     }

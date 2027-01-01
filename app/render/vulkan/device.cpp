@@ -294,8 +294,10 @@ namespace rct3::render::vulkan
         VkPhysicalDeviceFeatures supported { };
         vkGetPhysicalDeviceFeatures(gpu_, &supported);
         line_fill_ = supported.fillModeNonSolid == VK_TRUE;
+        anisotropy_ = supported.samplerAnisotropy == VK_TRUE;
         VkPhysicalDeviceFeatures enabled { };
         enabled.fillModeNonSolid = supported.fillModeNonSolid;
+        enabled.samplerAnisotropy = supported.samplerAnisotropy;
 
         // The ImGui backend asks for the dynamic rendering extension by name even on Vulkan 1.3.
         const char* extensions[] = { VK_KHR_SWAPCHAIN_EXTENSION_NAME, VK_KHR_DYNAMIC_RENDERING_EXTENSION_NAME };
@@ -668,11 +670,19 @@ namespace rct3::render::vulkan
             VkSamplerCreateInfo info { VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO };
             info.magFilter = filter;
             info.minFilter = filter;
-            info.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
+            // Linear reads between the mip levels too; Nearest keeps to the first, pixel for pixel.
+            info.mipmapMode = filter == VK_FILTER_LINEAR ? VK_SAMPLER_MIPMAP_MODE_LINEAR : VK_SAMPLER_MIPMAP_MODE_NEAREST;
             info.addressModeU = address;
             info.addressModeV = address;
             info.addressModeW = address;
-            info.maxLod = VK_LOD_CLAMP_NONE;
+            info.maxLod = filter == VK_FILTER_LINEAR ? VK_LOD_CLAMP_NONE : 0.0f;
+            if (filter == VK_FILTER_LINEAR && anisotropy_)
+            {
+                VkPhysicalDeviceProperties props;
+                vkGetPhysicalDeviceProperties(gpu_, &props);
+                info.anisotropyEnable = VK_TRUE;
+                info.maxAnisotropy = std::min(kAnisotropy, props.limits.maxSamplerAnisotropy);
+            }
             check(vkCreateSampler(device_, &info, nullptr, &samplers_[i]), "vkCreateSampler");
 
             VkDescriptorSetAllocateInfo alloc { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
@@ -766,14 +776,18 @@ namespace rct3::render::vulkan
     }
 
     // Copies staging into the whole image and leaves it ready for sampling. Waits for the GPU.
-    void VulkanDevice::upload(Buffer staging, const Texture* texture, u32 width, u32 height)
+    void VulkanDevice::upload(Buffer staging, const Texture* texture, u32 width, u32 height, u32 levels)
     {
         submit_once([&](VkCommandBuffer cmd) {
             image_barrier(cmd, texture->image, VK_IMAGE_ASPECT_COLOR_BIT, { VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_NONE, 0, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT });
-            VkBufferImageCopy region { };
-            region.imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
-            region.imageExtent = { width, height, 1 };
-            vkCmdCopyBufferToImage(cmd, staging.buffer, texture->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+            for (u32 k = 0; k < levels; ++k)
+            {
+                VkBufferImageCopy region { };
+                region.bufferOffset = texture_bytes(width, height, texture->format, k);
+                region.imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, k, 0, 1 };
+                region.imageExtent = { width >> k, height >> k, 1 };
+                vkCmdCopyBufferToImage(cmd, staging.buffer, texture->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+            }
             image_barrier(cmd, texture->image, VK_IMAGE_ASPECT_COLOR_BIT, { VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT });
         });
     }

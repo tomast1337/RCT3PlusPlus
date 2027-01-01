@@ -805,13 +805,22 @@ namespace rct3::scene::park
         fit_texture_detail(scene, &pictures);
         if (scene->relief_maps)
             rct3::park::add_relief_maps(&pictures);
-        auto uploaded = ui::upload_textures(device, &pictures);
-        if (!uploaded)
+        // Pictures with holes keep their fill in the smaller mip levels; the rest, relief maps among them, average.
+        decltype(pictures) cutouts;
+        for (const rct3::park::object::ObjectBatch& batch : missing)
+            if (batch.blend == rct3::park::object::PartBlend::Cutout)
+                if (auto node = pictures.extract(batch.texture))
+                    cutouts.insert(std::move(node));
+        for (const auto& [images, mips] : { std::pair { &cutouts, ovl::texture::MipAlpha::Coverage }, std::pair { &pictures, ovl::texture::MipAlpha::Averaged } })
         {
-            logging::logger("park").warning("object pictures: {}", uploaded.error());
-            return;
+            auto uploaded = ui::upload_textures(device, images, mips);
+            if (!uploaded)
+            {
+                logging::logger("park").warning("object pictures: {}", uploaded.error());
+                continue;
+            }
+            scene->object_textures.merge(*uploaded);
         }
-        scene->object_textures.merge(*uploaded);
         ++scene->texture_changes;
     }
 
@@ -1846,7 +1855,7 @@ namespace rct3::scene::park
             }
             if (scene.relief_maps)
                 rct3::park::add_relief_maps(&images, kGroundRelief);
-            auto textures = ui::upload_textures(device, &images);
+            auto textures = ui::upload_textures(device, &images, ovl::texture::MipAlpha::Averaged);
             if (!textures)
                 return fail(textures.error());
             scene.ground_textures = std::move(*textures);

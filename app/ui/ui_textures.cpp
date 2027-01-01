@@ -10,13 +10,16 @@
 namespace rct3::ui
 {
 
-    std::expected<UiTextures, std::string> upload_textures(render::Device* device, const std::map<std::string, ovl::texture::RgbaImage, std::less<>>* images)
+    std::expected<UiTextures, std::string> upload_textures(render::Device* device, const std::map<std::string, ovl::texture::RgbaImage, std::less<>>* images, std::optional<ovl::texture::MipAlpha> mips)
     {
         UiTextures textures;
         for (const auto& [name, image] : *images)
         {
-            const auto pixels = std::as_bytes(std::span(image.pixels));
-            auto texture = device->create_texture({ image.width, image.height, render::TextureFormat::Rgba8, pixels, name });
+            ovl::texture::MipChain chain;
+            if (mips)
+                chain = ovl::texture::mip_chain(&image, *mips);
+            const auto pixels = std::as_bytes(std::span(mips ? chain.pixels : image.pixels));
+            auto texture = device->create_texture({ .width = image.width, .height = image.height, .pixels = pixels, .label = name, .levels = mips ? chain.levels : 1 });
             if (!texture)
             {
                 destroy_textures(device, &textures);

@@ -161,7 +161,7 @@ namespace rct3::render
 
         [[nodiscard]] virtual std::expected<TextureHandle, std::string> create_texture(const TextureDesc& desc) = 0;
         virtual void destroy_texture(TextureHandle texture) = 0;
-        /// Replaces every pixel of `texture` (not a target) with `pixels`, laid out as for create_texture. Only
+        /// Replaces every pixel of `texture` (not a target, with one mip level) with `pixels`, laid out as for create_texture. Only
         /// between passes of a frame; draws of the frame after the call see the new pixels.
         virtual void update_texture(TextureHandle texture, std::span<const std::byte> pixels) = 0;
         /// The depth of a target made with `readable_depth`, as a texture to draw with; none for other textures.

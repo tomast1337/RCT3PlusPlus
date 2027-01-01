@@ -12,6 +12,7 @@
 
 #include <expected>
 #include <map>
+#include <optional>
 #include <string>
 
 namespace rct3::ui
@@ -26,8 +27,9 @@ namespace rct3::ui
 
     using UiTextures = std::map<std::string, UiTexture, std::less<>>;
 
-    /// Uploads every image; on failure, destroys what it uploaded and names the image that failed.
-    [[nodiscard]] std::expected<UiTextures, std::string> upload_textures(render::Device* device, const std::map<std::string, ovl::texture::RgbaImage, std::less<>>* images);
+    /// Uploads every image, with its mip levels made as `mips` says when given; on failure, destroys what it
+    /// uploaded and names the image that failed.
+    [[nodiscard]] std::expected<UiTextures, std::string> upload_textures(render::Device* device, const std::map<std::string, ovl::texture::RgbaImage, std::less<>>* images, std::optional<ovl::texture::MipAlpha> mips = std::nullopt);
 
     void destroy_textures(render::Device* device, UiTextures* textures);
 

@@ -334,7 +334,9 @@ namespace rct3::render::vulkan
     {
         if (desc.width == 0 || desc.height == 0)
             return std::unexpected("empty texture");
-        if (desc.target ? !desc.pixels.empty() : desc.pixels.size() != texture_bytes(desc.width, desc.height, desc.format))
+        if (desc.levels == 0 || desc.levels > most_levels(desc.width, desc.height) || (desc.target && desc.levels != 1))
+            return std::unexpected("mip levels out of range");
+        if (desc.target ? !desc.pixels.empty() : desc.pixels.size() != texture_bytes(desc.width, desc.height, desc.format, desc.levels))
             return std::unexpected("pixel data does not match the texture size");
         if (desc.target && desc.format != TextureFormat::Rgba8)
             return std::unexpected("targets take the screen's format");
@@ -350,7 +352,7 @@ namespace rct3::render::vulkan
             image.imageType = VK_IMAGE_TYPE_2D;
             image.format = desc.target ? color_format_ : desc.format == TextureFormat::Rgba32Float ? VK_FORMAT_R32G32B32A32_SFLOAT : VK_FORMAT_R8G8B8A8_UNORM;
             image.extent = { desc.width, desc.height, 1 };
-            image.mipLevels = 1;
+            image.mipLevels = desc.levels;
             image.arrayLayers = 1;
             image.samples = VK_SAMPLE_COUNT_1_BIT;
             image.tiling = VK_IMAGE_TILING_OPTIMAL;
@@ -371,7 +373,7 @@ namespace rct3::render::vulkan
             view.image = t.image;
             view.viewType = VK_IMAGE_VIEW_TYPE_2D;
             view.format = image.format;
-            view.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
+            view.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, desc.levels, 0, 1 };
             check(vkCreateImageView(device_, &view, nullptr, &t.view), "vkCreateImageView");
 
             t.extent = { desc.width, desc.height };
@@ -400,7 +402,7 @@ namespace rct3::render::vulkan
             check(vkMapMemory(device_, staging.memory, 0, pixels.size(), 0, &mapped), "vkMapMemory");
             std::memcpy(mapped, pixels.data(), pixels.size());
             vkUnmapMemory(device_, staging.memory);
-            upload(staging, &t, desc.width, desc.height);
+            upload(staging, &t, desc.width, desc.height, desc.levels);
             destroy(staging);
             staging = { };
 

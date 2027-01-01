@@ -122,12 +122,18 @@ namespace rct3::render::opengl
         gl.FrontFace(GL_CW);
         gl.DepthFunc(GL_LEQUAL);
         gl.CreateSamplers(kSamplerCount, samplers_.data());
+        // Left at 0 where the driver has no anisotropic filtering, which is then not asked for.
+        GLint most_anisotropy = 0;
+        gl.GetIntegerv(GL_MAX_TEXTURE_MAX_ANISOTROPY, &most_anisotropy);
         for (usize i = 0; i < kSamplerCount; ++i)
         {
             const GLint filter = i / 2 == 0 ? GL_NEAREST : GL_LINEAR;
             const GLint address = i % 2 == 0 ? GL_CLAMP_TO_EDGE : GL_REPEAT;
-            gl.SamplerParameteri(samplers_[i], GL_TEXTURE_MIN_FILTER, filter);
+            // Linear reads between the mip levels too; Nearest keeps to the first, pixel for pixel.
+            gl.SamplerParameteri(samplers_[i], GL_TEXTURE_MIN_FILTER, filter == GL_LINEAR ? GL_LINEAR_MIPMAP_LINEAR : GL_NEAREST);
             gl.SamplerParameteri(samplers_[i], GL_TEXTURE_MAG_FILTER, filter);
+            if (filter == GL_LINEAR && most_anisotropy > 1)
+                gl.SamplerParameteri(samplers_[i], GL_TEXTURE_MAX_ANISOTROPY, std::min(static_cast<GLint>(kAnisotropy), most_anisotropy));
             gl.SamplerParameteri(samplers_[i], GL_TEXTURE_WRAP_S, address);
             gl.SamplerParameteri(samplers_[i], GL_TEXTURE_WRAP_T, address);
         }

@@ -14,7 +14,9 @@
 #include "math/hex_colour.hpp"
 #include "math/texture_shift.hpp"
 
+#include <algorithm>
 #include <array>
+#include <bit>
 #include <compare>
 #include <cstddef>
 #include <cstdint>
@@ -113,6 +115,10 @@ namespace rct3::render
         TextureFormat format = TextureFormat::Rgba8;
         std::span<const std::byte> pixels;
         std::string_view label;
+        /// Mip levels in `pixels`, one after another, each with the sides of the one before halved and rounded
+        /// down; from 1 to most_levels. Filter::Linear reads between them as the texture shrinks on screen,
+        /// Filter::Nearest only the first. Not for targets, nor for update_texture, which sets the first.
+        u32 levels = 1;
         /// A texture passes draw into (PassDesc::target), with its own depth buffer and the screen's colour
         /// format, so every pipeline can draw into it. It takes no pixels and starts transparent.
         bool target = false;
@@ -121,16 +127,32 @@ namespace rct3::render
         bool readable_depth = false;
     };
 
-    [[nodiscard]] constexpr usize texture_bytes(u32 width, u32 height, TextureFormat format)
+    /// The most mip levels a texture can have: halving stops once a side is one pixel.
+    [[nodiscard]] constexpr u32 most_levels(u32 width, u32 height)
     {
-        return usize { width } * height * (format == TextureFormat::Rgba32Float ? 16 : 4);
+        return static_cast<u32>(std::bit_width(std::min(width, height)));
     }
+
+    /// The bytes of a texture's pixels, over its first `levels` mip levels (at most most_levels).
+    [[nodiscard]] constexpr usize texture_bytes(u32 width, u32 height, TextureFormat format, u32 levels = 1)
+    {
+        usize texels = 0;
+        for (u32 k = 0; k < levels && k < 32; ++k)
+            texels += usize { width >> k } * (height >> k);
+        return texels * (format == TextureFormat::Rgba32Float ? 16 : 4);
+    }
+    static_assert(texture_bytes(4, 2, TextureFormat::Rgba8, most_levels(4, 2)) == (8 + 2) * 4);
 
     enum class Filter : u8
     {
         Nearest,
-        Linear,
+        Linear, ///< Also between mip levels, and along the slant of surfaces seen edge on (kAnisotropy)
     };
+
+    /// How many texels Filter::Linear reads along a surface seen at a slant, where the GPU can, so mip levels keep
+    /// the ground sharp into the distance instead of blurring it. Chosen by eye: paths far off stay crisp. The lit
+    /// shader keeps a copy.
+    inline constexpr f32 kAnisotropy = 8.0f;
 
     enum class AddressMode : u8
     {

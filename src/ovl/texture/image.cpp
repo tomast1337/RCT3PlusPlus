@@ -316,4 +316,59 @@ namespace rct3::ovl::texture
         return image;
     }
 
+    MipChain mip_chain(const RgbaImage* image, MipAlpha alpha)
+    {
+        MipChain chain { .levels = 1, .pixels = image->pixels };
+        const usize texels = usize { image->width } * image->height;
+        if (texels == 0 || image->pixels.size() != texels * 4)
+            return chain;
+        constexpr u8 kHalf = 128; // Cut-out parts are drawn where alpha is at least half
+        usize covered = 0;
+        for (usize i = 3; i < image->pixels.size(); i += 4)
+            covered += image->pixels[i] >= kHalf ? 1 : 0;
+        const bool coverage = alpha == MipAlpha::Coverage && covered > 0 && covered < texels;
+        // Each level is halved from the one before. A cut-out's are halved from the pixels it draws alone, their
+        // alpha made whole or nothing first: its faint pixels, left out at full size, would otherwise count towards
+        // the share drawn, and their colour would darken it.
+        RgbaImage level = *image;
+        if (coverage)
+            for (usize i = 3; i < level.pixels.size(); i += 4)
+                level.pixels[i] = level.pixels[i] >= kHalf ? 255 : 0;
+        while (level.width > 1 && level.height > 1)
+        {
+            level = halved(std::move(level), 1);
+            // Clear texels take the colour of the drawn ones round them: reading between a drawn texel and a clear
+            // one, as filtering does at every edge of the holes, would otherwise darken it towards black.
+            if (coverage)
+            {
+                const std::vector<u8> drawn = level.pixels;
+                for (u32 y = 0; y < level.height; ++y)
+                {
+                    for (u32 x = 0; x < level.width; ++x)
+                    {
+                        u8* out = &level.pixels[(usize { y } * level.width + x) * 4];
+                        if (out[3] != 0)
+                            continue;
+                        std::array<u32, 4> sum { };
+                        for (u32 sy = y == 0 ? 0 : y - 1; sy <= std::min(y + 1, level.height - 1); ++sy)
+                        {
+                            for (u32 sx = x == 0 ? 0 : x - 1; sx <= std::min(x + 1, level.width - 1); ++sx)
+                            {
+                                const u8* p = &drawn[(usize { sy } * level.width + sx) * 4];
+                                for (usize c = 0; c < 3; ++c)
+                                    sum[c] += p[c] * p[3];
+                                sum[3] += p[3];
+                            }
+                        }
+                        for (usize c = 0; c < 3 && sum[3] > 0; ++c)
+                            out[c] = static_cast<u8>((sum[c] + sum[3] / 2) / sum[3]);
+                    }
+                }
+            }
+            chain.pixels.insert(chain.pixels.end(), level.pixels.begin(), level.pixels.end());
+            ++chain.levels;
+        }
+        return chain;
+    }
+
 } // namespace rct3::ovl::texture

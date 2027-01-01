@@ -207,7 +207,7 @@ namespace rct3::render::vulkan
         void submit_once(const std::function<void(VkCommandBuffer)>& record);
         /// Lets go of the uploads the GPU is done with; all of them, waiting, when `wait`.
         void release_uploads(bool wait);
-        void upload(Buffer staging, const Texture* texture, u32 width, u32 height);
+        void upload(Buffer staging, const Texture* texture, u32 width, u32 height, u32 levels);
         void make_depth_readable(Texture* texture, u32 id);
         /// `desc` as a pipeline drawing with `samples` per pixel, and the same outlining triangles where it can.
         [[nodiscard]] std::pair<VkPipeline, VkPipeline> build_pipeline(const PipelineDesc* desc, VkSampleCountFlagBits samples);
@@ -298,7 +298,8 @@ namespace rct3::render::vulkan
         u32 frame_index_ = 0;
         u32 image_index_ = 0;
         bool ui_ready_ = false;
-        bool line_fill_ = false; ///< The GPU can outline triangles
+        bool line_fill_ = false;  ///< The GPU can outline triangles
+        bool anisotropy_ = false; ///< The GPU can filter along slanted surfaces (kAnisotropy)
         bool wireframe_ = false;
 
         u32 next_id_ = 1;

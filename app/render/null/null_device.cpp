@@ -88,7 +88,9 @@ namespace rct3::render::null
         assert(state_ != State::Off);
         if (desc.width == 0 || desc.height == 0)
             return std::unexpected("empty texture");
-        if (desc.target ? !desc.pixels.empty() : desc.pixels.size() != texture_bytes(desc.width, desc.height, desc.format))
+        if (desc.levels == 0 || desc.levels > most_levels(desc.width, desc.height) || (desc.target && desc.levels != 1))
+            return std::unexpected("mip levels out of range");
+        if (desc.target ? !desc.pixels.empty() : desc.pixels.size() != texture_bytes(desc.width, desc.height, desc.format, desc.levels))
             return std::unexpected("pixel data does not match the texture size");
         const u32 id = next_id_++;
         textures_.emplace(id, Extent { desc.width, desc.height });

@@ -48,6 +48,7 @@ namespace
         std::unordered_set<u64> placed { };
         std::vector<save::model::BinState> bins { };
         std::vector<save::model::SignState> signs { };
+        save::model::AdvertList adverts { };
         bool scenery_anywhere = false;
         std::vector<save::model::PathTile> paths { };
         save::model::WaterLayer water { };
@@ -90,6 +91,7 @@ namespace
                       .placed = placed,
                       .bins = bins,
                       .signs = signs,
+                      .adverts = adverts,
                       .sandbox = scenery_anywhere,
                       .paths = paths,
                       .water = water,

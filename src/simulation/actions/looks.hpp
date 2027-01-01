@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Actions on how the park looks: the colours scenery and attractions are painted in, and the items a ride's fence
-// and doors are shown as. All are free, as in the game. Each colour picked is final; the palette has no preview.
+// Actions on how the park looks: the colours scenery and attractions are painted in, the items a ride's fence
+// and doors are shown as, and the picture a billboard shows. All are free, as in the game. Each colour picked is
+// final; the palette has no preview.
 #pragma once
 
 #include "save/model/rides.hpp"
@@ -55,6 +56,14 @@ namespace rct3::simulation::actions
         std::string overlay { };
     };
 
+    /// Shows the player's picture `picture` (as save::model::AdvertList::pictures names it) on the billboard saved
+    /// under `object`.
+    struct ShowAdvert
+    {
+        u64 object = 0;
+        std::string picture { };
+    };
+
     [[nodiscard]] Outcome check(const World* world, const PaintObject* action);
     void apply(World* world, const PaintObject* action);
     [[nodiscard]] Outcome check(const World* world, const PaintAttraction* action);
@@ -63,5 +72,7 @@ namespace rct3::simulation::actions
     void apply(World* world, const SetRideFence* action);
     [[nodiscard]] Outcome check(const World* world, const SetRideDoors* action);
     void apply(World* world, const SetRideDoors* action);
+    [[nodiscard]] Outcome check(const World* world, const ShowAdvert* action);
+    void apply(World* world, const ShowAdvert* action);
 
 } // namespace rct3::simulation::actions

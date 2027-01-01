@@ -49,7 +49,9 @@ namespace rct3::simulation::actions
         // Developer tools again
         CloseGate, EditGuest,
         // Photo spots and loudspeakers
-        SetUpItem>;
+        SetUpItem,
+        // Billboards
+        ShowAdvert>;
 
     /// Whether `action` can be done in `world` as it is now, and what it costs.
     [[nodiscard]] Outcome check(const World* world, const Action* action);

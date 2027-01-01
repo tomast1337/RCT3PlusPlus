@@ -60,6 +60,7 @@ namespace
         std::unordered_set<u64> placed { };
         std::vector<save::model::BinState> bins { };
         std::vector<save::model::SignState> signs { };
+        save::model::AdvertList adverts { };
         bool sandbox = false;
         std::vector<save::model::PathTile> paths { };
         save::model::WaterLayer water { };
@@ -102,6 +103,7 @@ namespace
                       .placed = placed,
                       .bins = bins,
                       .signs = signs,
+                      .adverts = adverts,
                       .sandbox = sandbox,
                       .paths = paths,
                       .water = water,
@@ -184,6 +186,19 @@ TEST_CASE("placing scenery adds each item under a new id, paid for apiece at its
         const PlaceScenery bush { .objects = { item("bush", 0, 0) } };
         CHECK(check(&p.world, &bush).error() == Refusal::Missing);
     }
+}
+
+TEST_CASE("a billboard placed with a picture shows it, the picture added to the park's adverts once")
+{
+    Park p;
+    const Action action { PlaceScenery { .objects = { item("tree", 1, 0), item("tree", 2, 0) }, .picture = "My Pictures\\logo.png" } };
+    REQUIRE(simulation::actions::apply(&p.world, &action));
+    REQUIRE(p.objects.size() == 4);
+    CHECK(p.objects[2].advert == save::model::kOwnAdvert);
+    CHECK(p.objects[3].advert == save::model::kOwnAdvert);
+    CHECK(p.adverts.pictures == std::vector<std::string> { "My Pictures\\logo.png" });
+    const PlaceScenery too_long { .objects = { item("tree", 0, 0) }, .picture = std::string(save::model::kLongestPictureName + 1, 'a') };
+    CHECK(check(&p.world, &too_long).error() == Refusal::Missing);
 }
 
 TEST_CASE("placing scenery with levelling on levels the ground under it first, paid for with it")

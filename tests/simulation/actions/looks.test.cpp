@@ -50,6 +50,7 @@ namespace
         std::unordered_set<u64> placed { };
         std::vector<save::model::BinState> bins { };
         std::vector<save::model::SignState> signs { };
+        save::model::AdvertList adverts { };
         bool sandbox = false;
         std::vector<save::model::PathTile> paths { };
         save::model::WaterLayer water { };
@@ -92,6 +93,7 @@ namespace
                       .placed = placed,
                       .bins = bins,
                       .signs = signs,
+                      .adverts = adverts,
                       .sandbox = sandbox,
                       .paths = paths,
                       .water = water,
@@ -135,6 +137,26 @@ TEST_CASE("painting a prop the park has not, or a slot past its three, is refuse
     const Action paint_tree { PaintObject { .object = kTree, .slot = 3, .colour = 9 } };
     CHECK(simulation::actions::apply(&p.world, &paint_tree).error() == Refusal::Missing);
     CHECK(p.changed.painted_objects.empty());
+}
+
+TEST_CASE("a billboard given a picture shows it, and is listed to be drawn again")
+{
+    Park p;
+    const Action action { ShowAdvert { .object = kTree, .picture = "My Pictures\\logo.png" } };
+    REQUIRE(simulation::actions::apply(&p.world, &action));
+    CHECK(p.object(kTree).advert == save::model::kOwnAdvert);
+    CHECK(p.adverts.pictures == std::vector<std::string> { "My Pictures\\logo.png" });
+    CHECK(p.changed.painted_objects == std::vector { kTree });
+}
+
+TEST_CASE("a picture for a billboard the park has not, or with no name, is refused")
+{
+    Park p;
+    const Action missing { ShowAdvert { .object = 999, .picture = "a.png" } };
+    CHECK(simulation::actions::apply(&p.world, &missing).error() == Refusal::Missing);
+    const Action unnamed { ShowAdvert { .object = kTree } };
+    CHECK(simulation::actions::apply(&p.world, &unnamed).error() == Refusal::Missing);
+    CHECK(p.adverts.pictures.empty());
 }
 
 TEST_CASE("an attraction painted paints every object of it and nothing else")

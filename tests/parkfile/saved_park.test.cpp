@@ -351,6 +351,20 @@ TEST_CASE("a saved park keeps its camera flights, with those the player recorded
     CHECK(none->flights == std::optional(std::vector<park::CameraFlight> { }));
 }
 
+TEST_CASE("a saved park keeps the pictures its billboards show")
+{
+    parkfile::SavedPark park = small_park();
+    const auto older = parkfile::read_saved_park(parkfile::write_saved_park(&park));
+    REQUIRE(older);
+    CHECK_FALSE(older->adverts.has_value()); // Read again from the original park
+    park.adverts = save::model::AdvertList { .brands = { "Brand_1" }, .pictures = { "My Pictures\\Park\\logo.png", "" } };
+    const auto kept = parkfile::read_saved_park(parkfile::write_saved_park(&park));
+    REQUIRE(kept);
+    REQUIRE(kept->adverts.has_value());
+    CHECK(kept->adverts->brands == park.adverts->brands);
+    CHECK(kept->adverts->pictures == park.adverts->pictures);
+}
+
 TEST_CASE("a cut or changed saved park is refused")
 {
     const auto small = small_park();

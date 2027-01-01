@@ -366,6 +366,14 @@ namespace rct3::save::model
         return file.substr(file.find_last_of("/\\") + 1); // Saved with the player's machine's folders
     }
 
+    i32 own_advert(AdvertList* list, std::string_view file)
+    {
+        auto found = std::ranges::find(list->pictures, file);
+        if (found == list->pictures.end())
+            found = list->pictures.insert(list->pictures.end(), std::string(file));
+        return kOwnAdvert + static_cast<i32>(found - list->pictures.begin());
+    }
+
     usize WorldModel::issue_count(WorldIssueKind k) const noexcept
     {
         for (const auto& i : issues)

@@ -305,6 +305,7 @@ namespace rct3::simulation::actions
         std::unordered_set<u64>& placed;                ///< Scenery the player put down, by id, which the park keeps
         std::vector<save::model::BinState>& bins;       ///< Of the litter bins among the objects
         std::vector<save::model::SignState>& signs;     ///< Of the signs among the objects
+        save::model::AdvertList& adverts;               ///< What the billboards among the objects show, by number
         const bool& sandbox;                            ///< Whether scenery may go anywhere on the map, owned or not
         std::vector<save::model::PathTile>& paths;      ///< The park's paths, which scenery other than path items keeps off
         save::model::WaterLayer& water;                 ///< The park's lakes

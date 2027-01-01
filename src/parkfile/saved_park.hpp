@@ -67,6 +67,8 @@
 //              them.
 //   "FLYC" v1  std::vector<park::CameraFlight>: the park's camera flights, with those the player recorded, changed or
 //              loaded. Saves made before it lack it; their flights are read again from the original park.
+//   "ADVT" v1  save::model::AdvertList: the adverts and pictures the park's billboards show, by their numbers.
+//              Saves made before it lack it; their list is read again from the original park.
 //   "SNAP" v1  the simulated park whole, as a park file (park_file.hpp): every entity with its components in their
 //              order, the park-wide values and the run, put in place of the park the chunks above make again, so a
 //              load goes on exactly as the run saved would have. Saves made before it lack it; their run is put
@@ -455,6 +457,7 @@ namespace rct3::parkfile
         std::vector<std::byte> world;                            ///< The simulated park as a park file; empty in saves made before it was kept
         std::optional<std::vector<particles::Display>> displays; ///< None in saves made before displays were kept
         std::optional<std::vector<park::CameraFlight>> flights;  ///< None in saves made before flights were kept
+        std::optional<save::model::AdvertList> adverts;          ///< None in saves made before adverts were kept
     };
 
     /// A guest's wallet as their saved page keeps it, each sum held to the page's range.

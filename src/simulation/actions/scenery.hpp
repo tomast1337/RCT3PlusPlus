@@ -12,6 +12,7 @@
 #include "save/model/world.hpp"
 #include "simulation/actions/world.hpp"
 
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -29,6 +30,7 @@ namespace rct3::simulation::actions
     {
         std::vector<save::model::PlacedObject> objects { };
         rct3::park::ride::Flatten flatten = rct3::park::ride::Flatten::Off;
+        std::string picture { }; ///< The player's picture the billboards among `objects` show; empty for none
     };
 
     /// Builds a saved structure's `pieces` together, paid for all at once, on land the park owns.

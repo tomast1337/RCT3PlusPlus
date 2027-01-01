@@ -2548,7 +2548,7 @@ namespace rct3::simulation
                 if (seat)
                 {
                     const bool rising = saved.person.sub_state == 3;
-                    r.emplace<Linger>(g, Linger { .at = PathItemKind::Bench, .left = rising ? units::Seconds { } : kTuning.facilities.sit, .bench = at, .seat = *seat, .rising = rising });
+                    r.emplace<Linger>(g, Linger { .at = PathItemKind::Bench, .left = rising ? units::Seconds { } : world->moods.sit, .bench = at, .seat = *seat, .rising = rising });
                     ++resumed;
                 }
             }

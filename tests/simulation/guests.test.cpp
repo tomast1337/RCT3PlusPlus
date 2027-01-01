@@ -481,6 +481,18 @@ TEST_CASE("the built-in guest mood values are all set, and a file replaces only 
     CHECK(over->step.value == doctest::Approx(k.step.value));
     CHECK(over->fed_up_leave.value == doctest::Approx(k.fed_up_leave.value));
 
+    // Benches and empties: rates given as the seconds they take.
+    CHECK(k.tired.value > 0);
+    CHECK(k.sit_chance.value > 0);
+    CHECK(k.rest.value > 0);
+    CHECK(k.drop.value > 0);
+    const auto benches = parse_mood_tuning(R"({ "rest_over": { "value": 40 }, "drop_every": { "value": 500 }, "sit_chance": { "value": 0.2 } })", &k);
+    REQUIRE(benches);
+    CHECK(benches->rest.value == doctest::Approx(1.0 / 40));
+    CHECK(benches->drop.value == doctest::Approx(1.0 / 500));
+    CHECK(benches->sit_chance.value == doctest::Approx(0.2));
+    CHECK(benches->stand.value == doctest::Approx(k.stand.value));
+
     CHECK_FALSE(parse_mood_tuning(R"({ "step": 3 })", &k));
     CHECK_FALSE(parse_mood_tuning("[1]", &k));
 }

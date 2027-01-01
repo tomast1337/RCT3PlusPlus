@@ -2,6 +2,7 @@
 #include "simulation/guest_edits.hpp"
 
 #include "core/types.hpp"
+#include "simulation/guest_moods.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/holding.hpp"
 #include "simulation/parties.hpp"
@@ -166,7 +167,7 @@ TEST_CASE("one sitting on a bench gets up when their party sets off home, and no
 
     // The party sets off in the very tick the other has sat down.
     REQUIRE(send_home(&park.world(), leader));
-    r.emplace<Linger>(tired, Linger { .at = PathItemKind::Bench, .left = kTuning.facilities.sit, .bench = bench });
+    r.emplace<Linger>(tired, Linger { .at = PathItemKind::Bench, .left = builtin_mood_tuning().sit, .bench = bench });
     park.run(1);
     CHECK(r.get<Linger>(tired).rising);
     park.run_seconds(kTuning.facilities.rise.value + 0.5f);

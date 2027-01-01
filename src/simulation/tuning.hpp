@@ -34,7 +34,6 @@ namespace rct3::simulation::tuning
         std::array<ThirstBand, 3> thirst_bands { ThirstBand { .from = { 20.5f }, .faster = { 4.0 / 3 } }, ThirstBand { .from = { 24.5f }, .faster = { 11.0 / 6 } }, ThirstBand { .from = { 27.5f }, .faster = { 8.0 / 3 } } };
         units::PerSecond hunger = units::PerSecond::over({ 2130 });  ///< Fitted to saves, as thirst
         units::PerSecond bladder = units::PerSecond::over({ 4080 }); ///< Fitted to saves, as thirst
-        units::PerSecond tiring = units::PerSecond::over({ 3600 });  ///< Energy lost while walking about
         units::Share neutral { 0.5f };                               ///< Happiness guests settle back towards (simulation/guest_moods.hpp)
         units::Share want { 0.55f };                                 ///< A need this high has a guest buy where their party goes; heat, sunburn or nausea this high sends them to a shop
         /// Measured from saves whose guests were each given needs at random: hunger or thirst this high in one of a
@@ -188,20 +187,12 @@ namespace rct3::simulation::tuning
         units::Distance beside { 0.8f };                            ///< Chosen by eye: least across the line between two of a party side by side
     };
 
-    /// Cash machines, benches and sights.
+    /// Cash machines, benches and sights. When guests sit down and get up again is data (simulation/guest_moods.hpp).
     struct Facilities
     {
-        units::Money low_cash { 500 };                          ///< A guest with less goes to a cash machine
-        units::Money withdraw { 5000 };                         ///< A guest draws from one, up to what their bank has left
-        units::Money toilet_worth { 300 };                      ///< Chosen by eye: most a guest bursting to go pays for a toilet; less as the need is less
-        units::Share tired { 0.45f };                           ///< Energy below which a guest sits down on a bench they pass
-        units::Chance sit_chance { 0.5 };                       ///< Of sitting on a bench passed while sick or eating; worn out, they always do
-        units::Tiles bench_reach { 8 };                         ///< Chosen by eye: how far a worn-out guest with nowhere to go walks to a free bench
-        units::Seconds sit { 30 };                              ///< Least a guest sits before they think of getting up
-        units::PerSecond rest = units::PerSecond::over({ 60 }); ///< Energy back while sitting
-        /// Chosen by eye: once rested, a guest of full energy gets up in about this long; the more worn out, the longer.
-        units::PerSecond stand = units::PerSecond::over({ 20 });
-        f32 chatting = 3;                   ///< Chosen by eye: how many times longer one sits on with someone beside them
+        units::Money low_cash { 500 };      ///< A guest with less goes to a cash machine
+        units::Money withdraw { 5000 };     ///< A guest draws from one, up to what their bank has left
+        units::Money toilet_worth { 300 };  ///< Chosen by eye: most a guest bursting to go pays for a toilet; less as the need is less
         units::Seconds rise { 2.5f };       ///< Chosen by eye: getting up off a bench and stepping back to the path
         units::Chance watch_chance { 0.3 }; ///< Of stopping at a sight passed
         units::Seconds watch { 15 };
@@ -237,14 +228,13 @@ namespace rct3::simulation::tuning
     /// Nausea and being sick.
     struct Sickness
     {
-        units::PerSecond settle = units::PerSecond::over({ 900 });      ///< Nausea fading away
-        units::PerSecond rest_settle = units::PerSecond::over({ 120 }); ///< And while sitting on a bench
-        units::Share wildest { 0.3f };                                  ///< Intensity past a guest's tolerance they still go on
-        units::Factor full_stomach { 1.5 };                             ///< Nausea a ride gives a guest still eating; settling as much slower
-        f32 ride_nausea = 0.2f;                                         ///< Nausea a ride gives for each point of its nausea rating, before tolerance
-        f32 tolerance_ceiling = 1.5f;                                   ///< A rider's tolerance is taken off this to scale that nausea: the less tolerant feel more
-        units::Share sick { 0.8f };                                     ///< Nausea past which a guest may be sick
-        units::Chance sick_after_ride { 0.3 };                          ///< Of it, getting off a ride
+        units::PerSecond settle = units::PerSecond::over({ 900 }); ///< Nausea fading away
+        units::Share wildest { 0.3f };                             ///< Intensity past a guest's tolerance they still go on
+        units::Factor full_stomach { 1.5 };                        ///< Nausea a ride gives a guest still eating; settling as much slower
+        f32 ride_nausea = 0.2f;                                    ///< Nausea a ride gives for each point of its nausea rating, before tolerance
+        f32 tolerance_ceiling = 1.5f;                              ///< A rider's tolerance is taken off this to scale that nausea: the less tolerant feel more
+        units::Share sick { 0.8f };                                ///< Nausea past which a guest may be sick
+        units::Chance sick_after_ride { 0.3 };                     ///< Of it, getting off a ride
         units::Frequency sick_walking = units::Frequency::every({ 120 });
         units::Share relief { 0.25f };                                  ///< Nausea gone with it
         units::PerSecond vomit_gloom = units::PerSecond::over({ 300 }); ///< Happiness lost beside vomit
@@ -379,19 +369,12 @@ namespace rct3::simulation::tuning
         units::Chance names_event { 0.13 };
     };
 
-    /// Litter and bins.
+    /// Litter and bins. How guests keep and drop their empties is data (simulation/guest_moods.hpp).
     struct Litter
     {
         usize dirty_path = 3;                                          ///< Pieces of litter on a tile that make guests on it glum
         units::PerSecond dirt_gloom = units::PerSecond::over({ 900 }); ///< Happiness lost on a dirty path
-        units::Seconds carry { 60 };                                   ///< An empty is held this long before it goes in a pocket, if one is free
-        /// A strolling guest with empties drops one on the path now and then, with no guard in the park. Chosen by
-        /// eye: a few pieces a minute in a busy park with no guards, so litter builds up where there are no bins.
-        units::Frequency dropping = units::Frequency::every({ 6000 });
-        /// Guests for each guard at which guests drop their empties half as often; more guards, less still.
-        /// Chosen by eye: a guard or two in a park of a few hundred tells.
-        f32 guard_calm = 100;
-        units::Seconds old { 240 }; ///< Litter lying this long counts against the park's rating: 240 calendar units, as the fit below took it
+        units::Seconds old { 240 };                                    ///< Litter lying this long counts against the park's rating: 240 calendar units, as the fit below took it
     };
 
     /// Vandals and guards.

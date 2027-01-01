@@ -37,7 +37,15 @@ namespace rct3::simulation
         f32 worn_out_every = every_of(out.worn_out_leave);
         f32 wish = static_cast<f32>(out.wish.value);
         f32 wish_queue = static_cast<f32>(out.wish_queue);
-        const std::array<std::pair<std::string_view, f32*>, 27> values { {
+        // Rates are given as the seconds they take over the whole scale.
+        const auto over_of = [](units::PerSecond r) { return r.value > 0 ? 1 / r.value : 0.0f; };
+        f32 sit_chance = static_cast<f32>(out.sit_chance.value);
+        f32 rest_over = over_of(out.rest);
+        f32 tiring_over = over_of(out.tiring);
+        f32 stand_over = over_of(out.stand);
+        f32 settle_over = over_of(out.sitting_settle);
+        f32 drop_every = every_of(out.drop);
+        const std::array<std::pair<std::string_view, f32*>, 40> values { {
             { "step", &out.step.value },
             { "settling", &out.settling.value },
             { "hunger_from", &out.hunger_from.value },
@@ -65,6 +73,19 @@ namespace rct3::simulation
             { "wish", &wish },
             { "wish_reach", &out.wish_reach.value },
             { "wish_queue", &wish_queue },
+            { "rested", &out.rested.value },
+            { "tiring_over", &tiring_over },
+            { "tired", &out.tired.value },
+            { "sit_chance", &sit_chance },
+            { "bench_reach", &out.bench_reach.value },
+            { "sit", &out.sit.value },
+            { "rest_over", &rest_over },
+            { "stand_over", &stand_over },
+            { "chatting", &out.chatting },
+            { "sitting_settle_over", &settle_over },
+            { "carry", &out.carry.value },
+            { "drop_every", &drop_every },
+            { "guard_calm", &out.guard_calm },
         } };
         for (const auto& [name, to] : values)
             if (!read(name, to))
@@ -75,6 +96,13 @@ namespace rct3::simulation
         out.worn_out_leave = every(worn_out_every);
         out.wish = { wish };
         out.wish_queue = static_cast<usize>(std::max(wish_queue, 0.0f));
+        out.sit_chance = { sit_chance };
+        const auto over = [](f32 seconds) { return seconds > 0 ? units::PerSecond::over({ seconds }) : units::PerSecond { }; };
+        out.rest = over(rest_over);
+        out.tiring = over(tiring_over);
+        out.stand = over(stand_over);
+        out.sitting_settle = over(settle_over);
+        out.drop = every(drop_every);
         return out;
     }
 

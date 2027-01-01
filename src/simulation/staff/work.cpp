@@ -443,7 +443,7 @@ namespace rct3::simulation::staff
                         ++guests;
                         hungry.guests += needs.hunger.value >= kTuning.needs.seek.value ? 1 : 0;
                         thirsty.guests += needs.thirst.value >= kTuning.needs.seek.value ? 1 : 0;
-                        tired.guests += mood.energy.value < kTuning.facilities.tired.value ? 1 : 0;
+                        tired.guests += mood.energy.value < world->moods.tired.value ? 1 : 0;
                         bursting.guests += needs.bladder.value >= kTuning.needs.seek_toilet.value ? 1 : 0;
                     }
                     const auto most = std::ranges::max_element(wanting, { }, &Wanting::guests);

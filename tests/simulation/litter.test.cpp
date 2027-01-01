@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "core/types.hpp"
 #include "simulation/components.hpp"
+#include "simulation/guest_moods.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/sandbox.hpp"
 #include "simulation/staff/patrol.hpp"
@@ -41,7 +42,7 @@ TEST_CASE("a guest drinks up a bite at a time, then holds their cup a while befo
     CHECK(park.run_until([&] { return r.get<Carried>(g).bites == 0; }, drinking));
     CHECK(r.get<Needs>(g).thirst.value < 0.05f);
     CHECK(r.get<Carried>(g).held);
-    CHECK(park.run_until([&] { return !r.get<Carried>(g).held; }, kTuning.litter.carry.value + 5));
+    CHECK(park.run_until([&] { return !r.get<Carried>(g).held; }, builtin_mood_tuning().carry.value + 5));
     CHECK(r.get<Carried>(g).pocketed == 1);
     CHECK(litter(&park) == 0);
 }
@@ -121,7 +122,7 @@ TEST_CASE("guests with empties and no bin drop them now and then, far less often
             r.emplace<Carried>(park.guest({ i % 5, 0 }, { .happiness = 1 }), Carried { .pocketed = Carried::kPockets });
         for (i32 i = 0; i < guards; ++i)
             park.staff(StaffRole::Guard, { i % 5, 0 });
-        park.run_seconds(kTuning.litter.dropping.value > 0 ? static_cast<f32>(1 / kTuning.litter.dropping.value) : 0);
+        park.run_seconds(builtin_mood_tuning().drop.value > 0 ? static_cast<f32>(1 / builtin_mood_tuning().drop.value) : 0);
         return litter(&park);
     };
     const usize unguarded = dropped(0);

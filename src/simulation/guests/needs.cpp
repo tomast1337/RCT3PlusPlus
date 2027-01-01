@@ -87,7 +87,7 @@ namespace rct3::simulation::guests
                     needs.swim.value = clamp01(needs.swim.value - dt / kTuning.pools.stay.value);
                 else if (const auto* taste = r.try_get<Taste>(guests[i]))
                     needs.swim.value = clamp01(needs.swim.value + kTuning.pools.longing.value * taste->pools.value * dt);
-                mood.energy.value = clamp01(mood.energy.value - kTuning.needs.tiring.value * dt);
+                mood.energy.value = clamp01(mood.energy.value - world->moods.tiring.value * dt);
                 // Each need or feeling takes its own amount, set by its level, and the amounts add up; the larger
                 // hunger and thirst amounts replace the smaller. Rain and heat by themselves take nothing.
                 const auto by_level = [](f32 level, units::Share from, units::Share loss, units::Share high_from, units::Share high_loss) {

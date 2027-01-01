@@ -750,8 +750,8 @@ namespace rct3::simulation::guests
                                 if (auto refuge = paths.route_nearest(at, rained_on ? covers : shades); refuge && !refuge->walk.empty())
                                     stride.route = std::move(refuge->walk);
                             // Nowhere to go and worn out: to a free bench not far off, to sit down on.
-                            if (!goal && stride.route.empty() && !rained_on && !sweltering && !free_benches.empty() && feel.energy.value < kTuning.facilities.tired.value)
-                                if (auto bench = paths.route_nearest(at, free_benches); bench && !bench->walk.empty() && static_cast<f32>(bench->walk.size()) <= kTuning.facilities.bench_reach.value)
+                            if (!goal && stride.route.empty() && !rained_on && !sweltering && !free_benches.empty() && feel.energy.value < world->moods.tired.value)
+                                if (auto bench = paths.route_nearest(at, free_benches); bench && !bench->walk.empty() && static_cast<f32>(bench->walk.size()) <= world->moods.bench_reach.value)
                                     stride.route = std::move(bench->walk);
                             if (goal)
                             {

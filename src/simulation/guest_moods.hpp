@@ -46,6 +46,21 @@ namespace rct3::simulation
         units::Chance wish { };              ///< Of each member of a party walking on wishing for more rides, each pick
         units::Tiles wish_reach { };         ///< As the crow flies, a ride they would take this near keeps them from it
         usize wish_queue = 0;                ///< ... while fewer than this stand in its line
+        // Energy and benches.
+        units::Share rested { };             ///< Energy guests come in with, and rest back up to on a bench
+        units::PerSecond tiring { };         ///< Energy lost while walking about
+        units::Share tired { };              ///< Energy under which a guest sits on a free bench they pass, always
+        units::Chance sit_chance { };        ///< Of sitting on one passed while eating, drinking or sick
+        units::Tiles bench_reach { };        ///< How far a worn-out guest with nowhere to go walks to a free bench
+        units::Seconds sit { };              ///< Least a guest sits before they think of getting up
+        units::PerSecond rest { };           ///< Energy back while sitting
+        units::PerSecond stand { };          ///< Once rested, a guest of full energy gets up at this rate
+        f32 chatting = 1;                    ///< How many times longer one sits on with someone beside them
+        units::PerSecond sitting_settle { }; ///< Nausea fading while sitting
+        // Empties and litter.
+        units::Seconds carry { };  ///< An empty held this long goes in a pocket, if one is free
+        units::Frequency drop { }; ///< A strolling guest with empties dropping one, with no guard in the park
+        f32 guard_calm = 0;        ///< Guests for each guard at which they drop empties half as often
     };
 
     /// `json`, a guest moods file, over `base`: each value it gives replaces that of `base`. An error naming the value

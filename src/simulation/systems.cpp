@@ -208,7 +208,7 @@ namespace rct3::simulation
                 std::vector<entt::entity>& guests = buffers.litterers;
                 sorted(guests_view, &guests);
                 const bool animals_about = !r.view<const Animal>().empty();
-                const f64 littering = kTuning.litter.dropping.value / (1 + guards * kTuning.litter.guard_calm / std::max(static_cast<f32>(guests.size()), 1.0f));
+                const f64 littering = world->moods.drop.value / (1 + guards * world->moods.guard_calm / std::max(static_cast<f32>(guests.size()), 1.0f));
                 for (const entt::entity g : guests)
                 {
                     auto [errand, stride, mood, dice, needs] = guests_view.get(g);
@@ -334,8 +334,9 @@ namespace rct3::simulation
                                 r.remove<Linger>(g);
                             continue;
                         }
-                        mood.energy.value = clamp01(mood.energy.value + kTuning.facilities.rest.value * dt);
-                        mood.nausea.value = clamp01(mood.nausea.value - kTuning.sickness.rest_settle.value * dt);
+                        // Rested up to where guests keep their energy, never down from above it.
+                        mood.energy.value = std::max(mood.energy.value, std::min(mood.energy.value + world->moods.rest.value * dt, world->moods.rested.value));
+                        mood.nausea.value = clamp01(mood.nausea.value - world->moods.sitting_settle.value * dt);
                         linger->sat.value += dt;
                         // Nobody stays sitting once they, or their party, set off home.
                         if (!linger->rising && going_home(&r, g))
@@ -351,10 +352,10 @@ namespace rct3::simulation
                         }
                         // Up once no longer worn out or sick and done eating, the more rested the sooner; someone beside them
                         // keeps them chatting.
-                        const bool needy = mood.energy.value < kTuning.facilities.tired.value || mood.nausea.value >= kTuning.needs.want.value || munching(&r, g);
+                        const bool needy = mood.energy.value < world->moods.tired.value || mood.nausea.value >= kTuning.needs.want.value || munching(&r, g);
                         const auto mate = [&](i32 seat) { return r.valid(linger->bench) && seat >= 0 && sitter(linger->bench, seat) && !sitter(linger->bench, seat)->rising; };
-                        const f32 chat = mate(linger->seat - 1) || mate(linger->seat + 1) ? kTuning.facilities.chatting : 1;
-                        if (linger->left.value <= 0 && !needy && random::chance(&dice.state, kTuning.facilities.stand.value * dt * mood.energy.value / chat))
+                        const f32 chat = mate(linger->seat - 1) || mate(linger->seat + 1) ? world->moods.chatting : 1;
+                        if (linger->left.value <= 0 && !needy && random::chance(&dice.state, world->moods.stand.value * dt * mood.energy.value / chat))
                         {
                             linger->rising = true;
                             linger->left = kTuning.facilities.rise;
@@ -371,7 +372,7 @@ namespace rct3::simulation
                         about(ThoughtKind::Hungry, needs.hunger.value >= kTuning.needs.seek.value);
                         about(ThoughtKind::Thirsty, needs.thirst.value >= kTuning.needs.seek.value);
                         about(ThoughtKind::Toilet, needs.bladder.value >= kTuning.needs.seek_toilet.value);
-                        about(ThoughtKind::Tired, mood.energy.value < kTuning.facilities.tired.value);
+                        about(ThoughtKind::Tired, mood.energy.value < world->moods.tired.value);
                         about(mood.nausea.value >= kTuning.sickness.sick.value ? ThoughtKind::VerySick : ThoughtKind::Sick, mood.nausea.value >= kTuning.needs.want.value);
                         about(ThoughtKind::Broke, r.get<Wallet>(g).cash.value < kTuning.facilities.low_cash.value);
                         about(ThoughtKind::Litter, litter_on(stride.from) >= kTuning.litter.dirty_path);
@@ -478,11 +479,11 @@ namespace rct3::simulation
                             return std::nullopt;
                         };
                         // Worn out, sick, or with something to eat or drink in hand.
-                        const bool worn_out = mood.energy.value < kTuning.facilities.tired.value;
+                        const bool worn_out = mood.energy.value < world->moods.tired.value;
                         if ((worn_out || mood.nausea.value >= kTuning.needs.want.value || munching(&r, g)) && !going_home(&r, g))
-                            if (const auto free = seat(); free && (worn_out || random::chance(&dice.state, kTuning.facilities.sit_chance.value)))
+                            if (const auto free = seat(); free && (worn_out || random::chance(&dice.state, world->moods.sit_chance.value)))
                             {
-                                r.emplace<Linger>(g, Linger { .at = PathItemKind::Bench, .left = kTuning.facilities.sit, .bench = free->bench, .seat = free->place });
+                                r.emplace<Linger>(g, Linger { .at = PathItemKind::Bench, .left = world->moods.sit, .bench = free->bench, .seat = free->place });
                                 continue;
                             }
                         // Most walk past an effect or animatronic, taking it in as scenery; a view is worth a stop.
@@ -562,7 +563,7 @@ namespace rct3::simulation
                         const auto bin = std::ranges::find_if(items(at), [&](entt::entity i) { return r.all_of<Bin>(i) && !r.get<PathItem>(i).broken && r.get<Bin>(i).contents + 1 <= r.get<Bin>(i).capacity; });
                         if (bin != items(at).end())
                             bin_empties(&r, g, rubbish, *bin);
-                        else if (in_hand && rubbish->since.value >= kTuning.litter.carry.value && rubbish->pocketed < Carried::kPockets)
+                        else if (in_hand && rubbish->since.value >= world->moods.carry.value && rubbish->pocketed < Carried::kPockets)
                             free_hand(&r, g, rubbish, at);
                         else if (random::chance(&dice.state, littering * dt))
                         {

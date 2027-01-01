@@ -16,6 +16,7 @@
 #include "ui/screens/build/land.hpp"
 #include "ui/screens/build/paths.hpp"
 #include "ui/screens/build/picker.hpp"
+#include "ui/screens/build/pictures.hpp"
 #include "ui/screens/build/pools.hpp"
 #include "ui/screens/build/track.hpp"
 #include "ui/screens/career/picker.hpp"
@@ -159,6 +160,7 @@ namespace rct3::ui
             // The build screens (screens/build/).
             screens::build::kPickerPart,
             screens::build::kDesignsPart,
+            screens::build::kPicturesPart,
             screens::build::kDeleteAreaPart,
             screens::build::kStructureGrabPart,
             screens::build::kStructurePlacePart,
@@ -978,6 +980,8 @@ namespace rct3::ui
             return std::unexpected(picker.error());
         if (const auto designs = screens::build::build_design_browser(layout, &builtin_palette()); !designs)
             return std::unexpected(designs.error());
+        if (const auto pictures = screens::build::build_picture_browser(layout, &builtin_palette()); !pictures)
+            return std::unexpected(pictures.error());
         for (const std::string_view part : { screens::build::kDeleteAreaPart, screens::build::kStructureGrabPart, screens::build::kStructurePlacePart })
         {
             if (const auto panel = screens::build::build_delete_area_panel(layout, part, nullptr); !panel)

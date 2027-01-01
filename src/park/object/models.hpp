@@ -81,7 +81,8 @@ namespace rct3::park::object
         /// Of a car on an arm, at every level: the arm's joint that carries it; of a car whose moving part is drawn
         /// apart (ObjectModel::car_part), 0 for that part; -1 for the car itself.
         i32 bone = -1;
-        bool board = false; ///< A board for words (ovl::kMeshFlagBoard)
+        bool board = false;  ///< A board for words (ovl::kMeshFlagBoard)
+        bool advert = false; ///< A billboard's face, which shows the picture the board is given (ovl::kMeshFlagAdvertisement)
         /// Its picture slides along it: a lift piece's chain as the lift runs (chain_lifts.hpp), or a slide's
         /// flowing water (water/flow.hpp, whose parts the scene tells by their picture)
         bool chain = false;

@@ -135,6 +135,9 @@ namespace rct3::scene
             for (const DesignFile& d : menus->designs.get())
                 ++design_counts[std::string(design_kind(&d))];
         auto rows = ui::screens::build::picker_rows(*list, menus->items.get(), &menus->offer, strings, currency, &design_counts, menus->researching, menus->animals);
+        // The billboards are picked in the custom image browser, under the picture they are to show.
+        if (*list == rct3::park::BuildList::Billboards)
+            rows = { { .name = std::u16string(strings->get("AdMenu_CustomImage")), .key = "AdMenu_CustomImage", .icon = "Obj_Scenery_Adverts", .item = kCustomImageItem } };
         const auto* menu_button = dynamic_cast<const ui::widgets::Button*>(button);
         auto& picker = root->add<ui::screens::build::BuildPicker>(std::string(kListName), skins::build_picker_style(palette), std::move(*held), strings, button->tooltip, menu_button != nullptr ? menu_button->icon : std::string { }, std::move(rows), ui::screens::build::has_theme_filters(*list) ? ui::screens::build::picker_themes(menus->items.get()) : std::vector<ui::screens::build::PickerTheme> { });
         picker.kinds_off = menus->kinds_off;
@@ -189,7 +192,9 @@ namespace rct3::scene
         menus->packs_only = picker->packs_only;
         const ui::Rect& o = picker->placement.offsets;
         menus->size = ui::Point { o.x1 - o.x0, o.y1 - o.y0 };
-        if (const auto picked = picker->take_picked(); picked && menus->items.valid())
+        if (const auto picked = picker->take_picked(); picked == kCustomImageItem)
+            menus->custom_image = true;
+        else if (picked && menus->items.valid())
         {
             const auto& items = menus->items.get();
             if (*picked < items.size())

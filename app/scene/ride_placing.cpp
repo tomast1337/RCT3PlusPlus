@@ -308,6 +308,7 @@ namespace rct3::scene
         p.stations.clear();
         p.ghost_mesh = { };
         p.panel_item.clear();
+        p.picture.clear();
         return true;
     }
 
@@ -698,7 +699,7 @@ namespace rct3::scene
                 if (run.size() >= 2)
                 {
                     p.held_height = run.front().base_height;
-                    simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::PlaceScenery { .objects = run, .flatten = p.flatten });
+                    simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::PlaceScenery { .objects = run, .flatten = p.flatten, .picture = p.picture });
                 }
                 end_stroke();
                 p.ghost_mesh = { };
@@ -853,7 +854,7 @@ namespace rct3::scene
                     o.base_height = ground.height;
                     o.height_offset = 0;
                     if (fits(o))
-                        simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::PlaceScenery { .objects = { o }, .flatten = p.flatten });
+                        simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::PlaceScenery { .objects = { o }, .flatten = p.flatten, .picture = p.picture });
                 }
                 p.ghost_mesh = { };
                 return;
@@ -972,6 +973,8 @@ namespace rct3::scene
     void show_changed_looks(render::Device* device, park::ParkScene* scene, const ui::InterfaceAssets* assets)
     {
         simulation::actions::Changed& changed = scene->actions.changed;
+        if (!changed.painted_objects.empty())
+            scene->advert_boards.stale = true;
         for (const u64 id : changed.painted_objects)
             if (const auto o = std::ranges::find(scene->objects, id, &save::model::PlacedObject::id); o != scene->objects.end())
                 park::change_object(device, scene, save::model::PlacedObjectIndex { static_cast<usize>(o - scene->objects.begin()) }, [](save::model::PlacedObject&) { });
@@ -1244,7 +1247,7 @@ namespace rct3::scene
                     (void)load_object_model(scene, &p.models, assets, &hut);
                 }
                 if (!p.moving)
-                    simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::PlaceScenery { .objects = { *o }, .flatten = p.flatten });
+                    simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::PlaceScenery { .objects = { *o }, .flatten = p.flatten, .picture = p.picture });
                 else if (p.moving->value < scene->objects.size() && !scene->objects[p.moving->value].hidden)
                     simulation::actions::ask(&scene->actions, &scene->sim, simulation::actions::MoveScenery { .objects = { scene->objects[p.moving->value].id }, .to = { *o } });
                 else // Pulled down meanwhile

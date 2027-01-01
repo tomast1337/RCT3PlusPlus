@@ -136,6 +136,7 @@ namespace rct3::scene
     {
         const profiling::Scope zone("ObjectsChanged");
         scene->supports.stale = true;
+        scene->advert_boards.stale = true;
         wait_for_build(scene); // The build beside the frame reads the anchors written here
         profiling::section("Places", [&] { place_objects(scene); });
         const rct3::park::object::ObjectPlaces& places = scene->places;

@@ -90,6 +90,8 @@ namespace rct3::ui::screens::info
     inline constexpr i32 kSpeakerVolumeControl = 23;
     /// A choice: a loudspeaker's tune, 0 for none, k for ItemSetupFacts::music[k - 1].
     inline constexpr i32 kSpeakerMusicControl = 24;
+    /// Opens the custom image browser to pick a billboard's picture.
+    inline constexpr i32 kAdvertPictureControl = 25;
     inline constexpr i32 kMostWaveOn = 600;   ///< Chosen by eye
     inline constexpr i32 kWaveOnStep = 10;    ///< Chosen by eye
     inline constexpr i32 kMostWaveEvery = 30; ///< Chosen by eye: minutes

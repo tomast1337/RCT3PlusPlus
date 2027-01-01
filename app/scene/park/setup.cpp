@@ -2257,6 +2257,8 @@ namespace rct3::scene::park
         destroy_park_water(device, &scene->water);
         destroy_park_waterfalls(device, &scene->waterfalls);
         destroy_led_signs(device, &scene->led_signs);
+        destroy_advert_boards(device, &scene->advert_boards);
+        destroy_picture_browsing(device, &scene->picture_browsing);
         destroy_park_glow(device, &scene->glow);
         destroy_park_lens(device, &scene->lens);
         if (scene->small_world)

@@ -17,6 +17,7 @@
 #include "ui/screens/build/land.hpp"
 #include "ui/screens/build/paths.hpp"
 #include "ui/screens/build/picker.hpp"
+#include "ui/screens/build/pictures.hpp"
 #include "ui/screens/build/pools.hpp"
 #include "ui/screens/build/track.hpp"
 #include "ui/screens/career/map.hpp"
@@ -846,6 +847,19 @@ namespace rct3::ui::game_skins
         s.pack_filter = kPackBadge;
         s.pack_name = kPackName;
         s.style_help = kStyleFilterHelp;
+        return s;
+    }
+
+    /// The custom image browser in the game's frame, its billboards' icons as the build lists show them.
+    [[nodiscard]] inline screens::build::PictureBrowserStyle picture_browser_style(const Palette* p)
+    {
+        screens::build::PictureBrowserStyle s;
+        s.window = window_style(p);
+        s.signs = build_picker_style(p);
+        s.button_inset = kLozengeInset;
+        s.text_colour = p->text;
+        s.tile_colour = hex("#b4b4e6"); // Chosen by eye: the lavender behind the game's small copies
+        s.picked_colour = p->selection;
         return s;
     }
 

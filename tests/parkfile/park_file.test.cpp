@@ -478,6 +478,8 @@ TEST_CASE("a link to an entity of the wrong kind, an enumeration past its values
     const entt::entity other = park.guest({ 2, 0 });
     const auto members = std::vector<entt::entity> { leader, other };
     const entt::entity party = park.party(&members);
+    const entt::entity lone = park.guest({ 3, 0 });
+    const entt::entity stall = park.shop("Food", simulation::Product::Food, { 5, 0 }, 100);
     auto& r = park.world().registry;
     const auto good = parkfile::write_park_file(&park.world());
     const auto refused = [&](std::string_view tag) {
@@ -513,6 +515,21 @@ TEST_CASE("a link to an entity of the wrong kind, an enumeration past its values
     {
         r.remove<simulation::Wallet>(other);
         refused("VSTR");
+    }
+    SUBCASE("a stall that is no attraction")
+    {
+        r.remove<simulation::Attraction>(stall);
+        refused("SHOP");
+    }
+    SUBCASE("a walking guest without dice")
+    {
+        r.remove<simulation::Dice>(lone);
+        refused("STRD");
+    }
+    SUBCASE("a walking guest without an errand")
+    {
+        r.remove<simulation::Errand>(lone);
+        refused("STRD");
     }
     SUBCASE("a guest far off any park")
     {

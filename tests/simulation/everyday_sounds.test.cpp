@@ -165,3 +165,30 @@ TEST_CASE("a pool slide is heard as a train of swimmers sets off, and as one com
     CHECK(heard.shots.front().shot == EverydayShot::Breakdown);
     CHECK(heard.shots.front().at == glm::vec3 { 0, 2, 0 });
 }
+
+TEST_CASE("a stall's till rings once as each guest is served there, but not at a toilet or for staff")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 4, 0 });
+    auto& r = park.world().registry;
+    const auto drinks = park.shop("Drinks", Product::Drink, { 1, 0 }, 100);
+    const auto toilet = park.shop("Toilets", Product::Toilet, { 3, 0 }, 100);
+    const auto before = park.guest({ 1, 0 });
+    const auto buyer = park.guest({ 1, 0 });
+    const auto relieved = park.guest({ 3, 0 });
+    const auto handyman = park.staff(StaffRole::Handyman, { 1, 0 });
+    r.get<Errand>(before) = { .kind = ErrandKind::Buying, .target = drinks };
+    EverydayWatch watch;
+    EverydayHeard heard;
+    hear_everyday(&park.world(), &watch, &heard);
+    CHECK(heard.shots.empty());
+    r.get<Errand>(buyer) = { .kind = ErrandKind::Buying, .target = drinks };
+    r.get<Errand>(relieved) = { .kind = ErrandKind::Buying, .target = toilet };
+    r.get<Errand>(handyman) = { .kind = ErrandKind::Buying, .target = drinks };
+    hear_everyday(&park.world(), &watch, &heard);
+    REQUIRE(heard.shots.size() == 1);
+    CHECK(heard.shots.front().shot == EverydayShot::Sale);
+    CHECK(heard.shots.front().at == r.get<Pose>(buyer).position);
+    hear_everyday(&park.world(), &watch, &heard);
+    CHECK(count(&heard, EverydayShot::Sale) == 0);
+}

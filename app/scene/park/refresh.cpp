@@ -10,6 +10,7 @@
 #include "park/item_category.hpp"
 #include "park/object/models.hpp"
 #include "park/object/pick.hpp"
+#include "park/person/group_editing.hpp"
 #include "park/person/motions.hpp"
 #include "park/ride/cars.hpp"
 #include "park/ride/placement.hpp"
@@ -32,6 +33,7 @@
 #include "simulation/golf.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/import_park.hpp"
+#include "simulation/parties.hpp"
 #include "simulation/race.hpp"
 #include "simulation/ride_events.hpp"
 #include "simulation/ride_walks.hpp"
@@ -41,6 +43,7 @@
 #include "simulation/toys.hpp"
 #include "simulation/tuning.hpp"
 #include "simulation/vip.hpp"
+#include "strings/ascii.hpp"
 #include "strings/unicode.hpp"
 #include "ui/scale.hpp"
 #include "ui/screens/info/attraction.hpp"
@@ -1400,12 +1403,27 @@ namespace rct3::scene::park
                 const u8 celebrity = vip != nullptr ? vip->who : 0;
                 const auto type = vip != nullptr ? save::model::PersonType::Special : guard ? save::model::PersonType::SecurityGuard : static_cast<save::model::PersonType>(std::to_underlying(visitor.age)); // The same numbers
                 const save::model::Sex sex = visitor.female && vip == nullptr && !guard ? save::model::Sex::Female : save::model::Sex::Male;
-                // Clothes, then swimwear for the body and legs.
+                // One of the player's own groups wears what the player picked, where the install has it.
+                const rct3::park::person::GroupMember* designed = nullptr;
+                if (const auto* d = r.try_get<simulation::Designed>(e))
+                    if (const auto* groups = r.ctx().find<simulation::DesignedParties>(); groups != nullptr && d->group < groups->groups.size() && d->member < groups->groups[d->group].members.size())
+                        designed = &groups->groups[d->group].members[d->member];
+                // Clothes, then swimwear for the body and legs (the order of a group's parts).
                 std::array<const Outfit*, 5> worn { };
                 for (usize k = 0; k < worn.size(); ++k)
                 {
                     const bool swim = k >= 3;
                     const usize section = swim ? k - 2 : k;
+                    if (designed != nullptr)
+                    {
+                        const std::string_view symbol = rct3::park::person::member_part(designed, static_cast<rct3::park::person::GroupSection>(k));
+                        const auto known = std::ranges::find_if(scene->people.part_groups, [&](const save::model::PartGroup& g) { return strings::equals_ignoring_case(g.symbol, symbol); });
+                        if (const auto picked = known != scene->people.part_groups.end() ? std::ranges::find(scene->wardrobe, known->id, &Outfit::id) : scene->wardrobe.end(); picked != scene->wardrobe.end() && picked->section == section && picked->swim == swim)
+                        {
+                            worn[k] = &*picked;
+                            continue;
+                        }
+                    }
                     std::vector<const Outfit*> fits;
                     for (const Outfit& o : scene->wardrobe)
                         if (o.type == type && o.sex == sex && o.vip == celebrity && o.section == section && o.swim == swim)
@@ -1423,6 +1441,7 @@ namespace rct3::scene::park
                 kept.person.type = type;
                 kept.person.sub_type = vip != nullptr ? celebrity : std::to_underlying(sex);
                 kept.person.name = !visitor.name.empty() ? visitor.name : std::format("{} {}", guard ? "Bodyguard" : "Guest", scene->people.guests.size());
+                kept.is_avatar = visitor.avatar;
                 save::model::Appearance& a = kept.person.appearance;
                 a.head = { worn[0]->id };
                 a.body = { worn[1]->id };
@@ -1438,6 +1457,14 @@ namespace rct3::scene::park
                 look.legs = worn[2]->set;
                 for (usize i = 0; i < look.colours.size(); ++i)
                     look.colours[i] = a.palettes[i] = static_cast<u8>(random::below(&scene->looks, kColourCells));
+                if (designed != nullptr)
+                {
+                    for (usize i = 0; i < a.palettes.size(); ++i)
+                        a.palettes[i] = static_cast<u8>(std::clamp(rct3::park::person::member_colour(designed, static_cast<rct3::park::person::GroupColour>(i)), 0, kColourCells - 1));
+                    std::copy_n(a.palettes.begin(), look.colours.size(), look.colours.begin());
+                    // Their names set off name cheats as a guest renamed so does.
+                    scene->named_arrivals.push_back(scene->shown_people.size() - 1);
+                }
                 shown.pose.motion = rct3::park::person::motion::kWalk;
             }
             // Keepers hired with animal houses since, and lifeguards come with lifeguard chairs, in their jobs' clothes.

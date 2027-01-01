@@ -334,7 +334,8 @@ namespace rct3::simulation
     void start_walking(SimWorld* world, entt::entity guest, NodeId at);
 
     /// Brings a whole party in on path node `at`, of a kind the park's mix picks, as the gate does: a lone guest
-    /// or a party, each walking with nothing to do yet. Returns its members, the leader first.
+    /// or a party, each walking with nothing to do yet; while one of the player's DesignedParties is away, that one
+    /// instead, with their names, marked Designed. Returns its members, the leader first.
     std::vector<entt::entity> admit_party(SimWorld* world, random::RandomState* dice, NodeId at);
 
     /// One guest of a party coming in.

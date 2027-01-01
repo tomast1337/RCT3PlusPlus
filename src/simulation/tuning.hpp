@@ -347,6 +347,12 @@ namespace rct3::simulation::tuning
         TasteBand middle { { 0.1f }, { 0.7f } };  ///< Couples, adults on their own and in parties
         TasteBand gentle { { 0.0f }, { 0.45f } }; ///< Families and day trips
         units::Share taste_spread { 0.1f };
+        /// Of the player's groups by the ride intensity each member picked, gentle to crazy: as the original's saves
+        /// keep the taste of the player's guests (on the 0..10 scale, a tenth here).
+        std::array<TasteBand, 4> designed { { { { 0.0f }, { 0.5f } }, { { 0.1f }, { 0.8f } }, { { 0.4f }, { 1.0f } }, { { 0.6f }, { 1.0f } } } };
+        // shortcut: the original brings a group of 33 in whole and none larger was tried; this caps a shared file of
+        // thousands so it cannot flood the park in one go. Raise it if players bring bigger groups that should come whole.
+        usize most_designed = 64; ///< Of a group the player made, those who come: the leader and the first others
     };
 
     /// Guests going home; how often for a long stay, a bad mood or tiredness is data (simulation/guest_moods.hpp).

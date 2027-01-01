@@ -20,6 +20,7 @@
 
 #include <filesystem>
 #include <optional>
+#include <vector>
 
 namespace rct3::scene
 {
@@ -43,6 +44,10 @@ namespace rct3::scene
         u32 target_height = 0;
         f32 clock = 0; ///< Seconds the picture has turned
     };
+
+    /// The groups, ours first, then those of the game's folder that none of ours shadows by name; a park's guests come
+    /// from them too.
+    [[nodiscard]] std::vector<ui::screens::front::DesignerGroup> read_designer_groups(const std::optional<config::UserData>* data, const std::optional<std::filesystem::path>* game_saves);
 
     /// Fills a designer `opened` anew, saves and deletes the groups it says, and moves the picture on.
     void update_peep_designer_view(PeepDesignerView* view, std::optional<ui::screens::front::PeepDesigner&> designer, usize opened, const config::game::GameInstall* install, units::Seconds elapsed);

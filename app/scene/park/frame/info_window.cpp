@@ -494,6 +494,9 @@ namespace rct3::scene::park::frame
             if (change_person(scene, asked->first, &rename))
                 name_cheats(scene, assets, options, asked->first, asked->second);
         }
+        for (const usize arrived : std::exchange(scene->named_arrivals, { }))
+            if (arrived < scene->shown_people.size() && !scene->shown_people[arrived].staff && scene->shown_people[arrived].saved < scene->people.guests.size())
+                name_cheats(scene, assets, options, arrived, strings::to_utf16(scene->people.guests[scene->shown_people[arrived].saved].person.name));
         if (const auto asked = std::exchange(scene->info_requested, std::nullopt); asked && info)
             open_info(scene, &*info, *asked, assets, options);
         if (const auto asked = std::exchange(scene->person_requested, std::nullopt); asked && info && *asked < scene->shown_people.size())

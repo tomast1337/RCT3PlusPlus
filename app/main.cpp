@@ -78,6 +78,7 @@
 #include "scene/park/scene.hpp"
 #include "scene/park/setup.hpp"
 #include "scene/park/sounds.hpp"
+#include "scene/peep_designer_view.hpp"
 #include "scene/script_host.hpp"
 #include "scene/startup_screen.hpp"
 #include "scene/ui_demo.hpp"
@@ -86,6 +87,7 @@
 #include "simulation/game_speed.hpp"
 #include "simulation/guest_moods.hpp"
 #include "simulation/park/messages.hpp"
+#include "simulation/parties.hpp"
 #include "simulation/ratings.hpp"
 #include "simulation/slide_tuning.hpp"
 #include "simulation/systems.hpp"
@@ -1262,6 +1264,12 @@ int main(int argc, char** argv)
                 park->saves.data = front->saves.data;
                 park->saves.game_saves = front->saves.game_saves;
             }
+            // The player's own groups of guests come to every park, read as it loads.
+            // shortcut: a group saved in the designer while a park is open comes from the next park loaded.
+            rct3::simulation::DesignedParties designed;
+            for (rct3::ui::screens::front::DesignerGroup& g : rct3::scene::read_designer_groups(&park->saves.data, &park->saves.game_saves))
+                designed.groups.push_back(std::move(g.file));
+            park->sim.registry.ctx().insert_or_assign(std::move(designed));
             park->game = park_game;
             // A sandbox offers everything, whatever its file says.
             if (park_game.sandbox)

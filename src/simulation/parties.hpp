@@ -5,6 +5,7 @@
 #pragma once
 
 #include "core/types.hpp"
+#include "park/person/group_file.hpp"
 #include "profiling/profiler.hpp"
 #include "simulation/entt.hpp"
 #include "simulation/path_network.hpp"
@@ -21,9 +22,8 @@ namespace rct3::simulation
 
     struct SimWorld;
 
-    /// The kinds of party that come in at the gate. Children only ever come with an adult.
-    // shortcut: no party of the player's own made guests (custom peeps), as players cannot make guests yet;
-    // add a kind here when they can.
+    /// The kinds of party that come in at the gate. Children only ever come with an adult. The groups the player
+    /// made (DesignedParties) come besides these.
     enum class PartyKind : u8
     {
         LoneTeen,
@@ -63,6 +63,21 @@ namespace rct3::simulation
         u32 huddle = 0;                        ///< Ticks left standing together in a ring, chatting (once all are back, too)
         std::optional<NodeId> gather { };      ///< The tile it waits on for those still busy, none of another party's
         std::vector<entt::entity> away { };    ///< Members out of it for now (held up, falling, thrown, sliding), back on landing
+    };
+
+    /// The groups the player made in the peep designer, in the registry's context. While any is away, the party that
+    /// comes at the gate is the first of them away, in their order, with its members' names and looks, led by its
+    /// leader; while any of it is in the park it does not come again.
+    struct DesignedParties
+    {
+        std::vector<rct3::park::person::GuestGroupFile> groups { };
+    };
+
+    /// A guest of one of the DesignedParties: which group, and which of its members.
+    struct Designed
+    {
+        u16 group = 0;
+        u16 member = 0;
     };
 
     struct Member

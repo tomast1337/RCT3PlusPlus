@@ -68,6 +68,11 @@ namespace rct3::scene
                 const std::string name = path.filename().string();
                 if (std::ranges::any_of(*into, [&](const DesignerGroup& g) { return strings::equals_ignoring_case(g.file_name, name); }))
                     continue; // One of ours by the same name stands in for the game's
+                if (fs::file_size(path, error) > person::kMostGroupFileBytes)
+                {
+                    logging::logger("ui").warning("peep designer: {}: {}", path.string(), person::to_string(person::GroupFileError::TooBig));
+                    continue;
+                }
                 std::ifstream in(path, std::ios::binary);
                 const std::vector<char> chars { std::istreambuf_iterator<char>(in), { } };
                 auto group = person::read_group(std::as_bytes(std::span(chars)));
@@ -76,6 +81,8 @@ namespace rct3::scene
                     logging::logger("ui").warning("peep designer: {}: {}", path.string(), person::to_string(group.error()));
                     continue;
                 }
+                if (group->dropped > 0)
+                    logging::logger("ui").warning("peep designer: {}: {} members past the first {} left out", path.string(), group->dropped, person::kMostGroupMembers);
                 into->push_back({ .file = std::move(*group), .file_name = name, .game_file = game_file });
             }
         }
@@ -117,6 +124,22 @@ namespace rct3::scene
 
     } // namespace
 
+    std::vector<DesignerGroup> read_designer_groups(const std::optional<config::UserData>* data, const std::optional<fs::path>* game_saves)
+    {
+        std::vector<DesignerGroup> groups;
+        if (*data)
+        {
+            const fs::path ours = (*data)->folder(config::UserFolder::Guests);
+            read_groups(&ours, false, &groups);
+        }
+        if (const auto name = config::game::game_saves_folder(config::UserFolder::Guests); *game_saves && name)
+        {
+            const fs::path theirs = **game_saves / *name;
+            read_groups(&theirs, true, &groups);
+        }
+        return groups;
+    }
+
     void update_peep_designer_view(PeepDesignerView* view, std::optional<ui::screens::front::PeepDesigner&> designer, usize opened, const config::game::GameInstall* install, units::Seconds elapsed)
     {
         view->clock += elapsed.value;
@@ -128,15 +151,7 @@ namespace rct3::scene
         if (view->opened != opened)
         {
             view->opened = opened;
-            std::vector<DesignerGroup> groups;
-            if (const auto ours = our_folder(view))
-                read_groups(&*ours, false, &groups);
-            if (const auto name = config::game::game_saves_folder(config::UserFolder::Guests); view->game_saves && name)
-            {
-                const fs::path theirs = *view->game_saves / *name;
-                read_groups(&theirs, true, &groups);
-            }
-            designer->set_groups(std::move(groups), read_wardrobe(install));
+            designer->set_groups(read_designer_groups(&view->data, &view->game_saves), read_wardrobe(install));
         }
 
         // 2. Saving, into our folder only; a group from the game's is saved there under its own file name.

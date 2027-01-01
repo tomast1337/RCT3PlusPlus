@@ -3,6 +3,7 @@
 
 #include "core/types.hpp"
 #include "math/portable.hpp"
+#include "park/person/group_editing.hpp"
 #include "profiling/profiler.hpp"
 #include "simulation/animals.hpp"
 #include "simulation/coaster.hpp"
@@ -641,6 +642,48 @@ namespace rct3::simulation
     std::vector<entt::entity> admit_party(SimWorld* world, random::RandomState* dice, NodeId at)
     {
         entt::registry& r = world->registry;
+        // 1. While one of the player's own groups is away it comes in place of strangers, the first in their order,
+        // the leader first.
+        if (const auto* designed = r.ctx().find<DesignedParties>(); designed != nullptr && !designed->groups.empty())
+        {
+            std::vector<bool> in(std::min<usize>(designed->groups.size(), usize { std::numeric_limits<u16>::max() } + 1));
+            for (const auto [e, d] : r.view<const Designed>(entt::exclude<Left>).each())
+                if (d.group < in.size())
+                    in[d.group] = true;
+            usize g = 0;
+            while (g < in.size() && (in[g] || designed->groups[g].members.empty()))
+                ++g;
+            if (g < in.size())
+            {
+                const rct3::park::person::GuestGroupFile& group = designed->groups[g];
+                const auto leader = static_cast<usize>(std::clamp<i32>(group.leader, 0, static_cast<i32>(group.members.size()) - 1));
+                std::vector<usize> order { leader };
+                for (usize m = 0; m < group.members.size() && order.size() < kTuning.parties.most_designed; ++m)
+                    if (m != leader)
+                        order.push_back(m);
+                std::vector<Newcomer> who;
+                for (const usize m : order)
+                {
+                    const auto kind = std::to_underlying(rct3::park::person::member_kind(&group.members[m]).value_or(rct3::park::person::PersonKind::AdultMale));
+                    who.push_back({ static_cast<AgeGroup>(kind / 2), kind % 2 == 1 });
+                }
+                std::vector<entt::entity> members = admit_guests(world, dice, at, who, &kTuning.parties.middle);
+                for (usize k = 0; k < members.size(); ++k)
+                {
+                    const rct3::park::person::GroupMember& m = group.members[order[k]];
+                    auto& visitor = r.get<Visitor>(members[k]);
+                    visitor.name = m.name;
+                    visitor.avatar = true;
+                    const tuning::TasteBand& band = kTuning.parties.designed[static_cast<usize>(std::clamp(m.ride_intensity, 0, 3))];
+                    auto& taste = r.get<Taste>(members[k]);
+                    taste.least = band.least;
+                    taste.most = band.most;
+                    r.emplace<Designed>(members[k], static_cast<u16>(g), static_cast<u16>(order[k]));
+                }
+                return members;
+            }
+        }
+        // 2. Otherwise a party of the park's mix.
         const auto weights = party_weights(world, is_night(time_of_day(&r)));
         f64 roll = random::unit(dice) * std::reduce(weights.begin(), weights.end());
         usize pick = 0;

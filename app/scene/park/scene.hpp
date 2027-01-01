@@ -830,6 +830,7 @@ namespace rct3::scene::park
         f32 ride_pull = 0;                    ///< How far the wheel has pulled the view back off its mount, in notches
         /// Of a person in `shown_people`, a new name asked by a script, given as the name box gives one.
         std::optional<std::pair<usize, std::u16string>> rename_requested;
+        std::vector<usize> named_arrivals;                                           ///< Shown people of the player's own groups come in since, whose names may be cheats
         std::optional<usize> person_requested;                                       ///< Of a person in `shown_people`, their window asked by a script
         DeveloperEditor editor;                                                      ///< The developer windows' guest and park editor
         std::optional<u64> prop_requested;                                           ///< Of a placed object, by id, its window asked by a script

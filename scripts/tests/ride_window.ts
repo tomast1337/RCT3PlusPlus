@@ -124,7 +124,8 @@ expect(
     ages.some((a) => (a.includes("#") ? age.includes(a.replace("#", "").trim()) : age === a)),
     `an age, not "${age}"`,
 );
-expect(/^[0-9]+$/.test(value("AttractionCustomersDialogLabel_FavouriteRide")), "a count of favourites");
+// The guests whose favourite it is, in the game's words for a count of guests.
+expect(/^[0-9]+ \S/.test(value("AttractionCustomersDialogLabel_FavouriteRide")), "a count of favourites in words");
 await screenshot("coaster_customers_checked");
 // Running, the details and finances pages follow the park without being opened again: the projected income moves
 // with the hour however the ride fares (it may break down and take no one).

@@ -10,9 +10,11 @@
 
 #include "simulation/animals.hpp"
 #include "simulation/components.hpp"
+#include "simulation/galleries.hpp"
 #include "simulation/guests.hpp"
 #include "simulation/parties.hpp"
 #include "simulation/rides.hpp"
+#include "simulation/stalls.hpp"
 #include "simulation/swimming.hpp"
 #include "simulation/toys.hpp"
 #include "simulation/wild_birds.hpp"
@@ -43,9 +45,15 @@ namespace rct3::parkfile::detail
     template<typename T> inline constexpr AlsoHas<> kComesWith { };
 
     template<> inline constexpr AlsoHas<simulation::Attraction> kComesWith<simulation::CycleRide> { };
+    template<> inline constexpr AlsoHas<simulation::Attraction> kComesWith<simulation::Shop> { };
+    template<> inline constexpr AlsoHas<simulation::Attraction> kComesWith<simulation::Gallery> { };
+    template<> inline constexpr AlsoHas<simulation::Attraction> kComesWith<simulation::PoolDoor> { };
     // A guest, and an inspector who swims, whom the park takes for a guest while they do.
     template<> inline constexpr AlsoHas<simulation::Pose, simulation::Needs, simulation::Mood, simulation::Wallet> kComesWith<simulation::Visitor> { };
     template<> inline constexpr AlsoHas<simulation::Pose, simulation::Mood, simulation::Wallet> kComesWith<simulation::Needs> { };
+    // Whoever walks: errand and step go together, with the dice their choices are rolled on.
+    template<> inline constexpr AlsoHas<simulation::Stride, simulation::Dice, simulation::Pose> kComesWith<simulation::Errand> { };
+    template<> inline constexpr AlsoHas<simulation::Errand, simulation::Dice, simulation::Pose> kComesWith<simulation::Stride> { };
 
     /// Every entity member `M` names must have the component whose member `Back` names, in turn, the entity whose
     /// value holds `M`, so none is not one: a party's leader and members are each a member of that party.

@@ -215,8 +215,8 @@ namespace rct3::simulation
                     if (!walking(errand.kind) || stride.from.value >= paths.nodes().size() || stride.to.value >= paths.nodes().size())
                         continue;
                     // 1. Every so often, once the park has run a while, a guest takes in what is round them, walking or
-                    // stopped, unless taken up with a show: plenty of scenery, or else a tidy, unspoilt path. Each at
-                    // their own moment, by who they are.
+                    // stopped, unless taken up with a show: sick or litter on the path, or else plenty of scenery, or else
+                    // a tidy, unspoilt path. Each at their own moment, by who they are.
                     const f32 look = kTuning.surroundings.look.value;
                     constexpr u32 kPhases = 101; ///< Moments of the interval their looks are spread over, by id
                     const f32 phase = static_cast<f32>(entt::to_integral(g) % kPhases) / kPhases * look;
@@ -226,7 +226,14 @@ namespace rct3::simulation
                         const auto* near = r.ctx().find<SceneryNear>();
                         const bool clean = litter_on(here) == 0 && std::ranges::none_of(paths.nodes()[here.value].next, [&](std::optional<NodeId> m) { return m && litter_on(*m) > 0; });
                         const bool whole = std::ranges::none_of(items(here), [&](entt::entity i) { return r.get<PathItem>(i).broken; });
-                        if (near != nullptr && here.value < near->by_node.size() && near->by_node[here.value] >= kTuning.surroundings.great)
+                        const auto dirt = litter_at.find(here);
+                        const bool sick = dirt != litter_at.end() && std::ranges::any_of(dirt->second, [&](entt::entity l) { return r.get<Litter>(l).vomit; });
+                        if (sick || litter_on(here) >= kTuning.litter.dirty_path)
+                        {
+                            think(&r, g, sick ? ThoughtKind::Vomit : ThoughtKind::Litter, entt::null, now);
+                            mood.happiness.value = clamp01(mood.happiness.value - kTuning.surroundings.dirt_gloom.value);
+                        }
+                        else if (near != nullptr && here.value < near->by_node.size() && near->by_node[here.value] >= kTuning.surroundings.great)
                         {
                             think(&r, g, ThoughtKind::GreatScenery, entt::null, now);
                             mood.happiness.value = clamp01(mood.happiness.value + kTuning.surroundings.great_cheer.value);
@@ -375,7 +382,6 @@ namespace rct3::simulation
                         about(ThoughtKind::Tired, mood.energy.value < world->moods.tired.value);
                         about(mood.nausea.value >= kTuning.sickness.sick.value ? ThoughtKind::VerySick : ThoughtKind::Sick, mood.nausea.value >= kTuning.needs.want.value);
                         about(ThoughtKind::Broke, r.get<Wallet>(g).cash.value < kTuning.facilities.low_cash.value);
-                        about(ThoughtKind::Litter, litter_on(stride.from) >= kTuning.litter.dirty_path);
                         about(ThoughtKind::Raining, weather.rain && !r.all_of<Umbrella>(g));
                         about(ThoughtKind::Soaked, mood.wet.value >= kTuning.needs.want.value);
                         // Burning in the sun, they say they need some shade: the fifth of the six ways to say it being hot.
@@ -391,8 +397,6 @@ namespace rct3::simulation
                         about(ThoughtKind::NoPools, swim && !pool_open);
                         about(ThoughtKind::TooColdForPools, swim && pool_open && needs.swim.value < swim_wish_needed(weather.temperature.value));
                         about(ThoughtKind::Vandalism, std::ranges::any_of(items(stride.from), [&](entt::entity i) { return r.get<PathItem>(i).broken; }));
-                        const auto here = litter_at.find(stride.from);
-                        about(ThoughtKind::Vomit, here != litter_at.end() && std::ranges::any_of(here->second, [&](entt::entity l) { return r.get<Litter>(l).vomit; }));
                         // Within earshot of a loudspeaker a guest may like its music, once in a while whichever it is.
                         // shortcut: a speaker switched on pleases whatever it plays, even no tune; upgrade when guests
                         // have a taste in music.
@@ -537,15 +541,11 @@ namespace rct3::simulation
                         }
                     }
 
-                    // 7. The path under them: dirt, sick and broken things gloom them, and a sick one may be sick there.
+                    // 7. The path under them: sick makes them queasy, broken things gloom them, and a sick one may be sick
+                    // there. Dirt and sick take their happiness only as they look round (1.).
                     const NodeId at = stride.progress.value < 0.5f ? stride.from : stride.to;
-                    if (litter_on(at) >= kTuning.litter.dirty_path)
-                        mood.happiness.value = clamp01(mood.happiness.value - kTuning.litter.dirt_gloom.value * dt);
                     if (const auto here = litter_at.find(at); here != litter_at.end() && std::ranges::any_of(here->second, [&](entt::entity l) { return r.get<Litter>(l).vomit; }))
-                    {
-                        mood.happiness.value = clamp01(mood.happiness.value - kTuning.sickness.vomit_gloom.value * dt);
                         mood.nausea.value = clamp01(mood.nausea.value + kTuning.sickness.queasy.value * dt);
-                    }
                     if (mood.nausea.value >= kTuning.sickness.sick.value && random::chance(&dice.state, kTuning.sickness.sick_walking.value * dt))
                     {
                         litter_at[at].push_back(be_sick(&r, g, at));

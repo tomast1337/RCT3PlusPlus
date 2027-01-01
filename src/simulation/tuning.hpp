@@ -236,10 +236,9 @@ namespace rct3::simulation::tuning
         units::Share sick { 0.8f };                                ///< Nausea past which a guest may be sick
         units::Chance sick_after_ride { 0.3 };                     ///< Of it, getting off a ride
         units::Frequency sick_walking = units::Frequency::every({ 120 });
-        units::Share relief { 0.25f };                                  ///< Nausea gone with it
-        units::PerSecond vomit_gloom = units::PerSecond::over({ 300 }); ///< Happiness lost beside vomit
-        units::Share tolerance_per_saved_level { 0.25f };               ///< Saves keep one of four stomach tolerances; each is this much more
-        units::PerSecond queasy = units::PerSecond::over({ 600 });      ///< Nausea gained beside it
+        units::Share relief { 0.25f };                             ///< Nausea gone with it
+        units::Share tolerance_per_saved_level { 0.25f };          ///< Saves keep one of four stomach tolerances; each is this much more
+        units::PerSecond queasy = units::PerSecond::over({ 600 }); ///< Nausea gained beside it
     };
 
     /// Rain, heat and cold on guests.
@@ -378,9 +377,8 @@ namespace rct3::simulation::tuning
     /// Litter and bins. How guests keep and drop their empties is data (simulation/guest_moods.hpp).
     struct Litter
     {
-        usize dirty_path = 3;                                          ///< Pieces of litter on a tile that make guests on it glum
-        units::PerSecond dirt_gloom = units::PerSecond::over({ 900 }); ///< Happiness lost on a dirty path
-        units::Seconds old { 240 };                                    ///< Litter lying this long counts against the park's rating: 240 calendar units, as the fit below took it
+        usize dirty_path = 3;       ///< Pieces of litter on a tile that make guests looking round on it think the path dirty
+        units::Seconds old { 240 }; ///< Litter lying this long counts against the park's rating: 240 calendar units, as the fit below took it
     };
 
     /// Vandals and guards.
@@ -813,6 +811,7 @@ namespace rct3::simulation::tuning
         units::Share great_cheer { 0.16f };     ///< Fitted to saves: happiness still to come to guests whose newest thought this is, under 4 s old
         units::Share tidy_cheer { 0.08f };      ///< Fitted to saves: happiness from thinking the park tidy, as great_cheer
         units::Share wish_gloom { 0.095f };     ///< Fitted to saves, as great_cheer: happiness lost by wishing the park had more rides
+        units::Share dirt_gloom { 0.19f };      ///< Fitted to saves, as great_cheer: happiness lost by thinking the path has litter or sick on it
         units::Chance stop { 0.02 };            ///< Chosen by eye: of stopping to watch an effect or animatronic passed; most walk on
         units::Chance glance { 0.5 };           ///< Chosen by eye: of turning to look at jumping fountains passed
         units::Chance fountain_thought { 0.4 }; ///< Chosen by eye: of liking them, of those who look

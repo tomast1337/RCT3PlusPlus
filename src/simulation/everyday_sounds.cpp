@@ -71,25 +71,8 @@ namespace rct3::simulation
             shot(watch->broken.contains(e), EverydayShot::Breakdown, attraction.entrance ? world->paths.centre(*attraction.entrance) : track_point(&fleet->trains.front(), fleet->trains.front().at));
         }
 
-        // 3. Pool slides: a train of swimmers setting off, one climbed on foot gone over its top, and either coming
-        // down into the water off its end.
-        for (const auto [e, fleet] : r.view<const Trains>().each())
-            for (usize k = 0; k < fleet.trains.size() && k < fleet.riders.size(); ++k)
-                if (const Coaster& train = fleet.trains[k]; train.running && !fleet.riders[k].empty() && r.all_of<Swimmer>(fleet.riders[k].front()))
-                {
-                    const std::pair key { e, k };
-                    now.sliding.insert(key);
-                    shot(watch->sliding.contains(key), EverydayShot::SlideDown, track_point(&train, train.at));
-                }
-        for (const auto [e, climbing, pose] : r.view<const Climbing, const Pose>().each())
-        {
-            const auto* slide = r.valid(climbing.slide) ? r.try_get<ClimbSlide>(climbing.slide) : nullptr;
-            if (slide == nullptr || climbing.way >= slide->ways.size() || climbing.along < slide->ways[climbing.way].top)
-                continue;
-            const std::pair key { e, usize { 0 } };
-            now.sliding.insert(key);
-            shot(watch->sliding.contains(key), EverydayShot::SlideDown, pose.position);
-        }
+        // 3. A pool slide's rider coming down into the water off its end; a slide's running water is its train's
+        // running loop, heard with the rest of the trains.
         for (const auto [e, dropped] : r.view<const Dropped>().each())
             if (dropped.slide != entt::null && dropped.pool != entt::null)
                 now.splashing_down.insert(e);

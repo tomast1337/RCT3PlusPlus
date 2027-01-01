@@ -426,7 +426,7 @@ declare namespace park {
     }[];
     /** Breaks every bench, bin and sign at once, as vandals would; how many it broke. */
     function breakPathItems(): number;
-    /** The park's everyday sounds since it opened, by kind ("surprise", "bench", "breakdown", "slide", "splash", "till",
+    /** The park's everyday sounds since it opened, by kind ("surprise", "bench", "breakdown", "splash", "till",
      *  and "shower", "spa" and "whirlpool" for each time one starts to be heard), heard near or not; empty without
      *  --audio. */
     function sounds(): Record<string, number>;

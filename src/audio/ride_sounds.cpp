@@ -37,8 +37,10 @@ namespace rct3::audio
         // By a word in the ride's folder name; the first match wins, so the narrower words come first.
         // shortcut: the ride's data does not say which set it uses (none found yet), so it is told by its
         // folder's name; upgrade when the link from a ride to its set is found in its files.
-        constexpr std::array<std::pair<std::string_view, TrackSoundSet>, 17> kByFolder { {
+        constexpr std::array<std::pair<std::string_view, TrackSoundSet>, 19> kByFolder { {
             { "Mono", TrackSoundSet::None }, // Monorails glide
+            { "BodySlide", TrackSoundSet::PoolSlide },
+            { "RingSlide", TrackSoundSet::PoolSlide },
             { "ElephantTransport", TrackSoundSet::ElephantTransport },
             { "SafariT", TrackSoundSet::SafariTransport },
             { "PaddleSteamer", TrackSoundSet::PaddleSteamer },
@@ -66,7 +68,7 @@ namespace rct3::audio
 
     std::string_view file_of(TrackSoundSet set)
     {
-        constexpr std::array<std::string_view, kTrackSoundSets> kFiles { "", "Steel", "Wood", "Inverted", "Water", "GoKart", "HopOnTram", "AirBoat", "PaddleSteamer", "SafariTransport", "ElephantTransport" };
+        constexpr std::array<std::string_view, kTrackSoundSets> kFiles { "", "Steel", "Wood", "Inverted", "Water", "GoKart", "HopOnTram", "AirBoat", "PaddleSteamer", "SafariTransport", "ElephantTransport", "Water" };
         return kFiles[static_cast<usize>(set)];
     }
 
@@ -74,6 +76,11 @@ namespace rct3::audio
     {
         constexpr std::array<std::string_view, kTrackSounds> kNames { "Slow", "Med", "Fast", "Chain", "Start", "Stop", "WaterSplash", "WaterPlume" };
         return kNames[static_cast<usize>(sound)];
+    }
+
+    bool plays(TrackSoundSet set, TrackSound sound)
+    {
+        return set != TrackSoundSet::PoolSlide || sound == TrackSound::Slow || sound == TrackSound::Med || sound == TrackSound::Fast;
     }
 
     TrackSoundSet track_sound_set(std::string_view overlay)

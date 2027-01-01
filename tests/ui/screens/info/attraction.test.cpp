@@ -726,6 +726,8 @@ TEST_CASE("a running ride shows its riders an hour, the wait its queue now has a
     s.add("AttractionCustomersDialogLabel_Customers", u"Per hour");
     s.add("AttractionCustomersDialogLabel_QueueTime", u"Queue");
     s.add("AttractionVehicleDialogLabelCapacity", u"Seats");
+    s.add("ZeroMinutes", u"# mins");
+    s.add("ManyMinutes", u"# minutes");
     save::model::Ride ride;
     ride.kind = save::model::RideKind::Tracked;
     ride.stations.emplace_back().queue_time = { 600 }; // What the save kept, shown till the ride's rate is measured
@@ -736,7 +738,7 @@ TEST_CASE("a running ride shows its riders an hour, the wait its queue now has a
     const InfoUnits info_units;
     const InfoPage people = attraction_page(AttractionTab::Customers, &f, &s, &info_units);
     CHECK(value(people, u"Per hour") == u"720");
-    CHECK(value(people, u"Queue") == u"5:00"); // 60 in line at 12 a minute
+    CHECK(value(people, u"Queue") == u"5 minutes"); // 60 in line at 12 a minute, in whole minutes
     s.add("AttractionVehicleDialogLabelPassengersPerRide", u"%NUMBER% a go");
     CHECK(value(attraction_page(AttractionTab::Vehicles, &f, &s, &info_units), u"Seats") == u"24 a go");
     ride.seats = { { .car = 0, .seat = 0 }, { .car = 0, .seat = 1 }, { .car = 1, .seat = 0 } };
@@ -754,15 +756,15 @@ TEST_CASE("a running ride shows its riders an hour, the wait its queue now has a
     }
 
     f.flow->per_hour = 0; // Not yet measured: the wait the park was saved with, and none without one
-    CHECK(value(attraction_page(AttractionTab::Customers, &f, &s, &info_units), u"Queue") == u"10:00");
+    CHECK(value(attraction_page(AttractionTab::Customers, &f, &s, &info_units), u"Queue") == u"10 minutes");
     ride.stations.front().queue_time = { };
     CHECK(value(attraction_page(AttractionTab::Customers, &f, &s, &info_units), u"Queue") == kMissingValue);
     // Its goes not yet measured, what it takes tells the wait instead.
     f.takings = Takings { .customers_per_hour = 720 };
-    CHECK(value(attraction_page(AttractionTab::Customers, &f, &s, &info_units), u"Queue") == u"5:00");
+    CHECK(value(attraction_page(AttractionTab::Customers, &f, &s, &info_units), u"Queue") == u"5 minutes");
     f.takings.reset();
     f.flow->queued = 0;
-    CHECK(value(attraction_page(AttractionTab::Customers, &f, &s, &info_units), u"Queue") == u"0:00");
+    CHECK(value(attraction_page(AttractionTab::Customers, &f, &s, &info_units), u"Queue") == u"0 mins");
 }
 
 TEST_CASE("a running attraction's finances and customers follow what it takes, its age and the guests' favourites")
@@ -777,6 +779,10 @@ TEST_CASE("a running attraction's finances and customers follow what it takes, i
     s.add("AttractionCustomersDialogLabel_TotalCustomers", u"All riders");
     s.add("AttractionCustomersDialogLabel_AgeYears", u"Built");
     s.add("AttractionCustomersDialogLabel_FavouriteRide", u"Favourite of");
+    s.add("AttractionCustomersDialogLabel_Popularity", u"Liked");
+    s.add("AttractionCustomersDialogLabel_Satisfaction", u"Pleased");
+    s.add("AttractionCustomersDialogLabel_QueueTime", u"Queue");
+    s.add("TwoGuests", u"# guests");
     s.add("ZeroYearsAgo", u"This year");
     s.add("OneYearAgo", u"# year ago");
     s.add("ManyYearsAgo", u"# years ago");
@@ -817,7 +823,15 @@ TEST_CASE("a running attraction's finances and customers follow what it takes, i
     CHECK_FALSE(std::ranges::contains(page.lines, std::u16string(u"Inspection"), &InfoLine::label));
     page = attraction_page(AttractionTab::Customers, &f, &s, &units);
     CHECK(value(page, u"Built") == kMissingValue);
-    CHECK(value(page, u"Favourite of") == u"2");
+    CHECK(value(page, u"Favourite of") == u"2 guests");
+    // One line each, in the game's order.
+    {
+        std::vector<std::u16string> labels;
+        for (const InfoLine& l : page.lines)
+            labels.push_back(l.label);
+        CHECK(labels == std::vector<std::u16string> { u"Riders", u"Liked", u"Pleased", u"Queue", u"All riders", u"Favourite of", u"Built" });
+        CHECK(std::ranges::none_of(page.lines, &InfoLine::half));
+    }
 
     // Running: what it took since loaded adds to the totals, and the hour's rates fill the projections.
     f.flow = RideFlow { .per_hour = 360 };
@@ -843,6 +857,15 @@ TEST_CASE("a running attraction's finances and customers follow what it takes, i
     AttractionFacts shop { &stall.base, nullptr, &stall };
     shop.takings = Takings { .customers_per_hour = 41.6f };
     CHECK(value(attraction_page(AttractionTab::Customers, &shop, &s, &units), u"Riders") == u"42 an hour");
+    {
+        // With no queue, two lines' gap where a ride's wait would be.
+        const InfoPage sold = attraction_page(AttractionTab::Customers, &shop, &s, &units);
+        REQUIRE(sold.lines.size() >= 6);
+        CHECK(sold.lines[2].label == u"Pleased");
+        CHECK(sold.lines[3].label.empty());
+        CHECK(sold.lines[4].label.empty());
+        CHECK(sold.lines[5].label == u"All riders");
+    }
     CHECK(value(attraction_page(AttractionTab::Finances, &shop, &s, &units), u"Upkeep") == money(0) + u" an hour");
 }
 

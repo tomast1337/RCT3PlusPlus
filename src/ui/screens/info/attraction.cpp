@@ -7,6 +7,7 @@
 #include "simulation/tuning.hpp"
 #include "strings/ascii.hpp"
 #include "strings/unicode.hpp"
+#include "ui/save_text.hpp"
 #include "ui/screens/info/stall_menu.hpp"
 #include "ui/thought_text.hpp"
 #include "units/units.hpp"
@@ -110,6 +111,8 @@ namespace rct3::ui::screens::info
         constexpr std::string_view kZeroYears = "ZeroYearsAgo";
         constexpr std::string_view kOneYear = "OneYearAgo";
         constexpr std::string_view kManyYears = "ManyYearsAgo";
+        /// A wait in whole minutes by count, each with a '#' for the number; more than four take the last.
+        constexpr std::array<std::string_view, 6> kMinutes { "ZeroMinutes", "OneMinute", "TwoMinutes", "ThreeMinutes", "FourMinutes", "ManyMinutes" };
         /// Running costs are charged a week at a time and shown an hour.
         constexpr f64 kWeeksPerHour = units::kHour.value / simulation::park::kWeekSeconds.value;
 
@@ -210,12 +213,6 @@ namespace rct3::ui::screens::info
         void add(InfoPage* page, const StringTable* strings, std::string_view label, std::u16string value)
         {
             page->lines.push_back({ text(strings, label), std::move(value), false, std::string(label) });
-        }
-
-        /// A line sharing its row with the next such line.
-        void add_half(InfoPage* page, const StringTable* strings, std::string_view label, std::u16string value)
-        {
-            page->lines.push_back({ text(strings, label), std::move(value), true, std::string(label) });
         }
 
         std::u16string missing()
@@ -332,17 +329,13 @@ namespace rct3::ui::screens::info
             // them. A park not running shows none.
             const bool measured = f->flow && f->flow->per_hour > 0;
             const std::optional<f32> rate = measured ? std::optional(f->flow->per_hour) : f->takings ? std::optional(f->takings->customers_per_hour) : std::nullopt;
-            // A whole line: the rate in words is too wide for half of one.
             add(page, strings, "AttractionCustomersDialogLabel_Customers", rate ? per_hour(strings, count(std::lround(*rate))) : missing());
-            // Both kept as whole percents, as the management lists show them.
-            add_half(page, strings, "AttractionCustomersDialogLabel_Popularity", percent(a.popularity));
-            add_half(page, strings, "AttractionCustomersDialogLabel_Satisfaction", percent(a.satisfaction));
-            add_half(page, strings, "AttractionCustomersDialogLabel_TotalCustomers", count(a.total_guests + (f->takings ? f->takings->customers : 0)));
-            add_half(page, strings, "AttractionCustomersDialogLabel_AgeYears", f->now ? age_text(*f->now, a.build_time, strings) : missing());
-            // A gallery is as exciting as the enclosure it looks into.
-            if (f->ride && f->ride->kind == save::model::RideKind::Gallery)
-                add(page, strings, "AttractionResultsDialogLabel_Excitement", f->ride->assessment.valid ? rating(f->ride->assessment.excitement, strings) : missing());
-            if (f->ride && !f->ride->stations.empty())
+            // One line each down the page, in the game's order. Both kept as whole percents, as the management lists
+            // show them.
+            add(page, strings, "AttractionCustomersDialogLabel_Popularity", percent(a.popularity));
+            add(page, strings, "AttractionCustomersDialogLabel_Satisfaction", percent(a.satisfaction));
+            const bool queued = f->ride && !f->ride->stations.empty();
+            if (queued)
             {
                 f32 longest = 0;
                 for (const save::model::Station& s : f->ride->stations)
@@ -354,10 +347,19 @@ namespace rct3::ui::screens::info
                 const bool unknown = f->flow && taking <= 0 && f->flow->queued > 0 && longest <= 0;
                 if (f->flow && (taking > 0 || f->flow->queued == 0))
                     longest = taking > 0 ? static_cast<f32>(f->flow->queued) * units::kHour.value / taking : 0;
-                add_half(page, strings, "AttractionCustomersDialogLabel_QueueTime", unknown ? missing() : duration(longest));
-                // The guests who like it best of all rides, as a saved park counts them.
-                add_half(page, strings, "AttractionCustomersDialogLabel_FavouriteRide", count(std::ranges::count(f->guests, a.id, [](const save::model::Guest& g) { return g.favourite_ride.id; })));
+                const i64 minutes = std::llround(std::max(longest, 0.0f) / kSecondsPerMinute);
+                add(page, strings, "AttractionCustomersDialogLabel_QueueTime", unknown ? missing() : filled(text(strings, kMinutes[static_cast<usize>(std::min<i64>(minutes, kMinutes.size() - 1))]), u"#", count(minutes)));
             }
+            else
+                page->lines.resize(page->lines.size() + 2); // The game leaves two lines' gap without a queue
+            add(page, strings, "AttractionCustomersDialogLabel_TotalCustomers", count(a.total_guests + (f->takings ? f->takings->customers : 0)));
+            // The guests who like it best of all rides, as a saved park counts them.
+            if (queued)
+                add(page, strings, "AttractionCustomersDialogLabel_FavouriteRide", guests_text(strings, static_cast<i32>(std::ranges::count(f->guests, a.id, [](const save::model::Guest& g) { return g.favourite_ride.id; }))));
+            add(page, strings, "AttractionCustomersDialogLabel_AgeYears", f->now ? age_text(*f->now, a.build_time, strings) : missing());
+            // A gallery is as exciting as the enclosure it looks into.
+            if (f->ride && f->ride->kind == save::model::RideKind::Gallery)
+                add(page, strings, "AttractionResultsDialogLabel_Excitement", f->ride->assessment.valid ? rating(f->ride->assessment.excitement, strings) : missing());
             if (f->stall == nullptr)
                 return;
             const std::u16string sold = text(strings, "AttractionCustomersDialogLabel_Sold");

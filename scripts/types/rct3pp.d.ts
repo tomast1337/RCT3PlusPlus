@@ -1031,6 +1031,8 @@ declare namespace build {
               scatter: 0 | 1 | 2;
               /** The height scenery goes at while Ctrl is held; null until an item is placed or Ctrl goes down over one. */
               held: number | null;
+              /** The scenery the placing panel shows, as "overlay/symbol": the one placed, or the one the pointer is on in its list. */
+              shown: string;
               ghost: boolean;
               arrow: boolean;
               site?: { col: Tiles; row: Tiles; turns: number; height: number };

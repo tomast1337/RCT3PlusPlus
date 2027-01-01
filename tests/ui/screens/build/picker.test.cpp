@@ -124,6 +124,39 @@ TEST_CASE("showing an item marks it and opens its heading without picking it")
     CHECK_FALSE(f.picker->take_picked().has_value());
 }
 
+TEST_CASE("the row under the pointer gives its item, a heading none")
+{
+    Fixture f({ row(u"Set", 1, { row(u"Piece", 2) }), row(u"After", 3) });
+    const auto point_at = [&](const Widget* w) {
+        const Rect r = w->rect();
+        f.desktop.update({ { (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2 }, false });
+    };
+    CHECK_FALSE(f.picker->hovered_item().has_value());
+    point_at(f.picker->rows()[2]);
+    CHECK(f.picker->hovered_item() == 3u);
+    point_at(f.picker->rows()[0]);
+    CHECK_FALSE(f.picker->hovered_item().has_value());
+    f.desktop.update({ { 790, 590 }, false });
+    CHECK_FALSE(f.picker->hovered_item().has_value());
+}
+
+TEST_CASE("showing an item far down the list rolls the list to its row")
+{
+    std::vector<PickerRow> rows;
+    for (usize i = 0; i < 60; ++i)
+        rows.push_back(row(std::u16string(1, static_cast<char16_t>(u'A' + i)), i));
+    Fixture f(std::move(rows));
+    const BuildPickerRow& last = **std::ranges::find_if(f.picker->rows(), [](const BuildPickerRow* r) { return r->row().item == 59; });
+    const Rect window = f.picker->rect();
+    REQUIRE(last.rect().y0 > window.y1); // Out of sight below
+    f.picker->show_item(59);
+    for (usize i = 0; i < 3; ++i)
+        f.step();
+    CHECK(last.picked);
+    CHECK(last.rect().y0 >= window.y0);
+    CHECK(last.rect().y1 <= window.y1);
+}
+
 TEST_CASE("a locked row is not picked")
 {
     PickerRow locked = row(u"Later", 4);

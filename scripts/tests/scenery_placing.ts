@@ -5,7 +5,8 @@
 //   its ghost;
 // - one pointed at where a wall already stands is refused, and with Shift it climbs onto the wall's top;
 // - with Ctrl held the next item goes at the height of the one placed last, or of the one Ctrl went down over;
-// - trees planted in a park with none grow woods beyond the map's edge too.
+// - trees planted in a park with none grow woods beyond the map's edge too;
+// - the placing panel's first tab opens the item's list again rolled to it, and the panel shows the item the pointer is on there.
 //
 //   ./nob script scripts/tests/scenery_placing.ts -- --no-audio
 
@@ -127,6 +128,44 @@ expect(
     `with Ctrl at the ground tree's height ${on_tree.placing.site?.height}, not ${taken.placing.site?.height}`,
 );
 pointer.control(false);
+// The placing panel's first tab, its list's picture, opens the list again with the tree marked; pointing at another
+// item there shows that one in the panel until the pointer leaves it.
+const rows = "build_list/content/list/view/content";
+if (ui.find("build_list/close")) await ui.click("build_list/close");
+await frames(2);
+expect(
+    build.placing()?.shown.endsWith("/Common_Linden_2") === true,
+    `the panel shows the tree, not ${build.placing()?.shown}`,
+);
+await ui.click("placing/Obj_Scenery_TreesNPlants");
+await until(() => ui.find(`${rows}/Common_Linden_2`) !== undefined, 120, "the tree's list opened again at the tree");
+await frames(2);
+// The list rolls to the marked tree, so its row is in view.
+const view = must(ui.find("build_list/content/list/view"), "the list's view");
+const inView = (name: string) => {
+    const r = ui.find(`${rows}/${name}`);
+    return r !== undefined && r.top >= view.top && r.bottom <= view.bottom;
+};
+await until(() => inView("Common_Linden_2"), 30, "the tree's row rolled into view");
+await screenshot("list_again");
+const other = must(
+    must(ui.children(rows), "the list's rows").find((name) => name !== "Common_Linden_2" && inView(name)),
+    "another item in view in the list",
+);
+const at = must(ui.find(`${rows}/${other}`), `${other} shown`);
+pointer.move(at.x, at.y);
+await frames(3);
+log("pointing at", other, "panel shows", build.placing()?.shown);
+expect(
+    build.placing()?.shown.endsWith(`/${other}`) === true,
+    `the panel shows ${other}, not ${build.placing()?.shown}`,
+);
+await screenshot("list_hover");
+await hover(col + 2.5, row - 2.5);
+expect(
+    build.placing()?.shown.endsWith("/Common_Linden_2") === true,
+    `the panel back to the tree, not ${build.placing()?.shown}`,
+);
 build.stop();
 camera.look(edge, { col: size.width / 2, row: 30, up: 40 });
 await frames(10);

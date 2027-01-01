@@ -42,8 +42,10 @@
 #include "simulation/systems.hpp"
 #include "strings/ascii.hpp"
 #include "strings/unicode.hpp"
+#include "ui/screens/build/rows.hpp"
 #include "ui/screens/info/attraction.hpp"
 #include "ui/screens/info/scenery.hpp"
+#include "ui/screens/park_view/tool_row.hpp"
 #include "ui/widgets/label.hpp"
 
 #include <algorithm>
@@ -101,7 +103,8 @@ namespace rct3::scene
         constexpr f32 kTopSlack = 0.05f;
         constexpr i32 kClimbReach = 24; ///< How far, in height units, an item raised with Shift climbs to find room
         constexpr i32 kDigReach = 64;   ///< How far, in height units, a ride lowered with Shift goes under the ground. Chosen by eye
-        /// The placing panel's tabs' places on its ring; the first is left for one that finds the item in its list.
+        /// The placing panel's tabs' places on its ring.
+        constexpr i32 kExposeSlot = 0; ///< Scenery's: opens its list again
         constexpr i32 kTurnSlot = 1;
         constexpr i32 kRideTurnSlot = 0; ///< A ride's turn comes first, its details after it, as in the game
         constexpr i32 kDetailsSlot = 1;
@@ -404,6 +407,7 @@ namespace rct3::scene
         scene->placing.preview_mesh = { };
         scene->placing.preview_bones.clear();
         scene->placing.panel_item.clear();
+        scene->placing.panel_shown.clear();
     }
 
     bool ride_placing(const park::ParkScene* scene)
@@ -454,28 +458,49 @@ namespace rct3::scene
             alone.overlay = p.item->overlay;
             alone.force_absolute_height = true;
             alone.colours = p.colours;
+            // Pointing at another piece of scenery in the open list shows it in the panel instead, with its own
+            // colours and tabs, until the pointer leaves it.
+            const std::span<const rct3::park::BuildItem> listed = loaded_items(&scene->build);
+            const std::optional<usize> hovered = scene->build.hovered;
+            bool hovering = scenery && !p.moving && hovered && *hovered < listed.size() && listed[*hovered].kind == rct3::park::BuildKind::Scenery && (listed[*hovered].symbol != alone.symbol || listed[*hovered].overlay != alone.overlay);
+            save::model::PlacedObject shown = alone;
+            if (hovering)
+            {
+                shown.symbol = listed[*hovered].symbol;
+                shown.overlay = listed[*hovered].overlay;
+                if (!load_object_model(scene, &p.models, assets, &shown))
+                {
+                    shown = alone;
+                    hovering = false;
+                }
+            }
             const auto show_alone = [&] {
-                alone.colours = p.colours;
-                const std::array<save::model::PlacedObject, 1> one { alone };
+                shown.colours = hovering ? scene->models.at(rct3::park::object::model_key(&shown)).default_colours : p.colours;
+                const std::array<save::model::PlacedObject, 1> one { shown };
                 p.preview_mesh = rct3::park::object::object_mesh(one, &scene->models, &scene->grid);
                 ghost_textures(device, scene, &p.preview_mesh);
                 p.preview_bones.clear();
-                if (const rct3::park::object::ObjectModel& model = scene->models.at(rct3::park::object::model_key(&alone)); model.rig)
+                if (const rct3::park::object::ObjectModel& model = scene->models.at(rct3::park::object::model_key(&shown)); model.rig)
                 {
-                    auto [meshes, bones] = rct3::park::boned_meshes(&alone, &model, &scene->grid);
+                    auto [meshes, bones] = rct3::park::boned_meshes(&shown, &model, &scene->grid);
                     p.preview_moving = std::move(meshes);
                     p.preview_bones = std::move(bones);
                     ghost_textures(device, scene, &p.preview_moving.mesh);
                 }
             };
-            // The panel's tabs: turning, painting scenery and, under a ride or stall that stands on dry ground or
-            // scenery that levels its ground, levelling it smoothly or sharply.
+            // The panel's tabs: opening the list of scenery again, turning, painting scenery and, under a ride or
+            // stall that stands on dry ground or scenery that levels its ground, levelling it smoothly or sharply.
             const auto placing_tabs = [&] {
                 std::vector<ui::screens::info::InfoTab> tabs;
+                const rct3::park::BuildItem& item = hovering ? listed[*hovered] : *p.item;
+                // Its list's menu button's picture.
+                if (const auto tools = scene->desktop->root().find_as<ui::screens::park_view::ToolRow>(park::kToolsName); scenery && !p.moving && tools)
+                    if (const auto list = ui::screens::build::list_item(item.list))
+                        tabs.push_back({ .icon = tools->item(*list).icon, .help = std::u16string(tools->item(*list).tooltip), .slot = kExposeSlot, .action = true });
                 // Walls and other items that turn to the pointer have nothing to turn.
-                const rct3::park::object::ObjectModel& model = scene->models.at(rct3::park::object::model_key(&alone));
+                const rct3::park::object::ObjectModel& model = scene->models.at(rct3::park::object::model_key(&shown));
                 const auto positioning = static_cast<rct3::park::object::Positioning>(model.positioning);
-                const bool levelled = scenery ? p.item->kind == rct3::park::BuildKind::Scenery && !p.moving && rct3::park::levels_ground(model.category) && !rct3::park::path::on_paths(positioning) : !p.item->water_only;
+                const bool levelled = scenery ? item.kind == rct3::park::BuildKind::Scenery && !p.moving && rct3::park::levels_ground(model.category) && !rct3::park::path::on_paths(positioning) : !p.item->water_only;
                 if (!scenery || !rct3::park::object::snapped_turn(positioning, { }))
                 {
                     ui::screens::info::InfoTab& turn = tabs.emplace_back();
@@ -491,7 +516,7 @@ namespace rct3::scene
                         if (t.tab == ui::screens::info::AttractionTab::View)
                             tabs.push_back({ .icon = std::string(t.icon), .help = std::u16string(assets->strings->get(t.help)), .slot = kDetailsSlot });
                 }
-                const ui::screens::info::SceneryFacts scenery_facts { .colour_slots = rct3::park::object::colour_slots(&scene->models.at(rct3::park::object::model_key(&alone))), .colours = p.colours };
+                const ui::screens::info::SceneryFacts scenery_facts { .colour_slots = rct3::park::object::colour_slots(&model), .colours = hovering ? model.default_colours : p.colours };
                 for (const ui::screens::info::SceneryTabInfo& t : ui::screens::info::scenery_tabs(&scenery_facts))
                 {
                     // A stall or a facility keeps its own colours.
@@ -504,7 +529,7 @@ namespace rct3::scene
                     colour.paints = t.paints;
                 }
                 // Items standing on a tile or a quarter of one may be scattered.
-                if (scenery && p.item->kind == rct3::park::BuildKind::Scenery && !p.moving && (positioning == rct3::park::object::Positioning::Tile || positioning == rct3::park::object::Positioning::Quarter))
+                if (scenery && item.kind == rct3::park::BuildKind::Scenery && !p.moving && (positioning == rct3::park::object::Positioning::Tile || positioning == rct3::park::object::Positioning::Quarter))
                     tabs.push_back(ui::screens::info::InfoTab { .icon = p.scatter == rct3::park::Scatter::Off ? "Land_Brush_Height_Mode_Drag" : "Land_Brush_Height_Mode_Spray", .help = std::u16string(assets->strings->get(kScatterHelp.at(std::to_underlying(p.scatter)))), .slot = kScatterSlot, .choices = { }, .action = true, .paints = { }, .colours = 0 });
                 for (const auto& [flatten, name, slot] : { std::tuple { rct3::park::ride::Flatten::Smooth, "Smooth", kSmoothSlot }, std::tuple { rct3::park::ride::Flatten::Sharp, "Sharp", kSharpSlot } })
                 {
@@ -552,6 +577,12 @@ namespace rct3::scene
                 named.name = p.item->stall ? rct3::park::ride::numbered_name(scene->rides.stalls, named.symbol) : rct3::park::ride::numbered_name(scene->rides.rides, named.symbol);
                 p.title = scenery ? std::u16string { } : ui::screens::info::attraction_name(&named, &*assets->strings);
                 p.tune = 0;
+                p.panel_shown.clear();
+            }
+            if (p.panel_item == alone.symbol && (p.panel_shown != shown.symbol || p.panel_shown_overlay != shown.overlay))
+            {
+                p.panel_shown = shown.symbol;
+                p.panel_shown_overlay = shown.overlay;
                 show_alone();
                 if (panel && !enclosure_panel)
                     show_tabs();
@@ -566,6 +597,8 @@ namespace rct3::scene
                     const i32 slot = *pressed < tabs.size() ? tabs[*pressed].slot : -1;
                     if (slot == (scenery ? kTurnSlot : kRideTurnSlot))
                         p.turn = p.turn.turned(1);
+                    else if (slot == kExposeSlot && scenery)
+                        p.expose = true;
                     else if (slot == kScatterSlot && scenery)
                     {
                         // Off, close together, far apart, and off again.
@@ -608,15 +641,15 @@ namespace rct3::scene
                     if (const std::u16string_view words = why.empty() ? std::u16string_view { } : assets->strings->get(why); status->text != words)
                         status->text = words;
                 }
-                p.preview_camera = rct3::park::framed(rct3::park::object::object_corners(&alone, &scene->models, &scene->grid, &scene->fitted), kPreviewTurn * scene->clock, kPreviewPitch, kPreviewClosest);
+                p.preview_camera = rct3::park::framed(rct3::park::object::object_corners(&shown, &scene->models, &scene->grid, &scene->fitted), kPreviewTurn * scene->clock, kPreviewPitch, kPreviewClosest);
                 // It moves as it will in the park, as scenery standing still does.
-                if (const rct3::park::object::ObjectModel& model = scene->models.at(rct3::park::object::model_key(&alone)); model.rig && !p.preview_bones.empty())
+                if (const rct3::park::object::ObjectModel& model = scene->models.at(rct3::park::object::model_key(&shown)); model.rig && !p.preview_bones.empty())
                 {
                     const auto [motion, time] = rct3::park::flat_ride_motion(model.animation_seconds, 0, 0, false, scene->clock);
                     rct3::park::BoneMoves bones;
                     rct3::park::bone_moves(&*model.rig, motion, time, &bones);
                     const std::vector<glm::mat4>& moves = bones.moves;
-                    const glm::mat4 placed = rct3::park::object::placed_transform(&alone, &model, &scene->grid, &scene->fitted);
+                    const glm::mat4 placed = rct3::park::object::placed_transform(&shown, &model, &scene->grid, &scene->fitted);
                     std::vector<glm::mat4> places(p.preview_bones.size(), placed);
                     for (usize k = 0; k < places.size(); ++k)
                         if (static_cast<usize>(p.preview_bones[k]) < moves.size())

@@ -165,6 +165,13 @@ namespace rct3::scene
         return true;
     }
 
+    bool open_list_of(const BuildMenus* menus, ui::Widget* root, usize index, const ui::screens::park_view::ToolRow* bar, const ui::StringTable* strings, const ui::Palette* palette, const ui::InterfaceLayout* layout, const ui::Currency* currency)
+    {
+        const std::span<const rct3::park::BuildItem> items = loaded_items(menus);
+        const auto item = index < items.size() ? ui::screens::build::list_item(items[index].list) : std::nullopt;
+        return item && open_build_list(menus, root, *item, &bar->item(*item), bar, strings, palette, layout, currency, index);
+    }
+
     void close_build_list(ui::Widget* root)
     {
         if (auto open = root->find(kListName))
@@ -178,6 +185,7 @@ namespace rct3::scene
 
     std::optional<rct3::park::BuildItem> update_build_menus(BuildMenus* menus, const ui::Widget* root, std::optional<units::Money> cash)
     {
+        menus->hovered.reset();
         if (menus->asked)
         {
             menus->offer_designs = std::exchange(menus->asked_designs, false);
@@ -187,6 +195,8 @@ namespace rct3::scene
         if (!picker)
             return std::nullopt;
         picker->cash = cash;
+        if (const auto hovered = picker->hovered_item(); hovered != kCustomImageItem)
+            menus->hovered = hovered;
         menus->kinds_off = picker->kinds_off;
         menus->styles_off = picker->styles_off;
         menus->packs_only = picker->packs_only;

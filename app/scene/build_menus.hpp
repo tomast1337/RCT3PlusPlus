@@ -64,6 +64,7 @@ namespace rct3::scene
         std::shared_future<std::vector<DesignFile>> designs; ///< In the order of their folders, then their names
         bool kinds_named = false;                            ///< Whether the strings know each kind's name by its symbol
         std::optional<std::pair<usize, f32>> researching;    ///< The item under research, by its index, and how far it has got
+        std::optional<usize> hovered;                        ///< The item the pointer is on in the open list, by its index
     };
 
     /// Whether the install's items have been read, without waiting for them.
@@ -94,13 +95,17 @@ namespace rct3::scene
     /// numbered `marked` among the items marked (BuildPicker::show_item); the window is `layout`'s. False for an item that has no list.
     bool open_build_list(const BuildMenus* menus, ui::Widget* root, ui::screens::park_view::ToolItem item, const ui::Widget* button, const ui::screens::park_view::ToolRow* bar, const ui::StringTable* strings, const ui::Palette* palette, const ui::InterfaceLayout* layout, const ui::Currency* currency, std::optional<usize> marked = std::nullopt);
 
+    /// Opens the list the install's item numbered `index` goes in, from the menu item of `bar` that opens it, with the
+    /// item marked. False when none opens it.
+    bool open_list_of(const BuildMenus* menus, ui::Widget* root, usize index, const ui::screens::park_view::ToolRow* bar, const ui::StringTable* strings, const ui::Palette* palette, const ui::InterfaceLayout* layout, const ui::Currency* currency);
+
     /// Closes the open list, if one is.
     void close_build_list(ui::Widget* root);
 
     [[nodiscard]] bool build_list_open(const ui::Widget* root);
 
-    /// Each frame: keeps what the open list changed and shades its items dearer than `cash`; returns the item
-    /// picked in it, if one was.
+    /// Each frame: keeps what the open list changed and which item the pointer is on, and shades its items dearer than
+    /// `cash`; returns the item picked in it, if one was.
     [[nodiscard]] std::optional<rct3::park::BuildItem> update_build_menus(BuildMenus* menus, const ui::Widget* root, std::optional<units::Money> cash);
 
 } // namespace rct3::scene

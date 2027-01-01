@@ -256,6 +256,17 @@ namespace rct3::scene::park::frame
                 start_design_scan(&scene->build, std::move(folders));
             }
             update_picture_browsing(device, scene, assets, options->choice(config::game::GameOption::Currency));
+            // The placing panel's first tab opens the list of its scenery again, with it marked.
+            if (std::exchange(scene->placing.expose, false) && scene->placing.item)
+            {
+                const std::span<const rct3::park::BuildItem> items = loaded_items(&scene->build);
+                const auto item = std::ranges::find_if(items, [&](const rct3::park::BuildItem& i) { return i.symbol == scene->placing.item->symbol && i.overlay == scene->placing.item->overlay; });
+                if (const auto tools = desktop.root().find_as<ui::screens::park_view::ToolRow>(kToolsName); item != items.end() && tools)
+                {
+                    const ui::Currency currency = ui::currency(&*assets->strings, options->choice(config::game::GameOption::Currency));
+                    open_list_of(&scene->build, &desktop.root(), static_cast<usize>(item - items.begin()), &*tools, &*assets->strings, &assets->palette, scene->layout, &currency);
+                }
+            }
             if (const auto picked = update_build_menus(&scene->build, &desktop.root(), scene->park.cash))
             {
                 bool building = false;

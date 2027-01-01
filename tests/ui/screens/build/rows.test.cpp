@@ -54,6 +54,15 @@ TEST_CASE("menu items open the list of their kind")
     CHECK_FALSE(build_list(ToolItem::Staff).has_value());
 }
 
+TEST_CASE("each list is opened by the menu item that opens it")
+{
+    CHECK(list_item(BuildList::Trees) == ToolItem::Plants);
+    CHECK(list_item(BuildList::Walls) == ToolItem::Buildings);
+    CHECK(list_item(BuildList::Coasters) == ToolItem::Coasters);
+    for (const ToolItem item : { ToolItem::Fences, ToolItem::PathExtras, ToolItem::SceneryItems, ToolItem::Stalls })
+        CHECK(list_item(*build_list(item)) == item);
+}
+
 TEST_CASE("a piece of scenery names how it sits, else its footprint")
 {
     StringTable strings;

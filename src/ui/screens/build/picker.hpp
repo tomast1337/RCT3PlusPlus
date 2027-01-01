@@ -142,8 +142,10 @@ namespace rct3::ui::screens::build
         {
             return picked_;
         }
-        /// Marks the row of `item` (the owner's number for it), opening its heading, without picking it.
-        // shortcut: the list is not scrolled to the row; scroll it once lists grow long enough to hide it.
+        /// The item of the row under the pointer, if one is; a heading is none.
+        [[nodiscard]] std::optional<usize> hovered_item() const;
+        /// Marks the row of `item` (the owner's number for it), opening its heading and rolling the list to it, without
+        /// picking it.
         void show_item(usize item);
         /// What the park can pay; items dearer are shaded. None: money never runs out.
         std::optional<units::Money> cash;
@@ -213,6 +215,7 @@ namespace rct3::ui::screens::build
         bool laid_note_ = false;
         std::optional<usize> picked_;
         std::optional<usize> picked_out_;
+        bool roll_to_marked_ = false; ///< From show_item, until the list is laid out far enough to roll to the row
     };
 
     /// An item of the grid, or a heading.

@@ -301,6 +301,14 @@ namespace rct3::ui::screens::build
         }
     }
 
+    std::optional<park_view::ToolItem> list_item(park::BuildList list) noexcept
+    {
+        for (usize i = 0; i < park_view::kToolItemNames.size(); ++i)
+            if (const auto item = static_cast<park_view::ToolItem>(i); build_list(item) == list)
+                return item;
+        return std::nullopt;
+    }
+
     std::u16string placement_text(const park::BuildItem* item, const StringTable* strings)
     {
         if (item->placement >= 1 && item->placement <= kPlacements.size())

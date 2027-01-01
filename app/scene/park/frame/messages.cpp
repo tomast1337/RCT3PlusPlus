@@ -125,12 +125,7 @@ namespace rct3::scene::park::frame
             else if (const auto tools = desktop.root().find_as<ui::screens::park_view::ToolRow>(kToolsName); message != scene->park.messages.list.end() && message->build_item && *message->build_item < items.size() && tools)
             {
                 const ui::Currency currency = ui::currency(&*assets->strings, options->choice(config::game::GameOption::Currency));
-                for (auto t = std::to_underlying(ui::screens::park_view::ToolItem::DeleteOne); t <= std::to_underlying(ui::screens::park_view::ToolItem::GuestPayments); ++t)
-                {
-                    const auto item = static_cast<ui::screens::park_view::ToolItem>(t);
-                    if (ui::screens::build::build_list(item) == items[*message->build_item].list && open_build_list(&scene->build, &desktop.root(), item, &tools->item(item), &*tools, &*assets->strings, &assets->palette, scene->layout, &currency, message->build_item))
-                        break;
-                }
+                open_list_of(&scene->build, &desktop.root(), *message->build_item, &*tools, &*assets->strings, &assets->palette, scene->layout, &currency);
             }
             // One that points out a spot takes the view there.
             else if (message != scene->park.messages.list.end() && message->place)

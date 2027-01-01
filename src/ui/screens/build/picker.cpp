@@ -159,6 +159,12 @@ namespace rct3::ui::screens::build
         return std::exchange(picked_out_, std::nullopt);
     }
 
+    std::optional<usize> BuildPicker::hovered_item() const
+    {
+        const auto row = std::ranges::find_if(rows_, [](const BuildPickerRow* r) { return r->visible && r->hovered() && !r->is_heading(); });
+        return row != rows_.end() ? std::optional((*row)->row().item) : std::nullopt;
+    }
+
     bool BuildPicker::on_key(const KeyPress& key)
     {
         if (key.key == Key::Escape && !search_->text.empty())
@@ -177,6 +183,7 @@ namespace rct3::ui::screens::build
             if (auto heading = row->heading(); heading && row->picked)
                 heading->open = true;
         }
+        roll_to_marked_ = true;
         dirty_ = true;
     }
 
@@ -279,6 +286,18 @@ namespace rct3::ui::screens::build
         }
         if (dirty_)
             lay_out();
+        // Once the rows have their places and the list has measured its length down to the marked row, the list's top
+        // goes to that row's; the list keeps it within reach.
+        const auto marked = std::ranges::find_if(rows_, [](const BuildPickerRow* r) { return r->picked && r->visible; });
+        if (auto bar = list_->vertical(); roll_to_marked_ && !dirty_ && bar && marked != rows_.end() && (*marked)->rect().height() > 0)
+        {
+            const f32 top = (*marked)->rect().y0 - list_->content().rect().y0;
+            if (top + kTile <= bar->content)
+            {
+                bar->position = top;
+                roll_to_marked_ = false;
+            }
+        }
     }
 
     void BuildPicker::draw(DrawContext& context) const

@@ -24,6 +24,8 @@ namespace rct3::ui::screens::build
 
     /// The list a build menu item opens; nothing for items that open none.
     [[nodiscard]] std::optional<park::BuildList> build_list(park_view::ToolItem item) noexcept;
+    /// The build menu item that opens `list`.
+    [[nodiscard]] std::optional<park_view::ToolItem> list_item(park::BuildList list) noexcept;
 
     /// The string key of the word for an animal's rarity, from 0 (common) to 1 (endangered).
     [[nodiscard]] std::string_view rarity_text(f32 rarity) noexcept;

@@ -150,6 +150,9 @@ namespace rct3::scene
         std::vector<Placed> placed_scenery;          ///< Newest last, for the undo key to take back
         std::optional<usize> stroke_from;            ///< Where in placed_scenery the press going on began
         std::string panel_item;                      ///< The scenery the placing panel is set up for
+        std::string panel_shown;                     ///< The scenery the panel shows: the one picked, or the one pointed at in its list
+        std::string panel_shown_overlay;             ///< And its overlay
+        bool expose = false;                         ///< The panel's first tab was pressed, to open the list of the item again
         rct3::park::object::ObjectMesh preview_mesh; ///< The scenery alone, for the panel's round view
         /// Of scenery with bones, the same a piece per bone, moved as it moves; preview_bones gives each piece's bone.
         rct3::park::MovingMeshes preview_moving;

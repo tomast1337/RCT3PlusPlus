@@ -278,7 +278,7 @@ namespace rct3::ui::screens::tutorial
             { "WindowArea:Editor:TerrainHeightEditor:Editor.GUI2_TerrainMaster", { .key = "land_panel", .park_view = true } },
             { "WindowArea:Editor:TerrainPaintEditor:Editor.GUI2_PaintMaster", { .key = "land_panel/Land_Brush_Paint_*", .park_view = true } },
             { "WindowArea:Editor:WildAnimalItemDropper", { .key = "placing", .park_view = true } },
-            { "WindowArea:GUI2_AttractionCircularViewport", { .key = "info" } },
+            { "WindowArea:GUI2_AttractionCircularViewport", { .key = "info", .frame_only = true } },
             { "WindowArea:GUI2_CircularPanelDialogOwner:AnimalShelterViewDialog", { .key = "info/AnimalShelterViewIcon" } },
             // The pick area holds a show's firework bases, or a ride's door looks; a ride whose doors come with
             // it goes on to its window instead.
@@ -341,7 +341,7 @@ namespace rct3::ui::screens::tutorial
             { "WindowArea:ScrollBar", { .key = "**/vertical" } },
             { "WindowArea:StallItemsWindow", { .key = "info/body/StallMenu" } },
             { "WindowArea:TrackedRidePreviewWindow", { .key = "design_browser" } },
-            { "WindowArea:Viewport3D:WorldTargetViewport3D:GUI2_WorldTargetCircularViewport:Viewport.GUI2_EmployeeDetails", { .key = "info" } },
+            { "WindowArea:Viewport3D:WorldTargetViewport3D:GUI2_WorldTargetCircularViewport:Viewport.GUI2_EmployeeDetails", { .key = "info", .frame_only = true } },
         });
     } // namespace
 

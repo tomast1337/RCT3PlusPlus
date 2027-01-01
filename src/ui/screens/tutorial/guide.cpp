@@ -359,7 +359,7 @@ namespace rct3::ui::screens::tutorial
                 return;
             limit.park_view = limit.park_view || place->park_view;
             park_usable = park_usable || (place->park_view && (place->key.empty() || !all_shown(&desktop->root(), place->key).empty()));
-            if (!place->key.empty())
+            if (!place->key.empty() && !place->frame_only)
                 each_control(desktop->root(), place->key, [&](Widget& w) {
                     w.guidance = { .usable = true, .marked = a.marked, .flashing = w.guidance.flashing };
                     const bool usable = w.enabled && shown(&desktop->root(), &w);

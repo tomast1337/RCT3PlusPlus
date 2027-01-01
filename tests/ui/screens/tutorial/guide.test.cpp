@@ -392,6 +392,17 @@ TEST_CASE("a step limits the desktop to what it leaves usable")
         REQUIRE(f.desktop.limit);
         CHECK(f.desktop.limit->park_view);
     }
+    SUBCASE("the info panel's round view leaves the panel's tabs shut")
+    {
+        s.steps[0].allowed.push_back({ .target = "WindowArea:GUI2_AttractionCircularViewport", .marked = true });
+        Fixture f(s);
+        Widget& info = f.desktop.root().add<Widget>("info");
+        const Widget& tab = info.add<Widget>("tab");
+        f.window->lead(&f.desktop, 0);
+        REQUIRE(f.desktop.limit);
+        CHECK_FALSE(info.guidance.usable);
+        CHECK_FALSE(tab.guidance.usable);
+    }
     SUBCASE("a listed control we lack lifts the limit")
     {
         s.steps[0].allowed.push_back({ .target = "WindowArea:Nothing.LikeThis" });

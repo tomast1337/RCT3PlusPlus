@@ -7,7 +7,7 @@
 // the rules of audio/sound_scripts.hpp, the nearest few of each, and each open ride's music from its entrance (audio/ride_sounds.hpp). Particle effects are heard by the
 // sounds they name (fireworks launching and bursting), from where each began. The park's everyday happenings are
 // heard where they happen (simulation/everyday_sounds.hpp): a cry of surprise, a bench breaking, a ride breaking
-// down, a pool slide's rider setting off and splashing down, a stall's till as it sells, and the nearest few showers
+// down, a pool slide's rider splashing down off its end, a stall's till as it sells, and the nearest few showers
 // and spa pools in use and whirlpools drawn on the water, for as long as they go on.
 // Building is heard too, not placed in the world: a thump each time something is put down (a ride, stall, piece of
 // track, scenery, structure or pool work), at most one in a short while; paths, fences and taking things away are
@@ -155,7 +155,6 @@ namespace rct3::scene::park
         std::array<std::vector<audio::SoundBuffer>, 4> surprises; ///< By simulation::Crier
         std::vector<audio::SoundBuffer> bench_breaks;
         std::vector<audio::SoundBuffer> malfunctions;
-        std::vector<audio::SoundBuffer> slides;
         std::vector<audio::SoundBuffer> slide_splashes;
         std::vector<audio::SoundBuffer> tills;                     ///< A stall ringing up a sale
         std::array<std::vector<audio::SoundBuffer>, 3> pool_loops; ///< A shower's, a spa pool's (by simulation::PoolLoop) and a whirlpool's

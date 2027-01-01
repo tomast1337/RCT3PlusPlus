@@ -125,7 +125,7 @@ TEST_CASE("pool sounds: a splashed swimmer cries out, showers and spa pools loop
     CHECK(heard.loops.size() == 2);
 }
 
-TEST_CASE("a pool slide is heard as a train of swimmers sets off, and as one comes off its end into the water")
+TEST_CASE("a pool slide's rider is heard coming off its end into the water, not setting off")
 {
     Sandbox park;
     auto& r = park.world().registry;
@@ -143,9 +143,7 @@ TEST_CASE("a pool slide is heard as a train of swimmers sets off, and as one com
     hear_everyday(&park.world(), &watch, &heard);
     r.get<Trains>(slide).trains[0].running = true;
     hear_everyday(&park.world(), &watch, &heard);
-    CHECK(count(&heard, EverydayShot::SlideDown) == 1);
-    hear_everyday(&park.world(), &watch, &heard);
-    CHECK(heard.shots.empty());
+    CHECK(heard.shots.empty()); // Its running water is its train's, heard with the trains
 
     r.get<Trains>(slide).trains[0].running = false;
     r.emplace<Dropped>(rider, Dropped { .pool = r.create(), .slide = slide });

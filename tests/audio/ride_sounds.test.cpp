@@ -21,6 +21,18 @@ TEST_CASE("a tracked ride's sound set is told by its folder, coasters sounding s
     CHECK(track_sound_set("") == TrackSoundSet::None);
 }
 
+TEST_CASE("a pool slide sounds like running water, with none of a water ride's other sounds")
+{
+    CHECK(track_sound_set("tracks\\TrackedRides\\BodySlide\\BodySlide") == TrackSoundSet::PoolSlide);
+    CHECK(track_sound_set("tracks\\TrackedRides\\RingSlide\\RingSlide") == TrackSoundSet::PoolSlide);
+    CHECK(file_of(TrackSoundSet::PoolSlide) == file_of(TrackSoundSet::Water));
+    CHECK(plays(TrackSoundSet::PoolSlide, TrackSound::Fast));
+    CHECK_FALSE(plays(TrackSoundSet::PoolSlide, TrackSound::Start));
+    CHECK_FALSE(plays(TrackSoundSet::PoolSlide, TrackSound::Stop));
+    CHECK_FALSE(plays(TrackSoundSet::PoolSlide, TrackSound::WaterSplash));
+    CHECK(plays(TrackSoundSet::Water, TrackSound::Start));
+}
+
 TEST_CASE("each set and sound has its overlay name")
 {
     CHECK(file_of(TrackSoundSet::None).empty());

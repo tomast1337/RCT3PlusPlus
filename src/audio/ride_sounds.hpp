@@ -37,8 +37,9 @@ namespace rct3::audio
         PaddleSteamer,
         SafariTransport,
         ElephantTransport,
+        PoolSlide, ///< The water set's running loops alone: a rider on a pool slide is heard rushing down, no more
     };
-    inline constexpr usize kTrackSoundSets = 11;
+    inline constexpr usize kTrackSoundSets = 12;
 
     /// The sounds of a set, as the set's overlay names them.
     enum class TrackSound : u8
@@ -64,6 +65,8 @@ namespace rct3::audio
     [[nodiscard]] std::string_view file_of(TrackSoundSet set);
     /// The item name of `sound` in a set's overlay.
     [[nodiscard]] std::string_view name_of(TrackSound sound);
+    /// Whether `set` plays `sound` when its overlay has it.
+    [[nodiscard]] bool plays(TrackSoundSet set, TrackSound sound);
 
     /// The set a tracked ride sounds like, by the overlay it comes from (as a save keeps it, such as
     /// "tracks/coasters/WoodenRC/WoodenRC"). Coasters not known to be otherwise sound steel; other rides

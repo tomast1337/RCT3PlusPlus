@@ -207,8 +207,6 @@ namespace rct3::scene::park
             s.bench_breaks = sounds_named(&items, kBenchBreaks);
             constexpr std::array<std::string_view, 2> kMalfunctions { "Malfunction01", "Malfunction02" };
             s.malfunctions = sounds_named(&items, kMalfunctions);
-            constexpr std::array<std::string_view, 4> kSlides { "Slide1", "Slide2", "Slide3", "Slide4" };
-            s.slides = sounds_named(&items, kSlides);
             constexpr std::array<std::string_view, 1> kSlideSplashes { "SplashBig1" };
             s.slide_splashes = sounds_named(&items, kSlideSplashes);
             constexpr std::array<std::array<std::string_view, 1>, 3> kPoolLoops { { { "ShowerRun1" }, { "Jacuzzi1" }, { "Whirlpool1" } } };
@@ -247,6 +245,8 @@ namespace rct3::scene::park
             const auto items = ovl::read_sounds(&*overlay, &overlay->common());
             for (usize sound = 0; sound < audio::kTrackSounds; ++sound)
             {
+                if (!audio::plays(static_cast<audio::TrackSoundSet>(set), static_cast<audio::TrackSound>(sound)))
+                    continue;
                 const std::string_view name = audio::name_of(static_cast<audio::TrackSound>(sound));
                 if (auto found = sounds_named(&items, std::span(&name, 1)); !found.empty())
                     s.track_sounds[set][sound] = std::move(found.front());
@@ -551,9 +551,9 @@ namespace rct3::scene::park
             for (const simulation::EverydayHeardShot& shot : sounds->everyday.shots)
             {
                 using enum simulation::EverydayShot;
-                constexpr std::array<std::string_view, 6> kKinds { "surprise", "bench", "breakdown", "slide", "splash", "till" };
+                constexpr std::array<std::string_view, 5> kKinds { "surprise", "bench", "breakdown", "splash", "till" };
                 ++sounds->everyday_played[std::string(kKinds[static_cast<usize>(shot.shot)])];
-                const std::vector<audio::SoundBuffer>& set = shot.shot == Surprise ? sounds->surprises[static_cast<usize>(shot.crier)] : shot.shot == BenchBreaks ? sounds->bench_breaks : shot.shot == Breakdown ? sounds->malfunctions : shot.shot == SlideDown ? sounds->slides : shot.shot == SlideSplash ? sounds->slide_splashes : sounds->tills;
+                const std::vector<audio::SoundBuffer>& set = shot.shot == Surprise ? sounds->surprises[static_cast<usize>(shot.crier)] : shot.shot == BenchBreaks ? sounds->bench_breaks : shot.shot == Breakdown ? sounds->malfunctions : shot.shot == SlideSplash ? sounds->slide_splashes : sounds->tills;
                 const audio::PlayParams params = shot.shot == Breakdown ? audio::PlayParams { .volume = kRideLevel, .at = shot.at, .near = kFlatRideNear.value, .far = kFlatRideFar.value } : audio::heard(shot.at, kGestureLevel);
                 play_any(engine, set, &sounds->random, params);
             }

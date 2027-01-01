@@ -6,6 +6,9 @@
 #include <chrono>
 #include <cstddef>
 #include <doctest/doctest.h>
+#include <filesystem>
+#include <format>
+#include <fstream>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -178,4 +181,46 @@ TEST_CASE("a group file in UTF-8 after a byte order mark keeps its names")
     const auto read = read_group(bytes("\xEF\xBB\xBFMember \"Zo\xC3\xAB\" { Type Adult } Leader 0"));
     REQUIRE(read);
     CHECK(read->members[0].name == "Zo\xC3\xAB");
+}
+
+TEST_CASE("a member's block with no Member line before it, as where files were pasted together, is kept with no name")
+{
+    const auto read = read_group(bytes("Member \"A\"\r\n{ Type Adult }\r\nLeader 0\r\n{\r\n Type Child\r\n}\r\nMember \"B\" { Type Adult }\r\nLeader 2\r\n"));
+    REQUIRE(read);
+    REQUIRE(read->members.size() == 3);
+    CHECK(read->members[1].name.empty());
+    CHECK(read->members[1].type == "Child");
+    CHECK(read->nameless_lines == std::vector<usize> { 4 });
+    CHECK(read->leader == 2); // The last Leader line stands
+}
+
+TEST_CASE("whole group files pasted one after another read as one group")
+{
+    std::string text;
+    for (usize i = 0; i < 3; ++i)
+        text += "Version 0\r\nName \"Boy\"\r\nMember \"Boy " + std::to_string(i) + "\"\r\n{\r\n Type Child\r\n SubType Male\r\n Part Head \"\" 0\r\n}\r\nLeader 0\r\n";
+    const auto read = read_group(bytes(text));
+    REQUIRE(read);
+    CHECK(read->members.size() == 3);
+    CHECK(read->name == "Boy");
+    CHECK(read->members[2].parts[0].symbol.empty()); // An empty part, dressed at random when they come
+}
+
+TEST_CASE("a folder of thousands of small group files is read quickly, to the file cap, in name order")
+{
+    const auto folder = std::filesystem::temp_directory_path() / "rct3_group_folder_test";
+    std::filesystem::remove_all(folder);
+    std::filesystem::create_directories(folder);
+    for (usize i = 0; i < 4'000; ++i)
+        std::ofstream(folder / std::format("Family{:04}.txt", 3'999 - i)) << "Version 0\r\nMember \"Kid\"\r\n{\r\n Type Child\r\n SubType Female\r\n}\r\nMember \"Mum\"\r\n{\r\n Type Adult\r\n SubType Female\r\n}\r\nLeader 1\r\n";
+    std::ofstream(folder / "notes.md") << "not a group";
+    const auto started = std::chrono::steady_clock::now();
+    const GroupFolder read = read_group_folder(&folder, kMostGroupFiles);
+    const auto took = std::chrono::steady_clock::now() - started;
+    std::filesystem::remove_all(folder);
+    REQUIRE(read.files.size() == kMostGroupFiles);
+    CHECK(read.left == 4'000 - kMostGroupFiles);
+    CHECK(read.files[0].file_name == "Family0000.txt");
+    CHECK(read.files[0].group->members.size() == 2);
+    CHECK(took < std::chrono::seconds(2));
 }

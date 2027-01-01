@@ -1414,7 +1414,7 @@ namespace rct3::scene::park
                 {
                     const bool swim = k >= 3;
                     const usize section = swim ? k - 2 : k;
-                    if (designed != nullptr)
+                    if (designed != nullptr && !rct3::park::person::member_part(designed, static_cast<rct3::park::person::GroupSection>(k)).empty()) // An empty part is dressed at random
                     {
                         const std::string_view symbol = rct3::park::person::member_part(designed, static_cast<rct3::park::person::GroupSection>(k));
                         const auto known = std::ranges::find_if(scene->people.part_groups, [&](const save::model::PartGroup& g) { return strings::equals_ignoring_case(g.symbol, symbol); });

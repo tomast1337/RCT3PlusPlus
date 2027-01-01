@@ -176,11 +176,6 @@ namespace rct3::ui
             return w->guidance.usable || w->beyond_limits || w->modal || w->popup;
         }
 
-        bool holds_usable(const Widget* w)
-        {
-            return std::ranges::any_of(w->children(), [](const auto& c) { return c->visible && (usable_here(&*c) || holds_usable(&*c)); });
-        }
-
         // A light round `r`, `grow` wider each side; a disc for a small, about square widget.
         void glow(DrawList* list, Rect r, f32 grow, Color colour)
         {
@@ -200,8 +195,8 @@ namespace rct3::ui
             f32 squeeze = 1; ///< See draw_tree
         };
 
-        // Draws `w` under a limit: what is usable as usual over a light, what is shut under the shade, whole
-        // where it holds nothing usable, else its children one by one.
+        // Draws `w` under a limit: what is usable as usual over a light, what is shut widget by widget, the controls
+        // under the shade. Frames, bars, panels and text stay as they are, as the original game draws them.
         void draw_limited(const Widget* w, DrawContext* context, LimitLook look)
         {
             if (!w->visible)
@@ -219,9 +214,9 @@ namespace rct3::ui
                 draw_tree(w, context, look.squeeze);
                 return;
             }
-            if (!holds_usable(w))
+            // A control, one that clicks or takes the pointer holding nothing: shaded whole, where it draws only.
+            if (w->clicks() || (w->takes_pointer() && w->children().empty()))
             {
-                // Shaded where it draws only, so a panel spanning the desktop does not darken what lies under it.
                 draw_tree(w, context, look.squeeze);
                 context->list.recolour_since(from, look.shade);
                 return;

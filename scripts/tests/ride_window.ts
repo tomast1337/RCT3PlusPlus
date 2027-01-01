@@ -56,7 +56,29 @@ const facility = must(
     "a facility on the paths",
 );
 
+/** The open page's picture buttons all sit on its strip, none under the ring's tabs. */
+function buttons_fit(what: string): void {
+    const body = must(ui.tree("info/body"), `${what}'s page`);
+    const tabs = (ui.tree("info")?.children ?? []).filter(
+        (t) => /^(Attraction|Guest|Stall)_/.test(t.name) && !t.hidden,
+    );
+    const buttons = (body.children ?? []).filter((b) => b.kind === "button" && !b.hidden);
+    for (const b of buttons) {
+        const [l, t, r, bottom] = b.rect;
+        expect(
+            l >= body.rect[0] && r <= body.rect[2],
+            `${what}'s ${b.name} [${b.rect}] inside its page [${body.rect}]`,
+        );
+        const under = tabs.find((tab) => l < tab.rect[2] && r > tab.rect[0] && t < tab.rect[3] && bottom > tab.rect[1]);
+        expect(under === undefined, `${what}'s ${b.name} clear of the ${under?.name} tab`);
+    }
+    log(`${what}: ${buttons.length} buttons fit`);
+}
+
 async function every_tab(what: string): Promise<void> {
+    // The window opens on its general page, with its row of picture buttons.
+    await frames(10);
+    buttons_fit(what);
     for (const tab of ui.children("info") ?? []) {
         if (!tab.startsWith("Attraction_") && !tab.startsWith("Guest_") && !tab.startsWith("Stall_")) continue;
         if (tab === "Attraction_Construction" || tab.startsWith("Attraction_General")) continue;

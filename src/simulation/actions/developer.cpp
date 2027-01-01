@@ -197,7 +197,12 @@ namespace rct3::simulation::actions
             world->model.park.closing_minutes = action->hours->second;
         }
         if (action->weather)
+        {
+            // Weather set by hand is as warm as the month and weather make it, not as the save had it.
             world->park.weather = world->park.forecast.emplace(*action->weather);
+            world->park.weather_warmth.reset();
+            world->park.forecast_warmth.reset();
+        }
         if (action->time_of_day)
         {
             // The clock runs on from there, into the park's hours if outside.

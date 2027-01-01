@@ -23,6 +23,7 @@
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <span>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -54,36 +55,29 @@ namespace rct3::scene
             return view->data->folder(config::UserFolder::Guests);
         }
 
-        /// The groups in `folder`, by file name, read in name order; files that are not groups are left out.
+        /// The groups in `folder`, by file name, read in name order, up to kMostGroupFiles in all; files that are not
+        /// groups are left out, and the game's yield to ours of the same name.
         void read_groups(const fs::path* folder, bool game_file, std::vector<DesignerGroup>* into)
         {
-            std::error_code error;
-            std::vector<fs::path> files;
-            for (const auto& entry : fs::directory_iterator(*folder, error))
-                if (entry.is_regular_file(error) && strings::equals_ignoring_case(entry.path().extension().string(), ".txt"))
-                    files.push_back(entry.path());
-            std::ranges::sort(files);
-            for (const fs::path& path : files)
+            const usize ours = into->size();
+            person::GroupFolder read = person::read_group_folder(folder, person::kMostGroupFiles - std::min(ours, person::kMostGroupFiles));
+            if (read.left > 0)
+                logging::logger("ui").warning("peep designer: {}: {} files past the first {} groups not read", folder->string(), read.left, person::kMostGroupFiles);
+            for (person::GroupFolderFile& file : read.files)
             {
-                const std::string name = path.filename().string();
-                if (std::ranges::any_of(*into, [&](const DesignerGroup& g) { return strings::equals_ignoring_case(g.file_name, name); }))
+                const std::string path = (*folder / file.file_name).string();
+                if (!file.group)
+                {
+                    logging::logger("ui").warning("peep designer: {}: {}", path, person::to_string(file.group.error()));
+                    continue;
+                }
+                if (std::ranges::any_of(std::span(*into).first(ours), [&](const DesignerGroup& g) { return strings::equals_ignoring_case(g.file_name, file.file_name); }))
                     continue; // One of ours by the same name stands in for the game's
-                if (fs::file_size(path, error) > person::kMostGroupFileBytes)
-                {
-                    logging::logger("ui").warning("peep designer: {}: {}", path.string(), person::to_string(person::GroupFileError::TooBig));
-                    continue;
-                }
-                std::ifstream in(path, std::ios::binary);
-                const std::vector<char> chars { std::istreambuf_iterator<char>(in), { } };
-                auto group = person::read_group(std::as_bytes(std::span(chars)));
-                if (!group)
-                {
-                    logging::logger("ui").warning("peep designer: {}: {}", path.string(), person::to_string(group.error()));
-                    continue;
-                }
-                if (group->dropped > 0)
-                    logging::logger("ui").warning("peep designer: {}: {} members past the first {} left out", path.string(), group->dropped, person::kMostGroupMembers);
-                into->push_back({ .file = std::move(*group), .file_name = name, .game_file = game_file });
+                if (file.group->dropped > 0)
+                    logging::logger("ui").warning("peep designer: {}: {} members past the first {} left out", path, file.group->dropped, person::kMostGroupMembers);
+                for (const usize line : file.group->nameless_lines)
+                    logging::logger("ui").warning("peep designer: {}:{}: a member with no Member line before it, kept with no name", path, line);
+                into->push_back({ .file = std::move(*file.group), .file_name = std::move(file.file_name), .game_file = game_file });
             }
         }
 

@@ -27,13 +27,14 @@
 //
 // Files shared between players may come from other editors, some very large: a file over kMostGroupFileBytes is
 // refused, and past kMostGroupMembers members, kMostNameBytes of a name, or kMostMemberLines parts or colours of a
-// member the rest is left out.
+// member the rest is left out. Shared folders run to thousands of files: past kMostGroupFiles the rest are not read.
 #pragma once
 
 #include "core/types.hpp"
 
 #include <cstddef>
 #include <expected>
+#include <filesystem>
 #include <optional>
 #include <span>
 #include <string>
@@ -42,6 +43,9 @@
 namespace rct3::park::person
 {
 
+    // shortcut: past this many files of a folder the rest are not read, as the drop-down list of groups has no
+    // scrolling and lays more out in columns off a 1280 by 720 screen; raise it when that list scrolls.
+    inline constexpr usize kMostGroupFiles = 128;
     inline constexpr usize kMostGroupFileBytes = usize { 32 } << 20; ///< Shared files of twenty thousand members run to 14 MiB
     inline constexpr usize kMostGroupMembers = 256;
     inline constexpr usize kMostNameBytes = 64;   ///< Of UTF-8, cut at a character's start
@@ -79,6 +83,9 @@ namespace rct3::park::person
         std::vector<GroupMember> members { };
         i32 leader = 0;    ///< In `members`
         usize dropped = 0; ///< Members past kMostGroupMembers, left out when read; never written
+        /// Lines where a member's block stood with no Member line before it, as where files were pasted together; the
+        /// member is kept with no name. The first kMostGroupMembers only; never written.
+        std::vector<usize> nameless_lines { };
     };
 
     enum class GroupFileError : u8
@@ -93,6 +100,20 @@ namespace rct3::park::person
     /// The group in the bytes of a group file. Words are matched without regard to case. A leader among the members
     /// left out leads no more: the first member does.
     [[nodiscard]] std::expected<GuestGroupFile, GroupFileError> read_group(std::span<const std::byte> data);
+    struct GroupFolderFile
+    {
+        std::string file_name { };
+        std::expected<GuestGroupFile, GroupFileError> group { std::unexpected(GroupFileError::NoMembers) };
+    };
+
+    struct GroupFolder
+    {
+        std::vector<GroupFolderFile> files { }; ///< In name order
+        usize left = 0;                         ///< Files past `most`, not read
+    };
+
+    /// The first `most` .txt files in `folder`, in name order, each read as a group; none when there is no folder.
+    [[nodiscard]] GroupFolder read_group_folder(const std::filesystem::path* folder, usize most);
     /// `group` as a group file: plain bytes when every character is ASCII, else UTF-16 after a byte order mark.
     [[nodiscard]] std::vector<std::byte> write_group(const GuestGroupFile* group);
 

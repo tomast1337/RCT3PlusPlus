@@ -7,7 +7,10 @@
 
 #include <algorithm>
 #include <charconv>
+#include <fstream>
+#include <iterator>
 #include <string_view>
+#include <system_error>
 
 namespace rct3::park::person
 {
@@ -85,6 +88,8 @@ namespace rct3::park::person
 
         GuestGroupFile group;
         bool led = false;
+        usize line = 1; // Of the text up to `counted`, for nameless blocks
+        usize counted = 0;
         while (const auto word = next())
         {
             if (is(*word, "Version") || is(*word, "Leader"))
@@ -107,13 +112,25 @@ namespace rct3::park::person
                     return std::unexpected(GroupFileError::Syntax);
                 group.name = name_of(*name);
             }
-            else if (is(*word, "Member"))
+            else if (is(*word, "Member") || *word == "{")
             {
-                const auto name = next();
-                const auto open = next();
-                if (!name || !open || *open != "{")
-                    return std::unexpected(GroupFileError::Syntax);
-                GroupMember member { .name = name_of(*name) };
+                // A block with no Member line before it, as where files were pasted together, is kept with no name.
+                GroupMember member { };
+                if (*word == "{")
+                {
+                    line += static_cast<usize>(std::ranges::count(std::string_view(text).substr(counted, at - counted), '\n'));
+                    counted = at;
+                    if (group.nameless_lines.size() < kMostGroupMembers)
+                        group.nameless_lines.push_back(line);
+                }
+                else
+                {
+                    const auto name = next();
+                    const auto open = next();
+                    if (!name || !open || *open != "{")
+                        return std::unexpected(GroupFileError::Syntax);
+                    member.name = name_of(*name);
+                }
                 for (auto key = next(); key != "}"; key = next())
                 {
                     if (!key)
@@ -168,6 +185,32 @@ namespace rct3::park::person
         if (static_cast<usize>(group.leader) >= group.members.size())
             group.leader = 0;
         return group;
+    }
+
+    GroupFolder read_group_folder(const std::filesystem::path* folder, usize most)
+    {
+        namespace fs = std::filesystem;
+        std::error_code error;
+        std::vector<fs::path> paths;
+        for (const auto& entry : fs::directory_iterator(*folder, error))
+            if (entry.is_regular_file(error) && strings::equals_ignoring_case(entry.path().extension().string(), ".txt"))
+                paths.push_back(entry.path());
+        std::ranges::sort(paths);
+        GroupFolder read { .left = paths.size() - std::min(paths.size(), most) };
+        paths.resize(paths.size() - read.left);
+        for (const fs::path& path : paths)
+        {
+            GroupFolderFile& file = read.files.emplace_back(GroupFolderFile { .file_name = path.filename().string() });
+            if (fs::file_size(path, error) > kMostGroupFileBytes)
+            {
+                file.group = std::unexpected(GroupFileError::TooBig);
+                continue;
+            }
+            std::ifstream in(path, std::ios::binary);
+            const std::vector<char> chars { std::istreambuf_iterator<char>(in), { } };
+            file.group = read_group(std::as_bytes(std::span(chars)));
+        }
+        return read;
     }
 
     std::vector<std::byte> write_group(const GuestGroupFile* group)

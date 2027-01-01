@@ -8,7 +8,6 @@
 #include <cmath>
 #include <doctest/doctest.h>
 #include <optional>
-#include <ranges>
 #include <span>
 #include <utility>
 #include <vector>
@@ -825,14 +824,16 @@ TEST_CASE("a running attraction's finances and customers follow what it takes, i
     page = attraction_page(AttractionTab::Customers, &f, &s, &units);
     CHECK(value(page, u"Built") == kMissingValue);
     CHECK(value(page, u"Favourite of") == u"2 guests");
-    // In the game's order, the rate on a line of its own and the rest two to a row.
+    // In the game's order, the short ones two to a row.
     {
         std::vector<std::u16string> labels;
         for (const InfoLine& l : page.lines)
             labels.push_back(l.label);
         CHECK(labels == std::vector<std::u16string> { u"Riders", u"Liked", u"Pleased", u"Queue", u"All riders", u"Favourite of", u"Built" });
-        CHECK_FALSE(page.lines.front().half);
-        CHECK(std::ranges::all_of(page.lines | std::views::drop(1), &InfoLine::half));
+        std::vector<bool> halves;
+        for (const InfoLine& l : page.lines)
+            halves.push_back(l.half);
+        CHECK(halves == std::vector<bool> { false, true, true, true, true, false, false }); // Favourites are too wide for half
     }
 
     // Running: what it took since loaded adds to the totals, and the hour's rates fill the projections.

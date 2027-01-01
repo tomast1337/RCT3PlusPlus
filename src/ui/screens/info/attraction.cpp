@@ -338,8 +338,8 @@ namespace rct3::ui::screens::info
             const bool measured = f->flow && f->flow->per_hour > 0;
             const std::optional<f32> rate = measured ? std::optional(f->flow->per_hour) : f->takings ? std::optional(f->takings->customers_per_hour) : std::nullopt;
             add(page, strings, "AttractionCustomersDialogLabel_Customers", rate ? per_hour(strings, count(std::lround(*rate))) : missing());
-            // The rest in the game's order, two to a row so that all of it is in sight on the strip (the game has one
-            // to a row in a taller one). Both kept as whole percents, as the management lists show them.
+            // The rest in the game's order, the short ones two to a row so that all of it is in sight on the strip (the
+            // game has one to a row in a taller one). Both kept as whole percents, as the management lists show them.
             add_half(page, strings, "AttractionCustomersDialogLabel_Popularity", percent(a.popularity));
             add_half(page, strings, "AttractionCustomersDialogLabel_Satisfaction", percent(a.satisfaction));
             const bool queued = f->ride && !f->ride->stations.empty();
@@ -361,8 +361,8 @@ namespace rct3::ui::screens::info
             add_half(page, strings, "AttractionCustomersDialogLabel_TotalCustomers", count(a.total_guests + (f->takings ? f->takings->customers : 0)));
             // The guests who like it best of all rides, as a saved park counts them.
             if (queued)
-                add_half(page, strings, "AttractionCustomersDialogLabel_FavouriteRide", guests_text(strings, static_cast<i32>(std::ranges::count(f->guests, a.id, [](const save::model::Guest& g) { return g.favourite_ride.id; }))));
-            add_half(page, strings, "AttractionCustomersDialogLabel_AgeYears", f->now ? age_text(*f->now, a.build_time, strings) : missing());
+                add(page, strings, "AttractionCustomersDialogLabel_FavouriteRide", guests_text(strings, static_cast<i32>(std::ranges::count(f->guests, a.id, [](const save::model::Guest& g) { return g.favourite_ride.id; }))));
+            add(page, strings, "AttractionCustomersDialogLabel_AgeYears", f->now ? age_text(*f->now, a.build_time, strings) : missing());
             // A gallery is as exciting as the enclosure it looks into.
             if (f->ride && f->ride->kind == save::model::RideKind::Gallery)
                 add(page, strings, "AttractionResultsDialogLabel_Excitement", f->ride->assessment.valid ? rating(f->ride->assessment.excitement, strings) : missing());

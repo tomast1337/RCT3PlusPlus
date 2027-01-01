@@ -614,10 +614,12 @@ namespace rct3::save::model
         f32 date_of_birth = 0;                                                    ///< Game clock, negative for born before the start
         f32 health = 0, food = 0, drink = 0, tiredness = 0, social = 0, dung = 0; ///< 0..1
         bool sleeping = false;
+        /// Set on three animals of one shipped zoo, in their enclosure with no health left. shortcut: kept, not used;
+        /// use it once a darted or collapsed animal is seen in game.
         bool tranquilised = false;
-        bool can_be_picked_up = false;
+        bool can_be_picked_up = false; ///< Set on every animal of the shipped and community parks
         bool in_crate = false;
-        bool been_paid_for = false;
+        bool been_paid_for = false; ///< Set on every animal of the shipped and community parks
         i32 adoption_fee = 0;
         std::vector<ZooAdopter> adopters { };
         i32 species_hunger = 0;

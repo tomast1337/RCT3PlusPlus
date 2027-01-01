@@ -673,6 +673,7 @@ namespace rct3::ui::screens::info
             r.filled->placement.offsets.x1 = aligned[0] + std::round(info_panel::kBarWidth * r.fill);
         }
         f32 x = 0;
+        f32 reach = end; // The furthest right a control's widget ends
         for (usize i = 0; i < control_rows_.size(); ++i)
         {
             const auto& [c, w] = controls_[i];
@@ -749,6 +750,16 @@ namespace rct3::ui::screens::info
                 width = std::min(width, std::max(x1 - x, 0.0f));
             w->placement = top_left(x, row.y + (row.height - w_height) / 2, width, w_height);
             x += width + gap;
+            reach = std::max(reach, x - gap);
+        }
+        // A row wider than the page, a ride's many picture buttons say, widens the page and its strip to fit. Once
+        // is enough: no control placed here grows with the page.
+        if (reach > end)
+        {
+            page_width_ += std::ceil(reach - end);
+            place_page(font);
+            if (body_width_ > 0)
+                set_body_size(page_width_, body_height_);
         }
     }
 

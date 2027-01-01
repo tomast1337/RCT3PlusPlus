@@ -256,6 +256,30 @@ TEST_CASE("controls share a row when beside, and a page of halves stacks its rig
     CHECK(at("speed").x0 == right + 80 + 2 * info_panel::kPairGap);
 }
 
+TEST_CASE("a row of picture buttons wider than the page widens the page and its strip, clear of the ring's tabs")
+{
+    Fixture f;
+    f.panel->show(three(), 0);
+    InfoPage page;
+    page.title = u"Title";
+    // Fourteen round buttons in one row: more than the usual page holds.
+    for (i32 i = 0; i < 14; ++i)
+        page.controls.push_back({ .name = std::format("button{}", i), .kind = InfoControlKind::Button, .icon = "icon", .beside = i > 0 });
+    f.panel->show_page(&page);
+    f.desktop.update({ });
+    const Rect strip = f.panel->strip();
+    const Rect body = f.panel->body().rect();
+    const f32 paper_end = body.x1 - info_panel::kRingReach;
+    CHECK(body.width() > info_panel::kPageWidth);
+    for (i32 i = 0; i < 14; ++i)
+    {
+        const Rect b = f.panel->body().find(std::format("button{}", i))->rect();
+        CHECK(b.x0 >= strip.x0);
+        CHECK(b.x1 <= paper_end);
+        CHECK(b.x1 <= strip.x1);
+    }
+}
+
 TEST_CASE("an action tab is reported when pressed but never opens, and the panel may open with no tab open")
 {
     Fixture f;

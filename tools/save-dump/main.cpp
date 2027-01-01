@@ -657,6 +657,87 @@ int main(int argc, char** argv)
         return bad ? 1 : 0;
     }
 
+    // `save-dump --path-uses FILE...`: how guests use benches and bins in each save, to tune the simulation against:
+    // guests sitting and why, bench seats taken, how full bins are and the litter lying about.
+    if (has_flag(argc, argv, "--path-uses"))
+    {
+        using namespace rct3::save;
+        using namespace rct3::save::model;
+        for (i32 i = 1; i < argc; ++i)
+        {
+            if (std::strncmp(argv[i], "--", 2) == 0)
+                continue;
+            const std::vector<char> raw = read_file(argv[i]);
+            const auto file = read_save(std::as_bytes(std::span(raw)), { .verify_checksum = false });
+            if (!file)
+                continue;
+            const ObjectIndex index(&*file);
+            const auto people = load_people(&*file, &index);
+            const auto world = load_world(&*file, &index);
+            if (!people || !world)
+                continue;
+            std::map<u64, const ItemHolder*> holders;
+            for (const ItemHolder& h : people->holders)
+                holders[h.id] = &h;
+            const auto eating = [&](const Guest& g) {
+                const auto h = holders.find(g.person.holder.id);
+                return h != holders.end() && h->second->consuming_slot.value_or(-1) >= 0;
+            };
+            // Who sits, by what they are doing, against the guests walking about.
+            struct Tally
+            {
+                usize n = 0, tired = 0, queasy = 0, eating = 0;
+                f64 energy = 0;
+                std::map<i32, usize> subs { };
+                std::array<usize, 10> energies { }; // By tenths of energy
+            };
+            Tally sitting, walking;
+            for (const Guest& g : people->guests)
+            {
+                if (!g.in_park)
+                    continue;
+                Tally* t = &walking;
+                if (std::to_underlying(g.person.state) == std::to_underlying(GuestState::HeadingForBench))
+                    t = &sitting;
+                ++t->n;
+                ++t->subs[t == &sitting ? g.person.sub_state : static_cast<i32>(std::to_underlying(g.person.state))];
+                t->energy += g.mood_now.energy;
+                ++t->energies[std::clamp(static_cast<usize>(g.mood_now.energy * 10), usize { 0 }, usize { 9 })];
+                t->tired += g.mood_now.energy < 0.45f ? 1 : 0;
+                t->queasy += g.mood_now.nausea >= 0.5f ? 1 : 0;
+                t->eating += eating(g) ? 1 : 0;
+            }
+            usize full_bins = 0, half_bins = 0;
+            f64 fill = 0;
+            std::map<i32, usize> pieces; // Bins by what they hold, in pieces of rubbish
+            for (const BinState& b : world->bins)
+            {
+                ++pieces[static_cast<i32>(std::lround(b.contents / 0.01f))];
+                const f64 share = b.capacity > 0 ? static_cast<f64>(b.contents / b.capacity) : 0.0;
+                fill += share;
+                half_bins += share >= 0.5 ? 1 : 0;
+                full_bins += share >= 0.999 ? 1 : 0;
+            }
+            const usize lying = static_cast<usize>(std::ranges::count_if(people->litter, [](const Litter& l) { return l.state == LitterState::OnGround && l.type < kFirstDungType; }));
+            const auto share = [](usize a, usize b) { return b > 0 ? 100.0 * static_cast<f64>(a) / static_cast<f64>(b) : 0.0; };
+            std::string subs;
+            for (const auto& [s, n] : sitting.subs)
+                subs += std::format(" {}:{}", s, n);
+            subs += " | others' states";
+            for (const auto& [s, n] : walking.subs)
+                subs += std::format(" {}:{}", s, n);
+            out.info("{:<44} guests {:5d} benches {:4d} sitting {:4d} ({:.2f}% of the others) subs{}", std::filesystem::path(argv[i]).filename().string(), people->guests.size(), world->benches.size(), sitting.n, share(sitting.n, walking.n), subs);
+            for (const auto& [name, t] : { std::pair { "sitting", &sitting }, std::pair { "others", &walking } })
+                out.info("  {:<8} energy {:.2f} {} tired {:4.1f}% queasy {:4.1f}% eating {:4.1f}%", name, t->n > 0 ? t->energy / static_cast<f64>(t->n) : 0.0, t->energies, share(t->tired, t->n), share(t->queasy, t->n), share(t->eating, t->n));
+            std::string held;
+            for (const auto& [n, bins] : pieces)
+                held += std::format(" {}:{}", n, bins);
+            out.info("  bins by pieces held{}", held);
+            out.info("  bins {:4d} mean fill {:4.1f}% half full {:4.1f}% full {:4.1f}%; litter lying {:d}", world->bins.size(), world->bins.empty() ? 0.0 : 100.0 * fill / static_cast<f64>(world->bins.size()), share(half_bins, world->bins.size()), share(full_bins, world->bins.size()), lying);
+        }
+        return 0;
+    }
+
     // `save-dump --rating FILE...`: our park rating model's score for each save, beside the rating it holds.
     if (has_flag(argc, argv, "--rating"))
     {

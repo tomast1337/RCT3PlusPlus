@@ -21,6 +21,9 @@ namespace rct3::ui::screens::tutorial
     {
         std::string_view key;   ///< Of a widget; empty for the park view alone
         bool park_view = false; ///< Pressing the park itself is part of it
+        /// The control is part of the window the key names, drawn by it, such as the round view of the info
+        /// panel. A window's own frame is never shut, so allowing it leaves what the window holds shut.
+        bool frame_only = false;
     };
 
     /// Whether a widget named `name` fits one segment of a key: the same name, or with a `*` in the segment

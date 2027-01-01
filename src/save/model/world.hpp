@@ -31,6 +31,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace rct3::save::model
@@ -629,6 +630,9 @@ namespace rct3::save::model
     /// A billboard's advert from here up is a picture of the player's own, the rest brands' adverts.
     inline constexpr i32 kOwnAdvert = 65536;
 
+    /// The longest picture name a billboard takes, as the game's file paths were.
+    inline constexpr usize kLongestPictureName = 260;
+
     /// The adverts the park's billboards may show, by PlacedObject::advert.
     struct AdvertList
     {
@@ -639,6 +643,10 @@ namespace rct3::save::model
     /// The name of advert `advert` of `list`: the brand's, or the file name of the picture without its folders.
     /// Empty when the list has no such advert.
     [[nodiscard]] std::string advert_name(const AdvertList* list, i32 advert);
+
+    /// The advert that shows the picture `file` (as AdvertList::pictures names it), added to `list` when it is not
+    /// there yet.
+    [[nodiscard]] i32 own_advert(AdvertList* list, std::string_view file);
 
     struct WorldModel
     {

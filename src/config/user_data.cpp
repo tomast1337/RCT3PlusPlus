@@ -39,6 +39,7 @@ namespace rct3::config
             { UserFolder::Logs, "logs", "A log of each run" },
             { UserFolder::Exports, "exports", "What the player writes out of a park, such as its ledger" },
             { UserFolder::CameraFlights, "camera_flights", "Flights of the flying camera" },
+            { UserFolder::Pictures, "pictures", "The user's own pictures for billboards" },
         } };
 
         constexpr std::array<UserFileInfo, kUserFileCount> kFiles = { {

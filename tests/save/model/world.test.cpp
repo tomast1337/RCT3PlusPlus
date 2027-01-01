@@ -1205,3 +1205,12 @@ TEST_CASE("load_world: billboards keep the advert they show and how long since i
     CHECK(advert_name(&list, kOwnAdvert + 2).empty());
     CHECK(advert_name(&list, -1).empty());
 }
+
+TEST_CASE("a picture shown on a billboard is added to the park's adverts once")
+{
+    AdvertList list { .brands = { }, .pictures = { "My Pictures\\a.png" } };
+    CHECK(own_advert(&list, "My Pictures\\a.png") == kOwnAdvert);
+    CHECK(own_advert(&list, "My Pictures\\b.png") == kOwnAdvert + 1);
+    CHECK(own_advert(&list, "My Pictures\\b.png") == kOwnAdvert + 1);
+    CHECK(list.pictures.size() == 2);
+}

@@ -23,6 +23,19 @@ namespace rct3::simulation::actions
         world->changed.painted_objects.push_back(action->object);
     }
 
+    Outcome check(const World* world, const ShowAdvert* action)
+    {
+        if (action->picture.empty() || action->picture.size() > save::model::kLongestPictureName || !std::ranges::contains(world->objects, action->object, &save::model::PlacedObject::id))
+            return std::unexpected(Refusal::Missing);
+        return Checked { };
+    }
+
+    void apply(World* world, const ShowAdvert* action)
+    {
+        std::ranges::find(world->objects, action->object, &save::model::PlacedObject::id)->advert = save::model::own_advert(&world->adverts, action->picture);
+        world->changed.painted_objects.push_back(action->object);
+    }
+
     Outcome check(const World* world, const PaintAttraction* action)
     {
         if (action->slot >= save::model::PlacedObject { }.colours.size() || (!ride_of(&world->rides, action->attraction) && !stall_of(&world->rides, action->attraction)))

@@ -743,7 +743,7 @@ namespace rct3::parkfile
         write_header(
             &w,
             kChunks + (park->people ? 1 : 0) + (park->no_queue_signs.empty() ? 0 : 1) + (shows ? 1 : 0) + (park->goals ? 1 : 0) + (park->research ? 1 : 0) + (park->broken_items.empty() ? 0 : 1) + (park->waterfalls ? 1 : 0) + (park->animals ? 1 : 0) + (park->day_mode ? 1 : 0) + (park->pools ? 1 : 0) + (park->flower_beds.empty() ? 0 : 1) + (park->litter ? 1 : 0) + (park->queues.empty() ? 0 : 1) + (park->runs.empty() ? 0 : 1) + (park->cheats_used ? 1 : 0) + (park->campaigns.empty() ? 0 : 1)
-                + (park->standing ? 1 : 0) + (park->simulation ? 1 : 0) + (park->world.empty() ? 0 : 1) + (park->displays ? 1 : 0) + (park->flights ? 1 : 0));
+                + (park->standing ? 1 : 0) + (park->simulation ? 1 : 0) + (park->world.empty() ? 0 : 1) + (park->displays ? 1 : 0) + (park->flights ? 1 : 0) + (park->adverts ? 1 : 0));
         each_chunk(*park, [&](std::string_view tag, const auto& value) { put_chunk(&w, tag, 1, value); });
         if (park->people)
             put_chunk(&w, "PEOP", 13, *park->people);
@@ -792,6 +792,8 @@ namespace rct3::parkfile
             put_chunk(&w, "FWKS", 4, *park->displays);
         if (park->flights)
             put_chunk(&w, "FLYC", 1, *park->flights);
+        if (park->adverts)
+            put_chunk(&w, "ADVT", 1, *park->adverts);
         return finish_file(&w);
     }
 
@@ -958,6 +960,12 @@ namespace rct3::parkfile
                 if (park.flights || version != 1)
                     return std::unexpected(std::format("{}: repeated, or a version this build does not read", tag));
                 return get_chunk(tag, &body, park.flights.emplace());
+            }
+            if (tag == "ADVT")
+            {
+                if (park.adverts || version != 1)
+                    return std::unexpected(std::format("{}: repeated, or a version this build does not read", tag));
+                return get_chunk(tag, &body, park.adverts.emplace());
             }
             each_chunk(park, [&](std::string_view name, auto& value) {
                 if (name != tag)

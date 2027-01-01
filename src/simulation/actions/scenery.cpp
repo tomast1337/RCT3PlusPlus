@@ -191,7 +191,7 @@ namespace rct3::simulation::actions
 
     Outcome check(const World* world, const PlaceScenery* action)
     {
-        if (!known(world, action->objects))
+        if (!known(world, action->objects) || action->picture.size() > save::model::kLongestPictureName)
             return std::unexpected(Refusal::Missing);
         const rct3::park::path::SolidTiles room = rct3::park::scenery_room(world->objects, &world->models, &world->grid, fit_rules(world));
         const auto first = std::ranges::find_if(action->objects, [&](const save::model::PlacedObject& o) { return fits(world, &o, world->objects, &room); });
@@ -231,7 +231,10 @@ namespace rct3::simulation::actions
                 const bool seated = rct3::park::ground::seat_followers(world->objects, &holds, &world->models, &world->grid, first_tile, last_tile);
                 world->changed.ground.push_back(GroundChanged { .by = GroundChanged::By::Shaped, .first = first_tile, .last = last_tile, .cost = levelling_cost, .water = false, .seated = seated });
             }
-            put_down(world, o, ++id);
+            save::model::PlacedObject board = o;
+            if (!action->picture.empty())
+                board.advert = save::model::own_advert(&world->adverts, action->picture);
+            put_down(world, std::move(board), ++id);
             put.objects.push_back(id);
             put.cost += price;
         }

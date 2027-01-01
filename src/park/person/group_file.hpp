@@ -21,9 +21,13 @@
 // (what it colours and its place in that palette), and how intense they like their rides. Leader is the place of
 // the leader among the members, from 0.
 //
-// Files are plain bytes, or UTF-16 little-endian after a byte order mark. Lines end in CR LF, and the shipped
+// Files are plain bytes, or UTF-16 little-endian or UTF-8 after a byte order mark. Lines end in CR LF, and the shipped
 // file spaces its words as above, with a space at the end of most lines; `write_group` spaces them the same way, so
 // a file read and written again comes back byte for byte.
+//
+// Files shared between players may come from other editors, some very large: a file over kMostGroupFileBytes is
+// refused, and past kMostGroupMembers members, kMostNameBytes of a name, or kMostMemberLines parts or colours of a
+// member the rest is left out.
 #pragma once
 
 #include "core/types.hpp"
@@ -37,6 +41,11 @@
 
 namespace rct3::park::person
 {
+
+    inline constexpr usize kMostGroupFileBytes = usize { 32 } << 20; ///< Shared files of twenty thousand members run to 14 MiB
+    inline constexpr usize kMostGroupMembers = 256;
+    inline constexpr usize kMostNameBytes = 64;   ///< Of UTF-8, cut at a character's start
+    inline constexpr usize kMostMemberLines = 16; ///< Part lines, and Palette lines, of one member
 
     /// One Part line: the part ("Head", "Body", "Legs") and the mesh it uses.
     struct GroupPart
@@ -68,18 +77,21 @@ namespace rct3::park::person
         i32 version = 0;                     ///< Times saved
         std::optional<std::string> name { }; ///< None: the group goes by its file name
         std::vector<GroupMember> members { };
-        i32 leader = 0; ///< In `members`
+        i32 leader = 0;    ///< In `members`
+        usize dropped = 0; ///< Members past kMostGroupMembers, left out when read; never written
     };
 
     enum class GroupFileError : u8
     {
         Syntax,    ///< A word that does not belong where it stands, or a line cut short
         NoMembers, ///< No member, or a leader that is none of them
+        TooBig,    ///< Over kMostGroupFileBytes
     };
 
     [[nodiscard]] const char* to_string(GroupFileError e) noexcept;
 
-    /// The group in the bytes of a group file. Words are matched without regard to case.
+    /// The group in the bytes of a group file. Words are matched without regard to case. A leader among the members
+    /// left out leads no more: the first member does.
     [[nodiscard]] std::expected<GuestGroupFile, GroupFileError> read_group(std::span<const std::byte> data);
     /// `group` as a group file: plain bytes when every character is ASCII, else UTF-16 after a byte order mark.
     [[nodiscard]] std::vector<std::byte> write_group(const GuestGroupFile* group);

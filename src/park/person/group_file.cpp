@@ -20,13 +20,24 @@ namespace rct3::park::person
                 return "a word out of place";
             case GroupFileError::NoMembers:
                 return "no members, or a leader who is none of them";
+            case GroupFileError::TooBig:
+                return "too big";
         }
         return "unknown";
     }
 
     std::expected<GuestGroupFile, GroupFileError> read_group(std::span<const std::byte> data)
     {
-        // 1. The text as UTF-8: UTF-16 after a byte order mark, else one character a byte.
+        if (data.size() > kMostGroupFileBytes)
+            return std::unexpected(GroupFileError::TooBig);
+        const auto name_of = [](std::string_view w) {
+            usize n = std::min(w.size(), kMostNameBytes);
+            while (n < w.size() && n > 0 && (static_cast<u8>(w[n]) & 0xC0) == 0x80) // Not in the middle of a character
+                --n;
+            return std::string(w.substr(0, n));
+        };
+
+        // 1. The text as UTF-8: UTF-16 or UTF-8 after a byte order mark, else one character a byte.
         std::string text;
         if (data.size() >= 2 && data[0] == std::byte { 0xFF } && data[1] == std::byte { 0xFE })
         {
@@ -35,38 +46,34 @@ namespace rct3::park::person
                 wide.push_back(static_cast<char16_t>(std::to_integer<u16>(data[i]) | std::to_integer<u16>(data[i + 1]) << 8));
             text = strings::to_utf8(wide);
         }
+        else if (data.size() >= 3 && data[0] == std::byte { 0xEF } && data[1] == std::byte { 0xBB } && data[2] == std::byte { 0xBF })
+            text.assign(reinterpret_cast<const char*>(data.data()) + 3, data.size() - 3);
         else
             for (const std::byte b : data)
                 strings::append_utf8(&text, std::to_integer<char32_t>(b));
 
-        // 2. Its words: runs between spaces and line ends, or between quotes.
-        std::vector<std::string_view> words;
-        for (usize i = 0; i < text.size();)
-        {
-            const char c = text[i];
-            if (c == ' ' || c == '\t' || c == '\r' || c == '\n')
-                ++i;
-            else if (c == '"')
-            {
-                const usize end = std::min(text.find('"', i + 1), text.size());
-                words.push_back(std::string_view(text).substr(i + 1, end - i - 1));
-                i = end + 1;
-            }
-            else
-            {
-                const usize end = std::min(text.find_first_of(" \t\r\n\"", i), text.size());
-                words.push_back(std::string_view(text).substr(i, end - i));
-                i = end;
-            }
-        }
-
-        // 3. The group, word by word.
+        // 2. Its words, read one at a time: runs between spaces and line ends, or between quotes.
         usize at = 0;
         const auto next = [&]() -> std::optional<std::string_view> {
-            if (at >= words.size())
+            while (at < text.size() && (text[at] == ' ' || text[at] == '\t' || text[at] == '\r' || text[at] == '\n'))
+                ++at;
+            if (at >= text.size())
                 return std::nullopt;
-            return words[at++];
+            const std::string_view all(text);
+            if (text[at] == '"')
+            {
+                const usize end = std::min(text.find('"', at + 1), text.size());
+                const std::string_view word = all.substr(at + 1, end - at - 1);
+                at = std::min(end + 1, text.size());
+                return word;
+            }
+            const usize end = std::min(text.find_first_of(" \t\r\n\"", at), text.size());
+            const std::string_view word = all.substr(at, end - at);
+            at = end;
+            return word;
         };
+
+        // 3. The group, word by word.
         const auto number = [&]() -> std::optional<i32> {
             const auto w = next();
             i32 v = 0;
@@ -98,7 +105,7 @@ namespace rct3::park::person
                 const auto name = next();
                 if (!name)
                     return std::unexpected(GroupFileError::Syntax);
-                group.name = std::string(*name);
+                group.name = name_of(*name);
             }
             else if (is(*word, "Member"))
             {
@@ -106,7 +113,7 @@ namespace rct3::park::person
                 const auto open = next();
                 if (!name || !open || *open != "{")
                     return std::unexpected(GroupFileError::Syntax);
-                GroupMember member { .name = std::string(*name) };
+                GroupMember member { .name = name_of(*name) };
                 for (auto key = next(); key != "}"; key = next())
                 {
                     if (!key)
@@ -125,7 +132,8 @@ namespace rct3::park::person
                         const auto n = number();
                         if (!part || !symbol || !n)
                             return std::unexpected(GroupFileError::Syntax);
-                        member.parts.push_back({ .part = std::string(*part), .symbol = std::string(*symbol), .number = *n });
+                        if (member.parts.size() < kMostMemberLines)
+                            member.parts.push_back({ .part = std::string(*part), .symbol = std::string(*symbol), .number = *n });
                     }
                     else if (is(*key, "Palette"))
                     {
@@ -133,7 +141,8 @@ namespace rct3::park::person
                         const auto n = number();
                         if (!what || !n)
                             return std::unexpected(GroupFileError::Syntax);
-                        member.paints.push_back({ .what = std::string(*what), .index = *n });
+                        if (member.paints.size() < kMostMemberLines)
+                            member.paints.push_back({ .what = std::string(*what), .index = *n });
                     }
                     else if (is(*key, "RideIntensity"))
                     {
@@ -145,13 +154,19 @@ namespace rct3::park::person
                     else
                         return std::unexpected(GroupFileError::Syntax);
                 }
-                group.members.push_back(std::move(member));
+                if (group.members.size() < kMostGroupMembers)
+                    group.members.push_back(std::move(member));
+                else
+                    ++group.dropped;
             }
             else
                 return std::unexpected(GroupFileError::Syntax);
         }
-        if (group.members.empty() || !led || group.leader < 0 || static_cast<usize>(group.leader) >= group.members.size())
+        const usize read = group.members.size() + group.dropped;
+        if (group.members.empty() || !led || group.leader < 0 || static_cast<usize>(group.leader) >= read)
             return std::unexpected(GroupFileError::NoMembers);
+        if (static_cast<usize>(group.leader) >= group.members.size())
+            group.leader = 0;
         return group;
     }
 

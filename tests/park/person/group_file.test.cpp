@@ -3,6 +3,7 @@
 
 #include "core/types.hpp"
 
+#include <chrono>
 #include <cstddef>
 #include <doctest/doctest.h>
 #include <string>
@@ -107,4 +108,74 @@ TEST_CASE("a group file cut short or with a stray word is refused")
     CHECK(read_group(bytes("Member \"A\" { Type Adult")).error() == GroupFileError::Syntax);
     CHECK(read_group(bytes("Member \"A\" { Hat 3 } Leader 0")).error() == GroupFileError::Syntax);
     CHECK(read_group(bytes("Version x")).error() == GroupFileError::Syntax);
+}
+
+TEST_CASE("a group file over the size cap is refused")
+{
+    std::string big = "Member \"A\" { Type Adult } Leader 0 ";
+    big.resize(kMostGroupFileBytes + 1, ' ');
+    CHECK(read_group(bytes(big)).error() == GroupFileError::TooBig);
+}
+
+TEST_CASE("a group file with too many members keeps the first ones, led by the first when its leader is left out")
+{
+    std::string text;
+    for (usize i = 0; i < kMostGroupMembers + 10; ++i)
+        text += "Member \"M" + std::to_string(i) + "\" { Type Adult SubType Male } ";
+    text += "Leader " + std::to_string(kMostGroupMembers + 5);
+    const auto read = read_group(bytes(text));
+    REQUIRE(read);
+    CHECK(read->members.size() == kMostGroupMembers);
+    CHECK(read->dropped == 10);
+    CHECK(read->leader == 0);
+}
+
+TEST_CASE("a group file's long names are cut, never in the middle of a character")
+{
+    std::string name(kMostNameBytes - 1, 'a');
+    name += "\xC3\xA9\xC3\xA9"; // Two two-byte characters straddling the cap
+    const std::string text = "Member \"" + name + "\" { Type Adult } Leader 0";
+    const auto read = read_group(bytes(text));
+    REQUIRE(read);
+    CHECK(read->members[0].name == std::string(kMostNameBytes - 1, 'a'));
+}
+
+TEST_CASE("a member's repeated part and colour lines past the cap are left out")
+{
+    std::string text = "Member \"A\" { Type Adult ";
+    for (usize i = 0; i < kMostMemberLines + 4; ++i)
+        text += "Part Head \"X\" 0 Palette Skin 1 ";
+    text += "} Leader 0";
+    const auto read = read_group(bytes(text));
+    REQUIRE(read);
+    CHECK(read->members[0].parts.size() == kMostMemberLines);
+    CHECK(read->members[0].paints.size() == kMostMemberLines);
+}
+
+TEST_CASE("a group file of nineteen thousand members, UTF-16 with LF line ends, is read quickly to the member cap")
+{
+    std::string text = "Version  0\nName  \"Crowd\"\n";
+    for (usize i = 0; i < 19'000; ++i)
+        text += "Member  \"Guest " + std::to_string(i) + "\"\n{\n    Type Adult\n    SubType Male\n    Part Head  \"AM01_HEAD\"   0\n    Palette Skin  3\n    RideIntensity  1\n}\n";
+    text += "Leader  0\n";
+    std::vector<std::byte> data { std::byte { 0xFF }, std::byte { 0xFE } };
+    for (const char c : text)
+    {
+        data.push_back(static_cast<std::byte>(c));
+        data.push_back(std::byte { 0 });
+    }
+    const auto started = std::chrono::steady_clock::now();
+    const auto read = read_group(data);
+    const auto took = std::chrono::steady_clock::now() - started;
+    REQUIRE(read);
+    CHECK(read->members.size() == kMostGroupMembers);
+    CHECK(read->dropped == 19'000 - kMostGroupMembers);
+    CHECK(took < std::chrono::seconds(2));
+}
+
+TEST_CASE("a group file in UTF-8 after a byte order mark keeps its names")
+{
+    const auto read = read_group(bytes("\xEF\xBB\xBFMember \"Zo\xC3\xAB\" { Type Adult } Leader 0"));
+    REQUIRE(read);
+    CHECK(read->members[0].name == "Zo\xC3\xAB");
 }

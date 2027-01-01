@@ -8,6 +8,7 @@
 #include <cmath>
 #include <doctest/doctest.h>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <utility>
 #include <vector>
@@ -815,22 +816,23 @@ TEST_CASE("a running attraction's finances and customers follow what it takes, i
     CHECK(value(page, u"Upkeep") == money(100 * weekly) + u" an hour");
     CHECK(value(page, u"Gain") == kMissingValue);
     CHECK(value(page, u"Profit") == money(10'000));
-    // Laid out as the game does: a gap under the price, the projections, a gap, the total; no inspection line, as
-    // mechanics inspect for their wages alone.
-    REQUIRE(page.lines.size() == 6);
-    CHECK(page.lines[0].label.empty());
-    CHECK(page.lines[4].label.empty());
+    // Laid out as the game does: the price over the projections, a gap, the total; no inspection line, as mechanics
+    // inspect for their wages alone.
+    REQUIRE(page.lines.size() == 5);
+    CHECK(page.controls_after == 0u);
+    CHECK(page.lines[3].label.empty());
     CHECK_FALSE(std::ranges::contains(page.lines, std::u16string(u"Inspection"), &InfoLine::label));
     page = attraction_page(AttractionTab::Customers, &f, &s, &units);
     CHECK(value(page, u"Built") == kMissingValue);
     CHECK(value(page, u"Favourite of") == u"2 guests");
-    // One line each, in the game's order.
+    // In the game's order, the rate on a line of its own and the rest two to a row.
     {
         std::vector<std::u16string> labels;
         for (const InfoLine& l : page.lines)
             labels.push_back(l.label);
         CHECK(labels == std::vector<std::u16string> { u"Riders", u"Liked", u"Pleased", u"Queue", u"All riders", u"Favourite of", u"Built" });
-        CHECK(std::ranges::none_of(page.lines, &InfoLine::half));
+        CHECK_FALSE(page.lines.front().half);
+        CHECK(std::ranges::all_of(page.lines | std::views::drop(1), &InfoLine::half));
     }
 
     // Running: what it took since loaded adds to the totals, and the hour's rates fill the projections.
@@ -858,15 +860,14 @@ TEST_CASE("a running attraction's finances and customers follow what it takes, i
     shop.takings = Takings { .customers_per_hour = 41.6f };
     CHECK(value(attraction_page(AttractionTab::Customers, &shop, &s, &units), u"Riders") == u"42 an hour");
     {
-        // With no queue, two lines' gap where a ride's wait would be.
+        // With no queue, no wait nor favourites.
         const InfoPage sold = attraction_page(AttractionTab::Customers, &shop, &s, &units);
-        REQUIRE(sold.lines.size() >= 6);
+        REQUIRE(sold.lines.size() >= 4);
         CHECK(sold.lines[2].label == u"Pleased");
-        CHECK(sold.lines[3].label.empty());
-        CHECK(sold.lines[4].label.empty());
-        CHECK(sold.lines[5].label == u"All riders");
+        CHECK(sold.lines[3].label == u"All riders");
     }
     CHECK(value(attraction_page(AttractionTab::Finances, &shop, &s, &units), u"Upkeep") == money(0) + u" an hour");
+    CHECK(attraction_page(AttractionTab::Finances, &shop, &s, &units).lines.front().label.empty()); // Where a price would be
 }
 
 TEST_CASE("saved messages name tabs by number: a breakdown opens maintenance, a long queue the operating mode")

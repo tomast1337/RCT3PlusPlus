@@ -191,7 +191,7 @@ namespace rct3::ui::screens::info
         inline constexpr f32 kSectionHeight = 15; ///< Of the row of section buttons
         inline constexpr f32 kPlotHeight = 64;
         inline constexpr f32 kAxisWidth = 76;      ///< Of the numbers left of a graph
-        inline constexpr f32 kAxisPlotHeight = 48; ///< Of a graph with numbers, leaving room for two rows of controls
+        inline constexpr f32 kAxisPlotHeight = 40; ///< Of a graph with numbers, leaving room for its times and two rows of controls
         inline constexpr f32 kPairGap = 6;         ///< Between the two half lines of a row
         inline constexpr f32 kRingReach = 30;      ///< Of the page's right end, under the ring's tabs
         inline constexpr f32 kChoiceSize = 22;     ///< A choice button

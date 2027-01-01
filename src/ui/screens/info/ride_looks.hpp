@@ -21,6 +21,7 @@ namespace rct3::ui::screens::info
     {
         std::string icon;
         std::u16string name;
+        std::string key; ///< Its button's name; the icon's when empty
     };
 
     inline constexpr usize kLooksPerRow = 10;

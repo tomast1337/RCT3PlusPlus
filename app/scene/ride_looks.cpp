@@ -201,7 +201,9 @@ namespace rct3::scene
                 {
                     // A door the strings do not name goes by its theme, else its symbol.
                     const std::u16string_view name = assets->strings->get(exits ? style.exit_name_text : style.name_text);
-                    tiles.push_back({ .icon = exits ? style.exit_icon : style.icon, .name = !name.empty() ? std::u16string(name) : strings::to_utf16(style.title.empty() ? (exits ? style.exit_symbol : style.symbol) : style.title) });
+                    // Named after the door, as tutorial steps name the one to pick.
+                    const std::string& symbol = exits ? style.exit_symbol : style.symbol;
+                    tiles.push_back({ .icon = exits ? style.exit_icon : style.icon, .name = !name.empty() ? std::u16string(name) : strings::to_utf16(style.title.empty() ? symbol : style.title), .key = symbol });
                 }
             }
             const std::vector<ui::screens::info::InfoTab> tabs = looks_tabs();

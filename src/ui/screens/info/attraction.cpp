@@ -215,6 +215,12 @@ namespace rct3::ui::screens::info
             page->lines.push_back({ text(strings, label), std::move(value), false, std::string(label) });
         }
 
+        /// A line sharing its row with the next such line.
+        void add_half(InfoPage* page, const StringTable* strings, std::string_view label, std::u16string value)
+        {
+            page->lines.push_back({ text(strings, label), std::move(value), true, std::string(label) });
+        }
+
         std::u16string missing()
         {
             return std::u16string(kMissingValue);
@@ -283,16 +289,18 @@ namespace rct3::ui::screens::info
             // is charged a week at a time. Income, cost and profit, then the total under them.
             const auto hourly = [&](units::Money m) { return per_hour(strings, money_text(&units->currency, m)); };
             const units::Money running { std::llround(static_cast<f64>(a.running_cost.value) * kWeeksPerHour) };
-            // As the game lays them out for every kind: a gap under the price (or where it would be), the three
-            // projections, a gap, the total. Mechanics inspect for their wages alone, so no line costs an inspection.
-            page->lines.push_back({ });
+            // As the game lays them out for every kind: the price (or a gap where it would be), the three projections, a
+            // gap, the total. Mechanics inspect for their wages alone, so no line costs an inspection.
             add(page, strings, "AttractionFinancesDialogLabel_Income", f->takings ? hourly(f->takings->income_per_hour) : missing());
             add(page, strings, "AttractionFinancesDialogLabel_RunningCost", hourly(running));
             add(page, strings, "AttractionFinancesDialogLabel_Profit", f->takings ? hourly(f->takings->income_per_hour - running) : missing());
             page->lines.push_back({ });
             add(page, strings, "AttractionFinancesDialogLabel_TotalProfit", money_text(&units->currency, a.total_profit + (f->takings ? f->takings->income : units::Money { })));
             if (f->ride == nullptr)
+            {
+                page->lines.insert(page->lines.begin(), InfoLine { });
                 return;
+            }
             // A park with free rides says so in place of the price on its rides and galleries; its facilities still charge.
             if (f->free_rides && f->ride->kind != save::model::RideKind::Special)
             {
@@ -330,10 +338,10 @@ namespace rct3::ui::screens::info
             const bool measured = f->flow && f->flow->per_hour > 0;
             const std::optional<f32> rate = measured ? std::optional(f->flow->per_hour) : f->takings ? std::optional(f->takings->customers_per_hour) : std::nullopt;
             add(page, strings, "AttractionCustomersDialogLabel_Customers", rate ? per_hour(strings, count(std::lround(*rate))) : missing());
-            // One line each down the page, in the game's order. Both kept as whole percents, as the management lists
-            // show them.
-            add(page, strings, "AttractionCustomersDialogLabel_Popularity", percent(a.popularity));
-            add(page, strings, "AttractionCustomersDialogLabel_Satisfaction", percent(a.satisfaction));
+            // The rest in the game's order, two to a row so that all of it is in sight on the strip (the game has one
+            // to a row in a taller one). Both kept as whole percents, as the management lists show them.
+            add_half(page, strings, "AttractionCustomersDialogLabel_Popularity", percent(a.popularity));
+            add_half(page, strings, "AttractionCustomersDialogLabel_Satisfaction", percent(a.satisfaction));
             const bool queued = f->ride && !f->ride->stations.empty();
             if (queued)
             {
@@ -348,15 +356,13 @@ namespace rct3::ui::screens::info
                 if (f->flow && (taking > 0 || f->flow->queued == 0))
                     longest = taking > 0 ? static_cast<f32>(f->flow->queued) * units::kHour.value / taking : 0;
                 const i64 minutes = std::llround(std::max(longest, 0.0f) / kSecondsPerMinute);
-                add(page, strings, "AttractionCustomersDialogLabel_QueueTime", unknown ? missing() : filled(text(strings, kMinutes[static_cast<usize>(std::min<i64>(minutes, kMinutes.size() - 1))]), u"#", count(minutes)));
+                add_half(page, strings, "AttractionCustomersDialogLabel_QueueTime", unknown ? missing() : filled(text(strings, kMinutes[static_cast<usize>(std::min<i64>(minutes, kMinutes.size() - 1))]), u"#", count(minutes)));
             }
-            else
-                page->lines.resize(page->lines.size() + 2); // The game leaves two lines' gap without a queue
-            add(page, strings, "AttractionCustomersDialogLabel_TotalCustomers", count(a.total_guests + (f->takings ? f->takings->customers : 0)));
+            add_half(page, strings, "AttractionCustomersDialogLabel_TotalCustomers", count(a.total_guests + (f->takings ? f->takings->customers : 0)));
             // The guests who like it best of all rides, as a saved park counts them.
             if (queued)
-                add(page, strings, "AttractionCustomersDialogLabel_FavouriteRide", guests_text(strings, static_cast<i32>(std::ranges::count(f->guests, a.id, [](const save::model::Guest& g) { return g.favourite_ride.id; }))));
-            add(page, strings, "AttractionCustomersDialogLabel_AgeYears", f->now ? age_text(*f->now, a.build_time, strings) : missing());
+                add_half(page, strings, "AttractionCustomersDialogLabel_FavouriteRide", guests_text(strings, static_cast<i32>(std::ranges::count(f->guests, a.id, [](const save::model::Guest& g) { return g.favourite_ride.id; }))));
+            add_half(page, strings, "AttractionCustomersDialogLabel_AgeYears", f->now ? age_text(*f->now, a.build_time, strings) : missing());
             // A gallery is as exciting as the enclosure it looks into.
             if (f->ride && f->ride->kind == save::model::RideKind::Gallery)
                 add(page, strings, "AttractionResultsDialogLabel_Excitement", f->ride->assessment.valid ? rating(f->ride->assessment.excitement, strings) : missing());

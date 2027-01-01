@@ -96,6 +96,9 @@ namespace rct3::simulation
         out.worn_out_leave = every(worn_out_every);
         out.wish = { wish };
         out.wish_queue = static_cast<usize>(std::max(wish_queue, 0.0f));
+        for (const auto& [name, share] : { std::pair { "rested", out.rested.value }, std::pair { "tired", out.tired.value }, std::pair { "sit_chance", sit_chance } })
+            if (!(share >= 0 && share <= 1))
+                return std::unexpected(std::format("{} is not between 0 and 1", name));
         out.sit_chance = { sit_chance };
         const auto over = [](f32 seconds) { return seconds > 0 ? units::PerSecond::over({ seconds }) : units::PerSecond { }; };
         out.rest = over(rest_over);

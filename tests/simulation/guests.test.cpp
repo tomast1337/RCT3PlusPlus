@@ -493,6 +493,8 @@ TEST_CASE("the built-in guest mood values are all set, and a file replaces only 
     CHECK(benches->sit_chance.value == doctest::Approx(0.2));
     CHECK(benches->stand.value == doctest::Approx(k.stand.value));
 
+    CHECK_FALSE(parse_mood_tuning(R"({ "rested": { "value": 5 } })", &k));
+    CHECK_FALSE(parse_mood_tuning(R"({ "sit_chance": { "value": -1 } })", &k));
     CHECK_FALSE(parse_mood_tuning(R"({ "step": 3 })", &k));
     CHECK_FALSE(parse_mood_tuning("[1]", &k));
 }

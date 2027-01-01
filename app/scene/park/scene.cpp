@@ -296,6 +296,8 @@ namespace rct3::scene::park
                            .weather = park.weather,
                            .forecast = park.forecast,
                            .temperature = park.temperature,
+                           .weather_warmth = park.weather_warmth,
+                           .forecast_warmth = park.forecast_warmth,
                            .day_time = scene->day_clock.time,
                            .climate = park.climate,
                            .weather_hold = park.weather_hold,

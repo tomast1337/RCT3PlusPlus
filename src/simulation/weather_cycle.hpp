@@ -4,7 +4,8 @@
 // season the climate says how warm it is and how likely each kind of weather is. The coming weather, the
 // forecast, is rolled ahead: the weather now holds for a while, then the forecast arrives and the next one is
 // rolled. The temperature eases towards what the weather and the month make it, and the wind wanders,
-// stronger in bad weather. Snow never comes by itself.
+// stronger in bad weather. Snow never comes by itself. A park loaded keeps the temperatures its save gives the
+// weather now and the forecast, until another weather comes.
 //
 // The climates' warmth and odds, how long weather holds and how fast the temperature follows are measured from
 // saves the original game wrote in its base career parks. The climates none of them has, and the wind, are

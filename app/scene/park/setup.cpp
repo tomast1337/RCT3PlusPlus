@@ -2137,6 +2137,8 @@ namespace rct3::scene::park
                 scene.park.weather = p.weather;
                 scene.park.forecast = p.forecast;
                 scene.park.temperature = p.temperature;
+                scene.park.weather_warmth = p.weather_warmth;
+                scene.park.forecast_warmth = p.forecast_warmth;
                 scene.park.climate = p.climate;
                 scene.park.weather_hold = p.weather_hold;
                 scene.park.wind = p.wind;

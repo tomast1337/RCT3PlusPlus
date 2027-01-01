@@ -204,7 +204,7 @@ namespace rct3::simulation
         /// How long the weather that has just come holds, with the change of temperature it brings.
         f32 hold(const park::ParkState* state)
         {
-            const units::Degrees goal = weather_temperature(state->climate, state->date.month, state->weather);
+            const units::Degrees goal = state->weather_warmth.value_or(weather_temperature(state->climate, state->date.month, state->weather));
             const f32 change = state->temperature ? std::abs(goal.value - state->temperature->value) : 0.0f;
             return kHold + kUnitsPerDegree * change;
         }
@@ -277,12 +277,13 @@ namespace rct3::simulation
         if (state->weather_hold <= 0)
         {
             state->weather = *state->forecast;
+            state->weather_warmth = std::exchange(state->forecast_warmth, std::nullopt);
             state->forecast = roll(state->climate, month, dice);
             state->weather_hold = std::max(state->weather_hold + hold(state), 0.0f);
         }
 
         // The temperature follows the weather and the month.
-        const f32 goal = weather_temperature(state->climate, month, state->weather).value;
+        const f32 goal = state->weather_warmth.value_or(weather_temperature(state->climate, month, state->weather)).value;
         const f32 now = state->temperature ? state->temperature->value : goal;
         const f32 step = units / kUnitsPerDegree;
         state->temperature = units::Degrees { std::abs(goal - now) <= step ? goal : now + std::copysign(step, goal - now) };

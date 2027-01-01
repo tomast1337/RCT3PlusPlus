@@ -4,6 +4,7 @@
 #include "core/types.hpp"
 
 #include <doctest/doctest.h>
+#include <limits>
 
 using namespace rct3;
 
@@ -32,6 +33,26 @@ TEST_CASE("a park starts from what its save holds")
     CHECK(s.forecast == save::model::WeatherType::LightRain);
     CHECK(s.temperature->value == 19.5f);
     CHECK(s.speed == simulation::GameSpeed { });
+}
+
+TEST_CASE("a park keeps the temperatures its save gives the weather and the forecast, but not broken ones")
+{
+    save::model::WorldModel world;
+    world.weather = save::model::Weather { };
+    world.weather->temperature = { 26 };
+    world.weather->forecast_temperature = 17;
+    simulation::park::ParkState s = simulation::park::park_state(nullptr, &world);
+    REQUIRE(s.weather_warmth);
+    CHECK(s.weather_warmth->value == 26);
+    REQUIRE(s.forecast_warmth);
+    CHECK(s.forecast_warmth->value == 17);
+
+    world.weather->temperature = { std::numeric_limits<f32>::quiet_NaN() };
+    world.weather->forecast_temperature = 1e9f;
+    s = simulation::park::park_state(nullptr, &world);
+    CHECK_FALSE(s.temperature);
+    CHECK_FALSE(s.weather_warmth);
+    CHECK_FALSE(s.forecast_warmth);
 }
 
 TEST_CASE("unlimited money has no amount, and a missing park leaves defaults")

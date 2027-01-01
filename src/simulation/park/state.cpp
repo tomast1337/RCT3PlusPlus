@@ -42,7 +42,12 @@ namespace rct3::simulation::park
         {
             s.weather = world->weather->type;
             s.forecast = world->weather->forecast;
-            s.temperature = world->weather->temperature;
+            // Each temperature kept only when it is one a park could have.
+            constexpr f32 kMostDegrees = 60; // Chosen by eye: past any weather's, either way
+            const auto warmth = [](f32 degrees) { return std::isfinite(degrees) && std::abs(degrees) <= kMostDegrees ? std::optional(units::Degrees { degrees }) : std::nullopt; };
+            s.temperature = warmth(world->weather->temperature.value);
+            s.weather_warmth = s.temperature;
+            s.forecast_warmth = warmth(world->weather->forecast_temperature);
             s.wind = std::clamp(world->weather->wind_speed, 0.0f, 1.0f);
             s.climate = world->weather->climate;
             // The file's time until the next change is in calendar units as ours is.

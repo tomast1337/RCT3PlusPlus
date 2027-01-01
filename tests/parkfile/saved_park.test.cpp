@@ -50,6 +50,7 @@ namespace
         park.progress.day_time = 0.25f;
         park.progress.climate = 6;
         park.progress.weather_hold = 33;
+        park.progress.forecast_warmth = units::Degrees { 24 };
         park.progress.wind_change = -0.1f;
         park.progress.max_loan = 400'000; // Loan terms kept without goals
         park.progress.interest_rate_percent = 2.5f;
@@ -86,6 +87,8 @@ TEST_CASE("a saved park reads back as written")
     CHECK(read->progress.interest_rate_percent == 2.5f);
     CHECK(read->progress.climate == 6); // The weather goes on where it was
     CHECK(read->progress.weather_hold == 33);
+    REQUIRE(read->progress.forecast_warmth);
+    CHECK(read->progress.forecast_warmth->value == 24);
     CHECK(read->progress.wind_change == -0.1f);
     CHECK(read->camera.target == glm::vec3 { 1, 2, 3 });
     CHECK_FALSE(read->people); // As in saves made before people were kept

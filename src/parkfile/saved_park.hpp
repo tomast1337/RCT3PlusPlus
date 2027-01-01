@@ -130,6 +130,8 @@ namespace rct3::parkfile
         save::model::WeatherType weather = save::model::WeatherType::Unknown;
         std::optional<save::model::WeatherType> forecast;
         std::optional<units::Degrees> temperature;
+        std::optional<units::Degrees> weather_warmth;  ///< simulation::park::ParkState::weather_warmth
+        std::optional<units::Degrees> forecast_warmth; ///< simulation::park::ParkState::forecast_warmth
         f32 day_time = 0;
         i32 climate = 0;      ///< simulation::Climate
         f32 weather_hold = 0; ///< Calendar units before the forecast arrives

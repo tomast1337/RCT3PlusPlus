@@ -98,6 +98,32 @@ TEST_CASE("the forecast arrives when the weather's hold runs out, and a new one 
     CHECK(s.weather_hold > 0);
 }
 
+TEST_CASE("a loaded park's temperatures hold for its weather and its forecast, then the month's and weather's own")
+{
+    ParkState s;
+    s.climate = static_cast<i32>(Climate::Desert);
+    s.weather = save::model::WeatherType::Sunny;
+    s.forecast = save::model::WeatherType::Sunny;
+    s.weather_hold = 500;
+    s.temperature = units::Degrees { 12 };
+    s.weather_warmth = units::Degrees { 12 };
+    s.forecast_warmth = units::Degrees { 8 };
+    auto dice = random::seeded({ 5 });
+    for (i32 i = 0; i < 400; ++i)
+        advance_weather(&s, 1, &dice, false);
+    CHECK(s.temperature->value == doctest::Approx(12));
+    // The forecast comes with the temperature the park gave it.
+    for (i32 i = 0; i < 200 && s.forecast_warmth; ++i)
+        advance_weather(&s, 1, &dice, false);
+    REQUIRE(s.weather_warmth);
+    CHECK(s.weather_warmth->value == 8);
+    CHECK_FALSE(s.forecast_warmth);
+    // The weather after it brings what the month and weather make it.
+    for (i32 i = 0; i < 100000 && s.weather_warmth; ++i)
+        advance_weather(&s, 1, &dice, false);
+    CHECK_FALSE(s.weather_warmth);
+}
+
 TEST_CASE("the temperature eases towards what the weather and month bring")
 {
     ParkState s;

@@ -44,11 +44,15 @@ namespace rct3::simulation::park
         save::model::WeatherType weather = save::model::WeatherType::Unknown;
         std::optional<save::model::WeatherType> forecast; ///< The weather on its way
         std::optional<units::Degrees> temperature;
-        f32 wind = 0;         ///< How strong the wind blows, 0 calm to 1 strong
-        i32 climate = 0;      ///< The park file's climate (simulation::Climate)
-        f32 weather_hold = 0; ///< Calendar units before the forecast arrives
-        f32 wind_change = 0;  ///< How fast the wind is rising (falling when negative)
-        f32 wind_wait = 0;    ///< Calendar units to the wind's next change
+        /// The temperature the weather now brings, as the park kept it; none once another weather has come, when
+        /// the month and the weather give it.
+        std::optional<units::Degrees> weather_warmth;
+        std::optional<units::Degrees> forecast_warmth; ///< The temperature the forecast brings, as the park kept it
+        f32 wind = 0;                                  ///< How strong the wind blows, 0 calm to 1 strong
+        i32 climate = 0;                               ///< The park file's climate (simulation::Climate)
+        f32 weather_hold = 0;                          ///< Calendar units before the forecast arrives
+        f32 wind_change = 0;                           ///< How fast the wind is rising (falling when negative)
+        f32 wind_wait = 0;                             ///< Calendar units to the wind's next change
         GameSpeed speed;
         ParkMessages messages;
         bool cheats_used = false;        ///< A cheat was used in the park at some time; kept for good, cheats off or on

@@ -237,6 +237,7 @@ namespace rct3::ui::screens::tutorial
         if (!all_watched)
             watched_.clear();
         continue_->visible = index + 1 < script_.steps.size() && watched_.empty();
+        place_ = index < script_.steps.size() ? tutorial_guide_place(script_.steps[index].window_position) : TutorialGuidePlace::Centre;
         to_place_ = true;
         fit(0, false);
     }
@@ -249,8 +250,7 @@ namespace rct3::ui::screens::tutorial
         text_->placement = top_left(style_.text_side, style_.text_top, tutorial_guide_text_width(&style_, size.page.x), size.page.y - style_.text_top - buttons_height);
         if (to_place_)
         {
-            const TutorialGuidePlace place = step_ < script_.steps.size() ? tutorial_guide_place(script_.steps[step_].window_position) : TutorialGuidePlace::Centre;
-            placement = tutorial_guide_placement(&style_, place, size.window);
+            placement = tutorial_guide_placement(&style_, place_, size.window);
             // Until the text has been measured the size is a guess; the step goes to its place again then.
             to_place_ = !measured;
         }
@@ -349,9 +349,10 @@ namespace rct3::ui::screens::tutorial
             desktop->root().raise(this);
         Desktop::Limit limit;
         bool all_found = true;
-        bool any_usable = false;  // Shown and enabled, so the player can act on it
-        bool any_fresh = false;   // Usable, and not a toggle already on, which opens nothing new
-        bool park_usable = false; // The park takes clicks for the step: alone, or with its panel shown
+        bool any_usable = false;   // Shown and enabled, so the player can act on it
+        bool any_fresh = false;    // Usable, and not a toggle already on, which opens nothing new
+        bool park_usable = false;  // The park takes clicks for the step: alone, or with its panel shown
+        bool hides_usable = false; // This window lies over a window holding a control the step leaves usable
         const auto allow = [&](const save::model::TutorialAllowed& a) {
             const auto place = control_place(a.target);
             all_found = all_found && place.has_value();
@@ -366,6 +367,12 @@ namespace rct3::ui::screens::tutorial
                     const auto* button = dynamic_cast<const widgets::Button*>(&w);
                     any_usable = any_usable || usable;
                     any_fresh = any_fresh || (usable && !(button && button->toggle && button->on));
+                    const Widget* top = &w;
+                    while (top->parent() != nullptr && top->parent() != &desktop->root())
+                        top = top->parent();
+                    const Rect& a = rect();
+                    const Rect& b = top->rect();
+                    hides_usable = hides_usable || (usable && top != this && a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1);
                     // A tool row item shows once its group's button, the group's first, opens it.
                     if (place->key.starts_with("tools/") && std::ranges::count(place->key, '/') == 2 && w.parent()->children().front().get() != &w)
                     {
@@ -384,6 +391,13 @@ namespace rct3::ui::screens::tutorial
         if (const auto place = step.flashing.empty() ? std::nullopt : control_place(step.flashing); place && !place->key.empty())
         {
             each_control(desktop->root(), place->key, [](Widget& w) { w.guidance.flashing = true; });
+        }
+        // Our build lists open in the middle, above the tool bar, where a step placed in the middle would hide
+        // the row it asks for: the step goes to the top-right corner then, where most steps sit.
+        if (hides_usable && place_ == TutorialGuidePlace::Centre)
+        {
+            place_ = TutorialGuidePlace::TopRight;
+            to_place_ = true;
         }
         // A control the step leaves usable that we lack could be the one it needs: nothing is shut then.
         desktop->limit = all_found ? std::optional(limit) : std::nullopt;

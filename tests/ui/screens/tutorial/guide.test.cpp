@@ -360,6 +360,35 @@ TEST_CASE("a step waiting on a control we lack offers Continue instead")
     CHECK(f.window->continue_button().visible);
 }
 
+TEST_CASE("a step in the middle goes to the top-right corner when it would hide what it leaves usable")
+{
+    constexpr std::string_view kBuildList = "WindowArea:MinimisableWindow:ObjectSelectionWindow";
+    const TutorialGuideStyle style = game_skins::tutorial_guide_style(&builtin_palette());
+    save::model::TutorialScript s = lessons();
+    s.steps[0].allowed.push_back({ .target = std::string(kBuildList) });
+    Fixture f(std::move(s));
+    const Rect middle = f.window->rect();
+    Widget& list = f.desktop.root().add<Widget>("build_list");
+
+    SUBCASE("a window beside it leaves it in the middle")
+    {
+        list.placement = top_left(0, 0, 100, 100);
+        f.desktop.layout(kView);
+        f.window->lead(&f.desktop, 0);
+        f.update();
+        CHECK(f.window->rect() == middle);
+    }
+    SUBCASE("a window under it moves it")
+    {
+        list.placement = centred(300, 400);
+        f.desktop.layout(kView);
+        f.window->lead(&f.desktop, 0);
+        f.update();
+        CHECK(f.window->rect().x1 == doctest::Approx(1024 - style.screen_margin));
+        CHECK(f.window->rect().y0 == doctest::Approx(style.screen_margin));
+    }
+}
+
 TEST_CASE("a step limits the desktop to what it leaves usable")
 {
     save::model::TutorialScript s = lessons();

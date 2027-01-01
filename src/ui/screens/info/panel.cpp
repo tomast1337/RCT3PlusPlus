@@ -754,9 +754,10 @@ namespace rct3::ui::screens::info
         }
         // A row wider than the page, a ride's many picture buttons say, widens the page and its strip to fit. Once
         // is enough: no control placed here grows with the page.
+        constexpr f32 kRowRoom = 10; // Left clear after a widened row, so its last control doesn't touch the ring. Chosen by eye
         if (reach > end)
         {
-            page_width_ += std::ceil(reach - end);
+            page_width_ += std::ceil(reach + kRowRoom - end);
             place_page(font);
             if (body_width_ > 0)
                 set_body_size(page_width_, body_height_);

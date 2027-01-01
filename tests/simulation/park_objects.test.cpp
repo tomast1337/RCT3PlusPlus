@@ -143,6 +143,25 @@ TEST_CASE("tired guests sit on the benches they pass, as many as there are seats
     CHECK(std::ranges::any_of(guests, [&](entt::entity g) { return r.get<Mood>(g).energy.value > 0.2f; }));
 }
 
+TEST_CASE("a guest walking about keeps their energy, and one resting on a bench gets it back to that and no further")
+{
+    Sandbox park;
+    park.path({ 0, 0 }, { 4, 0 });
+    park.item(PathItemKind::Bench, { 4, 0 });
+    const f32 rested = park.world().moods.rested.value;
+    const auto walker = park.guest({ 0, 0 }, { .energy = rested });
+    const auto tired = park.guest({ 4, 0 }, { .energy = 0.1f });
+    auto& r = park.world().registry;
+    f32 most = 0;
+    for (i32 t = 0; t < 120; ++t)
+    {
+        park.run_seconds(1);
+        most = std::max(most, r.get<Mood>(tired).energy.value);
+    }
+    CHECK(r.get<Mood>(walker).energy.value == doctest::Approx(rested));
+    CHECK(most == doctest::Approx(rested));
+}
+
 TEST_CASE("a worn-out guest with nowhere to go walks to a free bench not far off, but not to a far one")
 {
     for (const i32 far : { 5, 20 })

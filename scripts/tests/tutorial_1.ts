@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The first tutorial, looking round with the camera: each step waits for Continue, and while it shows only the
-// guide takes presses, the park and the tool row shut, the camera still free.
+// The first tutorial, looking round with the camera: the first steps wait for Continue, and while they show
+// only the guide takes presses, the park and the tool row shut, the camera still free. Then the steps move on
+// by themselves as the coaster's window opens, its ride camera starts and stops.
 //
 //   ./nob script scripts/tests/tutorial_1.ts -- --no-audio
 
@@ -27,6 +28,14 @@ const reached = await walk_tutorial({
                     "the coaster",
                 ).index,
             ),
+        // The view page, where the ride camera's button is marked and the other tabs shut, then the button.
+        6: async () => {
+            await ui.click("info/Guest_Rides");
+            await frames(20);
+            expect(ui.find("info/body/RideCamGUI_Enabled") !== undefined, "the ride camera's button on the view page");
+            await screenshot("step_7_view");
+            await ui.click("info/body/RideCamGUI_Enabled");
+        },
     },
 });
 expect(reached + 1 === first.count, `the last step, reached ${reached + 1} of ${first.count}`);
